@@ -6,6 +6,7 @@
  * No Style-specific code: Styles only differ by their bytes.
  */
 import { Evt, IF, Intent, Op } from '../core/protocol';
+import { installSoundChipTables } from '../chips/sound';
 import type { FlashWriter, Matter, RequestWriter, WorldAccess, WorldEvent } from '../core/sim-contract';
 import { Flag, Kind, PulsarRate, Role, ROLE_COUNT, SettingId, Source, Tier, Leash as LeashPoint } from '../core/types';
 import { dbToGain, panFromX } from '../core/units';
@@ -1023,6 +1024,9 @@ export class Governor {
     const cur = this.chips;
     const soundChanged = r.soundA !== cur.soundA || r.soundB !== cur.soundB || (r.soundB >= 0 && r.splitA !== cur.splitA);
     if (soundChanged) {
+      // The incoming chip's tables must be in Working Memory (ROM, Clean Image and live) before it plays.
+      if (r.soundA !== cur.soundA) installSoundChipTables(this.wm, r.soundA, 0);
+      if (r.soundB >= 0 && r.soundB !== cur.soundB) installSoundChipTables(this.wm, r.soundB, 1);
       this.req.system(t, Op.installChip, -1, 0, r.soundA, r.soundB < 0 ? 23 : r.splitA);
       if (r.soundB >= 0) this.req.system(t, Op.installChip, -1, 1, r.soundB, r.splitA);
       else if (cur.soundB >= 0) this.req.system(t, Op.installChip, -1, 1, -1, 23);

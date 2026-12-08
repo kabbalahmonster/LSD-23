@@ -353,3 +353,16 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
   - The 2D path has no Déjà vu or dissolve.
   - Corruption doesn't drive `HDR.videoGlitch` yet.
   - The renderer reads the Threshold pair's chips from the Style slots. An explicit snapshot field would be safer.
+
+### Sparrow & sound bay (specialist report)
+- **Sparrow:** pulse and noise, 23 tone cells (full voice 6, shared Noise 5), 3 kits, Address Slip map at +$020. Stress runs at 2.8× real time on a loaded machine (budget 2×).
+- **Hot-swap:** lands on the downbeat with a boot chime. Claims carry across.
+- **New ops:** `setKit` 36 and `dejaVu` 37, promoted to `Op`. Optional `setKit` added to `SoundChip`.
+- **Crawl** (cut short at the owner's request, 46 of 47 rows):
+  - 44 pass. Corruption stages 1–3 pass everywhere, and everything is clean after Reseat. LUFS −17.5…−15.9.
+  - **Glitch/IDM fails "kick missing" on both chips** (Sparrow 43/82 kicks, Halcyon 81/82). Open.
+  - Spectrogram contact sheets are not generated yet.
+- **Lead integration:**
+  - The Governor installs the incoming chip's tables into Working Memory when it schedules a swap. They land up to a bar before the audio swap, so the old chip may read the new tables for that bar. Accepted for now.
+  - The Sim sends `Op.dejaVu` when Corruption schedules Déjà vu.
+- **Performance check:** the crowded-scene test reads 3.3–4.8 ms per step on both `main` (Session 2) and `build/s3` under the same machine load (load average 5–7, the owner's Chrome running). So this is not a regression. The 2 ms budget and the fuzz test's 5 s timeout still need a quiet-machine run; the Session 2 measurement on a quieter machine was 0.5 ms.

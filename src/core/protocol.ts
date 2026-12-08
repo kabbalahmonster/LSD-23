@@ -120,7 +120,7 @@ export const Op = {
   setSpeakerVoicing: 22, // mode 0 off, 1 on
   duck: 23, // role (−1 = all non-kick), dB (≤ 0), timeS (ramp)
   kickPump: 24, // (reserved: bus already pumps from kick role energy)
-  installChip: 25, // socket (0/1), chipId, splitUnits (units for socket 0 when 2 chips)
+  installChip: 25, // socket (0/1), chipId, splitUnits (units for socket 0 when 2 chips), boot-chime root Hz (optional)
   holdAll: 26, // 1 freeze (decays still run), 0 resume
   fadeAll: 27, // seconds (full stop / panic); a negative value cancels a fade in progress
   captureVoid: 28, // voidId, role bus to capture, page start, page count
@@ -132,6 +132,7 @@ export const Op = {
   stress: 34, // 1 on (all 23 units active), 0 off — diagnostic stress mode
   setPaletteDelta: 35, // reserved for Shared Zone timbre offset refresh
   setKit: 36, // socket (0/1), kit index 0..2
+  dejaVu: 37, // bar length in samples (≤ 0 = one bar), level — replay the last bar of sound for one bar
 } as const;
 export type OpCode = (typeof Op)[keyof typeof Op];
 

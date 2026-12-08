@@ -670,7 +670,10 @@ export class SimCore {
       this.lastReport = f;
       w.mirrorUnits(f);
     }
+    const dv = this.corruption.dejaVuTime;
     this.corruption.step(t1, this.started && w.holdState === 0, this.lastReport); // Corruption hook: damage, stage, Déjà vu
+    // Déjà vu sound: the socket replays its last bar from that downbeat (the renderer replays the light).
+    if (this.corruption.dejaVuTime !== dv && this.requests) this.requests.system(this.corruption.dejaVuTime, Op.dejaVu, -1, this.transport.samplesPerBar, 1);
     w.beginStep(t0, t1);
     this.drainRing();
     if (this.started && this.ghosts.busy) {
