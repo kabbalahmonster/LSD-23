@@ -66,3 +66,22 @@ Dated entries: decisions where the specs are silent, conflicts and how they were
   - Visitors are a no-op, and Tilt falls back to Down.
   - Ghost capture exists only as the 16-bar buffer.
   - In fallback mode, Working Memory reaches the main thread through a `memorySync` copy about 4×/s.
+
+### Input & Interface (specialist report)
+- **Layout:** in landscape and on desktop, the Big Five are vertical faders, and on short landscape screens the Action Row sits beside them. As horizontal sliders they pushed the Action Row below the fold.
+- **Tuned:**
+  - Strip long-press for Panic takes 800 ms. Tapping a free part of the Strip toggles the Deck.
+  - Slider spring is k 900, c 38, for a slight overshoot.
+  - A delete fling counts as off-screen if it would leave the screen within 500 ms.
+  - Releases under 300 px/s are sent with velocity 0, which the World parks (its threshold is 0.6 su/s).
+  - Three fingers that lift before 300 ms do nothing.
+- **Safety:** turning Safe Light off is never persisted, so it is back on at every load. That's stricter than the spec, deliberately.
+- **Integration notes:**
+  - The UI bridge plays the dull refused tick, so nothing else should.
+  - Audio resume is retried on `activation` (pointer-up or key-down), because pointer-down isn't user activation on every browser.
+  - `snapMain` freshness is judged by `SH.seq`.
+- **Gaps:**
+  - The Inspector has a callback only; its UI is Phase 2.
+  - Controls don't play chip blips yet.
+  - There's no Ghost, Tide or Threshold panel content yet.
+  - Lab D uses its own worklet until it's switched to `createAudioEngine`.

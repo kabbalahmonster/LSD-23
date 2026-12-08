@@ -1,0 +1,113 @@
+/**
+ * Player settings (20 §9: localStorage with try/catch; defaults apply if unavailable).
+ * Not part of a Cartridge, so no Cartridge, Dimension or Dice can ever change them.
+ *
+ * Safe Light: turning it off needs an explicit, informed confirmation in the Settings sheet, and
+ * the "off" choice is never persisted: every load starts with Safe Light on.
+ */
+
+export interface Settings {
+  /** Master volume 0..1 (first run 70%, 23 "First-run master volume"). */
+  volume: number;
+  safeLight: boolean;
+  /** null = follow the OS preference. */
+  reducedMotion: boolean | null;
+  haptics: boolean;
+  speakerVoicing: boolean;
+  /** Glyph/label scale 1..2. */
+  glyphScale: number;
+  highContrast: boolean;
+  oneFinger: boolean;
+  /** Seen the world before (skips the 45 s glyph delay). */
+  visited: boolean;
+}
+
+export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
+  volume: 0.7,
+  safeLight: true,
+  reducedMotion: null,
+  haptics: true,
+  speakerVoicing: true,
+  glyphScale: 1,
+  highContrast: false,
+  oneFinger: false,
+  visited: false,
+});
+
+/** Setting ids for Intent.setSetting (local until promoted to src/core/types.ts). */
+export const SettingId = {
+  volume: 0,
+  safeLight: 1,
+  reducedMotion: 2,
+  haptics: 3,
+  speakerVoicing: 4,
+  glyphScale: 5,
+  highContrast: 6,
+  oneFinger: 7,
+} as const;
+
+export const SETTINGS_KEY = 'lsd23.settings.v1';
+
+export interface StorageLike {
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+}
+
+function defaultStorage(): StorageLike | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+const num = (v: unknown, lo: number, hi: number, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
+
+/** Validate untrusted stored data into a complete Settings object. */
+export function sanitize(raw: unknown): Settings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const d = DEFAULT_SETTINGS;
+  return {
+    volume: num(r.volume, 0, 1, d.volume),
+    safeLight: true, // never restored as off
+    reducedMotion: r.reducedMotion === null || r.reducedMotion === undefined ? null : bool(r.reducedMotion, false),
+    haptics: bool(r.haptics, d.haptics),
+    speakerVoicing: bool(r.speakerVoicing, d.speakerVoicing),
+    glyphScale: num(r.glyphScale, 1, 2, d.glyphScale),
+    highContrast: bool(r.highContrast, d.highContrast),
+    oneFinger: bool(r.oneFinger, d.oneFinger),
+    visited: bool(r.visited, d.visited),
+  };
+}
+
+export function loadSettings(storage: StorageLike | null = defaultStorage()): Settings {
+  try {
+    const s = storage?.getItem(SETTINGS_KEY);
+    return sanitize(s ? JSON.parse(s) : null);
+  } catch {
+    return sanitize(null);
+  }
+}
+
+export function saveSettings(s: Settings, storage: StorageLike | null = defaultStorage()): boolean {
+  try {
+    if (!storage) return false;
+    const { safeLight: _omit, ...rest } = s;
+    void _omit;
+    storage.setItem(SETTINGS_KEY, JSON.stringify(rest));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Effective reduced motion: explicit setting, else the OS preference. */
+export function effectiveReducedMotion(s: Settings): boolean {
+  if (s.reducedMotion !== null) return s.reducedMotion;
+  try {
+    return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}

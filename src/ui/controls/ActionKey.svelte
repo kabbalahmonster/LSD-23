@@ -1,0 +1,155 @@
+<!--
+  A chunky console key with a ROM icon. Reports tap, hold (after holdMs) and press/release, so the
+  same key can be "tap to capture, hold to arm" or "press and hold for Crunch".
+-->
+<script lang="ts">
+  import PixelText from '../font/PixelText.svelte';
+  import { wake } from '../state.svelte';
+  import { hex } from '../physics';
+
+  interface Props {
+    icon: number;
+    label: string;
+    hue?: number;
+    active?: boolean;
+    holdMs?: number;
+    ontap?: () => void;
+    onhold?: () => void;
+    onpress?: () => void;
+    onrelease?: () => void;
+  }
+  let { icon, label, hue = 0x9fd8ff, active = false, holdMs = 500, ontap, onhold, onpress, onrelease }: Props = $props();
+
+  let down = $state(false);
+  let holding = $state(false);
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pid = -1;
+
+  function start(e: PointerEvent): void {
+    e.preventDefault();
+    e.stopPropagation();
+    wake();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    pid = e.pointerId;
+    begin();
+  }
+  function begin(): void {
+    down = true;
+    holding = false;
+    onpress?.();
+    if (onhold)
+      timer = setTimeout(() => {
+        holding = true;
+        onhold?.();
+      }, holdMs);
+  }
+  function end(tap: boolean): void {
+    if (!down) return;
+    down = false;
+    if (timer) clearTimeout(timer);
+    timer = null;
+    onrelease?.();
+    if (tap && !holding) ontap?.();
+    holding = false;
+  }
+  function stop(e: PointerEvent): void {
+    if (e.pointerId !== pid) return;
+    end(e.type === 'pointerup');
+  }
+  function key(e: KeyboardEvent): void {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === 'keydown' && !e.repeat && !down) begin();
+    if (e.type === 'keyup') end(true);
+  }
+</script>
+
+<button
+  type="button"
+  class="key"
+  class:down
+  class:active
+  class:holding
+  style="--hue:{hex(hue)}"
+  aria-label={label}
+  aria-pressed={active}
+  onpointerdown={start}
+  onpointerup={stop}
+  onpointercancel={stop}
+  onkeydown={key}
+  onkeyup={key}
+  oncontextmenu={(e) => e.preventDefault()}
+>
+  <span class="face">
+    <PixelText text={String.fromCharCode(icon)} size={2} color={active || down ? hex(hue) : 'var(--ink)'} glow={active || down} decorative />
+  </span>
+  <span class="lab"><PixelText text={label.toUpperCase()} size={1} color="var(--dim)" decorative /></span>
+</button>
+
+<style>
+  .key {
+    all: unset;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    min-width: 48px;
+    padding: 4px 2px 2px;
+    cursor: pointer;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .face {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 38px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #161b27 0%, #0b0e15 60%, #080a10 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.85),
+      0 0 0 1px rgba(150, 180, 255, 0.16),
+      0 4px 0 #04050a,
+      0 5px 8px rgba(0, 0, 0, 0.7);
+    transform: translateY(0);
+    transition:
+      transform 0.07s,
+      box-shadow 0.07s;
+  }
+  .down .face {
+    transform: translateY(3px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.85),
+      0 0 0 1px color-mix(in srgb, var(--hue) 60%, transparent),
+      0 1px 0 #04050a,
+      0 0 14px color-mix(in srgb, var(--hue) 35%, transparent);
+  }
+  .active .face {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.85),
+      0 0 0 1px color-mix(in srgb, var(--hue) 70%, transparent),
+      0 4px 0 #04050a,
+      0 0 16px color-mix(in srgb, var(--hue) 40%, transparent);
+  }
+  .holding .face {
+    animation: charge 0.5s ease-out both;
+  }
+  @keyframes charge {
+    to {
+      box-shadow:
+        inset 0 0 12px color-mix(in srgb, var(--hue) 40%, transparent),
+        0 0 0 1px var(--hue),
+        0 1px 0 #04050a,
+        0 0 18px color-mix(in srgb, var(--hue) 55%, transparent);
+    }
+  }
+  .key:focus-visible .face {
+    outline: 1px dashed var(--focus);
+    outline-offset: 3px;
+  }
+</style>
