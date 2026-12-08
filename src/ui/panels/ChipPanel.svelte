@@ -1,52 +1,178 @@
 <!--
-  Chip (06): the Hardware Bay (sockets, swapping in Phase 3), live chip readings from the Chip
-  Report, Mix (a level and a mute per role), voicing, X-Ray, and the bays that arrive in Phase 3
-  (kit, Hack Library, Stress).
+  Chip (06, 15): the Hardware Bay (two sound sockets and a video socket; every catalogued chip is
+  shown, built ones can be seated; a swap lands on the next downbeat with a clunk), pins, the
+  console name, live readings, kit, Mix, patch per matter kind, Stress, the Hack Library.
 -->
 <script lang="ts">
   import { ui, actions } from '../state.svelte';
   import { Intent } from '../../core/protocol';
-  import { ROLE_NAMES, SOUND_CHIP_KEYS, VIDEO_CHIP_KEYS } from '../../core/types';
+  import { ROLE_NAMES, Kind, HOME_HUES } from '../../core/types';
   import PhysSlider from '../controls/PhysSlider.svelte';
   import Toggle from '../controls/Toggle.svelte';
+  import Segmented from '../controls/Segmented.svelte';
+  import PadButton from '../controls/PadButton.svelte';
   import PixelText from '../font/PixelText.svelte';
   import { ICON } from '../font/charrom';
   import { hex } from '../physics';
+  import { SOUND_CHIPS, VIDEO_CHIPS, chipInfo, consoleName, hackLibrary, kitNames, type ChipInfo } from '../bay';
+  import { PATCH_NAMES } from '../inspector';
 
   const STAGES = ['', 'Abundant', 'Thin', 'Share', 'Crush'];
   /** One hue per role bus: drums warm, tones cool. */
   const ROLE_HUES = [0xff7a2a, 0xffb22e, 0xffe9a8, 0xff9a5a, 0xb18cff, 0xff3fd2, 0x3ff2ff, 0x8a4dff, 0x9dff3a, 0xa9c8ff];
-  const name = (keys: readonly string[], id: number, fallback: string): string => (keys[id] ?? fallback).toUpperCase();
-  const chipName = $derived(name(SOUND_CHIP_KEYS, ui.chipA, 'halcyon'));
-  const chipB = $derived(ui.chipB >= 0 ? name(SOUND_CHIP_KEYS, ui.chipB, '') : 'EMPTY');
-  const videoName = $derived(name(VIDEO_CHIP_KEYS, ui.video, 'nebula'));
+  const SOCKETS = [
+    { socket: 0, label: 'Sound A', kind: 'sound' as const, hue: 0xffe9a8 },
+    { socket: 1, label: 'Sound B', kind: 'sound' as const, hue: 0xffb22e },
+    { socket: 2, label: 'Video', kind: 'video' as const, hue: 0x3ff2ff },
+  ];
+  const PATCH_KINDS = [
+    { kind: Kind.Mass, label: 'Mass' },
+    { kind: Kind.Stream, label: 'Stream' },
+    { kind: Kind.String, label: 'String' },
+    { kind: Kind.Pulsar, label: 'Pulsar' },
+  ];
+  const SWAP_GIVE_UP_MS = 9000;
+  const abbr = (c: ChipInfo): string => c.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
+
+  let sel = $state(0);
+  let hackOpen = $state(false);
+  let now = $state(performance.now());
+  $effect(() => {
+    // Only tick while a seat animation might be running.
+    if (!ui.seatedAt.some((t) => performance.now() - t < 900) && !ui.swapPending.some((p) => p >= 0)) return;
+    let raf = requestAnimationFrame(function f() {
+      now = performance.now();
+      if (ui.seatedAt.some((t) => now - t < 900) || ui.swapPending.some((p) => p >= 0)) raf = requestAnimationFrame(f);
+    });
+    return () => cancelAnimationFrame(raf);
+  });
+
+  const installed = (socket: number): number => (socket === 0 ? ui.chipA : socket === 1 ? ui.chipB : ui.video);
+  const cur = $derived(SOCKETS[sel]);
+  const list = $derived(cur.kind === 'sound' ? SOUND_CHIPS : VIDEO_CHIPS);
+  const curChip = $derived(chipInfo(cur.kind, installed(sel)));
+  const pending = $derived(ui.swapPending[sel]);
+  let focusChip = $state<number | null>(null);
+  const shown = $derived(focusChip !== null ? chipInfo(cur.kind, focusChip) : pending >= 0 ? chipInfo(cur.kind, pending) : curChip);
+  const machine = $derived(consoleName(ui.chipA, ui.chipB, ui.video));
+  const pinned = (socket: number): boolean => (ui.pinned & (1 << socket)) !== 0;
+  const seat = (socket: number): number => {
+    const dt = now - ui.seatedAt[socket];
+    return dt >= 0 && dt < 420 ? Math.sin((dt / 420) * Math.PI) * (1 - dt / 420) : 0;
+  };
+
   const loadPct = $derived(Math.round(Math.min(1.5, ui.load) * 100));
   const peakPct = $derived(Math.round(Math.min(1.5, ui.peakLoad) * 100));
   const held = $derived(23 - ui.freeUnits);
+  const kits = $derived(kitNames(ui.chipA));
+  const hacks = $derived(hackLibrary(ui.chipA));
+
+  function install(c: ChipInfo, el: HTMLElement): void {
+    if (!actions.chipAvailable(c.kind, c.id)) return;
+    const socket = sel;
+    if (installed(socket) === c.id && ui.swapPending[socket] < 0) return;
+    if (socket === 1 && c.id === ui.chipA) return;
+    ui.swapPending[socket] = c.id;
+    now = performance.now();
+    // A swap lands on the next downbeat; if nothing confirms it (Sim refused), stop waiting.
+    setTimeout(() => ui.swapPending[socket] === c.id && (ui.swapPending[socket] = -1), SWAP_GIVE_UP_MS);
+    actions.send(Intent.installChip, socket, c.id);
+    const r = el.getBoundingClientRect();
+    actions.blip(el, c.id / 6, ((r.left + r.width / 2) / innerWidth) * 2 - 1, { steps: 7, force: true });
+  }
+  function eject(): void {
+    if (sel !== 1 || ui.chipB < 0) return;
+    ui.swapPending[1] = -2;
+    setTimeout(() => ui.swapPending[1] === -2 && (ui.swapPending[1] = -1), SWAP_GIVE_UP_MS);
+    actions.send(Intent.installChip, 1, -1);
+  }
 </script>
 
-<div class="bay" role="group" aria-label="Hardware Bay">
-  <div class="socket">
-    <span class="slot a"><PixelText text={String.fromCharCode(ICON.chip)} size={2} color="var(--gold)" glow decorative /></span>
-    <div class="meta">
-      <PixelText text={chipName} size={1} color="var(--ink)" glow />
-      <PixelText text="SOUND A  23 OPERATORS" size={1} color="var(--faint)" />
+<!-- ── Hardware Bay ── -->
+<div class="board" role="group" aria-label="Hardware Bay">
+  {#each SOCKETS as s (s.socket)}
+    {@const id = installed(s.socket)}
+    {@const info = id >= 0 ? chipInfo(s.kind, id) : null}
+    <button
+      type="button"
+      class="socket"
+      class:sel={sel === s.socket}
+      class:empty={!info}
+      class:waiting={ui.swapPending[s.socket] !== -1}
+      style="--hue:{hex(s.hue)};transform:translateY({(seat(s.socket) * 3).toFixed(2)}px)"
+      aria-pressed={sel === s.socket}
+      aria-label="{s.label} socket: {info ? info.name : 'empty'}{pinned(s.socket) ? ', pinned' : ''}"
+      onclick={() => {
+        sel = s.socket;
+        focusChip = null;
+      }}
+    >
+      <span class="pkg" class:lit={!!info} style="--glow:{seat(s.socket).toFixed(3)}">
+        <PixelText text={info ? abbr(info) : '---'} size={1} color={info ? hex(s.hue) : 'var(--line)'} glow={!!info} decorative />
+      </span>
+      <PixelText text={s.label.toUpperCase()} size={1} color={sel === s.socket ? 'var(--ink)' : 'var(--faint)'} decorative />
+      {#if pinned(s.socket)}<span class="pin" aria-hidden="true"></span>{/if}
+    </button>
+  {/each}
+</div>
+
+<div class="tray" role="group" aria-label="{cur.label} chips">
+  {#each list as c (c.id)}
+    {@const built = actions.chipAvailable(c.kind, c.id)}
+    {@const isIn = installed(sel) === c.id}
+    <button
+      type="button"
+      class="chip"
+      class:built
+      class:in={isIn}
+      class:pend={pending === c.id}
+      style="--hue:{hex(cur.hue)}"
+      aria-disabled={!built}
+      aria-pressed={isIn}
+      aria-label="{c.name}{built ? '' : ': not fabricated'}{isIn ? ', seated' : ''}"
+      onclick={(e) => install(c, e.currentTarget)}
+      onpointerenter={() => (focusChip = c.id)}
+      onpointerleave={() => (focusChip = null)}
+      onfocus={() => (focusChip = c.id)}
+      onblur={() => (focusChip = null)}
+    >
+      <PixelText text={abbr(c)} size={1} color={!built ? 'var(--line)' : isIn ? hex(cur.hue) : 'var(--ink)'} glow={isIn} decorative />
+    </button>
+  {/each}
+</div>
+
+<div class="detail" aria-live="polite">
+  {#if shown}
+    <div class="dl">
+      <PixelText text="{shown.name.toUpperCase()}  {shown.part}" size={1} color="var(--ink)" glow />
+      <PixelText text="23 {shown.units.toUpperCase()}" size={1} color="var(--dim)" />
+      <PixelText
+        text={!actions.chipAvailable(shown.kind, shown.id) ? 'NOT FABRICATED' : pending === shown.id ? 'SEATING ON THE DOWNBEAT' : shown.note.toUpperCase()}
+        size={1}
+        color={pending === shown.id ? hex(cur.hue) : 'var(--faint)'}
+      />
     </div>
+  {:else}
+    <div class="dl"><PixelText text="SOCKET EMPTY" size={1} color="var(--faint)" /><PixelText text="FIT A SECOND SOUND CHIP" size={1} color="var(--faint)" /></div>
+  {/if}
+  <div class="dr">
+    <PadButton
+      label="Pin"
+      aria="Pin {cur.label} across Dimensions"
+      hue={cur.hue}
+      active={pinned(sel)}
+      tone={pinned(sel) ? 0.36 : 0.64}
+      ontap={() => actions.send(Intent.pinChip, sel, pinned(sel) ? 0 : 1)}
+    />
+    {#if sel === 1 && ui.chipB >= 0}
+      <PadButton label="Eject" aria="Eject Sound B" hue={cur.hue} ontap={eject} />
+    {/if}
   </div>
-  <div class="socket" class:empty={ui.chipB < 0}>
-    <span class="slot"><PixelText text={String.fromCharCode(ICON.chip)} size={2} color={ui.chipB >= 0 ? 'var(--gold)' : 'var(--line)'} decorative /></span>
-    <div class="meta">
-      <PixelText text={chipB} size={1} color={ui.chipB >= 0 ? 'var(--ink)' : 'var(--faint)'} />
-      <PixelText text="SOUND B" size={1} color="var(--faint)" />
-    </div>
-  </div>
-  <div class="socket">
-    <span class="slot v"><PixelText text={String.fromCharCode(ICON.dimensions)} size={2} color="var(--cyan)" glow decorative /></span>
-    <div class="meta">
-      <PixelText text={videoName} size={1} color="var(--ink)" glow />
-      <PixelText text="VIDEO" size={1} color="var(--faint)" />
-    </div>
-  </div>
+</div>
+
+<div class="console" role="note" aria-label={machine ? `Console: ${machine}` : 'No console name for this pairing'}>
+  <PixelText text="CONSOLE" size={1} color="var(--faint)" decorative />
+  <PixelText text={machine ? machine.toUpperCase() : 'NO NAME ON THE CASE'} size={1} color={machine ? 'var(--gold)' : 'var(--faint)'} glow={!!machine} decorative />
 </div>
 
 <div class="meters" aria-live="off">
@@ -77,6 +203,18 @@
     <PixelText text={STAGES[ui.pressure]?.toUpperCase() ?? ''} size={1} color={ui.pressure >= 4 ? 'var(--ember)' : 'var(--ink)'} glow={ui.pressure >= 4} decorative />
   </div>
 </div>
+
+<div class="rule" role="presentation"></div>
+<Segmented
+  label="Kit"
+  hue={0xffb22e}
+  value={ui.kit}
+  options={kits.map((k, i) => ({ value: i, label: k }))}
+  onchange={(k) => {
+    ui.kit = k;
+    actions.send(Intent.setKit, k);
+  }}
+/>
 
 <div class="sec"><PixelText text="MIX" size={1} color="var(--gold)" /></div>
 <div class="mixer" role="group" aria-label="Mix">
@@ -114,18 +252,65 @@
   {/each}
 </div>
 
-<div class="sec"><PixelText text="MACHINE" size={1} color="var(--gold)" /></div>
-<Toggle label="Speaker voicing" note="Small speakers" on={ui.settings.speakerVoicing} onchange={(v) => actions.setSettings({ speakerVoicing: v })} />
-<Toggle label="X-Ray" hue={0x7dffcf} on={ui.xray} onchange={(v) => (ui.xray = v)} />
-
-<div class="later" role="group" aria-label="Bays not yet fitted">
-  {#each ['KIT', 'HACK LIBRARY', 'STRESS'] as bay (bay)}
-    <div class="bayslot" role="img" aria-label="{bay.toLowerCase()}: not fitted">
-      <PixelText text={bay} size={1} color="var(--faint)" decorative />
-      <PixelText text="NOT FITTED" size={1} color="var(--line)" decorative />
+<div class="sec"><PixelText text="PATCH BY KIND" size={1} color="var(--gold)" /></div>
+<div class="patches" role="group" aria-label="Patch per matter kind">
+  {#each PATCH_KINDS as pk (pk.kind)}
+    {@const v = ui.kindPatch[pk.kind]}
+    <div class="prow">
+      <span class="kdot" style="--k:{hex(HOME_HUES[pk.kind])}"></span>
+      <PixelText text={pk.label.toUpperCase()} size={1} color="var(--dim)" decorative />
+      <span class="pstep">
+        <button type="button" aria-label="{pk.label} patch: previous" onclick={(e) => {
+          actions.patchKind(pk.kind, v <= -1 ? 7 : v - 1);
+          actions.blip(e.currentTarget, (ui.kindPatch[pk.kind] + 1) / 8, 0, { steps: 8, force: true });
+        }}><PixelText text={String.fromCharCode(ICON.left)} size={1} color="var(--dim)" decorative /></button>
+        <span class="pname" aria-live="polite"><PixelText text={PATCH_NAMES[v + 1] ?? 'OWN'} size={1} color={v >= 0 ? hex(HOME_HUES[pk.kind]) : 'var(--faint)'} glow={v >= 0} /></span>
+        <button type="button" aria-label="{pk.label} patch: next" onclick={(e) => {
+          actions.patchKind(pk.kind, v >= 7 ? -1 : v + 1);
+          actions.blip(e.currentTarget, (ui.kindPatch[pk.kind] + 1) / 8, 0, { steps: 8, force: true });
+        }}><PixelText text={String.fromCharCode(ICON.right)} size={1} color="var(--dim)" decorative /></button>
+      </span>
     </div>
   {/each}
 </div>
+
+<div class="sec"><PixelText text="MACHINE" size={1} color="var(--gold)" /></div>
+<Toggle label="Speaker voicing" note="Small speakers" on={ui.settings.speakerVoicing} onchange={(v) => actions.setSettings({ speakerVoicing: v })} />
+<Toggle label="X-Ray" hue={0x7dffcf} on={ui.xray} onchange={(v) => (ui.xray = v)} />
+<div class="stress" class:on={ui.stress}>
+  <PadButton
+    wide
+    label={ui.stress ? 'Stressing' : 'Stress'}
+    sub={ui.stress ? 'Damage at Rot rate' : 'Press and hold'}
+    aria="Stress: hold to damage memory at stage 3 rate"
+    hue={0xff7a2a}
+    active={ui.stress}
+    silent
+    onpress={() => {
+      ui.stress = true;
+      actions.send(Intent.stress, 1);
+    }}
+    onrelease={() => {
+      ui.stress = false;
+      actions.send(Intent.stress, 0);
+    }}
+  />
+</div>
+
+<button type="button" class="sec fold" aria-expanded={hackOpen} onclick={() => (hackOpen = !hackOpen)}>
+  <PixelText text="HACK LIBRARY" size={1} color="var(--gold)" decorative />
+  <PixelText text="{hacks.length} TRICKS {hackOpen ? '-' : '+'}" size={1} color="var(--faint)" decorative />
+</button>
+{#if hackOpen}
+  <ul class="hacks" aria-label="Hack Library">
+    {#each hacks as h (h.name)}
+      <li>
+        <PixelText text={h.name.toUpperCase()} size={1} color="var(--ink)" />
+        <span class="hnote">{h.note}</span>
+      </li>
+    {/each}
+  </ul>
+{/if}
 
 <button type="button" class="service" onclick={() => (ui.settingsOpen = true)}>
   <PixelText text={String.fromCharCode(ICON.service)} size={1} color="var(--gold)" decorative />
@@ -133,45 +318,164 @@
 </button>
 
 <style>
-  .bay {
+  /* ── bay ── */
+  .board {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: 8px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 10px 8px 8px;
+    border-radius: 3px;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(150, 180, 255, 0.09) 1px, transparent 1.5px) 0 0 / 8px 8px,
+      linear-gradient(180deg, #08110d, #050807);
+    box-shadow:
+      inset 0 0 0 1px rgba(120, 200, 160, 0.12),
+      inset 0 2px 8px rgba(0, 0, 0, 0.8);
   }
   .socket {
+    all: unset;
+    position: relative;
     display: flex;
-    gap: 10px;
+    flex-direction: column;
     align-items: center;
+    gap: 7px;
+    padding: 6px 0 4px;
+    border-radius: 2px;
+    cursor: pointer;
   }
-  .slot {
-    width: 36px;
+  .socket.sel {
+    background: color-mix(in srgb, var(--hue) 7%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--hue) 35%, transparent);
+  }
+  .pkg {
+    position: relative;
+    width: 58px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #1a1d24, #0c0e12);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 0 0 1px #000,
+      0 0 calc(var(--glow) * 18px) color-mix(in srgb, var(--hue) calc(var(--glow) * 80%), transparent);
+  }
+  /* DIP legs */
+  .pkg::before,
+  .pkg::after {
+    content: '';
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    height: 3px;
+    background: repeating-linear-gradient(90deg, #8d96a8 0 3px, transparent 3px 7px);
+    opacity: 0.55;
+  }
+  .pkg::before {
+    top: -3px;
+  }
+  .pkg::after {
+    bottom: -3px;
+  }
+  .empty .pkg {
+    background: repeating-linear-gradient(45deg, #07090e 0 3px, #0b0e15 3px 6px);
+    box-shadow: inset 0 0 0 1px rgba(150, 180, 255, 0.12);
+  }
+  .empty .pkg::before,
+  .empty .pkg::after {
+    opacity: 0.15;
+  }
+  .waiting .pkg {
+    animation: wait 0.6s steps(2, jump-none) infinite;
+  }
+  @keyframes wait {
+    50% {
+      box-shadow:
+        0 0 0 1px var(--hue),
+        0 0 10px color-mix(in srgb, var(--hue) 40%, transparent);
+    }
+  }
+  .pin {
+    position: absolute;
+    top: 3px;
+    right: 6px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--hue);
+    box-shadow: 0 0 5px var(--hue);
+  }
+  .tray {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
+  .chip {
+    all: unset;
     height: 30px;
     display: grid;
     place-items: center;
     border-radius: 2px;
     background: #07090e;
+    box-shadow: 0 0 0 1px rgba(150, 180, 255, 0.07);
+    cursor: default;
+  }
+  .chip.built {
+    cursor: pointer;
+    background: linear-gradient(180deg, #161a23, #0b0d12);
     box-shadow:
-      inset 0 1px 3px rgba(0, 0, 0, 0.9),
-      0 0 0 1px rgba(150, 180, 255, 0.14);
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 0 0 1px rgba(150, 180, 255, 0.2),
+      0 2px 0 #04050a;
   }
-  .slot.a {
+  .chip.built:active {
+    transform: translateY(2px);
+  }
+  .chip.in {
     box-shadow:
-      inset 0 0 10px rgba(255, 233, 168, 0.12),
-      0 0 0 1px rgba(255, 233, 168, 0.3);
+      inset 0 0 10px color-mix(in srgb, var(--hue) 25%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--hue) 80%, transparent);
   }
-  .slot.v {
-    box-shadow:
-      inset 0 0 10px rgba(63, 242, 255, 0.1),
-      0 0 0 1px rgba(63, 242, 255, 0.28);
+  .chip.pend {
+    animation: wait 0.6s steps(2, jump-none) infinite;
   }
-  .empty .slot {
-    background: repeating-linear-gradient(45deg, #07090e 0 3px, #0b0e15 3px 6px);
+  :global(.calm) .chip.pend,
+  :global(.calm) .waiting .pkg {
+    animation: none;
   }
-  .meta {
+  .chip:focus-visible,
+  .socket:focus-visible,
+  .fold:focus-visible,
+  .pstep button:focus-visible {
+    outline: 1px dashed var(--focus);
+  }
+  .detail {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+  }
+  .dl {
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 5px;
   }
+  .dr {
+    display: flex;
+    gap: 4px;
+  }
+  .console {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 2px;
+    border: 1px solid rgba(255, 233, 168, 0.14);
+    background: linear-gradient(90deg, rgba(255, 233, 168, 0.04), transparent);
+  }
+
+  /* ── meters ── */
   .meters {
     display: flex;
     flex-direction: column;
@@ -186,11 +490,13 @@
   .meter > :global(:last-child) {
     justify-self: end;
   }
-  .units {
+  .units,
+  .stages {
     display: flex;
     gap: 2px;
   }
-  .u {
+  .u,
+  .st {
     flex: 1;
     height: 6px;
     background: rgba(150, 180, 255, 0.1);
@@ -223,15 +529,6 @@
     background: rgba(214, 236, 255, 0.5);
     transition: left 0.3s;
   }
-  .stages {
-    display: flex;
-    gap: 3px;
-  }
-  .st {
-    flex: 1;
-    height: 6px;
-    background: rgba(150, 180, 255, 0.1);
-  }
   .st.lit {
     background: rgba(255, 178, 46, 0.75);
   }
@@ -243,10 +540,16 @@
     padding-top: 6px;
     border-top: 1px solid rgba(150, 180, 255, 0.08);
   }
+  .rule {
+    height: 1px;
+    margin-bottom: -6px;
+    background: rgba(150, 180, 255, 0.08);
+  }
+
+  /* ── mix ── */
   .mixer {
     display: flex;
     flex-direction: column;
-    gap: 0;
   }
   .mix {
     display: grid;
@@ -277,19 +580,78 @@
   .service:focus-visible {
     outline: 1px dashed var(--focus);
   }
-  .later {
+
+  /* ── patches ── */
+  .patches {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
   }
-  .bayslot {
+  .prow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .kdot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--k);
+    box-shadow: 0 0 4px var(--k);
+  }
+  .pstep {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+  }
+  .pstep button {
+    all: unset;
+    width: 22px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .pname {
+    min-width: 42px;
+    display: grid;
+    place-items: center;
+  }
+
+  /* ── stress ── */
+  .stress {
+    display: flex;
+  }
+  .stress.on {
+    filter: drop-shadow(0 0 6px rgba(255, 122, 42, 0.45));
+  }
+
+  /* ── hack library ── */
+  .fold {
+    all: unset;
+    display: flex;
+    justify-content: space-between;
+    padding-top: 6px;
+    border-top: 1px solid rgba(150, 180, 255, 0.08);
+    cursor: pointer;
+  }
+  .hacks {
+    list-style: none;
+    margin: -4px 0 0;
+    padding: 0;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 5px;
-    padding: 9px 2px;
-    border: 1px dashed rgba(150, 180, 255, 0.12);
-    border-radius: 2px;
+    gap: 9px;
+  }
+  .hacks li {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .hnote {
+    font-size: calc(10px * var(--glyph-scale, 1));
+    line-height: 1.35;
+    color: var(--faint);
   }
   .service {
     all: unset;

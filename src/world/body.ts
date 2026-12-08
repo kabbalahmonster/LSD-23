@@ -78,6 +78,17 @@ export interface Body extends Matter {
   moveTime: number;
   /** Panic: dies at this sample time (−1 none). */
   doomAt: number;
+
+  // ── Visitors hook (src/visitors/types.ts VisitorBodyFields) ──
+  visitorType: number;
+  mood: number;
+  vstate: number;
+  vtarget: number;
+  vaux: number;
+  vaux2: number;
+  abductedBy: number;
+  stepMask: number;
+  trappable: boolean;
 }
 
 export function newBody(): Body {
@@ -164,6 +175,16 @@ export function resetBody(b: Body, id: number, kind: Kind): Body {
   b.halfLife = 0;
   b.moveTime = -1;
   b.doomAt = -1;
+  // Visitors hook
+  b.visitorType = -1;
+  b.mood = 0;
+  b.vstate = 0;
+  b.vtarget = -1;
+  b.vaux = 0;
+  b.vaux2 = 0;
+  b.abductedBy = -1;
+  b.stepMask = 0;
+  b.trappable = false;
   if (kind === Kind.Stream) {
     if (!b.points) b.points = new Float32Array(LIMITS.streamPoints * 2);
     if (!b.pvel) b.pvel = new Float32Array(LIMITS.streamPoints * 2);

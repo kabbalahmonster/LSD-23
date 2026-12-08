@@ -23,7 +23,10 @@ import { SimCore } from '../../src/world/sim-core';
 import { Governor } from '../../src/governor/governor';
 import { ROM_INSTALLERS } from '../../src/app/rom';
 import { QUANTUM } from '../../src/audio/quantum';
-import { Halcyon } from '../../src/chips/sound/halcyon/halcyon';
+import { SOUND_CHIP_INSTALLERS, soundChipRanges } from '../../src/chips/sound';
+import type { UnitPool } from '../../src/audio/pool';
+import type { SoundChip } from '../../src/audio/socket';
+import type { RomInstaller } from '../../src/memory/working-memory';
 import { LIMITER_CEILING } from '../../src/safety/limiter';
 import { dimensionBySlot } from '../../src/data/dimensions';
 import { STYLES } from '../../src/data/styles';
@@ -183,6 +186,30 @@ export function crowdedScript(leash = 0.33, bars = 12): Script {
   return b.build();
 }
 
+// ───────────────────────────── Chips ─────────────────────────────
+
+/** What the audits need from a built chip (Halcyon, Sparrow): its pool and a few diagnostics. */
+export interface AuditableChip extends SoundChip {
+  pool: UnitPool;
+  unitsInUse(): number;
+  voiceCount(): number;
+  has(id: number): boolean;
+}
+export const auditable = (c: SoundChip): c is AuditableChip => 'pool' in c && typeof (c as AuditableChip).has === 'function';
+
+/** ROM installers with `chip`'s tables in socket A's half (cleared first). */
+export function installersFor(chip: number): RomInstaller[] {
+  const inst = SOUND_CHIP_INSTALLERS[chip];
+  if (!inst || chip === SoundChipId.Halcyon) return ROM_INSTALLERS;
+  return [
+    ...ROM_INSTALLERS,
+    (rom) => {
+      for (const [a, b] of soundChipRanges(0)) rom.fill(0, a, b);
+      inst(rom, 0);
+    },
+  ];
+}
+
 // ───────────────────────────── Request log ─────────────────────────────
 
 /** Tees every request into the host's Note ring and a log for the audits. */
@@ -194,6 +221,8 @@ export class TeeWriter implements RequestWriter {
   /** op, lateness in samples (first 64). */
   readonly lateLog: number[][] = [];
   frameNow = 0;
+  /** Drop the Governor's socket-A chip installs (the crawler pins one chip per row). */
+  pinChip = false;
   constructor(ring: RingRequestWriter, private readonly keep: boolean) {
     this.ring = ring;
   }
@@ -229,6 +258,7 @@ export class TeeWriter implements RequestWriter {
     this.ring.setLevel(time, roleBus, level, muted);
   }
   system(time: number, op: number, id: number, ...fields: number[]): void {
+    if (this.pinChip && op === Op.installChip && (fields[0] | 0) === 0) return;
     this.note(op, time, id, fields);
     this.ring.system(time, op, id, ...fields);
   }
@@ -270,6 +300,16 @@ export interface HarnessOptions {
   keepAudio?: boolean;
   /** Override the Leash after the Dimension loads. */
   leash?: number;
+  /** Keep `chip` installed whatever the Dimension asks for (default true). */
+  pinChip?: boolean;
+  /** Force a Corruption stage for the whole run (CorruptionEngine.setStage). */
+  corruptionStage?: number;
+}
+
+/** Called once when the run reaches `beat` (beats after the first touch). */
+export interface RunHook {
+  beat: number;
+  fn: (h: Harness) => void;
 }
 
 export interface HarnessResult {
@@ -298,7 +338,10 @@ export interface HarnessResult {
   kicks: number;
   kicksHeard: number;
   /** Each anchor kick: time, strength, heard, under Crush. */
-  kickList: { t: number; s: number; crush: boolean; heard: boolean }[];
+  kickList: { t: number; s: number; crush: boolean; heard: boolean; keeper: boolean }[];
+  /** Anchor kicks struck while the anchor was a Keeper (Leash below Feral), and how many were heard. */
+  keeperKicks: number;
+  keeperKicksHeard: number;
   patternHasKick: boolean;
   conservationFailures: number;
   /** Held voices whose first Strike was not preceded by a Sustain. */
@@ -335,8 +378,10 @@ export class Harness {
   constructor(o: HarnessOptions = {}) {
     this.opts = o;
     this.sr = o.sampleRate ?? 48000;
-    this.renderer = new OfflineRenderer({ sampleRate: this.sr, seed: o.seed ?? 23, installers: ROM_INSTALLERS, host: { chipId: o.chip ?? SoundChipId.Halcyon } });
+    const chip = o.chip ?? SoundChipId.Halcyon;
+    this.renderer = new OfflineRenderer({ sampleRate: this.sr, seed: o.seed ?? 23, installers: installersFor(chip), host: { chipId: chip } });
     this.tee = new TeeWriter(new RingRequestWriter(this.renderer.channels.notes), o.log ?? true);
+    this.tee.pinChip = o.pinChip ?? true;
     let gov!: Governor;
     this.core = new SimCore({
       sampleRate: this.sr,
@@ -354,10 +399,20 @@ export class Harness {
     const slot = o.slot ?? 5;
     if (slot !== 5) this.gov.loadDimensionNow(slot, 0);
     if (o.leash !== undefined) this.core.intent(Intent.setMacro, -1, [Macro.Leash, o.leash]);
+    if (o.corruptionStage !== undefined) this.core.corruption.setStage(o.corruptionStage);
+  }
+
+  /** Reseat (13): Corruption off, every healing byte restored, the chip reset. Returns damaged bytes left. */
+  reseat(): number {
+    const t = this.renderer.host.frame;
+    this.core.corruption.setStage(0);
+    this.core.corruption.reseat(t);
+    this.renderer.host.applyNow(Op.reset, -1);
+    return this.renderer.wm.countDamage();
   }
 
   /** Run a script for `bars` bars (+ `tailBars`) and audit it. */
-  run(script: Script, bars: number, tailBars = 0): HarnessResult {
+  run(script: Script, bars: number, tailBars = 0, hooks: RunHook[] = []): HarnessResult {
     const { renderer, core, gov, tee } = this;
     const host = renderer.host;
     const sr = this.sr;
@@ -384,7 +439,8 @@ export class Harness {
     let next = 0;
     const t0 = performance.now();
     // Kick audit: anchor kick strikes (from the log) checked against the kick bus.
-    const kickChecks: { t: number; s: number; crush: boolean; heard: boolean }[] = [];
+    const kickChecks: { t: number; s: number; crush: boolean; heard: boolean; keeper: boolean }[] = [];
+    const keeperOf = new Map<number, boolean>();
     let logScan = 0;
     const kickBusWin: { start: number; end: number; idx: number }[] = [];
     let lastLostCheck = 0;
@@ -400,7 +456,9 @@ export class Harness {
     };
     const beatToSample = (beat: number): number => (core.started ? core.originTime + beat * core.transport.samplesPerBeat : 0);
 
+    const pendingHooks = hooks.slice().sort((a, b) => a.beat - b.beat);
     for (let f = 0; f < frames; f += QUANTUM) {
+      while (pendingHooks.length && core.started && beatToSample(pendingHooks[0].beat) <= host.frame) pendingHooks.shift()!.fn(this);
       // Intents due within the Sim's window.
       while (next < script.length) {
         const s = script[next];
@@ -456,14 +514,15 @@ export class Harness {
       if (stage >= 1 && stage <= 4) pressureQuanta[stage]++;
       if (stage > maxPressure) maxPressure = stage;
       const chip = host.chip;
-      if (chip instanceof Halcyon && !chip.pool.conserved()) conservationFailures++;
+      if (auditable(chip) && !chip.pool.conserved()) conservationFailures++;
 
       // Kick audit: new anchor kicks in the log.
       const log = tee.log;
       for (; logScan < log.length; logScan++) {
         const e = log[logScan];
+        if (e[0] === Op.claim) keeperOf.set(e[2], e[6] === 1);
         if (e[0] === Op.strike && e[3] === Role.Kick && e[2] === gov.anchor && e[5] > 0.05) {
-          kickChecks.push({ t: e[1], s: e[5], crush: false, heard: false });
+          kickChecks.push({ t: e[1], s: e[5], crush: false, heard: false, keeper: keeperOf.get(e[2]) ?? false });
           kickBusWin.push({ start: e[1], end: e[1] + 0.06 * sr, idx: kickChecks.length - 1 });
         }
       }
@@ -484,7 +543,7 @@ export class Harness {
         for (let i = i0; i < i1; i++) if (Math.abs(kb[i]) > 0.01) c.heard = true;
       }
       // Lost voices: once per beat, every held Governor voice should exist on the chip.
-      if (chip instanceof Halcyon && core.started && !gov.stopped && host.frame > gov.resumedAt + look + QUANTUM && host.frame - lastLostCheck > core.transport.samplesPerBeat) {
+      if (auditable(chip) && core.started && !gov.stopped && host.frame > gov.resumedAt + look + QUANTUM && host.frame - lastLostCheck > core.transport.samplesPerBeat) {
         lastLostCheck = host.frame;
         gov.forEachVoice((id, _role, sustained, since) => {
           if (sustained && since < host.frame - look - QUANTUM && !chip.has(id)) {
@@ -567,13 +626,15 @@ export class Harness {
       kicks: kickChecks.length,
       kicksHeard: kickChecks.filter((k) => k.heard).length,
       kickList: kickChecks,
+      keeperKicks: kickChecks.filter((k) => k.keeper).length,
+      keeperKicksHeard: kickChecks.filter((k) => k.keeper && k.heard).length,
       patternHasKick,
       conservationFailures,
       sustainViolations,
       lostVoices,
       lostList,
-      unitsAtEnd: chip instanceof Halcyon ? chip.unitsInUse() : -1,
-      chipVoicesAtEnd: chip instanceof Halcyon ? chip.voiceCount() : -1,
+      unitsAtEnd: auditable(chip) ? chip.unitsInUse() : -1,
+      chipVoicesAtEnd: auditable(chip) ? chip.voiceCount() : -1,
       governorVoicesAtEnd: gv,
       dropped: tee.ring.dropped,
       late: tee.late,
@@ -592,6 +653,35 @@ export class Harness {
 export function runCombo(slot: number, chip: number, script: Script, bars: number, o: Partial<HarnessOptions> = {}): HarnessResult {
   const h = new Harness({ slot, chip, ...o });
   return h.run(script, bars, 2);
+}
+
+export interface CorruptionRow {
+  stage: number;
+  /** Bytes the engine damaged during the run. */
+  writes: number;
+  result: HarnessResult;
+  /** Bytes still differing from the Clean Image right after the Reseat (must be 0). */
+  damageAfterReseat: number;
+  /** Bytes differing at the end of the clean tail after the Reseat (must be 0). */
+  damageAtEnd: number;
+  /** Loudness of the tail after the Reseat (must not be silent). */
+  tailLufs: number;
+}
+
+/**
+ * Corruption rerun (24 §Under Corruption): the standard script at a forced stage for `bars`, a Reseat,
+ * then `cleanBars` clean bars. Uses the real CorruptionEngine inside SimCore.
+ */
+export function runCorrupted(slot: number, chip: number, stage: number, bars = 8, cleanBars = 3, o: Partial<HarnessOptions> = {}): CorruptionRow {
+  const h = new Harness({ slot, chip, corruptionStage: stage, ...o });
+  let after = -1;
+  const total = bars + cleanBars;
+  const r = h.run(standardScript(total), bars, cleanBars, [{ beat: bars * 4, fn: (hh) => (after = hh.reseat()) }]);
+  const sr = h.sr;
+  const bpm = decBpm(h.renderer.wm.mem[G.bpm]);
+  const tailStart = Math.min(r.left.length - 1, Math.round(((bars * 4 + 2) * 60 * sr) / bpm));
+  const tailLufs = r.left.length > tailStart + sr ? loudnessLufs(r.left, r.right, sr, tailStart, r.left.length) : -120;
+  return { stage, writes: h.core.corruption.stats.writes, result: r, damageAfterReseat: after, damageAtEnd: h.renderer.wm.countDamage(), tailLufs };
 }
 
 export const CEILING = LIMITER_CEILING;

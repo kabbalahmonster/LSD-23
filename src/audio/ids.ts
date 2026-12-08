@@ -14,3 +14,19 @@ export const isUiBlipId = (id: number): boolean => id <= UI_BLIP_ID && id > UI_B
  * for that character; Halcyon uses the patch of the named role. Sent as Claim field 5 (slot + 1; −1 clears).
  */
 export const PATCH_SLOT_LABELS = ['BRASS', 'GLASS', 'SLAP', 'WARM', 'PLUCK', 'METAL', 'TICK', 'DRUM'] as const;
+
+/**
+ * Socket-level ops added in Session 3 (proposed for `Op` in core/protocol.ts; they live here until the
+ * lead moves them). Sent with `RequestWriter.system(time, op, −1, …fields)`.
+ *
+ *  setKit 36   socket (0/1), kit 0..2 — the installed chip's kit (default + 2 variants). The selection is
+ *              added to the chip's own kit header byte, so Corruption can still move it. It survives a
+ *              hot-swap (kit n on the new chip).
+ *  dejaVu 37   barSamples (≤ 0: one bar at the last setTempoInfo), level 0..1 (≤ 0: 0.9) — replay the
+ *              last bar of the post-chip mix over the live mix, for one bar, then let go. Safety still
+ *              follows: the replay sits before the limiter.
+ */
+export const SocketOp = { setKit: 36, dejaVu: 37 } as const;
+
+/** Host-internal voice ids: Wake Chord −5001…−5004 (socket-host), boot chime −5101…−5104. */
+export const BOOT_IDS = [-5101, -5102, -5103, -5104] as const;

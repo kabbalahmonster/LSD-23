@@ -160,6 +160,13 @@ export interface VideoChip {
   /** Draw the whole image for this frame into `target`. */
   render(frame: VideoFrame, target: VideoTarget): void;
   stats(): VideoChipStats;
+  /**
+   * Optional boot screen in the chip's own style (chip swap, Reseat, context restore), `u` = 0..1 of
+   * the way through. Without one the host draws its generic boot screen. Safe Light still follows.
+   */
+  renderBoot?(frame: VideoFrame, target: VideoTarget, u: number): void;
+  /** Boot screen length in seconds (default 0.6). */
+  readonly bootSeconds?: number;
   /** The context was lost: forget GL handles without deleting them. */
   lost(): void;
   dispose(): void;

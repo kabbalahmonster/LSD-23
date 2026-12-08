@@ -42,7 +42,7 @@ export const Intent = {
   strikeObject: 14, // objectId, strength
   moveObject: 15, // objectId, x, y, part (0 whole, 1 end A, 2 end B)
   releaseObject: 16, // objectId, x, y, vx, vy, noSnap(0/1)
-  setObjectValue: 17, // objectId, field, value  (field: 0 rate index, 1 rate trim, 2 mass radius, 3 tension, 4 flag set, 5 flag clear, 6 timbre/patch)
+  setObjectValue: 17, // objectId, field, value  (field: 0 rate index, 1 rate trim, 2 mass radius, 3 tension, 4 flag set, 5 flag clear, 6 timbre/patch slot 0..7, 7 Pulsar 16-step fire mask)
   deleteObject: 18, // objectId, vx, vy (fling velocity, for farewell)
   beginCrunch: 19,
   releaseCrunch: 20,
@@ -59,8 +59,8 @@ export const Intent = {
   installChip: 31, // socket (0 sound A, 1 sound B, 2 video), chipId
   loadDimension: 32, // slot (1..23)
   setThresholdPair: 33, // slotA, slotB
-  roll: 34, // scope: 0 all, 1 scale, 2 kit, 3 laws, 4 chip
-  captureBars: 35, // bars (0 = past/Always-On), armNext(0/1)
+  roll: 34, // scope: 0 all, 1 scale, 2 kit, 3 laws, 4 chip, 5 undo the last roll
+  captureBars: 35, // bars (Capture length), mode (0 past/Always-On, 1 arm next, 2 cancel)
   /** Moving a Stream provisional/visual-only: not sent; recogniser draws it locally. */
   cancelGesture: 36, // handle
   /** Direct "contact": a touch happened at (x, y) — for the `contact` event and the 24th pip. */
@@ -77,6 +77,20 @@ export const Intent = {
   uiBlip: 46,
   /** Restore non-matter Cartridge state (laws, macros, tempo, key, levels, mutes, dimension slot). Fields come via the 'restoreState' worker message; this Intent is reserved. */
   restoreState: 47,
+  /** Chip panel Stress button: 1 held (damage at stage 3's rate whatever the Strangeness), 0 released. */
+  stress: 48,
+  /** Dimensions panel Visitor cast: visitorType (0..8, order of 12-visitors.md), enabled 0/1. */
+  setVisitorEnabled: 49,
+  /** Flight Plan edit: index, slot (1..23, 0 = delete step), bars. */
+  setFlightPlanStep: 50,
+  /** Flight Plan transport: 0 stop, 1 play once, 2 play looping, 3 clear. */
+  flightPlanControl: 51,
+  /** Pin a chip across Dimension changes: socket (0/1 sound, 2 video), pinned 0/1. */
+  pinChip: 52,
+  /** Kit select for the installed sound chip: kit index 0..2. */
+  setKit: 53,
+  /** Ghost control: ghostId, op (0 mute, 1 unmute, 2 delete), value. */
+  ghostControl: 54, // ghost id 1..23, op (0 mute, 1 unmute, 2 delete, 3 level=value)
 } as const;
 export type IntentCode = (typeof Intent)[keyof typeof Intent];
 
@@ -106,7 +120,7 @@ export const Op = {
   setSpeakerVoicing: 22, // mode 0 off, 1 on
   duck: 23, // role (−1 = all non-kick), dB (≤ 0), timeS (ramp)
   kickPump: 24, // (reserved: bus already pumps from kick role energy)
-  installChip: 25, // socket (0/1), chipId, splitUnits (units for socket 0 when 2 chips)
+  installChip: 25, // socket (0/1), chipId, splitUnits (units for socket 0 when 2 chips), boot-chime root Hz (optional)
   holdAll: 26, // 1 freeze (decays still run), 0 resume
   fadeAll: 27, // seconds (full stop / panic); a negative value cancels a fade in progress
   captureVoid: 28, // voidId, role bus to capture, page start, page count
@@ -117,6 +131,8 @@ export const Op = {
   setTempoInfo: 33, // bpm, beatsPerBar (lets tick-locked chip effects follow tempo)
   stress: 34, // 1 on (all 23 units active), 0 off — diagnostic stress mode
   setPaletteDelta: 35, // reserved for Shared Zone timbre offset refresh
+  setKit: 36, // socket (0/1), kit index 0..2
+  dejaVu: 37, // bar length in samples (≤ 0 = one bar), level — replay the last bar of sound for one bar
 } as const;
 export type OpCode = (typeof Op)[keyof typeof Op];
 
@@ -176,6 +192,18 @@ export const Evt = {
   pressureStage: 22, // a = stage
   boot: 23, // a = chip id (boot chime/screen on chip swap or reseat)
   fault: 24, // a = code (fault display)
+  /** Déjà vu: the last bar replays (sound and light) from `time` for one bar. a = bar length in samples. */
+  dejaVu: 25,
+  visitorArrive: 26, // id, a = visitor type
+  visitorLeave: 27, // id, a = visitor type
+  corruptionStage: 28, // a = stage 0..5
+  /** Corruption hit a byte: a = address, b = new byte (X-Ray glow; sampled, not every byte). */
+  damage: 29,
+  ghostEnded: 30, // a = ghost id (deleted)
+  flightStep: 31, // a = step index, b = slot
+  chipSwapped: 32, // a = socket, b = chip id (lands on a downbeat with a clunk + boot chime)
+  abduct: 33, // id visitor, a = object id
+  returned: 34, // id visitor, a = object id
 } as const;
 
 // ─────────────────────────── World snapshot (Sim → Render & Main) ───────────────────────────
@@ -246,6 +274,21 @@ export const SH = {
   video: 45,
   ghostMask: 46, // bit n = ghost n active (lower 23 bits)
   oneFingerArm: 47,
+  thresholdA: 48,
+  thresholdB: 49,
+  /** Flight Plan: current step index, or −1 when not playing. */
+  flightStep: 50,
+  ghostMuteMask: 51,
+  kit: 52,
+  /** Bit 0 sound A pinned, bit 1 sound B, bit 2 video. */
+  pinned: 53,
+  dejaVuTime: 54,
+  visitorEnabledMask: 55,
+  stress: 56,
+  /** Sample time the Fake Crash (Phase 4) or other full-screen staged event ends, else 0. */
+  stagedUntil: 57,
+  /** 1 once the first-visit Saucer has passed (persist in settings with the director's playedS). */
+  firstSaucerDone: 58,
 } as const;
 
 /** Per-object record (16 × f64), common part. */

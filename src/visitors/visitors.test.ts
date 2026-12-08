@@ -1,0 +1,397 @@
+/**
+ * Visitors (12): the director, the Saucer and the Surveyor, end to end on the real SimCore and
+ * Governor. Deterministic with the seed; the 7-unit cap; the player outranks them; abducted
+ * matter comes back (altered, then healed); nothing goes NaN.
+ */
+import { describe, it, expect } from 'vitest';
+import { Intent, Evt, SH, SNAP_SIZE, SNAP_HEADER, OBJ_STRIDE, OF, OE } from '../core/protocol';
+import type { FlashWriter } from '../core/sim-contract';
+import { Kind, Flag, Macro, LIMITS, Source } from '../core/types';
+import { WorkingMemory } from '../memory/working-memory';
+import { ROM_INSTALLERS } from '../app/rom';
+import { Governor } from '../governor/governor';
+import { VISITOR_UNIT_CAP } from '../governor/classify';
+import { SimCore } from '../world/sim-core';
+import type { Body } from '../world/body';
+import { Saucer } from './saucer';
+import { Surveyor, markerAngle, stepAt } from './surveyor';
+import { euclid, rotate, aroundMarkers, popcount } from './euclid';
+import { VState, VT, Visitor, bandOf } from './types';
+import { SNAP_FIRST_SAUCER_DONE } from './director';
+
+const SR = 48000;
+const BAR = 2 * SR; // 120 bpm, 4/4
+
+class RecFlash implements FlashWriter {
+  ev: Array<{ type: number; time: number; id: number; a: number; b: number }> = [];
+  flash(): void {}
+  event(type: number, time: number, _x: number, _y: number, _s: number, id: number, a: number, b: number): void {
+    if (type >= Evt.visitorArrive) this.ev.push({ type, time, id, a, b });
+  }
+}
+
+function make(o: { seed?: number; strangeness?: number; playedS?: number; masses?: number } = {}) {
+  const wm = WorkingMemory.create(ROM_INSTALLERS, false, 23);
+  const flash = new RecFlash();
+  const core = new SimCore({ sampleRate: SR, wm, firstVisit: false, seed: o.seed ?? 23, governor: (g) => new Governor(g), flash, w: 1.6, h: 1, playedS: o.playedS });
+  core.intent(Intent.contact, 0, [0, 0, 1, 0]);
+  core.runUntil(SR * 0.1);
+  core.intent(Intent.setMacro, -1, [Macro.Strangeness, o.strangeness ?? 0]);
+  const n = o.masses ?? 0;
+  for (let i = 0; i < n; i++) {
+    const x = -0.6 + (1.2 * i) / Math.max(1, n - 1);
+    core.intent(Intent.beginMass, -1, [x, 0.1 * ((i % 3) - 1), 0.06], 0, 10 + i);
+    core.intent(Intent.releaseMass, -1, [x, 0.1 * ((i % 3) - 1), 0.06, 0, 0, 1], 0, 10 + i);
+  }
+  core.runUntil(core.simTime + SR * 0.2);
+  return { core, wm, flash, gov: core.governor as unknown as { visitorUnits: number } };
+}
+
+function snap(core: SimCore): Float64Array {
+  const f = new Float64Array(SNAP_SIZE);
+  core.writeSnapshot(f);
+  return f;
+}
+
+function bodies(core: SimCore, kind: number): Body[] {
+  const out: Body[] = [];
+  core.world.forEach((m) => {
+    if (m.kind === kind) out.push(m as Body);
+  });
+  return out;
+}
+
+/** Run, calling `each` after every step. */
+function run(core: SimCore, until: number, each?: () => void): void {
+  while (core.simTime < until) {
+    core.step();
+    each?.();
+  }
+}
+
+describe('Euclidean rhythms', () => {
+  it('E(k, 16) has k onsets, evenly spread, starting on step 0', () => {
+    for (let k = 3; k <= 7; k++) {
+      const m = euclid(k);
+      expect(popcount(m)).toBe(k);
+      expect(m & 1).toBe(1);
+    }
+    expect(euclid(4)).toBe(0b0001000100010001);
+    expect(rotate(1, 3)).toBe(8);
+    expect(rotate(0x8000, 1)).toBe(1);
+  });
+  it('works around the markers the player placed', () => {
+    const pinned = (1 << 3) | (1 << 9);
+    const m = aroundMarkers(5, pinned, 0);
+    expect(m & pinned).toBe(pinned);
+    expect(popcount(m)).toBe(5);
+    expect(aroundMarkers(2, pinned, 0)).toBe(pinned);
+  });
+  it('marker angles and steps round-trip', () => {
+    for (let s = 0; s < 16; s++) {
+      const a = markerAngle(s);
+      expect(stepAt(0, 0, Math.cos(a), Math.sin(a))).toBe(s);
+    }
+  });
+});
+
+describe('Strangeness bands (12)', () => {
+  it('matches the table', () => {
+    expect(bandOf(0.05)).toMatchObject({ maxVisitors: 0, arrival: 0 });
+    expect(bandOf(0.2)).toMatchObject({ maxVisitors: 1, arrival: 0.1 });
+    expect(bandOf(0.4)).toMatchObject({ maxVisitors: 3, arrival: 0.5 });
+    expect(bandOf(0.7)).toMatchObject({ maxVisitors: 5, arrival: 0.8 });
+    expect(bandOf(0.9)).toMatchObject({ maxVisitors: 7, arrival: 1 });
+    expect(bandOf(NaN).maxVisitors).toBe(0);
+  });
+});
+
+describe('Visitor director', () => {
+  it('Alone: nobody comes', () => {
+    const { core, flash } = make({ strangeness: 0 });
+    run(core, core.simTime + 40 * BAR);
+    expect(core.visitors.count).toBe(0);
+    expect(flash.ev.filter((e) => e.type === Evt.visitorArrive).length).toBe(0);
+  });
+
+  it('Invaded: arrivals respect the 7-unit cap and the maximum, and nothing is NaN', () => {
+    const { core, gov, flash } = make({ strangeness: 1, masses: 6 });
+    let maxUnits = 0;
+    let maxCount = 0;
+    let maxGov = 0;
+    let steps = 0;
+    run(core, core.simTime + 48 * BAR, () => {
+      maxUnits = Math.max(maxUnits, core.visitors.unitsInUse());
+      maxCount = Math.max(maxCount, core.visitors.count);
+      maxGov = Math.max(maxGov, gov.visitorUnits);
+      if (++steps % 30 === 0) {
+        const f = snap(core);
+        for (let i = 0; i < SNAP_HEADER + f[SH.objectCount] * OBJ_STRIDE; i++) if (Number.isNaN(f[i])) throw new Error(`NaN at ${i}`);
+        for (const v of core.visitors.visitors) {
+          expect(Number.isFinite(v.body.x) && Number.isFinite(v.body.y) && Number.isFinite(v.body.mood)).toBe(true);
+        }
+      }
+    });
+    const arrivals = flash.ev.filter((e) => e.type === Evt.visitorArrive);
+    expect(arrivals.length).toBeGreaterThan(3);
+    expect(maxUnits).toBeLessThanOrEqual(VISITOR_UNIT_CAP);
+    expect(maxGov).toBeLessThanOrEqual(VISITOR_UNIT_CAP);
+    expect(maxCount).toBeLessThanOrEqual(LIMITS.visitors);
+    expect(flash.ev.some((e) => e.type === Evt.visitorLeave)).toBe(true);
+    // The Saucers got busy, and every abductee is back (or still carried by someone present).
+    for (const m of bodies(core, Kind.Mass)) if (!core.visitors.abducted().includes(m.id)) expect(m.abductedBy).toBe(-1);
+    expect(bodies(core, Kind.Mass).length).toBe(6);
+  }, 120_000);
+
+  it('is deterministic with the seed', () => {
+    const trace = (seed: number) => {
+      const { core, flash } = make({ seed, strangeness: 1, masses: 4 });
+      let h = 0;
+      run(core, core.simTime + 24 * BAR, () => {
+        for (const v of core.visitors.visitors) h = (Math.imul(h, 31) + Math.round(v.body.x * 1e5) + Math.round(v.body.y * 1e5) + v.body.vstate) | 0;
+      });
+      return { h, ev: flash.ev.map((e) => `${e.type}:${Math.round(e.time)}:${e.a}`).join(',') };
+    };
+    const a = trace(23);
+    const b = trace(23);
+    const c = trace(24);
+    expect(a.ev.length).toBeGreaterThan(0);
+    expect(b).toEqual(a);
+    expect(c.h).not.toBe(a.h);
+  }, 120_000);
+
+  it('first visit: one Saucer passes through after 5 minutes of play, whatever the setting, once', () => {
+    const { core, flash } = make({ strangeness: 0, playedS: VT.firstVisitS - 1, masses: 3 });
+    run(core, core.simTime + 2 * SR);
+    expect(core.visitors.firstSaucerDone).toBe(true);
+    expect(snap(core)[SNAP_FIRST_SAUCER_DONE]).toBe(1);
+    const s = core.visitors.visitors[0] as Saucer;
+    expect(s).toBeInstanceOf(Saucer);
+    expect(s.passThrough).toBe(true);
+    run(core, core.simTime + 24 * BAR);
+    expect(flash.ev.filter((e) => e.type === Evt.visitorArrive).length).toBe(1);
+    expect(flash.ev.some((e) => e.type === Evt.abduct)).toBe(false);
+    expect(core.visitors.count).toBe(0);
+  });
+
+  it('per-type enable flags: a disabled type leaves and never comes', () => {
+    const { core } = make({ strangeness: 1 });
+    core.visitors.spawn(Visitor.Saucer, core.simTime);
+    core.intent(Intent.setVisitorEnabled, -1, [Visitor.Saucer, 0]);
+    core.intent(Intent.setVisitorEnabled, -1, [Visitor.Surveyor, 0]);
+    run(core, core.simTime + 24 * BAR);
+    expect(core.visitors.count).toBe(0);
+    expect(snap(core)[SH.visitorEnabledMask] & 3).toBe(0);
+  });
+
+  it('Visitors are snapshot objects of kind Visitor, with their type, mood and state', () => {
+    const { core } = make();
+    const v = core.visitors.spawn(Visitor.Surveyor, core.simTime)!;
+    run(core, core.simTime + SR);
+    const f = snap(core);
+    let found = -1;
+    for (let i = 0; i < f[SH.objectCount]; i++) if (f[SNAP_HEADER + i * OBJ_STRIDE + OF.id] === v.body.id) found = SNAP_HEADER + i * OBJ_STRIDE;
+    expect(found).toBeGreaterThan(0);
+    expect(f[found + OF.kind]).toBe(Kind.Visitor);
+    expect(f[found + OF.owner]).toBeGreaterThanOrEqual(Source.VisitorBase);
+    expect(f[found + OE.visitor.type]).toBe(Visitor.Surveyor);
+    expect(f[found + OE.visitor.mood]).toBeGreaterThan(0);
+    expect(f[SH.visitorCount]).toBe(1);
+  });
+});
+
+describe('The Saucer', () => {
+  function abductionScene() {
+    const ctx = make({ strangeness: 0, masses: 1 });
+    const mass = bodies(ctx.core, Kind.Mass)[0];
+    const s = ctx.core.visitors.spawn(Visitor.Saucer, ctx.core.simTime) as Saucer;
+    s.stayBars = 64;
+    s.preferTarget = mass.id;
+    const until = ctx.core.simTime + 40 * BAR;
+    while (ctx.core.simTime < until && s.abductee < 0) {
+      ctx.core.step();
+      if (s.abductee < 0 && s.preferTarget < 0 && s.state !== VState.Scanning) s.preferTarget = mass.id;
+    }
+    return { ...ctx, mass, s };
+  }
+
+  it('scans for a bar, abducts, holds 1–4 bars, returns it elsewhere altered, and the patch heals', () => {
+    const { core, flash, mass, s } = abductionScene();
+    expect(s.abductee).toBe(mass.id);
+    const taken = flash.ev.find((e) => e.type === Evt.abduct)!;
+    expect(taken.a).toBe(mass.id);
+    expect(mass.flags & Flag.Held).toBeTruthy();
+    const from = { x: mass.x, y: mass.y, r: mass.radius, prev: mass.patchOverride };
+    // The beam scanned for one bar first.
+    expect(s.body.vtarget).toBe(mass.id);
+    run(core, core.simTime + 8 * BAR, () => {
+      if (s.abductee >= 0) {
+        expect(Math.abs(mass.x - s.body.x)).toBeLessThan(1e-9); // carried
+      }
+    });
+    const back = flash.ev.find((e) => e.type === Evt.returned)!;
+    expect(back).toBeTruthy();
+    expect(back.time - taken.time).toBeGreaterThanOrEqual(BAR * 0.99);
+    expect(back.time - taken.time).toBeLessThanOrEqual(6 * BAR);
+    // Restored: same matter, free of the Saucer, put down somewhere else.
+    expect(core.world.get(mass.id)).toBe(mass);
+    expect(mass.gone).toBe(false);
+    expect(mass.radius).toBe(from.r);
+    expect(mass.flags & Flag.Held).toBe(0);
+    expect(mass.abductedBy).toBe(-1);
+    expect(back.b).toBe(0);
+    run(core, core.simTime + SR * 0.1);
+    expect(mass.patchOverride).not.toBe(from.prev);
+    expect(mass.patchOverride).toBeGreaterThanOrEqual(0);
+    s.leave(); // (so it can't take the same Mass again) — the heal still happens after it has gone
+    run(core, core.simTime + (VT.healBars + 1) * BAR);
+    expect(core.visitors.count).toBe(0);
+    expect(mass.patchOverride).toBe(from.prev);
+  }, 60_000);
+
+  it('the player can grab the abductee back (unaltered), and a fling sends the Saucer away', () => {
+    const { core, flash, mass, s } = abductionScene();
+    expect(s.abductee).toBe(mass.id);
+    core.intent(Intent.moveObject, -1, [mass.id, 0.2, -0.2, 0], Source.Player, 77);
+    core.step();
+    expect(s.abductee).toBe(-1);
+    expect(core.visitors.abducted()).toEqual([]);
+    core.intent(Intent.releaseObject, -1, [mass.id, 0.2, -0.2, 0, 0, 1], Source.Player, 77);
+    run(core, core.simTime + SR * 0.2);
+    expect(mass.flags & Flag.Held).toBe(0);
+    expect(mass.patchOverride).toBe(-1);
+    expect(flash.ev.some((e) => e.type === Evt.returned && e.b === 1)).toBe(true);
+    // Fling it off-screen.
+    core.intent(Intent.deleteObject, -1, [s.body.id, 3, 0], Source.Player, 78);
+    run(core, core.simTime + 2 * SR);
+    expect(core.visitors.count).toBe(0);
+    expect(flash.ev.some((e) => e.type === Evt.visitorLeave)).toBe(true);
+    expect(core.world.get(mass.id)).toBe(mass);
+  }, 60_000);
+
+  it('flung while carrying: the abductee is put down, nothing lost', () => {
+    const { core, mass, s } = abductionScene();
+    core.intent(Intent.deleteObject, -1, [s.body.id, 0, 3], Source.Player, 79);
+    run(core, core.simTime + 2 * SR);
+    expect(core.visitors.count).toBe(0);
+    expect(core.world.get(mass.id)).toBe(mass);
+    expect(mass.abductedBy).toBe(-1);
+    expect(mass.flags & Flag.Held).toBe(0);
+    expect(Math.abs(mass.x) <= 0.8 && Math.abs(mass.y) <= 0.5).toBe(true);
+  });
+
+  it('touch startles it; drag moves it against its protests; trapped in a Void it is swallowed', () => {
+    const { core } = make();
+    const s = core.visitors.spawn(Visitor.Saucer, core.simTime) as Saucer;
+    s.stayBars = 64;
+    run(core, core.simTime + 2 * BAR);
+    core.intent(Intent.contact, -1, [s.body.x + 0.01, s.body.y, 1, 3]);
+    core.step();
+    expect(s.state).toBe(VState.Startled);
+    run(core, core.simTime + SR);
+    const mood = s.mood;
+    core.intent(Intent.beginVoid, -1, [0.5, 0.2, 0.1], 0, 90);
+    core.intent(Intent.endVoid, -1, [0.5, 0.2, 0.1], 0, 90);
+    run(core, core.simTime + SR * 0.1);
+    for (let i = 0; i <= 10 && core.visitors.count; i++) {
+      const x = s.body.x + (0.5 - s.body.x) * (i / 10);
+      const y = s.body.y + (0.2 - s.body.y) * (i / 10);
+      core.intent(Intent.moveObject, -1, [s.body.id, x, y, 0], 0, 91);
+      core.step();
+      if (core.visitors.count) {
+        expect(s.state).toBe(VState.Dragged);
+        expect(Math.hypot(s.body.x - x, s.body.y - y)).toBeLessThan(0.02);
+      }
+    }
+    expect(mood).toBeGreaterThan(s.mood - 1e-9);
+    run(core, core.simTime + SR * 0.2);
+    expect(core.visitors.count).toBe(0);
+    expect(core.world.get(s.body.id)).toBeUndefined();
+  });
+
+  it('thrown matter feeds it', () => {
+    const { core } = make();
+    const s = core.visitors.spawn(Visitor.Saucer, core.simTime) as Saucer;
+    s.stayBars = 64;
+    run(core, core.simTime + 2 * BAR);
+    const m0 = s.mood;
+    const stay0 = s.stayBars;
+    const x = s.body.x;
+    const y = s.body.y;
+    core.intent(Intent.beginMass, -1, [x, y, 0.03], 0, 95);
+    core.intent(Intent.releaseMass, -1, [x, y, 0.03, 1.5, 0, 1], 0, 95);
+    run(core, core.simTime + SR * 0.1);
+    expect(s.stayBars).toBe(stay0 + VT.feedStayBars);
+    expect(s.mood).toBeGreaterThanOrEqual(Math.min(1, m0));
+  });
+});
+
+describe('The Surveyor', () => {
+  it('plants a temporary Pulsar firing E(k, 16), chooses again every 4 bars, and removes it when it leaves', () => {
+    const { core } = make();
+    const v = core.visitors.spawn(Visitor.Surveyor, core.simTime) as Surveyor;
+    v.stayBars = 12;
+    run(core, core.simTime + 2 * BAR);
+    const p = core.world.get(v.pulsar)!;
+    expect(p.kind).toBe(Kind.Pulsar);
+    expect(p.flags & Flag.Temporary).toBeTruthy();
+    expect(p.owner).toBe(v.source);
+    expect(popcount(p.stepMask)).toBeGreaterThanOrEqual(VT.kMin);
+    expect(popcount(p.stepMask)).toBeLessThanOrEqual(VT.kMax);
+    expect(core.world.anchorId()).not.toBe(p.id);
+    const masks = new Set<number>();
+    run(core, core.simTime + 10 * BAR, () => {
+      if (!p.gone) masks.add(p.stepMask);
+    });
+    expect(masks.size).toBeGreaterThanOrEqual(2);
+    run(core, core.simTime + 6 * BAR);
+    expect(core.visitors.count).toBe(0);
+    expect(p.gone).toBe(true);
+  });
+
+  it('drop it on its marker ring: that marker stays and the rhythm works around it', () => {
+    const { core } = make();
+    const v = core.visitors.spawn(Visitor.Surveyor, core.simTime) as Surveyor;
+    v.stayBars = 32;
+    run(core, core.simTime + 2 * BAR);
+    const p = core.world.get(v.pulsar)!;
+    // Find a step that's currently a rest and place a marker there.
+    let step = 0;
+    while ((p.stepMask >> step) & 1) step++;
+    const a = markerAngle(step);
+    const x = p.x + Math.cos(a) * VT.markerSu;
+    const y = p.y + Math.sin(a) * VT.markerSu;
+    core.intent(Intent.moveObject, -1, [v.body.id, x, y, 0], 0, 60);
+    core.step();
+    core.intent(Intent.releaseObject, -1, [v.body.id, x, y, 0, 0, 0], 0, 60);
+    run(core, core.simTime + SR * 0.1);
+    expect((p.stepMask >> step) & 1).toBe(1);
+    expect(v.pinned).toBe(1 << step);
+    // It keeps it through its next choices.
+    run(core, core.simTime + 9 * BAR);
+    expect((p.stepMask >> step) & 1).toBe(1);
+  });
+
+  it('the player outranks it: a ninth Pulsar evicts the temporary one, and a full World refuses it', () => {
+    const { core } = make();
+    for (let i = 0; i < LIMITS.pulsar - 1; i++) core.intent(Intent.createPulsar, -1, [-0.7 + i * 0.2, -0.4, 1]);
+    run(core, core.simTime + SR * 0.1);
+    const v = core.visitors.spawn(Visitor.Surveyor, core.simTime) as Surveyor;
+    v.stayBars = 32;
+    run(core, core.simTime + 2 * BAR);
+    expect(v.pulsar).toBeGreaterThan(0);
+    expect(bodies(core, Kind.Pulsar).length).toBe(LIMITS.pulsar);
+    core.intent(Intent.createPulsar, -1, [0.7, 0.4, 1]);
+    run(core, core.simTime + 2 * SR);
+    const ps = bodies(core, Kind.Pulsar);
+    expect(ps.length).toBe(LIMITS.pulsar);
+    expect(ps.every((b) => !(b.flags & Flag.Temporary))).toBe(true);
+    expect(core.visitors.count).toBe(0);
+    // A second Surveyor finds no room: its Pulsar is refused (no player Pulsar is touched) and it leaves.
+    const w = core.visitors.spawn(Visitor.Surveyor, core.simTime) as Surveyor;
+    run(core, core.simTime + 3 * SR);
+    expect(w.pulsar).toBe(-1);
+    expect(core.visitors.count).toBe(0);
+    expect(bodies(core, Kind.Pulsar).every((b) => b.owner === Source.Player)).toBe(true);
+  });
+});

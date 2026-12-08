@@ -6,19 +6,20 @@
  * No Style-specific code: Styles only differ by their bytes.
  */
 import { Evt, IF, Intent, Op } from '../core/protocol';
+import { installSoundChipTables } from '../chips/sound';
 import type { FlashWriter, Matter, RequestWriter, WorldAccess, WorldEvent } from '../core/sim-contract';
 import { Flag, Kind, PulsarRate, Role, ROLE_COUNT, SettingId, Source, Tier, Leash as LeashPoint } from '../core/types';
 import { dbToGain, panFromX } from '../core/units';
 import { decUnit } from '../memory/decode';
-import { STYLE_A, STYLE_B } from '../memory/map';
-import { L, encodeLaws, encodeMacros, LAWS_BASE } from '../memory/tables';
+import { PALETTE_BASE, PALETTE_BYTES, STYLE_A, STYLE_B } from '../memory/map';
+import { L, encodeLaws, encodeMacros, LAWS_BASE, newLaws, readLaws, type LawsView } from '../memory/tables';
 import type { WorkingMemory } from '../memory/working-memory';
 import { STYLES } from '../data/styles';
 import { DIMENSIONS, START_SLOT, chipAvailable, dimensionBySlot, resolveChips, type ChipAvailable } from '../data/dimensions';
 import type { StyleChips } from '../data/styles';
 import { claimFor, collisionRole, tierUnits, VISITOR_UNIT_CAP, isTapPulse, type ClaimSpec } from './classify';
 import { DiceScope, rollDice, type DiceRoll } from './dice';
-import { FlightPlanPlayer, type FlightPlan } from './flight-plan';
+import { FlightPlanPlayer, FLIGHT_MAX_STEPS, validateFlightPlan, type FlightPlan } from './flight-plan';
 import { applyLoadPlan, noPins, planDimensionLoad, type Pins } from './load';
 import { BASE_OCTAVE, PITCHED, chordAt, keyRootHz, massRegister, pitchFromHeight, recipeHz, snapHz, stringHz, type PitchOpts } from './pitch';
 import {
@@ -46,6 +47,7 @@ import {
   decodeStyle,
   encodeMusic,
   encodeStyle,
+  type MusicSettings,
   leashCurve,
   leashDensityMul,
   patternHasSteps,
@@ -56,6 +58,15 @@ import { blendLaws, blendMusic, thresholdSide } from './threshold';
 import { Epoch, Taboo } from './vocab';
 import { Rng, hash01 } from './rng';
 import { UI_BLIP_ID, UI_BLIP_IDS } from '../audio/ids';
+import { abducteeGain, visitorGlide, visitorLevel, visitorPitchMul } from './visitors'; // Visitors routing
+
+/**
+ * Socket op that selects the installed sound chip's kit (0..2): (id unused) kit.
+ * PROPOSED: the Sparrow / sound-host specialist owns the number in src/audio/ids.ts (≥ 36); keep in step.
+ */
+export const OP_SET_KIT = 36;
+/** Bits of the pin mask (SH.pinned): sound A, sound B, video. */
+export const PIN = { soundA: 1, soundB: 2, video: 4 } as const;
 
 /** Tuned starting values (list them in the build log when changed). */
 export const TUNING = {
@@ -135,6 +146,10 @@ export const TUNING = {
   visitorPriority: 0.25,
   /** Collision strike strength scale. */
   collisionStrength: 1,
+  /** Slow Epoch "filter" drift, as a level drift on the bright roles (no bus filter op yet): depth at mid-arc. */
+  slowBrightDepth: 0.2,
+  /** Flight Plan: numbers glide from the old Dimension to the new one over this many bars after the load. */
+  flightCrossfadeBars: 1,
 } as const;
 
 /** Voice id of the shared Spark hat group. */
@@ -176,6 +191,8 @@ class Voice {
 
 const LAYER_ROLES: Role[] = [Role.Hat, Role.Pad, Role.Lead, Role.Pluck, Role.Bell, Role.Snare, Role.Clang, Role.Tom, Role.Bass];
 const DROP_ROLES: Role[] = [Role.Kick, Role.Bass, Role.Hat, Role.Snare, Role.Lead];
+/** Slow Epoch: the roles a closing filter would dim first. */
+const SLOW_BRIGHT: Role[] = [Role.Hat, Role.Bell, Role.Lead, Role.Pluck, Role.Clang];
 
 export interface GovernorOptions {
   world: WorldAccess;
@@ -200,6 +217,13 @@ export class Governor {
   private readonly onRequestAnchor?: (time: number, x: number, y: number) => void;
   private readonly avail: ChipAvailable;
   private readonly legit = (a: number, b: number): void => this.wm.writeLegit(a, b);
+  /**
+   * Rule 9: anything read to feed a legitimate write (Threshold blends, Dice undo, crossfades) comes from the
+   * Clean Image, so Corruption can never launder damage into it (and from there into a Cartridge).
+   */
+  private get cleanMem(): Uint8Array {
+    return this.wm.clean ?? this.mem;
+  }
 
   // Voices
   private readonly voices = new Map<number, Voice>();
@@ -258,6 +282,14 @@ export class Governor {
   private pendingReseat = false;
   private undo: { gov: Uint8Array; laws: Uint8Array; style: Uint8Array; chips: StyleChips } | null = null;
   private flight: FlightPlanPlayer | null = null;
+  /** The editable Flight Plan (Intent.setFlightPlanStep); the player copies it on play. */
+  private plan: FlightPlan = { steps: [], loop: false };
+  /** Chip changes waiting for the next downbeat (hot-swap, 15 §Hot-swap). */
+  private pendingChips: StyleChips | null = null;
+  private pendingKit = -1;
+  private pendingKitAt = Infinity;
+  /** Crossfade of numbers after a Flight Plan load: from → to over [t0, t1). */
+  private xfade: { t0: number; t1: number; fromMusic: MusicSettings; toMusic: MusicSettings; fromLaws: LawsView; toLaws: LawsView; laws: boolean } | null = null;
 
   // Threshold
   private pairA = -1;
@@ -268,8 +300,10 @@ export class Governor {
   // Hardware
   private chips: StyleChips;
   private _dimension = START_SLOT;
-  /** Pinned groups (laws, macros, chips): loads and the Dice leave them alone. */
+  /** Pinned groups (laws, macros, chips): loads and the Dice leave them alone. `chips` pins every socket. */
   readonly pins: Pins = noPins();
+  /** Per-socket chip pins (PIN bits), from Intent.pinChip. */
+  pinMask = 0;
   /** Set when a load asked for an anchor Pulsar at the centre; the World clears it when it acts. */
   anchorRequested = false;
 
@@ -337,6 +371,29 @@ export class Governor {
   resumedAt = -Infinity;
   get soundChips(): StyleChips {
     return this.chips;
+  }
+  /** Threshold pair (slots, −1 none), for the snapshot. */
+  get thresholdA(): number {
+    return this.pairA;
+  }
+  get thresholdB(): number {
+    return this.pairB;
+  }
+  /** Flight Plan step playing, or −1. */
+  get flightStep(): number {
+    return this.flight ? this.flight.index : -1;
+  }
+  /** The kit in force (0..2) on the active side. */
+  get kit(): number {
+    return decKit(this.mem[this.activeStyleBase() + SR.kit]);
+  }
+  /** SH.pinned bits (all set when the whole chip group is pinned). */
+  get pinned(): number {
+    return this.pins.chips ? PIN.soundA | PIN.soundB | PIN.video : this.pinMask;
+  }
+  /** The editable Flight Plan, in Cartridge form. */
+  get flightPlanState(): { steps: Array<[number, number]>; loop: boolean } | null {
+    return this.plan.steps.length ? { steps: this.plan.steps.map((s) => [s.slot, s.bars] as [number, number]), loop: this.plan.loop } : null;
   }
 
   start(time: number, opts: { firstVisit: boolean; heartbeatId?: number }): void {
@@ -406,6 +463,13 @@ export class Governor {
     this.syncReflections();
     this.scanVoids();
     this.updateThresholdNumbers();
+    if (this.pendingKit >= 0 && time >= this.pendingKitAt) {
+      this.legit(this.activeStyleBase() + SR.kit, this.pendingKit);
+      this.sendKit(this.pendingKitAt);
+      this.pendingKit = -1;
+      this.pendingKitAt = Infinity;
+    }
+    if (this.xfade) this.updateCrossfade(time);
     if (this.anchorId >= 0) {
       const m = this.world.get(this.anchorId);
       if (!m || !this.eligibleAnchor(m)) this.updateAnchor(time);
@@ -453,19 +517,56 @@ export class Governor {
         if (Math.round(p(0)) === DiceScope.Undo) this.undoRoll(time);
         else
           this.pendingRoll = rollDice(Math.round(p(0)), this.rng.fn(), {
-            music: readMusic(this.mem),
-            kit: decKit(this.mem[STYLE_A + SR.kit]),
+            music: readMusic(this.cleanMem),
+            kit: decKit(this.cleanMem[STYLE_A + SR.kit]),
             chips: this.chips,
             avail: this.avail,
           });
         return true;
       case Intent.installChip: {
+        // Hot-swap: lands on the next downbeat (15 §Hot-swap). A swap doesn't pin; Intent.pinChip does.
         const socket = Math.round(p(0));
         const id = Math.round(p(1));
-        this.pins.chips = true;
-        if (socket === 2) this.installChips({ ...this.chips, video: id }, time);
-        else if (socket === 1) this.installChips({ ...this.chips, soundB: id, splitA: this.chips.soundB < 0 ? 16 : this.chips.splitA }, time);
-        else this.installChips({ ...this.chips, soundA: id }, time);
+        const c = this.pendingChips ?? { ...this.chips };
+        if (socket === 2) c.video = id;
+        else if (socket === 1) {
+          if (c.soundB < 0 && id >= 0) c.splitA = 16;
+          c.soundB = id;
+        } else c.soundA = id;
+        this.pendingChips = c;
+        return true;
+      }
+      case Intent.pinChip: {
+        const socket = Math.round(p(0));
+        const bit = socket === 2 ? PIN.video : socket === 1 ? PIN.soundB : PIN.soundA;
+        if (this.pins.chips) {
+          this.pins.chips = false;
+          this.pinMask = PIN.soundA | PIN.soundB | PIN.video;
+        }
+        this.pinMask = p(1) > 0 ? this.pinMask | bit : this.pinMask & ~bit;
+        return true;
+      }
+      case Intent.setKit: {
+        const k = Math.round(p(0));
+        if (k >= 0 && k <= 2) {
+          this.pendingKit = k;
+          this.pendingKitAt = tr.nextBeat(time);
+        }
+        return true;
+      }
+      case Intent.setFlightPlanStep:
+        this.editFlightPlan(Math.round(p(0)), Math.round(p(1)), Math.round(p(2)));
+        return true;
+      case Intent.flightPlanControl: {
+        const op = Math.round(p(0));
+        if (op === 0) this.flight = null;
+        else if (op === 3) {
+          this.flight = null;
+          this.plan = { steps: [], loop: false };
+        } else if (op === 1 || op === 2) {
+          this.plan.loop = op === 2;
+          this.setFlightPlan(this.plan);
+        }
         return true;
       }
       case Intent.setTempo:
@@ -530,9 +631,42 @@ export class Governor {
     this.applyLoad(slot, time);
   }
 
-  /** Start a Flight Plan on the next bar line (null stops it). */
+  /** Start a Flight Plan on the next bar line (null stops it). The plan becomes the editable one. */
   setFlightPlan(plan: FlightPlan | null): void {
-    this.flight = plan ? new FlightPlanPlayer(plan) : null;
+    if (plan) this.plan = validateFlightPlan(plan);
+    this.flight = plan && this.plan.steps.length ? new FlightPlanPlayer(this.plan) : null;
+  }
+
+  /** Replace the editable Flight Plan without playing it (Cartridge restore). */
+  loadFlightPlan(fp: { steps: ReadonlyArray<readonly [number, number]>; loop: boolean } | null): void {
+    this.plan = validateFlightPlan({ steps: (fp?.steps ?? []).map(([slot, bars]) => ({ slot, bars })), loop: !!fp?.loop });
+  }
+
+  /** setFlightPlanStep: slot 0 deletes step `index`; an index past the end appends. Live while playing. */
+  private editFlightPlan(index: number, slot: number, bars: number): void {
+    const steps = this.plan.steps;
+    if (!(index >= 0)) return;
+    if (slot === 0) {
+      if (index < steps.length) steps.splice(index, 1);
+    } else if (slot >= 1 && slot <= 23) {
+      const step = { slot, bars: Math.max(1, Math.min(256, bars > 0 ? bars : 8)) };
+      if (index < steps.length) steps[index] = step;
+      else if (steps.length < FLIGHT_MAX_STEPS) steps.push(step);
+    }
+    this.flight?.setPlan(this.plan);
+    if (this.flight && this.flight.plan.steps.length === 0) this.flight = null;
+  }
+
+  /**
+   * Restore chips from a Cartridge (before the first touch, after the Dimension): installs now and sets
+   * the pins. `sound` is socket A then B; ids unavailable on this build fall back as usual.
+   */
+  restoreChips(sound: ReadonlyArray<{ id: number; pinned: boolean }>, video: { id: number; pinned: boolean }, split: number, time: number): void {
+    const a = sound[0];
+    const b = sound[1];
+    this.installChips({ soundA: a ? a.id : this.chips.soundA, soundB: b ? b.id : -1, video: video.id, splitA: b ? split : 23 }, time);
+    this.pins.chips = false;
+    this.pinMask = (a?.pinned ? PIN.soundA : 0) | (b?.pinned ? PIN.soundB : 0) | (video.pinned ? PIN.video : 0);
   }
 
   /** Undo the last Dice roll (once). */
@@ -547,14 +681,15 @@ export class Governor {
     }
     for (let i = 0; i < u.style.length; i++) this.legit(STYLE_A + i, u.style[i]);
     this.installChips(u.chips, time);
+    this.sendKit(time);
     return true;
   }
 
   // ─────────────────────────── Clock, bars, Tides, Epochs ───────────────────────────
 
   /** The Leash from WM, snapped to a named point when within half a byte step of it (0.33 isn't exact in a byte). */
-  private leash(): number {
-    const l = decUnit(this.mem[L.leash]);
+  private leash(mem: Uint8Array = this.mem): number {
+    const l = decUnit(mem[L.leash]);
     if (Math.abs(l - LeashPoint.Groove) <= EPS) return LeashPoint.Groove;
     if (Math.abs(l - LeashPoint.Drift) <= EPS) return LeashPoint.Drift;
     return l;
@@ -579,26 +714,37 @@ export class Governor {
       this.fx.event(Evt.boot, t, 0, 0, 0, -1, this.chips.soundA, 0);
       this.reclaimAll(t);
     }
+    let flightSlot = -1;
     if (this.flight) {
-      const slot = this.flight.onBar();
-      if (slot > 0) this.pendingLoad = slot;
-      if (this.flight.done) this.flight = null;
+      flightSlot = this.flight.onBar();
+      if (flightSlot > 0) this.pendingLoad = flightSlot;
     }
     if (this.pendingLoad > 0) {
       const s = this.pendingLoad;
       this.pendingLoad = -1;
-      this.applyLoad(s, t);
+      this.applyLoad(s, t, flightSlot > 0 && s === flightSlot);
+      if (flightSlot > 0 && this.flight) this.fx.event(Evt.flightStep, t, 0, 0, 0, -1, this.flight.index, flightSlot);
     }
+    if (this.flight?.done) this.flight = null;
     if (this.pendingRoll) {
       const r = this.pendingRoll;
       this.pendingRoll = null;
       this.applyRoll(r, t);
     }
+    if (this.pendingChips) {
+      const c = this.pendingChips;
+      this.pendingChips = null;
+      this.installChips(c, t);
+    }
     if (this.pairA > 0 && this.pairB > 0) {
-      const side = thresholdSide(decUnit(this.mem[L.threshold]));
+      const side = thresholdSide(decUnit(this.cleanMem[L.threshold]));
       if (side !== this.side) {
         this.side = side;
         this.applyThreshold(true);
+        // Different chips: v1 swaps them at the flip (full unit-by-unit migration is Phase 4).
+        const d = dimensionBySlot(side === 1 ? this.pairB : this.pairA);
+        if (!this.pins.chips) this.installChips(this.mergePinned(resolveChips(d.chips, this.avail)), t);
+        this.sendKit(t);
       }
     }
     this.syncTempo(t);
@@ -648,10 +794,10 @@ export class Governor {
     this.rolledTaboos = m;
   }
 
-  private effectiveTaboos(): number {
-    const base = decTaboos(this.mem[G.taboos], this.mem[G.taboos + 1]);
+  private effectiveTaboos(mem: Uint8Array = this.mem): number {
+    const base = decTaboos(mem[G.taboos], mem[G.taboos + 1]);
     if (base === 0) return 0;
-    const p = leashCurve(this.mem, LP.tabooP, this.leash());
+    const p = leashCurve(mem, LP.tabooP, this.leash(mem));
     if (p >= 1 - EPS) return base;
     if (p <= EPS) return 0;
     return base & this.rolledTaboos;
@@ -679,7 +825,12 @@ export class Governor {
       const arcLen = TUNING.epochArcBars;
       const k = this.bar % arcLen;
       const arc = Math.floor(this.bar / arcLen);
-      if (type === Epoch.Slow) this.epochDensity = 1 + TUNING.slowDensityDepth * Math.sin((2 * Math.PI * k) / arcLen);
+      if (type === Epoch.Slow) {
+        this.epochDensity = 1 + TUNING.slowDensityDepth * Math.sin((2 * Math.PI * k) / arcLen);
+        // "Filter" drift: the bright roles darken and return across the arc (a level drift; no bus filter op yet).
+        const dim = 1 - TUNING.slowBrightDepth * (0.5 - 0.5 * Math.cos((2 * Math.PI * k) / arcLen));
+        for (const r of SLOW_BRIGHT) this.epochLevel[r] = dim;
+      }
       else if (type === Epoch.Layered) {
         this.shuffleOrder(arc);
         for (let i = 0; i < 3; i++) {
@@ -729,10 +880,12 @@ export class Governor {
     if (m.kind === Kind.Pulsar) this.hasPulsar = true;
   };
 
-  private applyLoad(slot: number, t: number): void {
+  private applyLoad(slot: number, t: number, crossfade = false): void {
     this.hasPulsar = false;
     this.world.forEach(this.pulsarScan);
     const plan = planDimensionLoad(slot, this.pins, this.hasPulsar, this.avail);
+    const fromMusic = crossfade ? readMusic(this.cleanMem) : null;
+    const fromLaws = crossfade ? readLaws(this.cleanMem, newLaws()) : null;
     applyLoadPlan(plan, this.legit);
     encodeStyle(plan.style, STYLE_B, this.legit);
     this.pairA = this.pairB = -1;
@@ -740,7 +893,18 @@ export class Governor {
     this._dimension = plan.slot;
     this.tideStep = 0;
     this.barsSinceTide = 0;
-    if (plan.chips) this.installChips(plan.chips, t);
+    this.writePalette(plan.slot);
+    if (plan.chips) this.installChips(this.mergePinned(plan.chips), t);
+    this.sendKit(t);
+    this.xfade = null;
+    if (fromMusic && fromLaws) {
+      const tr = this.world.transport;
+      // Tempo and choices changed on this bar line; the numbers glide over the next bar.
+      const toMusic = readMusic(this.cleanMem);
+      const toLaws = readLaws(this.cleanMem, newLaws());
+      this.xfade = { t0: t, t1: t + TUNING.flightCrossfadeBars * tr.beatsPerBar * (tr.sampleRate * 60) / Math.max(1, toMusic.bpm), fromMusic, toMusic, fromLaws, toLaws, laws: !!plan.laws };
+      this.updateCrossfade(t);
+    }
     if (plan.requestAnchor) {
       this.anchorRequested = true;
       this.onRequestAnchor?.(t, 0, 0);
@@ -748,8 +912,55 @@ export class Governor {
     this.fx.event(Evt.dimensionLoaded, t, 0, 0, 0, -1, plan.slot, 0);
   }
 
+  /** Palette 0 ($6000) = the Dimension's palette slot n, copied from the Clean Image as legitimate writes. */
+  private writePalette(slot: number): void {
+    const src = this.wm.clean ?? this.mem;
+    const from = PALETTE_BASE + (slot & 31) * PALETTE_BYTES;
+    for (let i = 0; i < PALETTE_BYTES; i++) this.legit(PALETTE_BASE + i, src[from + i]);
+  }
+
+  private sendKit(t: number): void {
+    this.req.system(t, OP_SET_KIT, -1, this.kit);
+  }
+
+  /** Chip pins: a pinned socket keeps its chip whatever the target says. */
+  private mergePinned(target: StyleChips): StyleChips {
+    const m = this.pinned;
+    const c = this.chips;
+    const soundB = m & PIN.soundB ? c.soundB : target.soundB;
+    return {
+      soundA: m & PIN.soundA ? c.soundA : target.soundA,
+      soundB,
+      video: m & PIN.video ? c.video : target.video,
+      splitA: soundB < 0 ? 23 : m & PIN.soundB ? c.splitA : target.splitA,
+    };
+  }
+
+  /** Flight Plan crossfade: swing, density and law numbers glide from the old Dimension to the new one. */
+  private updateCrossfade(t: number): void {
+    const x = this.xfade!;
+    const k = x.t1 > x.t0 ? clamp01((t - x.t0) / (x.t1 - x.t0)) : 1;
+    const lerp = (a: number, b: number) => a + (b - a) * k;
+    encodeMusic(
+      { swing: Math.round(lerp(x.fromMusic.swing, x.toMusic.swing)), density: x.toMusic.density.map((d, i) => Math.max(1, Math.round(lerp(x.fromMusic.density[i] ?? d, d)))) },
+      this.legit,
+    );
+    if (x.laws) {
+      encodeLaws(
+        {
+          viscosity: lerp(x.fromLaws.viscosity, x.toLaws.viscosity),
+          elasticity: lerp(x.fromLaws.elasticity, x.toLaws.elasticity),
+          gravityStrength: lerp(x.fromLaws.gravityStrength, x.toLaws.gravityStrength),
+          reflections: Math.round(lerp(x.fromLaws.reflections, x.toLaws.reflections)),
+        },
+        this.legit,
+      );
+    }
+    if (k >= 1) this.xfade = null;
+  }
+
   private applyRoll(r: DiceRoll, t: number): void {
-    const m = this.mem;
+    const m = this.cleanMem; // the undo is written back legitimately: never capture damage
     this.undo = {
       gov: m.slice(GOV_BASE, GOV_END),
       laws: m.slice(LAWS_BASE, L.strangeness + 1),
@@ -760,8 +971,11 @@ export class Governor {
     if (r.music) encodeMusic(r.music, this.legit);
     if (r.laws && !this.pins.laws) encodeLaws(r.laws, this.legit);
     if (r.macros && !this.pins.macros) encodeMacros({ ...r.macros, leash: undefined }, this.legit);
-    if (r.kit !== undefined) this.legit(STYLE_A + SR.kit, r.kit % 3);
-    if (r.chips && !this.pins.chips) this.installChips(r.chips, t);
+    if (r.kit !== undefined) {
+      this.legit(STYLE_A + SR.kit, r.kit % 3);
+      this.sendKit(t);
+    }
+    if (r.chips && !this.pins.chips) this.installChips(this.mergePinned(r.chips), t);
   }
 
   private setThresholdPair(a: number, b: number): void {
@@ -780,16 +994,16 @@ export class Governor {
   /** Numbers follow Threshold continuously (tempo still waits for the bar line). */
   private updateThresholdNumbers(): void {
     if (!(this.pairA > 0 && this.pairB > 0)) return;
-    const t = decUnit(this.mem[L.threshold]);
+    const t = decUnit(this.cleanMem[L.threshold]);
     if (Math.abs(t - this.lastThreshold) < EPS) return;
     this.lastThreshold = t;
     this.applyThreshold(false);
   }
 
   private applyThreshold(choices: boolean): void {
-    const t = decUnit(this.mem[L.threshold]);
-    const a = decodeStyle(this.mem, STYLE_A);
-    const b = decodeStyle(this.mem, STYLE_B);
+    const t = decUnit(this.cleanMem[L.threshold]);
+    const a = decodeStyle(this.cleanMem, STYLE_A);
+    const b = decodeStyle(this.cleanMem, STYLE_B);
     const side: 0 | 1 = this.side === 1 ? 1 : 0;
     const mus = blendMusic(a, b, t, side);
     if (choices) encodeMusic(mus, this.legit);
@@ -810,11 +1024,19 @@ export class Governor {
     const cur = this.chips;
     const soundChanged = r.soundA !== cur.soundA || r.soundB !== cur.soundB || (r.soundB >= 0 && r.splitA !== cur.splitA);
     if (soundChanged) {
+      // The incoming chip's tables must be in Working Memory (ROM, Clean Image and live) before it plays.
+      if (r.soundA !== cur.soundA) installSoundChipTables(this.wm, r.soundA, 0);
+      if (r.soundB >= 0 && r.soundB !== cur.soundB) installSoundChipTables(this.wm, r.soundB, 1);
       this.req.system(t, Op.installChip, -1, 0, r.soundA, r.soundB < 0 ? 23 : r.splitA);
       if (r.soundB >= 0) this.req.system(t, Op.installChip, -1, 1, r.soundB, r.splitA);
       else if (cur.soundB >= 0) this.req.system(t, Op.installChip, -1, 1, -1, 23);
+      if (r.soundA !== cur.soundA) this.fx.event(Evt.chipSwapped, t, 0, 0, 0, -1, 0, r.soundA);
+      if (r.soundB !== cur.soundB) this.fx.event(Evt.chipSwapped, t, 0, 0, 0, -1, 1, r.soundB);
     }
-    if (r.video !== cur.video) this.fx.event(Evt.boot, t, 0, 0, 0, -1, r.video, 2);
+    if (r.video !== cur.video) {
+      this.fx.event(Evt.boot, t, 0, 0, 0, -1, r.video, 2);
+      this.fx.event(Evt.chipSwapped, t, 0, 0, 0, -1, 2, r.video);
+    }
     this.chips = r;
     if (soundChanged) this.reclaimAll(t);
   }
@@ -900,10 +1122,14 @@ export class Governor {
         // Never silent: a low hum when empty, more with what it holds.
         level = TUNING.voidHumBase + TUNING.voidHumTemp * clamp01(m.temperature) + TUNING.voidHumRim * clamp01(m.rimPageCount / 6);
         break;
+      case Kind.Visitor: // Visitors routing (src/governor/visitors.ts)
+        level = visitorLevel(m);
+        break;
       default:
         level = 0; // Strings sound on plucks; the sustain carries pitch only.
     }
     level *= this.ownerGain(m.owner);
+    level *= abducteeGain(m); // Visitors routing: a carried abductee is paged out
     if (this.kindMuted(m.kind, t)) level = 0;
     if (m.kind !== Kind.Void) level *= this.duckGain(m.x, m.y, m.id);
     void v;
@@ -959,7 +1185,7 @@ export class Governor {
     const spec = claimFor(m, decUnit(this.mem[L.viscosity]), this.spec);
     if (!spec) return undefined;
     const tier = isVisitor ? this.visitorTier(spec.tier) : spec.tier;
-    const sustained = m.kind === Kind.Mass || m.kind === Kind.Stream || m.kind === Kind.String || m.kind === Kind.Void;
+    const sustained = m.kind === Kind.Mass || m.kind === Kind.Stream || m.kind === Kind.String || m.kind === Kind.Void || m.kind === Kind.Visitor; // Visitors routing
     return this.addVoice(m.id, spec.role, tier, m.kind, isVisitor, sustained, t);
   }
 
@@ -1328,8 +1554,9 @@ export class Governor {
 
   /** noReverbTails forces the Reflections law to 0 while it's in force, and gives it back after. */
   private syncReflections(): void {
-    const on = this.tabooOn(Taboo.noReverbTails);
-    const cur = this.mem[L.reflections];
+    // A legitimate write: decided from the Clean Image only (rule 9).
+    const on = ((this.effectiveTaboos(this.cleanMem) >> Taboo.noReverbTails) & 1) === 1;
+    const cur = this.cleanMem[L.reflections];
     if (on) {
       if (cur !== 0) {
         this.savedReflections = cur;
@@ -1566,7 +1793,8 @@ export class Governor {
       let level = this.sustainLevel(m, v, t);
       if (single && (v.role === Role.Lead || v.role === Role.Pluck) && this.currentLead >= 0 && v.id !== this.currentLead) level = 0;
       if (level > 0.001 && ++sounding > mv) level *= TUNING.flickerGain;
-      const hz = this.pitchFor(v.role, m.y, m);
+      const hz = this.pitchFor(v.role, m.y, m) * visitorPitchMul(m); // Visitors routing: the beam's sweep
+      const vg = visitorGlide(m, glide); // Visitors routing: the theremin glides
       const speed = Math.hypot(m.vx, m.vy);
       const harsh = clamp01(speed / TUNING.harshSpeed);
       const pan = panFromX(m.x, this.world.w, this.world.h);
@@ -1575,14 +1803,14 @@ export class Governor {
         Math.abs(level - v.level) > TUNING.sustainLevelEps ||
         Math.abs(harsh - v.harsh) > 0.02 ||
         Math.abs(pan - v.pan) > 0.02 ||
-        Math.abs(glide - v.glide) > 0.005
+        Math.abs(vg - v.glide) > 0.005
       ) {
         v.pitch = hz;
         v.level = level;
         v.harsh = harsh;
         v.pan = pan;
-        v.glide = glide;
-        this.req.sustain(t, v.id, hz, level, harsh, pan, glide);
+        v.glide = vg;
+        this.req.sustain(t, v.id, hz, level, harsh, pan, vg);
       }
     }
   }

@@ -11,6 +11,7 @@
   import PhysSlider from './controls/PhysSlider.svelte';
   import ActionKey from './controls/ActionKey.svelte';
   import PixelText from './font/PixelText.svelte';
+  import { UNDO_OFFER_MS } from './groove';
 
   const MACROS = [
     { id: Macro.Leash, label: 'Leash', lo: 'Locked', hi: 'Feral', hue: HOME_HUES[Kind.Pulse], stops: [
@@ -151,7 +152,7 @@
         icon={ICON.capture}
         label="Capture"
         hue={0xff3fd2}
-        ontap={() => actions.send(Intent.captureBars, 0, 0)}
+        ontap={() => actions.send(Intent.captureBars, ui.captureBars, 0)}
         onhold={() => actions.send(Intent.captureBars, ui.captureBars, 1)}
       />
       <ActionKey icon={ICON.hold} label={ui.hold === 2 ? 'Stopped' : 'Hold'} hue={0x3ff2ff} active={ui.hold > 0} ontap={holdTap} />
@@ -160,7 +161,7 @@
         label="Dice"
         hue={0xffe9a8}
         active={diceOpen}
-        ontap={() => (diceOpen ? (diceOpen = false) : actions.send(Intent.roll, 0))}
+        ontap={() => (diceOpen ? (diceOpen = false) : actions.roll(0))}
         onhold={() => (diceOpen = true)}
       />
       <ActionKey icon={ICON.crunch} label="Crunch" hue={0xff7a2a} onpress={() => actions.crunchHeld(true)} onrelease={() => actions.crunchHeld(false)} />
@@ -178,7 +179,7 @@
           <button
             type="button"
             onclick={() => {
-              actions.send(Intent.roll, d.scope);
+              actions.roll(d.scope);
               diceOpen = false;
             }}
           >
@@ -186,6 +187,15 @@
             <span class="sr">Roll {d.label}</span>
           </button>
         {/each}
+      </div>
+    {/if}
+
+    {#if ui.undoUntil > 0 && !diceOpen}
+      <div class="undo" role="status">
+        <button type="button" onclick={() => actions.undoRoll()} aria-label="Undo the last roll">
+          <PixelText text="UNDO ROLL" size={1} color="var(--gold)" glow decorative />
+          <span class="left" style="animation-duration:{UNDO_OFFER_MS}ms"></span>
+        </button>
       </div>
     {/if}
 
@@ -263,6 +273,37 @@
     box-shadow: 0 0 0 1px rgba(255, 233, 168, 0.35);
     cursor: pointer;
   }
+  .undo {
+    display: flex;
+    justify-content: center;
+    margin-top: -6px;
+  }
+  .undo button {
+    all: unset;
+    position: relative;
+    overflow: hidden;
+    padding: 9px 14px 11px;
+    border-radius: 2px;
+    background: #0b0e15;
+    box-shadow: 0 0 0 1px rgba(255, 233, 168, 0.45);
+    cursor: pointer;
+  }
+  .undo .left {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--gold);
+    transform-origin: left;
+    animation: drain linear both;
+  }
+  @keyframes drain {
+    to {
+      transform: scaleX(0);
+    }
+  }
+  .undo button:focus-visible,
   .dice button:focus-visible {
     outline: 1px dashed var(--focus);
   }

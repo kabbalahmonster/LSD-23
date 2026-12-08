@@ -3,7 +3,7 @@
  * rules end to end, Pressure 4 with the Keeper's kick, the Bang, rim memory, and a 23-Style smoke run.
  */
 import { describe, it, expect } from 'vitest';
-import { Harness, ScriptBuilder, standardScript, crowdedScript, runCombo, CEILING, type HarnessResult } from './harness';
+import { Harness, ScriptBuilder, standardScript, crowdedScript, runCombo, runCorrupted, CEILING, type HarnessResult } from './harness';
 import { Evt, Op, RF } from '../../src/core/protocol';
 import { Kind, Role, ROLE_COUNT, ROLE_NAMES, SoundChipId } from '../../src/core/types';
 import { DAC_BASE, DAC_PAGE } from '../../src/memory/map';
@@ -142,4 +142,43 @@ describe('Combo Crawler smoke: all 23 Styles on Halcyon', () => {
     console.log(rows.join('\n'));
     expect(fails).toEqual([]);
   }, 600000);
+});
+
+describe('full stack on Sparrow', () => {
+  it('standard performance: valid, every role sounds, the Keeper kick every time, no leak after Panic', () => {
+    const r = new Harness({ chip: SoundChipId.Sparrow }).run(standardScript(23), 23, 2);
+    expectValid(r);
+    expect(r.chip).toBe(SoundChipId.Sparrow);
+    expect(r.rolePeak.map((p, i) => (p > 0.01 ? '' : ROLE_NAMES[i])).filter(Boolean)).toEqual([]);
+    // Below Feral the Keeper's kick is always heard; at Feral (beats 54–60) a kick may lose its cells.
+    expect(r.keeperKicks).toBeGreaterThan(40);
+    expect(r.keeperKicksHeard).toBe(r.keeperKicks);
+    expect(r.kicksHeard).toBeGreaterThan(r.kicks - 4);
+    expect(Math.abs(r.lufs + 16)).toBeLessThan(3);
+    expect(r.loudnessRange).toBeGreaterThan(1);
+    expect(r.unitsAtEnd).toBe(0);
+    expect(r.governorVoicesAtEnd).toBe(0);
+  }, 300000);
+  it('crowded: Crush reached, the Keeper kick heard under it', () => {
+    const r = new Harness({ chip: SoundChipId.Sparrow }).run(crowdedScript(0.33), 12, 2);
+    expectValid(r);
+    expect(r.maxPressure).toBe(4);
+    expect(r.crushKicksHeard).toBe(r.crushKicks);
+  }, 300000);
+});
+
+describe('Corruption rerun (real CorruptionEngine)', () => {
+  for (const chip of [SoundChipId.Halcyon, SoundChipId.Sparrow]) {
+    it(`stage 3 on chip ${chip}: valid, damage really lands, clean after a Reseat, sounding after it`, () => {
+      const c = runCorrupted(5, chip, 3, 6, 3);
+      expect(c.result.exceptions).toEqual([]);
+      expect(c.result.nonFinite).toBe(0);
+      expect(c.result.peak).toBeLessThanOrEqual(CEILING + 1e-6);
+      expect(c.result.conservationFailures).toBe(0);
+      expect(c.writes).toBeGreaterThan(20);
+      expect(c.damageAfterReseat).toBe(0);
+      expect(c.damageAtEnd).toBe(0);
+      expect(c.tailLufs).toBeGreaterThan(-50);
+    }, 300000);
+  }
 });

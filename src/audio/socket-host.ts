@@ -10,6 +10,16 @@
  *
  * Rule 4: after construction nothing here allocates, locks or waits.
  *
+ * Hot-swap (15 §Hot-swap): Op.installChip lands on its sample (the Governor schedules it on a downbeat).
+ * The host keeps a claim table of every live Governor voice (claim fields, patch slot, last Sustain), so
+ * on a swap the outgoing chip is reset and every voice is re-claimed on the incoming one — held voices
+ * move across and keep sounding, the Keeper keeps its kick. The swap plays a clunk (host-side, like the
+ * Contact Tick) and a short boot chime in the new chip's own voice.
+ *
+ * Déjà vu (13): a preallocated ring holds the last few seconds of the post-chip mix (after bus stage 6,
+ * before the Contact Tick and the limiter). SocketOp.dejaVu replays the last bar over the live mix for
+ * one bar, then lets go. The limiter still follows it.
+ *
  * Load measurement: `now()` is injected. In AudioWorkletGlobalScope, Chrome doesn't reliably expose
  * `performance.now()`; the worklet passes `performance.now` when present, else `Date.now`
  * (1 ms resolution — the 1,000-quantum average stays meaningful because quantisation error averages
@@ -28,6 +38,7 @@ import { ContactTick } from './contact-tick';
 import { Limiter } from '../safety/limiter';
 import { QUANTUM } from './quantum';
 import { SOUND_CHIPS } from '../chips/sound';
+import { SocketOp, BOOT_IDS } from './ids';
 
 export interface HostChannels {
   shared: boolean;
@@ -60,6 +71,20 @@ const WAKE_IDS = [-5001, -5002, -5003, -5004] as const;
 /** Requests waiting for their sample (the ring is FIFO; the Sim writes future-timed Strikes, so the host re-orders). */
 const PEND_MAX = 2048;
 const FIELD_MAX = 9;
+/** Claim table: live Governor voices the host re-claims on a hot-swap. */
+const CLAIM_MAX = 256;
+/** Déjà vu ring: up to this many seconds (a bar longer than this replays its last part). */
+const DEJAVU_MAX_S = 6;
+/** Boot chime: notes (× root), spacing and length. */
+const BOOT_STEPS = [1, 1.5, 2, 3] as const;
+const BOOT_STEP_S = 0.075;
+const BOOT_NOTE_S = 0.45;
+const BOOT_LEVEL = 0.42;
+/** Clunk: a low thump plus a short click, host-side (no chip, no units). */
+const CLUNK_HZ = 58;
+const CLUNK_LEVEL = 0.32;
+
+type ChipWithKit = SoundChip & { setKit?: (kit: number) => void };
 
 export class SocketHost {
   readonly sr: number;
@@ -123,6 +148,52 @@ export class SocketHost {
   /** Requests applied immediately because the pending queue was full (diagnostic). */
   pendOverflow = 0;
 
+  // claim table (struct of arrays)
+  private readonly cOn = new Uint8Array(CLAIM_MAX);
+  private readonly cId = new Float64Array(CLAIM_MAX);
+  private readonly cTier = new Uint8Array(CLAIM_MAX);
+  private readonly cPri = new Float64Array(CLAIM_MAX);
+  private readonly cRole = new Uint8Array(CLAIM_MAX);
+  private readonly cKeeper = new Uint8Array(CLAIM_MAX);
+  private readonly cVisitor = new Uint8Array(CLAIM_MAX);
+  /** Patch slot 0..7, or −1 for the role's own. */
+  private readonly cPatch = new Int8Array(CLAIM_MAX).fill(-1);
+  private readonly cSus = new Uint8Array(CLAIM_MAX);
+  /** Last Sustain: pitch, level, harshness, pan, glide. */
+  private readonly cSusF = new Float64Array(CLAIM_MAX * 5);
+  /** Voices in the claim table (diagnostic). */
+  claimCount = 0;
+  /** Kit selection for the installed chip(s) (SocketOp.setKit). */
+  kit = 0;
+  /** Hot-swaps applied (diagnostic). */
+  swaps = 0;
+
+  // boot chime
+  private bootStep = -1;
+  private bootNext = 0;
+  private bootOff = new Float64Array(BOOT_STEPS.length);
+  private bootRoot = 523.25;
+  private bootClock = 0;
+  // clunk
+  private clunkT = 1e9;
+  private clunkPh = 0;
+  private clunkRng = 0x1234567;
+  private readonly clunkKd: number;
+  private readonly clunkKc: number;
+
+  // déjà vu
+  private readonly dvL: Float32Array;
+  private readonly dvR: Float32Array;
+  private readonly dvCap: number;
+  private dvW = 0;
+  private dvRead = 0;
+  private dvLeft = 0;
+  private dvLen = 0;
+  private dvLevel = 0;
+  private readonly dvFade: number;
+  /** Déjà vu replays started (diagnostic). */
+  dejaVuCount = 0;
+
   /** Post-limiter, pre-volume tap (recording). Set by the worklet. */
   tap: ((l: Float32Array, r: Float32Array, frames: number) => void) | null = null;
 
@@ -150,6 +221,12 @@ export class SocketHost {
       this.chips.set(id, chip);
     }
     for (let i = 0; i < PEND_MAX; i++) this.freeSlots[i] = PEND_MAX - 1 - i;
+    this.dvCap = Math.ceil(DEJAVU_MAX_S * o.sampleRate);
+    this.dvL = new Float32Array(this.dvCap);
+    this.dvR = new Float32Array(this.dvCap);
+    this.dvFade = Math.max(1, Math.round(0.008 * o.sampleRate));
+    this.clunkKd = Math.exp(-1 / (0.05 * o.sampleRate));
+    this.clunkKc = Math.exp(-1 / (0.004 * o.sampleRate));
     this.chipId = o.chipId ?? SoundChipId.Halcyon;
     const c = this.chips.get(this.chipId) ?? this.chips.values().next().value;
     if (!c) throw new Error('no sound chip registered');
@@ -170,6 +247,7 @@ export class SocketHost {
     switch (op) {
       case Op.claim:
         if (!Number.isFinite(id)) return;
+        this.noteClaim(d, o);
         chip.claim(id, (d[a] | 0) as Tier, Number.isFinite(d[a + 1]) ? d[a + 1] : 0, ((d[a + 2] >>> 0) % 10) as Role, d[a + 3] === 1, d[a + 4] === 1);
         // Field f (a + 5): patch slot override — 0 unchanged, 1..8 slot 0..7, −1 clear (Inspector timbre).
         if (d[a + 5] !== 0 && Number.isFinite(d[a + 5])) {
@@ -185,6 +263,7 @@ export class SocketHost {
       }
       case Op.sustain:
         if (!Number.isFinite(id)) return;
+        this.noteSustain(id, d, a);
         chip.sustain(id, d[a], d[a + 1], d[a + 2], d[a + 3], d[a + 4] > 0 ? d[a + 4] : 0);
         return;
       case Op.couple:
@@ -193,6 +272,7 @@ export class SocketHost {
         return;
       case Op.release:
         if (!Number.isFinite(id)) return;
+        this.forget(id);
         chip.release(id);
         return;
       case Op.setLevel:
@@ -214,21 +294,11 @@ export class SocketHost {
       case Op.duck:
         this.bus.setDuck(d[a] | 0, d[a + 1], d[a + 2]);
         return;
-      case Op.installChip: {
-        const socket = d[a] | 0;
-        const cid = d[a + 1] | 0;
-        if (socket !== 0) return; // Daughterboard (socket B) arrives in a later session.
-        const c = this.chips.get(cid);
-        if (!c) return;
-        this.chip.reset();
-        this.chip = c;
-        this.chipId = cid;
-        c.reset();
-        this.bus.singleWire = c.desc.singleWire;
-        this.contact.setBrightness(c.desc.tickBrightness);
-        if (this.stress) c.setStress(true);
+      case Op.installChip:
+        // Field d (a + 3, optional): boot chime root in Hz (0 → the last Wake root, else C5).
+        if ((d[a] | 0) === 0) this.swapChip(d[a + 1] | 0, d[a + 3]);
+        // Daughterboard (socket B) arrives in a later session.
         return;
-      }
       case Op.holdAll:
         chip.setHold(d[a] === 1);
         return;
@@ -268,6 +338,17 @@ export class SocketHost {
       case Op.stress:
         this.stress = d[a] === 1;
         chip.setStress(this.stress);
+        return;
+      case SocketOp.setKit: {
+        if ((d[a] | 0) !== 0) return;
+        const k = Math.round(d[a + 1]);
+        this.kit = Number.isFinite(k) ? ((k % 3) + 3) % 3 : 0;
+        const c = chip as ChipWithKit;
+        if (c.setKit) c.setKit(this.kit);
+        return;
+      }
+      case SocketOp.dejaVu:
+        this.dejaVu(d[a], d[a + 1]);
         return;
       default:
         return;
@@ -328,7 +409,206 @@ export class SocketHost {
     this.bus.reset();
     this.contact.reset();
     this.wakeLeft = 0;
+    this.cOn.fill(0);
+    this.claimCount = 0;
+    this.dvLeft = 0;
+    this.bootStep = -1;
     if (this.stress) this.chip.setStress(true);
+  }
+
+  // ───────────────────────────── claim table ─────────────────────────────
+
+  private findClaim(id: number): number {
+    const on = this.cOn;
+    const ids = this.cId;
+    for (let k = 0; k < CLAIM_MAX; k++) if (on[k] && ids[k] === id) return k;
+    return -1;
+  }
+
+  private noteClaim(d: Float64Array, o: number): void {
+    const id = d[o + RF.id];
+    const a = o + RF.a;
+    let k = this.findClaim(id);
+    if (k < 0) {
+      for (let j = 0; j < CLAIM_MAX; j++) {
+        if (!this.cOn[j]) {
+          k = j;
+          break;
+        }
+      }
+      if (k < 0) return; // full: the Governor's own re-claim still covers a swap
+      this.cOn[k] = 1;
+      this.cId[k] = id;
+      this.cSus[k] = 0;
+      this.cPatch[k] = -1;
+      this.claimCount++;
+    }
+    this.cTier[k] = (d[a] | 0) & 7;
+    this.cPri[k] = Number.isFinite(d[a + 1]) ? d[a + 1] : 0;
+    this.cRole[k] = (d[a + 2] >>> 0) % 10;
+    this.cKeeper[k] = d[a + 3] === 1 ? 1 : 0;
+    this.cVisitor[k] = d[a + 4] === 1 ? 1 : 0;
+    const pf = d[a + 5];
+    if (pf !== 0 && Number.isFinite(pf)) this.cPatch[k] = pf > 0 ? ((pf - 1) | 0) & 7 : -1;
+  }
+
+  private noteSustain(id: number, d: Float64Array, a: number): void {
+    const k = this.findClaim(id);
+    if (k < 0) return;
+    this.cSus[k] = 1;
+    const f = this.cSusF;
+    const b = k * 5;
+    for (let i = 0; i < 5; i++) f[b + i] = Number.isFinite(d[a + i]) ? d[a + i] : 0;
+  }
+
+  private forget(id: number): void {
+    const k = this.findClaim(id);
+    if (k < 0) return;
+    this.cOn[k] = 0;
+    this.claimCount--;
+  }
+
+  // ───────────────────────────── hot-swap ─────────────────────────────
+
+  /** Swap the chip in socket A: reset the old one, re-claim every live voice on the new one, clunk, boot chime. */
+  private swapChip(cid: number, rootHz: number): void {
+    const c = this.chips.get(cid);
+    if (!c) return;
+    const old = this.chip;
+    old.reset();
+    if (c !== old) c.reset();
+    this.chip = c;
+    this.chipId = cid;
+    this.bus.singleWire = c.desc.singleWire;
+    this.contact.setBrightness(c.desc.tickBrightness);
+    const ck = c as ChipWithKit;
+    if (ck.setKit) ck.setKit(this.kit);
+    if (this.stress) c.setStress(true);
+    this.wakeLeft = 0;
+    // Voices move across: claim (with the Keeper first, so its reservation is made before the rest), patch, Sustain.
+    for (let pass = 0; pass < 2; pass++) {
+      for (let k = 0; k < CLAIM_MAX; k++) {
+        if (!this.cOn[k] || (this.cKeeper[k] === 1) !== (pass === 0)) continue;
+        const id = this.cId[k];
+        c.claim(id, this.cTier[k] as Tier, this.cPri[k], this.cRole[k] as Role, this.cKeeper[k] === 1, this.cVisitor[k] === 1);
+        if (this.cPatch[k] >= 0 && c.setPatch) c.setPatch(id, this.cPatch[k]);
+        if (this.cSus[k]) {
+          const b = k * 5;
+          const f = this.cSusF;
+          c.sustain(id, f[b], f[b + 1], f[b + 2], f[b + 3], f[b + 4]);
+        }
+      }
+    }
+    this.swaps++;
+    // Clunk now; the boot chime starts a moment later, in the new chip's voice.
+    this.clunkT = 0;
+    let root = rootHz > 20 && rootHz < 4000 ? rootHz : this.wakeHz[0] > 0 ? this.wakeHz[0] * 2 : 523.25;
+    while (root < 392) root *= 2;
+    while (root > 784) root /= 2;
+    this.bootRoot = root;
+    for (let i = 0; i < BOOT_STEPS.length; i++) this.bootOff[i] = Math.round((0.03 + i * BOOT_STEP_S) * this.sr);
+    this.bootStep = 0;
+    this.bootNext = 0;
+    this.bootClock = 0;
+  }
+
+  /** Boot chime: a quick rising arpeggio on the bell role, one Thin unit per note, released after it rings. */
+  private bootTick(n: number): void {
+    if (this.bootStep < 0) return;
+    const chip = this.chip;
+    const t = this.bootClock;
+    while (this.bootStep < BOOT_STEPS.length && t >= this.bootOff[this.bootStep]) {
+      const i = this.bootStep;
+      const id = BOOT_IDS[i];
+      const hz = this.bootRoot * BOOT_STEPS[i];
+      chip.release(id);
+      chip.claim(id, Tier.Thin, 0.5, Role.Bell, false, false);
+      chip.strike(id, Role.Bell, hz, BOOT_LEVEL * (1 - i * 0.12), (i - 1.5) * 0.5, false, 0.6, 0);
+      this.bootStep++;
+    }
+    const end = this.bootOff[BOOT_STEPS.length - 1] + BOOT_NOTE_S * this.sr;
+    if (this.bootStep >= BOOT_STEPS.length && t >= end) {
+      for (let i = 0; i < BOOT_IDS.length; i++) chip.release(BOOT_IDS[i]);
+      this.bootStep = -1;
+    }
+    this.bootClock = t + n;
+  }
+
+  private clunk(L: Float32Array, R: Float32Array, n: number): void {
+    if (this.clunkT > 0.2 * this.sr) return;
+    let t = this.clunkT;
+    let ph = this.clunkPh;
+    let rng = this.clunkRng;
+    const inc = (2 * Math.PI * CLUNK_HZ) / this.sr;
+    const kd = this.clunkKd;
+    const kc = this.clunkKc;
+    let ed = Math.pow(kd, t);
+    let ec = Math.pow(kc, t);
+    for (let i = 0; i < n; i++) {
+      // Thump: a sine falling an octave; click: a burst of noise.
+      ph += inc * (1 + ed);
+      rng ^= rng << 13;
+      rng ^= rng >>> 17;
+      rng ^= rng << 5;
+      const y = (Math.sin(ph) * ed * 0.8 + (rng / 2147483648) * ec * 0.45) * CLUNK_LEVEL;
+      L[i] += y;
+      R[i] += y;
+      ed *= kd;
+      ec *= kc;
+      t++;
+    }
+    this.clunkT = t;
+    this.clunkPh = ph;
+    this.clunkRng = rng;
+  }
+
+  // ───────────────────────────── déjà vu ─────────────────────────────
+
+  private dejaVu(barSamples: number, level: number): void {
+    let len = barSamples > 0 && Number.isFinite(barSamples) ? Math.round(barSamples) : Math.round(((60 / this.frameInfo.bpm) * this.frameInfo.beatsPerBar) * this.sr);
+    if (len > this.dvCap) len = this.dvCap;
+    if (len < QUANTUM) len = QUANTUM;
+    this.dvLen = len;
+    this.dvLeft = len;
+    this.dvRead = (this.dvW - len + this.dvCap) % this.dvCap;
+    this.dvLevel = level > 0 && Number.isFinite(level) ? (level < 1 ? level : 1) : 0.9;
+    this.dejaVuCount++;
+  }
+
+  /** Record the live post-chip mix, then (while replaying) add the last bar over it. */
+  private dejaVuMix(L: Float32Array, R: Float32Array, n: number): void {
+    const cap = this.dvCap;
+    const bl = this.dvL;
+    const br = this.dvR;
+    let w = this.dvW;
+    for (let i = 0; i < n; i++) {
+      bl[w] = L[i];
+      br[w] = R[i];
+      if (++w === cap) w = 0;
+    }
+    this.dvW = w;
+    if (this.dvLeft <= 0) return;
+    let r = this.dvRead;
+    let left = this.dvLeft;
+    const len = this.dvLen;
+    const fade = this.dvFade;
+    const lvl = this.dvLevel;
+    for (let i = 0; i < n && left > 0; i++) {
+      const done = len - left;
+      const e = done < fade ? done / fade : left < fade ? left / fade : 1;
+      const g = lvl * e;
+      L[i] += bl[r] * g;
+      R[i] += br[r] * g;
+      if (++r === cap) r = 0;
+      left--;
+    }
+    this.dvRead = r;
+    this.dvLeft = left;
+  }
+
+  /** True while a déjà vu replay is playing (diagnostic). */
+  get dejaVuActive(): boolean {
+    return this.dvLeft > 0;
   }
 
   /** Wake Chord: a warm chord in key, in the chip's own voice, ~2 bars with a slow fade. */
@@ -389,6 +669,7 @@ export class SocketHost {
     }
 
     this.wakeStep();
+    this.bootTick(n);
 
     // Note ring → time-ordered pending queue (a future Strike must not hold back what follows it).
     const notes = this.ch.notes;
@@ -431,6 +712,8 @@ export class SocketHost {
     bus.process(n, f0, c, cr > 1 ? 1 : cr);
     const L = bus.mixL;
     const R = bus.mixR;
+    this.dejaVuMix(L, R, n);
+    this.clunk(L, R, n);
     this.contact.render(L, R, 0, n);
 
     // Stage 7: limiter. Always on.

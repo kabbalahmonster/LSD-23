@@ -524,6 +524,21 @@ export class World implements WorldAccess {
     return b;
   }
 
+  // ── Visitors hook (src/visitors): step 3 callback and the Visitor body ──
+  /** 22 step 3 "Update Visitors": called after forces, before integration (set by SimCore). */
+  onVisitors: ((t0: number, t1: number) => void) | null = null;
+
+  /** A Visitor's body (Kind.Visitor, owner = its source): not matter, but snapshotted, grabbable and claimed. */
+  createVisitor(x: number, y: number, owner: number, type: number, time: number): Body {
+    const b = this.alloc(Kind.Visitor, time, owner);
+    b.x = x;
+    b.y = y;
+    b.radius = 0.03;
+    b.visitorType = type;
+    this.born(b, time);
+    return b;
+  }
+
   createVoid(x: number, y: number, radius: number, time: number, owner = 0, eventTime = time): Body | null {
     if (!this.admit(Kind.Void, x, y, owner, time)) return null;
     const b = this.alloc(Kind.Void, time, owner);
@@ -1012,6 +1027,9 @@ export class World implements WorldAccess {
       case 6:
         b.patchOverride = clamp(Math.round(value), -1, 7);
         break;
+      case 7: // Visitors hook: Pulsar 16-step fire mask (the Surveyor's Euclidean rhythm); 0 = normal
+        if (b.kind === Kind.Pulsar) b.stepMask = Math.round(value) & 0xffff;
+        break;
     }
   }
 
@@ -1304,6 +1322,7 @@ export class World implements WorldAccess {
     }
     this.crunchTimers(t0, t1);
     this.forces();
+    if (this.onVisitors) this.onVisitors(t0, t1); // Visitors hook: 22 step 3
     if (this.hooks.orbitTuningEnabled()) this.orbitTuning();
     if (this.hooks.beatSteeringEnabled()) this.beatSteering();
     this.integrate();
@@ -1913,7 +1932,7 @@ export class World implements WorldAccess {
   }
 
   private effectiveRate(p: Body): number {
-    return p.rate === PulsarRate.Pattern && !(p.flags & Flag.Anchor) ? PulsarRate.Whole : p.rate;
+    return p.rate === PulsarRate.Pattern && !(p.flags & Flag.Anchor) && !p.stepMask ? PulsarRate.Whole : p.rate; // Visitors hook: stepMask
   }
 
   private rateBeats(rate: number): number {
@@ -1973,6 +1992,12 @@ export class World implements WorldAccess {
           const sb = this.patternBeat(k);
           if (sb < b0 - 1e-9 || sb >= b1 - 1e-9) continue;
           const s16 = ((k % 16) + 16) % 16;
+          if (p.stepMask) {
+            // Visitors hook: a step-mask Pulsar fires plain rings on its steps; only its first onset strikes.
+            if (!((p.stepMask >> s16) & 1)) continue;
+            this.fire(p, Math.max(from, tr.sampleAtBeat(sb)), 0, s16, s16 === 31 - Math.clz32(p.stepMask & -p.stepMask));
+            continue;
+          }
           const pk = this.hooks.patternStep(s16);
           if (s16 !== 0 && pk === 0) continue;
           this.fire(p, Math.max(from, tr.sampleAtBeat(sb)), pk, s16, s16 === 0);
@@ -2168,7 +2193,7 @@ export class World implements WorldAccess {
         v.rimCursor = 0;
       }
       for (const b of this.bodies) {
-        if (b.gone || !this.isMovable(b)) continue;
+        if (b.gone || !(this.isMovable(b) || (b.kind === Kind.Visitor && b.trappable))) continue; // Visitors hook: a trapped Visitor's sound is captured
         const d = hyp(b.x - v.x, b.y - v.y);
         if (d > v.coreRadius + b.radius * 0.5) continue;
         const base = Math.max(0, v.rimSlot) * T.rimPages;
@@ -2427,6 +2452,14 @@ export class World implements WorldAccess {
           f[o + OE.void.pull] = b.pullRadius;
           f[o + OE.void.rim] = this.rimFill(b);
           f[o + OE.void.lastSwallow] = b.lastSwallow;
+          break;
+        case Kind.Visitor: // Visitors hook: e4 = Saucer sweep / Surveyor step mask, e5 = Surveyor's player-placed markers
+          f[o + OE.visitor.type] = b.visitorType;
+          f[o + OE.visitor.mood] = b.mood;
+          f[o + OE.visitor.state] = b.vstate;
+          f[o + OE.visitor.target] = b.vtarget;
+          f[o + OF.e4] = b.vaux;
+          f[o + OF.e5] = b.vaux2;
           break;
       }
       n++;

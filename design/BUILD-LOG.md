@@ -270,3 +270,104 @@ H1 kit, H2 finger drum, H3 60-second test, H4 on-beat physics, H5 the look, H9 k
 
 ### Human checkpoints, Session 2: PENDING (owner)
 H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix. Instructions are in `docs/CHECKPOINTS-SESSION-2.md`. Session 1's checkpoints are still pending.
+
+## 2026-12-08: Session 3
+
+### Owner instructions
+- Session 2 merged into `main` locally. Session 3 is on `build/s3`. "Don't sacrifice quality but be fast; use as many parallels as you can; tight deadline." Seven specialists ran at once.
+
+### X-Ray (specialist report)
+- `src/ui/xray/` provides `mountXRay`, wired in main.ts to the X key and the Chip panel toggle. It shows:
+  - full Beat Rings and ownership lines;
+  - flash labels;
+  - daemon process names (Fnord never listed);
+  - the transport and chips;
+  - a 64 KB memory map with damage glow (only changed rows upload);
+  - the 24th pip (lit only while a finger is down, pale for Ghosts);
+  - the boundary readout;
+  - Socket 24 with a trace off the edge.
+- **Cost:** in software GL it drops headless Chromium from about 60 fps to 30–40. It paints at half rate when frames run long.
+- **Gaps:**
+  - The clean reference for the map is taken from the first frame, not the Clean Image.
+  - There's no exact quantize offset on flash records.
+  - There's no Attract Mode flag yet (heuristic: idle 90 s with a Visitor present).
+
+### Corruption (specialist report)
+- **Engine:** `src/memory/corruption.ts`, stages 1–3 with all eight effects, contained by the Leash and capped by the Style's max.
+  - Stage is set by the Strangeness band, plus a temporary +1 at Pressure 4, at max Heat + Crunch, or near a Parasite.
+  - Stress forces stage 3's rate. Healing applies the Style's multiplier. Reseat restores everything on the next downbeat with `Evt.boot`.
+  - Fault codes start at 0x10, so they can never fake the real 0x05 fault. Déjà vu is in place.
+  - It's hooked into sim-core in seven marked lines.
+- **Safety tests:** all pass. Fuzzed memory at stages 0–5 and the Stress button keep audio finite and under the ceiling. Touch works at every stage. Reseat leaves the Clean Image exact. A save made during damage is clean.
+- **Decisions:**
+  - Stuck-bit pins last 4 bars. Déjà vu chance per bar is 1/23 at stage 2 and 1/12 at stage 3. At most 16 damage events per second.
+  - The Keeper's programs are protected below Drift.
+  - Macros, the Time law, bpm, meter and header identity are never damaged. Damage pauses during Hold.
+- **Rule 9 bug found:** Threshold and Dice undo re-encoded Style records read from damaged live memory as legitimate writes. Sent to the Groovebox specialist. Until it's fixed, `STYLE_TABLE_DAMAGE = false` keeps the Style table out of reach.
+- **H6 material:** 16 WAVs in `tools/crawler/out/corruption/`.
+
+### Groovebox logic (specialist report)
+- **Ghosts:** Capture Past/Next and cancel; replay through the player path with source = Ghost id 1..23; local handles; references matched within 0.05 su; normalised positions; mute, delete and level; saved in Cartridges.
+- **Dimensions:** load on the downbeat with chips (pinning via `pinChip` only), and palette 0 written legitimately. The Threshold morph is live; different chips swap at 0.5, and unit-by-unit migration is Phase 4.
+- **Dice:** with one undo. **Flight Plan:** with a one-bar crossfade. Kits via `Op.setKit` (36, now in the contract).
+- **Rule 9 fixed:** every read that feeds a `writeLegit` now comes from the Clean Image. A test damages $0100–$1000 continuously through Threshold, roll/undo and the Flight Plan, and the Clean Image stays byte-identical.
+- **Tuned:**
+  - Gestures still open at loop end close 1/64 beat before it.
+  - Ghost Intents more than 1 beat stale are skipped.
+  - The Slow Epoch dips brightness by 0.2 (no bus filter op yet).
+
+### UI panels (specialist report)
+- **Chip panel:** the Hardware Bay with pins and Console names, a kit selector, the Hack Library, and the Stress button.
+- **Time panel:** Capture and a Ghost list, and the Flight Plan editor.
+- **Dimensions panel:** 23 slots, a Threshold pair, the Visitor cast, Cartridge save/list/share/file with generated label art, catalogue numbers and warranty text, and WAV export.
+- **Also:** Dice scopes with Undo for 4.2 s; boot and fault screens; the Workbench layout (≥ 1400 px landscape, on by default); `patchOf` for X-Ray; Fnord never named.
+- **Lead fix:** the Ghost list used ids 0..22, but the Sim and Governor use 1..23 (bit id − 1). Every Ghost mute, delete and level would have hit the wrong Ghost.
+
+### Visitors (specialist report)
+- **Built:** the framework, the director (Strangeness bands, Style cast, attraction rules, first-visit Saucer), the Saucer (Lévy darts, scan → abduct → return altered → heal after 8 bars) and the Surveyor (Euclidean E(k,16) temporary Pulsar). All interactions are in.
+- **Decisions:**
+  - If a Style's likely Visitors aren't built yet, the Saucer or Surveyor comes instead.
+  - The first-visit Saucer respects the per-type disable flag.
+- **Lead:** the first-visit state and played time persist in localStorage (`lsd23.visitors.v1`). `SH.firstSaucerDone` = 58.
+- **Gaps:**
+  - The abductee's change is a different patch slot, not altered bytes.
+  - The Surveyor's markers aren't drawn yet.
+  - Touching a Visitor makes no strike sound.
+
+### Lead integration
+- `src/app/chips.ts` sets the built chips (Halcyon, Sparrow, Nebula, Glyph) in both the main thread and the Sim Worker.
+- **Loading a Cartridge mid-session** saves it as the session autosave and reloads, the "insert cartridge" ritual. This reuses the tested restore path; a live hot-swap of a whole world can come later.
+- **Open (load-related, to re-run on a quiet machine):** the crowded-scene step budget (measured 3.7–9.5 ms at load average 15–19 against 2 ms) and three 5 s timeouts.
+
+### Glyph & video bay (specialist report)
+- **GPU Glyph chip:** one fullscreen pass. Its character ROM lives at $7000 (`installGlyphRom`, registered) and is read every frame, so damage decays the symbols and healing restores them.
+  - Words under Corruption: one every 40 s at stage 1, rising to one every 4 s at stage 5. "FNORD" appears for about 0.4 s, 1 in 60 words, from stage 2 up.
+  - Attribute blink every 2 beats.
+- **Video hot-swap:** a boot screen in each chip's style. Threshold dissolves in a dithered band, or cuts on a bar line at quality ≥ 3.
+- **Déjà vu light:** replays the last bar from a 128-slot snapshot ring.
+- **Nebula Corruption:** colour and velocity leaks, capped so the picture can't white out.
+- **Cost:** two fewer passes per fluid step. Glyph costs about 0.8 ms CPU per frame.
+- **Video crawl** (`tests/e2e/video-crawl.spec.ts`): 13/13 pass. Strobe input to Nebula went from 37 flagged frames to 0 output.
+- **Gaps:**
+  - No real-GPU measurement.
+  - The 2D path has no Déjà vu or dissolve.
+  - Corruption doesn't drive `HDR.videoGlitch` yet.
+  - The renderer reads the Threshold pair's chips from the Style slots. An explicit snapshot field would be safer.
+
+### Sparrow & sound bay (specialist report)
+- **Sparrow:** pulse and noise, 23 tone cells (full voice 6, shared Noise 5), 3 kits, Address Slip map at +$020. Stress runs at 2.8× real time on a loaded machine (budget 2×).
+- **Hot-swap:** lands on the downbeat with a boot chime. Claims carry across.
+- **New ops:** `setKit` 36 and `dejaVu` 37, promoted to `Op`. Optional `setKit` added to `SoundChip`.
+- **Crawl** (cut short at the owner's request, 46 of 47 rows):
+  - 44 pass. Corruption stages 1–3 pass everywhere, and everything is clean after Reseat. LUFS −17.5…−15.9.
+  - **Glitch/IDM fails "kick missing" on both chips** (Sparrow 43/82 kicks, Halcyon 81/82). Open.
+  - Spectrogram contact sheets are not generated yet.
+- **Lead integration:**
+  - The Governor installs the incoming chip's tables into Working Memory when it schedules a swap. They land up to a bar before the audio swap, so the old chip may read the new tables for that bar. Accepted for now.
+  - The Sim sends `Op.dejaVu` when Corruption schedules Déjà vu.
+- **Performance check:** the crowded-scene test reads 3.3–4.8 ms per step on both `main` (Session 2) and `build/s3` under the same machine load (load average 5–7, the owner's Chrome running). So this is not a regression. The 2 ms budget and the fuzz test's 5 s timeout still need a quiet-machine run; the Session 2 measurement on a quieter machine was 0.5 ms.
+
+### End of Session 3 (lead)
+- **Unit tests:** 626/628 pass. The two failures are the load-sensitive crowded-scene budget and a fuzz timeout; `main` reads the same under the same load.
+- **Browser tests:** the fallback and offline tests pass. `app.spec` fails: after the first touch the page main thread starves under SwiftShader on a loaded machine. Unresolved; it's the top item in `STATE-REPORT.md`.
+- `design/STATE-REPORT.md` was added and linked from `AGENTS.md`. `build/s3` was merged into `main` at the owner's request.

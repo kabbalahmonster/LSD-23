@@ -6,11 +6,14 @@
  *  3. First touch: resume audio, fullscreen + wake lock on touch devices; the Sim starts bar 1.
  *  4. Autosave every 23 s and when hidden; resume on the next downbeat when shown again.
  */
+import './chips';
+import { BUILT_CHIPS } from './chips';
 import { createChannels, toInits, type ChannelInits } from './channels';
 import { createRenderer, type Renderer } from '../render/host';
 import { createAudioEngine, AudioFault, type AudioEngine } from '../audio/host';
 import { attachInput } from '../input/pointer';
 import { mountUI, type UIHandle } from '../ui/bridge';
+import { mountXRay } from '../ui/xray';
 import { loadSettings, saveSettings, effectiveReducedMotion } from '../ui/settings';
 import type { MemoryInit } from '../memory/working-memory';
 import { CK, SH } from '../core/protocol';
@@ -53,6 +56,23 @@ async function boot(): Promise<void> {
   if (!cart && !cartError) cart = await loadCartridge(AUTOSAVE_KEY);
   const firstVisit = !settings.visited && !cart;
 
+  // First-visit Saucer (12): persisted per device, never in Cartridges.
+  const VKEY = 'lsd23.visitors.v1';
+  let vstate = { firstSaucerDone: false, playedS: 0 };
+  try {
+    const raw = JSON.parse(localStorage.getItem(VKEY) ?? 'null');
+    if (raw && typeof raw === 'object') vstate = { firstSaucerDone: raw.firstSaucerDone === true, playedS: Number.isFinite(raw.playedS) ? Math.max(0, raw.playedS) : 0 };
+  } catch {
+    /* defaults */
+  }
+  const saveVState = () => {
+    try {
+      localStorage.setItem(VKEY, JSON.stringify(vstate));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
   // ── 3. Audio context early (suspended) so the Sim knows the real sample rate ──
   type ACCtor = typeof AudioContext;
   const AC = (globalThis as { AudioContext?: ACCtor }).AudioContext ?? (globalThis as { webkitAudioContext?: ACCtor }).webkitAudioContext;
@@ -74,7 +94,7 @@ async function boot(): Promise<void> {
     type: 'init',
     channels: inits,
     sampleRate: context?.sampleRate ?? 48000,
-    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, reducedMotion: effectiveReducedMotion(settings), restore, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo } : undefined },
+    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, reducedMotion: effectiveReducedMotion(settings), restore, firstSaucerDone: vstate.firstSaucerDone, playedS: vstate.playedS, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo, ghosts: cart.ghosts, flightPlan: cart.flightPlan, chips: cart.chips } : undefined },
   });
 
   type Saved = { matter: CartridgeObject[]; shape: number; state: Record<string, unknown> };
@@ -162,11 +182,32 @@ async function boot(): Promise<void> {
     input,
     settings,
     glyphDelayMs: firstVisit ? 45_000 : 0,
+    onXRay: (on) => xray.setOn(on),
+    chipAvailable: BUILT_CHIPS,
+    recorder: () => engine,
+    onSave: async (title) => {
+      const c = await buildCartridge();
+      if (c) c.label.title = title;
+      return c;
+    },
+    // Inserting a Cartridge: it becomes the session, and the machine reboots into it (the restore path is the
+    // same one the autosave uses, so the world is rebuilt cleanly). The first touch starts it, as always.
+    onLoad: (c) => {
+      void saveCartridge(AUTOSAVE_KEY, c).then(() => location.reload());
+    },
     onSettings: (s, changed) => {
       if ('safeLight' in changed || 'reducedMotion' in changed) renderer.setSettings({ safeLight: s.safeLight, reducedMotion: effectiveReducedMotion(s) });
     },
   });
   if (cartError) ui.showFault('cartridge');
+
+  // X-Ray (06 Modes of view): toggled by X or the Chip panel.
+  let memView: Uint8Array | null = null;
+  const xray = mountXRay(uiRoot, {
+    channels,
+    memory: () => (memView ??= memoryInit ? new Uint8Array(memoryInit.mem) : null),
+    reducedMotion: () => effectiveReducedMotion(settings),
+  });
 
 
   // ── 6. Fallback transport pumps (no cross-origin isolation) ──
@@ -208,9 +249,9 @@ async function boot(): Promise<void> {
       pendingSaves.push(res);
       sim.postMessage({ type: 'save' });
     });
-  const autosave = async () => {
+  async function buildCartridge(): Promise<Cartridge | null> {
     const snap = channels.snapMain.read();
-    if (!(snap[SH.started] > 0)) return; // nothing played yet
+    if (!(snap[SH.started] > 0)) return null; // nothing played yet
     // State comes from the Sim's Clean Image + Governor, so damage is never saved.
     const { matter, shape, state } = await requestMatter();
     const c = validateCartridge({
@@ -221,9 +262,21 @@ async function boot(): Promise<void> {
       shape,
       label: { title: '', catalogue: catalogueNumber(cart?.seed ?? 23) },
     });
-    await saveCartridge(AUTOSAVE_KEY, c);
+    return c;
+  }
+  const autosave = async () => {
+    const c = await buildCartridge();
+    if (c) await saveCartridge(AUTOSAVE_KEY, c);
   };
   setInterval(() => void autosave(), AUTOSAVE_MS);
+  // Played time and the first Saucer, for the next visit.
+  setInterval(() => {
+    const snap = channels.snapMain.read();
+    if (!(snap[SH.started] > 0) || document.hidden) return;
+    vstate.playedS += 5;
+    if (snap[SH.firstSaucerDone] > 0) vstate.firstSaucerDone = true;
+    saveVState();
+  }, 5000);
 
   // ── 9. Interruptions (20 §4) ──
   document.addEventListener('visibilitychange', () => {

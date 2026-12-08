@@ -5,7 +5,7 @@
  */
 import { fromInits, type ChannelInits, type Channels } from '../app/channels';
 import type { MemoryInit } from '../memory/working-memory';
-import { SH, RH, TS, SNAP_SIZE, EVT_SLOT } from '../core/protocol';
+import { SH, RH, TS, SNAP_SIZE, EVT_SLOT, EF, Evt } from '../core/protocol';
 import { VideoChipId } from '../core/types';
 import { worldSize } from '../core/units';
 import { AudibleClock, perfAbsNow } from './clock';
@@ -13,12 +13,15 @@ import { SnapshotHistory } from './snapshots';
 import { EventQueue, VoiceMap } from './events';
 import { AdaptiveQuality, profileFor, probeStartLevel, type QualityProfile } from './quality';
 import { detectCaps, FULLSCREEN_VS, Program, Target, type GlCaps } from './gl';
-import { createVideoChip } from '../chips/video/registry';
+import { createVideoChip, hasVideoChip } from '../chips/video/registry';
 import type { VideoChip, VideoFrame, ScreenInfo } from '../chips/video/types';
 import { newPalette, readPalette } from '../chips/video/palette';
 import { Glyph2D } from '../chips/video/glyph/canvas2d';
 import { SafeLightGpu } from '../safety/safelight';
 import { SL_CELLS } from '../safety/safelight-math';
+import { ChipPlan, WEAK_LEVEL } from './chip-plan';
+import { DejaVuRing } from './dejavu';
+import { COMPOSE_FS } from './compose';
 
 export type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 
@@ -94,6 +97,10 @@ void main() {
   o = vec4(col, 1.0);
 }`;
 
+/** The ghost of the last bar has no fingers on it. */
+const NO_TOUCHES = { count: 0, data: new Float64Array(TS.base + 8), nowMs: 0 };
+const NO_FIRST = { active: false, x: 0, y: 0, age: 0 };
+
 /** EXT_disjoint_timer_query_webgl2 (where exposed): GPU frame time, read a few frames late. */
 interface TimerExt {
   TIME_ELAPSED_EXT: number;
@@ -109,6 +116,23 @@ export class RenderCore {
   private caps: GlCaps | null = null;
   private chip: VideoChip | null = null;
   private chipId: number;
+  /** Every chip instance alive (the installed one, the Threshold partner, recently used ones). */
+  private chips = new Map<number, { chip: VideoChip; used: number }>();
+  private chipB: VideoChip | null = null;
+  private plan: ChipPlan;
+  private mixT = 0;
+  /** Déjà vu: the last bar, replayed through a second instance of the installed chip. */
+  private dejaVu = new DejaVuRing();
+  private ghost: VideoChip | null = null;
+  private ghostId = -1;
+  private ghostUsed = 0;
+  private ghostSnap = new Float64Array(SNAP_SIZE);
+  private lastDejaVu = -1;
+  private tA: Target | null = null;
+  private tB: Target | null = null;
+  private tG: Target | null = null;
+  private composeProg: Program | null = null;
+  private bootChip: VideoChip | null = null;
   private safe: SafeLightGpu | null = null;
   private target: Target | null = null;
   private bootProg: Program | null = null;
@@ -164,6 +188,7 @@ export class RenderCore {
     this.cssH = opts.cssH;
     this.dpr = opts.dpr;
     this.chipId = opts.chip ?? VideoChipId.Nebula;
+    this.plan = new ChipPlan(this.chipId);
     this.qualityAuto = opts.quality === undefined || opts.quality === 'auto';
     this.adaptive = new AdaptiveQuality(typeof opts.quality === 'number' ? opts.quality : 0);
     this.adaptive.locked = !this.qualityAuto;
@@ -239,30 +264,80 @@ export class RenderCore {
     this.safe = new SafeLightGpu(gl, this.caps.floatTargets);
     this.safe.setSettings({ enabled: this.settings.safeLight, reducedMotion: this.settings.reducedMotion });
     this.bootProg = new Program(gl, FULLSCREEN_VS, BOOT_FS, 'boot');
+    this.composeProg = new Program(gl, FULLSCREEN_VS, COMPOSE_FS, 'compose');
     this.bootVao = gl.createVertexArray();
+    this.chips.clear();
+    this.chip = null;
+    this.chipB = null;
+    this.ghost = null;
+    this.ghostId = -1;
+    this.tA = this.tB = this.tG = null;
     this.installChip(this.chipId);
     this.applySize();
   }
 
   private probed = false;
   private probeN = 0;
+  private frameN = 0;
   private probePx = new Uint8Array(4);
 
-  private installChip(id: number): void {
+  /** The cached instance of chip `id`, created (and initialised) on first use. */
+  private chipFor(id: number): VideoChip | null {
     const gl = this.gl;
-    if (!gl || !this.caps) return;
-    if (this.chip) this.chip.dispose();
+    if (!gl || !this.caps) return null;
+    let e = this.chips.get(id);
+    if (!e) {
+      const chip = createVideoChip(id);
+      chip.init({ gl, floatTargets: this.caps.floatTargets, floatLinear: this.caps.floatLinear }, this.profile);
+      chip.setQuality(this.profile);
+      chip.resize(this.pxW, this.pxH);
+      e = { chip, used: this.wall() };
+      this.chips.set(id, e);
+    }
+    e.used = this.wall();
+    return e.chip;
+  }
+
+  private installChip(id: number): void {
     this.chipId = id;
-    this.chip = createVideoChip(id);
-    this.chip.init({ gl, floatTargets: this.caps.floatTargets, floatLinear: this.caps.floatLinear }, this.profile);
-    this.chip.setQuality(this.profile);
-    this.chip.resize(this.pxW, this.pxH);
+    this.chip = this.chipFor(id);
+    this.plan.out.primary = id;
+  }
+
+  /** Free chips nobody has drawn for a while (the installed one and the Threshold partner stay). */
+  private evictChips(wall: number): void {
+    for (const [id, e] of this.chips) {
+      if (e.chip === this.chip || e.chip === this.chipB || wall - e.used < 20) continue;
+      e.chip.dispose();
+      this.chips.delete(id);
+    }
+    if (this.ghost && wall - this.ghostUsed > 30) {
+      this.ghost.dispose();
+      this.ghost = null;
+      this.ghostId = -1;
+    }
+  }
+
+  /** Start a boot screen in the installed chip's style. */
+  private boot(wall: number, seconds?: number): void {
+    // One swap can arrive as a snapshot change and as events a frame apart: don't restart the screen.
+    if (this.bootChip === this.chip && wall - this.bootStart < 0.35 && wall < this.bootUntil) return;
+    this.bootChip = this.chip;
+    this.bootStart = wall;
+    this.bootUntil = wall + (seconds ?? this.chip?.bootSeconds ?? 0.6);
   }
 
   private onLost(): void {
     this.lostCtx = true;
-    this.chip?.lost();
+    for (const e of this.chips.values()) e.chip.lost();
+    this.ghost?.lost();
+    this.chips.clear();
     this.chip = null;
+    this.chipB = null;
+    this.ghost = null;
+    this.ghostId = -1;
+    this.tA = this.tB = this.tG = null;
+    this.composeProg = null;
     this.safe = null;
     this.target = null;
     this.bootProg = null;
@@ -273,8 +348,7 @@ export class RenderCore {
     try {
       this.initGl();
       // Sound never stopped; show a short boot screen while the picture comes back.
-      this.bootStart = this.wall();
-      this.bootUntil = this.bootStart + 0.9;
+      this.boot(this.wall(), 0.9);
     } catch (err) {
       console.error('[render] restore failed', err);
     }
@@ -307,10 +381,11 @@ export class RenderCore {
     this.applyProfile();
   }
 
+  /** Install a video chip now, with its boot screen (lab, or a swap the Governor landed). */
   setChip(id: number): void {
+    if (!this.gl) return;
     this.installChip(id);
-    this.bootStart = this.wall();
-    this.bootUntil = this.bootStart + 0.6;
+    this.boot(this.wall());
   }
 
   /** postMessage fallback transport: feed a channel's new data. */
@@ -359,9 +434,14 @@ export class RenderCore {
 
   dispose(): void {
     this.stop();
-    this.chip?.dispose();
+    for (const e of this.chips.values()) e.chip.dispose();
+    this.chips.clear();
+    this.ghost?.dispose();
     this.safe?.dispose();
     this.target?.dispose();
+    this.tA?.dispose();
+    this.tB?.dispose();
+    this.tG?.dispose();
   }
 
   stats(): RenderStats {
@@ -410,7 +490,8 @@ export class RenderCore {
 
   private applyProfile(): void {
     this.profile = profileFor(this.adaptive.level);
-    this.chip?.setQuality(this.profile);
+    for (const e of this.chips.values()) e.chip.setQuality(this.profile);
+    this.ghost?.setQuality(this.ghostProfile());
     this.fallback?.setQuality(this.profile);
     this.applySize();
   }
@@ -427,7 +508,11 @@ export class RenderCore {
       this.canvas.height = h;
     }
     this.target?.resize(w, h);
-    this.chip?.resize(w, h);
+    this.tA?.resize(w, h);
+    this.tB?.resize(w, h);
+    this.tG?.resize(w, h);
+    for (const e of this.chips.values()) e.chip.resize(w, h);
+    this.ghost?.resize(w, h);
     this.safe?.resize(w, h);
     this.fallback?.resize(w, h);
   }
@@ -484,15 +569,35 @@ export class RenderCore {
     // Events and Deferred Flashes whose sound has landed.
     if (this.ch.shared) this.events.drain(this.ch.eventsRender, wall);
     const fired = this.events.fire(sample, wall);
+    let bootNow = false;
     for (let i = 0; i < fired.count; i++) {
-      const type = fired.data[i * EVT_SLOT];
-      if (type === 23 /* Evt.boot */) {
-        this.bootStart = wall;
-        this.bootUntil = wall + 0.6;
-      }
+      const o = i * EVT_SLOT;
+      const type = fired.data[o + EF.type];
+      if (type === Evt.boot) bootNow = true;
+      else if (type === Evt.chipSwapped && (fired.data[o + EF.a] | 0) === 2) bootNow = true;
+      else if (type === Evt.dejaVu) this.startDejaVu(fired.data[o + EF.time], fired.data[o + EF.a]);
     }
-    if (hasWorld && this.interp[SH.video] >= 0 && this.interp[SH.video] !== this.chipId && this.gl) {
-      this.setChip(this.interp[SH.video] | 0);
+    if (hasWorld && this.interp[SH.dejaVuTime] > 0) this.startDejaVu(this.interp[SH.dejaVuTime], 0);
+    if (this.gl) {
+      // Which chip(s): the installed one, or a Threshold pair (dissolve, or a bar-line cut when weak).
+      const weak = this.profile.level >= WEAK_LEVEL;
+      const installed = hasWorld && this.interp[SH.video] >= 0 ? this.interp[SH.video] | 0 : this.chipId;
+      const p = this.plan.update(this.interp, hasWorld, this.memory, installed, weak, hasVideoChip);
+      if (p.primary !== this.chipId) {
+        this.installChip(p.primary);
+        // A chip swap boots; a Threshold crossing is a cut (the image is already on its way over).
+        if (!p.thresholdCut) bootNow = true;
+      }
+      this.chipB = p.secondary >= 0 ? this.chipFor(p.secondary) : null;
+      this.mixT = p.mix;
+      if (bootNow) this.boot(wall);
+      // Déjà vu can happen from Corruption stage 2: have the ghost chip ready before it's needed.
+      if (hasWorld && this.interp[SH.corruptionStage] >= 2) this.ensureGhost(wall);
+      if ((++this.frameN & 63) === 0) this.evictChips(wall);
+    }
+    if (hasWorld) {
+      this.dejaVu.record(this.interp, sample);
+      this.dejaVu.recordEvents(fired.data, fired.count);
     }
 
     // Palette (decoded every frame: Corruption of the Shared Zone shows at once).
@@ -559,6 +664,42 @@ export class RenderCore {
     }
   }
 
+  private startDejaVu(start: number, len: number): void {
+    if (!(start > 0) || Math.abs(start - this.lastDejaVu) < 1) return;
+    this.lastDejaVu = start;
+    this.dejaVu.trigger(start, len > 0 ? len : DejaVuRing.barSamples(this.interp));
+  }
+
+  /** The ghost runs on the cheapest settings of its chip: it is only ever seen half-transparent. */
+  private ghostProfile(): QualityProfile {
+    return profileFor(Math.max(this.profile.level, 3));
+  }
+
+  private ensureGhost(wall: number): VideoChip | null {
+    const gl = this.gl;
+    if (!gl || !this.caps) return null;
+    if (!this.ghost || this.ghostId !== this.chipId) {
+      this.ghost?.dispose();
+      const g = createVideoChip(this.chipId);
+      const q = this.ghostProfile();
+      g.init({ gl, floatTargets: this.caps.floatTargets, floatLinear: this.caps.floatLinear }, q);
+      g.setQuality(q);
+      g.resize(this.pxW, this.pxH);
+      this.ghost = g;
+      this.ghostId = this.chipId;
+    }
+    this.ghostUsed = wall;
+    return this.ghost;
+  }
+
+  private ensureTarget(t: Target | null): Target {
+    if (t) {
+      t.resize(this.pxW, this.pxH);
+      return t;
+    }
+    return new Target(this.gl!, this.pxW, this.pxH, 'rgba8', true, 'linear');
+  }
+
   private drawGl(f: VideoFrame, wall: number, dt: number): void {
     const gl = this.gl!;
     if (this.lostCtx || gl.isContextLost() || !this.chip || !this.target || !this.safe) return;
@@ -568,21 +709,49 @@ export class RenderCore {
       q = this.queryFree.pop() ?? gl.createQuery();
       if (q) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, q);
     }
-    if (wall < this.bootUntil && this.bootProg) {
-      this.target.bind();
-      gl.bindVertexArray(this.bootVao);
-      const a = this.palette.accent;
-      this.bootProg
-        .use()
-        .f1('uT', (wall - this.bootStart) / Math.max(0.1, this.bootUntil - this.bootStart))
-        .f2('uRes', this.target.width, this.target.height)
-        .f3('uAccent', a[0], a[1], a[2]);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const target = this.target;
+    const asTarget = (t: Target) => ({ fbo: t.fbo, texture: t.tex, width: t.width, height: t.height });
+    if (wall < this.bootUntil) {
+      const u = (wall - this.bootStart) / Math.max(0.1, this.bootUntil - this.bootStart);
+      const bc = this.bootChip === this.chip ? this.chip : null;
+      if (bc && bc.renderBoot) bc.renderBoot(f, asTarget(target), u);
+      else if (this.bootProg) {
+        target.bind();
+        gl.bindVertexArray(this.bootVao);
+        const a = this.palette.accent;
+        this.bootProg.use().f1('uT', u).f2('uRes', target.width, target.height).f3('uAccent', a[0], a[1], a[2]);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
     } else {
-      this.chip.render(f, { fbo: this.target.fbo, texture: this.target.tex, width: this.target.width, height: this.target.height });
+      // Déjà vu: the bar before, through a second instance of the chip, ghosted over the live picture.
+      const gs = this.dejaVu.strength(f.sample);
+      let ghostOn = false;
+      if (gs > 0.002) {
+        const g = this.ensureGhost(wall);
+        if (g && this.dejaVu.ghostAt(f.sample, this.ghostSnap)) {
+          this.tG = this.ensureTarget(this.tG);
+          const sr = f.sampleRate || 48000;
+          const gt = this.ghostSnap[SH.time];
+          g.render({ ...f, sample: gt, time: gt / sr, snap: this.ghostSnap, fired: this.dejaVu.fired, touches: NO_TOUCHES, firstTouch: NO_FIRST }, asTarget(this.tG));
+          ghostOn = true;
+        }
+      }
+      const dissolve = this.chipB !== null && this.chipB !== this.chip;
+      if (!dissolve && !ghostOn) {
+        // The common case: one chip straight into Safe Light's input, no extra pass.
+        this.chip.render(f, asTarget(target));
+      } else {
+        this.tA = this.ensureTarget(this.tA);
+        this.chip.render(f, asTarget(this.tA));
+        if (dissolve) {
+          this.tB = this.ensureTarget(this.tB);
+          this.chipB!.render(f, asTarget(this.tB));
+        }
+        this.compose(target, dissolve, ghostOn ? gs : 0);
+      }
     }
     // Safety sits after the socket. Always.
-    this.safe.run(this.target.tex, dt, this.pxW, this.pxH);
+    this.safe.run(target.tex, dt, this.pxW, this.pxH);
     if (q && this.timer) {
       gl.endQuery(this.timer.TIME_ELAPSED_EXT);
       this.queries.push(q);
@@ -590,10 +759,33 @@ export class RenderCore {
     if (this.rec) {
       const mk = () => new Float32Array(SL_CELLS);
       const il = mk(), ir = mk(), ol = mk(), or = mk();
-      this.safe.debugCells(this.target.tex, 'in', il, ir);
-      this.safe.debugCells(this.target.tex, 'out', ol, or);
+      this.safe.debugCells(target.tex, 'in', il, ir);
+      this.safe.debugCells(target.tex, 'out', ol, or);
       this.pushRec(il, ir, ol, or, dt);
     }
+  }
+
+  private compose(target: Target, dissolve: boolean, ghost: number): void {
+    const gl = this.gl!;
+    const p = this.composeProg;
+    if (!p) return;
+    target.bind();
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.bootVao);
+    const short = Math.min(target.width, target.height);
+    const a = this.palette.accent;
+    p.use()
+      .tex('uA', 0, this.tA!.tex)
+      .tex('uB', 1, dissolve ? this.tB!.tex : this.tA!.tex)
+      .tex('uG', 2, ghost > 0 ? this.tG!.tex : this.tA!.tex)
+      .f2('uRes', target.width, target.height)
+      .f1('uMixOn', dissolve ? 1 : 0)
+      .f1('uT', this.mixT)
+      .f1('uBlock', Math.max(2, Math.round(short / 180)))
+      .f1('uGhost', ghost * 0.55)
+      .f3('uGhostTint', 0.55 + a[0] * 0.45, 0.55 + a[1] * 0.45, 0.55 + a[2] * 0.45)
+      .f2('uGhostOff', 0.0035 * (short / target.width), -0.0025 * (short / target.height));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   private pushRec(il: Float32Array, ir: Float32Array, ol: Float32Array, or: Float32Array, dt: number): void {

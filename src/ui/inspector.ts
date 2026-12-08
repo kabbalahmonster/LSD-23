@@ -205,7 +205,8 @@ export function stepPosition(t: InspectTarget, item: ItemId): number {
 
 /** Name of the thing being inspected (centre label). Visitor names are machine detail: X-Ray only. */
 export function targetName(t: InspectTarget, xray = false): string {
-  if (t.kind === Kind.Visitor) return xray ? (VISITOR_NAMES[t.visitorType] ?? '?').toUpperCase() : '';
+  // Fnord (type 8) is never named: the system's own tools can't list it.
+  if (t.kind === Kind.Visitor) return xray && t.visitorType !== Visitor.Fnord ? (VISITOR_NAMES[t.visitorType] ?? '?').toUpperCase() : '';
   const names = ['PULSE', 'SPARK', 'MASS', 'STREAM', 'PULSAR', 'STRING', 'VOID'];
   return t.kind === Kind.Pulsar && t.anchor ? 'ANCHOR' : (names[t.kind] ?? '');
 }

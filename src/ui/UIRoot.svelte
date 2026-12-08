@@ -3,7 +3,7 @@
   touch, only the breathing point; after it, the Operator Strip; corner glyphs from ~45 s.
 -->
 <script lang="ts">
-  import { ui, actions } from './state.svelte';
+  import { ui, actions, panelOpen, type PanelId } from './state.svelte';
   import { ICON } from './font/charrom';
   import BreathingPoint from './BreathingPoint.svelte';
   import OperatorStrip from './OperatorStrip.svelte';
@@ -16,6 +16,8 @@
   import DimensionsPanel from './panels/DimensionsPanel.svelte';
   import SettingsSheet from './SettingsSheet.svelte';
   import FaultScreen from './FaultScreen.svelte';
+  import BootScreen from './BootScreen.svelte';
+  import FaultStrip from './FaultStrip.svelte';
   import PixelText from './font/PixelText.svelte';
   import Inspector from './Inspector.svelte';
   import { degreeName } from './music';
@@ -24,8 +26,9 @@
   let w = $state(typeof innerWidth === 'number' ? innerWidth : 800);
   let h = $state(typeof innerHeight === 'number' ? innerHeight : 600);
 
-  const close = (): void => {
-    ui.panel = null;
+  const close = (id: PanelId) => (): void => {
+    if (ui.panel === id) ui.panel = null;
+    ui.docked = ui.docked.filter((d) => d !== id);
   };
 
   function key(e: KeyboardEvent): void {
@@ -33,6 +36,7 @@
     if (ui.inspect) actions.closeInspector();
     else if (ui.settingsOpen) ui.settingsOpen = false;
     else if (ui.panel) ui.panel = null;
+    else if (ui.workbench && ui.docked.length) ui.docked = ui.docked.slice(0, -1);
     else if (ui.deckOpen) ui.deckOpen = false;
   }
 
@@ -66,13 +70,20 @@
     <OperatorStrip />
     <MacroDeck />
     <CornerGlyphs />
-    <Panel corner="tl" title="Time" icon={ICON.time} open={ui.panel === 'time'} onclose={close}><TimePanel /></Panel>
-    <Panel corner="tr" title="Chip" icon={ICON.chip} open={ui.panel === 'chip'} onclose={close}><ChipPanel /></Panel>
-    <Panel corner="bl" title="Laws" icon={ICON.laws} open={ui.panel === 'laws'} onclose={close}><LawsPanel /></Panel>
-    <Panel corner="br" title="Dimensions" icon={ICON.dimensions} open={ui.panel === 'dims'} onclose={close}><DimensionsPanel /></Panel>
+    <Panel corner="tl" title="Time" icon={ICON.time} open={panelOpen('time')} onclose={close('time')}><TimePanel /></Panel>
+    <Panel corner="tr" title="Chip" icon={ICON.chip} open={panelOpen('chip')} onclose={close('chip')}><ChipPanel /></Panel>
+    <Panel corner="bl" title="Laws" icon={ICON.laws} open={panelOpen('laws')} onclose={close('laws')}><LawsPanel /></Panel>
+    <Panel corner="br" title="Dimensions" icon={ICON.dimensions} open={panelOpen('dims')} onclose={close('dims')}><DimensionsPanel /></Panel>
+    <FaultStrip />
+    <BootScreen />
+    {#if ui.undoUntil > 0 && !ui.deckOpen}
+      <button type="button" class="undo" onpointerdown={(e) => e.stopPropagation()} onclick={() => actions.undoRoll()} aria-label="Undo the last roll">
+        <PixelText text="UNDO ROLL" size={1} color="var(--gold)" glow decorative />
+      </button>
+    {/if}
     <SettingsSheet />
     <Inspector />
-    {#if hoverPos && !ui.deckOpen && !ui.panel && !ui.inspect}
+    {#if hoverPos && !ui.deckOpen && !ui.panel && !(ui.workbench && ui.docked.length) && !ui.inspect}
       <div class="hover" style="transform:translate({Math.round(hoverPos.x + 14)}px,{Math.round(hoverPos.y + 12)}px)" aria-hidden="true">
         <PixelText text={hoverText} size={1} color="var(--faint)" decorative />
       </div>
@@ -119,6 +130,23 @@
     top: 0;
     pointer-events: none;
     z-index: 15;
+  }
+  .undo {
+    all: unset;
+    position: absolute;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 44px);
+    transform: translateX(-50%);
+    padding: 9px 14px;
+    border-radius: 2px;
+    background: rgba(8, 10, 16, 0.85);
+    box-shadow: 0 0 0 1px rgba(255, 233, 168, 0.45);
+    pointer-events: auto;
+    cursor: pointer;
+    z-index: 24;
+  }
+  .undo:focus-visible {
+    outline: 1px dashed var(--focus);
   }
   .xray {
     position: absolute;

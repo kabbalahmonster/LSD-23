@@ -127,6 +127,7 @@ export class Halcyon implements SoundChip {
   private noiseOwner = -1;
   private noiseBest = 0;
   private clock = 0;
+  private kitSel = 0;
 
   // voices (SoA)
   private vOn = new Uint8Array(MAXV);
@@ -459,7 +460,7 @@ export class Halcyon implements SoundChip {
     const toneMix = mem[tb] / 255;
     const sel = mem[tb + 1];
     let warp = mem[tb + 2] / 255;
-    const kit = decEnum(mem[hb + H_HEADER + HH.kit], 3);
+    const kit = (decEnum(mem[hb + H_HEADER + HH.kit], 3) + this.kitSel) % 3;
     const po = this.vPatch[v];
     const prole = po >= 0 && this.vRole[v] === this.vHome[v] ? PATCH_SLOT_ROLE[po & 7] : sel === 0 ? mem[hb + H_ROLEMAP + (this.vRole[v] % 10)] % 10 : (sel - 1) % 10;
     const pb = hb + H_PATCHES + (kit * 10 + prole) * PATCH_BYTES;
@@ -1120,6 +1121,12 @@ export class Halcyon implements SoundChip {
   setPatch(id: number, slot: number): void {
     const v = this.find(id);
     if (v >= 0) this.vPatch[v] = slot >= 0 && slot < 8 ? slot | 0 : -1;
+  }
+
+  /** Kit select (socket op setKit): added to the header's kit byte, so Corruption still moves it. */
+  setKit(kit: number): void {
+    const k = Math.round(kit);
+    this.kitSel = Number.isFinite(k) ? ((k % 3) + 3) % 3 : 0;
   }
 
   allowSub(id: number, allowed: boolean): void {

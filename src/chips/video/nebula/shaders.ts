@@ -69,21 +69,31 @@ void main() {
   o = vec4(0.5 * ((R - L) - (T - B)) / uH, 0.0, 0.0, 1.0);
 }`;
 
+/**
+ * Vorticity confinement with the curl computed inline (Session 3: the separate curl pass was merged in
+ * to cut fixed per-pass cost on weak GPUs; the grid is small, so the extra fetches are cheap).
+ */
 export const VORTICITY_FS = `${HEAD}
 uniform sampler2D uVel;
-uniform sampler2D uCurl;
 uniform vec2 uTexel;
 uniform float uH;
 uniform float uCurlK;
 uniform float uDt;
 in vec2 vUv;
 out vec4 o;
+float curlAt(vec2 q) {
+  float L = texture(uVel, q - vec2(uTexel.x, 0.0)).y;
+  float R = texture(uVel, q + vec2(uTexel.x, 0.0)).y;
+  float B = texture(uVel, q - vec2(0.0, uTexel.y)).x;
+  float T = texture(uVel, q + vec2(0.0, uTexel.y)).x;
+  return 0.5 * ((R - L) - (T - B)) / uH;
+}
 void main() {
-  float L = abs(texture(uCurl, vUv - vec2(uTexel.x, 0.0)).x);
-  float R = abs(texture(uCurl, vUv + vec2(uTexel.x, 0.0)).x);
-  float B = abs(texture(uCurl, vUv - vec2(0.0, uTexel.y)).x);
-  float T = abs(texture(uCurl, vUv + vec2(0.0, uTexel.y)).x);
-  float C = texture(uCurl, vUv).x;
+  float L = abs(curlAt(vUv - vec2(uTexel.x, 0.0)));
+  float R = abs(curlAt(vUv + vec2(uTexel.x, 0.0)));
+  float B = abs(curlAt(vUv - vec2(0.0, uTexel.y)));
+  float T = abs(curlAt(vUv + vec2(0.0, uTexel.y)));
+  float C = curlAt(vUv);
   vec2 n = vec2(T - B, R - L);
   n /= length(n) + 1e-5;
   vec2 f = uCurlK * uH * C * vec2(n.x, -n.y);
@@ -110,6 +120,8 @@ uniform sampler2D uP;
 uniform sampler2D uDiv;
 uniform vec2 uTexel;
 uniform float uH;
+// Warm start: the first iteration scales last frame's pressure (was a separate scale pass).
+uniform float uK;
 in vec2 vUv;
 out vec4 o;
 void main() {
@@ -118,7 +130,7 @@ void main() {
   float B = texture(uP, vUv - vec2(0.0, uTexel.y)).x;
   float T = texture(uP, vUv + vec2(0.0, uTexel.y)).x;
   float d = texture(uDiv, vUv).x;
-  o = vec4(0.25 * (L + R + B + T - uH * uH * d), 0.0, 0.0, 1.0);
+  o = vec4(0.25 * (uK * (L + R + B + T) - uH * uH * d), 0.0, 0.0, 1.0);
 }`;
 
 export const GRADIENT_FS = `${HEAD}
@@ -160,6 +172,8 @@ uniform vec4 uVoids[4]; // xy, core, pull
 uniform int uVoidN;
 uniform float uGather;  // Crunch: pull toward centre
 uniform float uDamp;    // per-step velocity keep (viscosity law)
+uniform sampler2D uDye; // Corruption: colour leaks into velocity
+uniform float uGlitch;
 uniform vec4 uPanic;    // panic sweep: origin xy, radius, strength
 in vec2 vUv;
 out vec4 o;
@@ -187,6 +201,10 @@ void main() {
   vec2 dp = p - uPanic.xy;
   float rp = length(dp) + 1e-4;
   v += (dp / rp) * uPanic.w * 3.0 * exp(-pow((rp - uPanic.z) / 0.08, 2.0)) * uDt;
+  if (uGlitch > 0.0) {
+    vec3 dc = texture(uDye, vUv).rgb;
+    v += vec2(dc.r - dc.b, dc.g - dc.r) * uGlitch * 1.5 * uDt;
+  }
   o = vec4(v, 0.0, 1.0);
 }`;
 
@@ -577,7 +595,12 @@ void main() {
   }
   vec2 uv = q / uWorld + 0.5;
   vec3 c = texture(uDye, uv).rgb * uDyeGain + texture(uPhos, uv).rgb;
-  if (uGlitch > 0.0) c += abs(texture(uVel, uv).xyx) * uGlitch;
+  if (uGlitch > 0.0) {
+    // Corruption: velocity leaks into colour, as false-colour flow (bounded, so it never whites out).
+    vec2 fv = texture(uVel, uv).xy;
+    vec3 lk = vec3(abs(fv.x), abs(fv.y), abs(fv.x - fv.y)) * 3.0;
+    c += lk / (1.0 + lk) * uGlitch * 0.45;
+  }
   c = c * mask + rim;
   o = vec4(max(c, 0.0), 1.0);
 }`;

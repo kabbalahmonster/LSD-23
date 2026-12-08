@@ -5,8 +5,12 @@
 import { VideoChipId } from '../../core/types';
 import type { VideoChip, VideoChipFactory } from './types';
 import { createNebula } from './nebula';
+import { createGlyph } from './glyph';
 
-const FACTORIES = new Map<number, VideoChipFactory>([[VideoChipId.Nebula, createNebula]]);
+const FACTORIES = new Map<number, VideoChipFactory>([
+  [VideoChipId.Nebula, createNebula],
+  [VideoChipId.Glyph, createGlyph],
+]);
 
 export function registerVideoChip(id: number, factory: VideoChipFactory): void {
   FACTORIES.set(id, factory);

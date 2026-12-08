@@ -22,10 +22,13 @@ import type { WorkingMemory } from '../memory/working-memory';
 import { encodeLaws, encodeMacros, readLaws, readMacros, newLaws, newMacros, L as LA, type LawsView, type MacrosView } from '../memory/tables';
 import { HDR, PALETTE_BASE, PALETTE_BYTES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from '../memory/map';
 import { G, decBpm, decSwing, decKey, decScale } from '../governor/tables';
-import type { Cartridge, CartridgeObject } from '../storage/cartridge';
+import type { Cartridge, CartridgeGhost, CartridgeObject } from '../storage/cartridge';
 import { World } from './world';
+import { CaptureBuffer, GhostBank, GHOST } from './ghosts';
 import { NullGovernor, type GovernorFactory, type GovernorLike } from './governor-like';
 import { T } from './tuning';
+import { CorruptionEngine } from '../memory/corruption'; // Corruption hook (src/memory/corruption.ts)
+import { VisitorDirector } from '../visitors/director'; // Visitors hook (src/visitors)
 
 export interface SimCoreOptions {
   sampleRate: number;
@@ -60,6 +63,9 @@ export interface SimCoreOptions {
   healPerStep?: number;
   /** Video chip id for the snapshot header (−1 unknown). */
   videoChip?: number;
+  /** Visitors hook: persisted first-visit flag and total play time (s), from settings. */
+  firstSaucerDone?: boolean;
+  playedS?: number;
 }
 
 const MAX_PENDING = 512;
@@ -70,7 +76,13 @@ const DELTA_EVERY = 15;
  * The non-matter part of a Cartridge (21): restored before the first touch ('restoreState') and
  * returned with every 'save' reply, so autosave never reconstructs it from a snapshot.
  */
-export type CartridgeState = Pick<Cartridge, 'macros' | 'laws' | 'levels' | 'mutes' | 'key' | 'tempo'> & { dimension: { slot: number } };
+export type CartridgeState = Pick<Cartridge, 'macros' | 'laws' | 'levels' | 'mutes' | 'key' | 'tempo'> & {
+  dimension: { slot: number };
+  /** Ghosts (Cartridge format), Flight Plan and chips with pins. Optional so older callers still type-check. */
+  ghosts?: CartridgeGhost[];
+  flightPlan?: Cartridge['flightPlan'];
+  chips?: Cartridge['chips'];
+};
 
 /** Optional Governor extras SimCore uses when present (see governor-like.ts). */
 interface GovernorExtras {
@@ -80,9 +92,18 @@ interface GovernorExtras {
   applyLoad?: (slot: number, time: number) => void;
   /** True if the Governor itself sends Op.holdAll / Op.fadeAll for Hold and full stop. */
   handlesHoldAudio?: boolean;
+  // ── Groovebox (Session 3): snapshot fields and Cartridge state ──
+  readonly thresholdA?: number;
+  readonly thresholdB?: number;
+  readonly flightStep?: number;
+  readonly kit?: number;
+  readonly pinned?: number;
+  readonly soundChips?: { soundA: number; soundB: number; video: number; splitA: number };
+  readonly flightPlanState?: Cartridge['flightPlan'];
+  loadFlightPlan?: (fp: Cartridge['flightPlan']) => void;
+  restoreChips?: (sound: ReadonlyArray<{ id: number; pinned: boolean }>, video: { id: number; pinned: boolean }, split: number, time: number) => void;
 }
-const CAPTURE_CAPACITY = 4096;
-const CAPTURE_BARS = 16;
+const CAPTURE_BARS = GHOST.historyBars;
 
 class NullRequests implements RequestWriter {
   claim(): void {}
@@ -101,50 +122,8 @@ class NullFlash implements FlashWriter {
 /** The ring FlashWriter accepts role and kind too; use them when present. */
 type FlashEventFn = (type: number, time: number, x: number, y: number, strength: number, id: number, a: number, b: number, role?: number, kind?: number) => void;
 
-/**
- * Always-On Capture (23 §Capture): the last 16 bars of player matter Intents, as full Intent records
- * with their effective sample time in IF.time. Fixed memory; oldest records are overwritten.
- */
-export class CaptureBuffer {
-  readonly data = new Float64Array(CAPTURE_CAPACITY * INTENT_SLOT);
-  private head = 0; // index of the oldest
-  count = 0;
-  push(rec: Float64Array, off: number, time: number): void {
-    let i: number;
-    if (this.count < CAPTURE_CAPACITY) i = (this.head + this.count++) % CAPTURE_CAPACITY;
-    else {
-      i = this.head;
-      this.head = (this.head + 1) % CAPTURE_CAPACITY;
-    }
-    const o = i * INTENT_SLOT;
-    for (let k = 0; k < INTENT_SLOT; k++) this.data[o + k] = rec[off + k];
-    this.data[o + IF.time] = time;
-  }
-  /** Drop records older than `before` (sample time). */
-  prune(before: number): void {
-    while (this.count > 0 && this.data[this.head * INTENT_SLOT + IF.time] < before) {
-      this.head = (this.head + 1) % CAPTURE_CAPACITY;
-      this.count--;
-    }
-  }
-  /** Offset into `data` of the i-th oldest record. */
-  offsetOf(i: number): number {
-    return ((this.head + i) % CAPTURE_CAPACITY) * INTENT_SLOT;
-  }
-  /** Copy of the records with time ≥ `from` (allocates: call when capturing, not per step). */
-  since(from: number): Float64Array[] {
-    const out: Float64Array[] = [];
-    for (let i = 0; i < this.count; i++) {
-      const o = this.offsetOf(i);
-      if (this.data[o + IF.time] >= from) out.push(this.data.slice(o, o + INTENT_SLOT));
-    }
-    return out;
-  }
-  clear(): void {
-    this.head = 0;
-    this.count = 0;
-  }
-}
+/** Always-On Capture lives in ghosts.ts with the Ghosts it feeds. */
+export { CaptureBuffer } from './ghosts';
 
 export class SimCore {
   readonly sampleRate: number;
@@ -152,7 +131,14 @@ export class SimCore {
   readonly world: World;
   readonly governor: GovernorLike;
   readonly wm: WorkingMemory;
-  readonly capture = new CaptureBuffer();
+  /** Always-On Capture (the Ghosts' rolling buffer). */
+  readonly capture: CaptureBuffer;
+  /** Ghosts: capture, replay through the normal Intent path, Cartridge state. */
+  readonly ghosts: GhostBank;
+  /** Corruption hook: damages Working Memory each step; scales healing by the Style; stage byte and snapshot fields. */
+  readonly corruption: CorruptionEngine;
+  /** Visitors hook: the Visitor director (22 step 3). */
+  readonly visitors: VisitorDirector;
   /** Samples per step (sampleRate / 60, not rounded: exact sample times are floats). */
   readonly stepSamples: number;
 
@@ -206,6 +192,7 @@ export class SimCore {
     this.report = o.report ?? null;
     this.healPerStep = o.healPerStep ?? 23;
     this.videoChip = o.videoChip ?? -1;
+    this.corruption = new CorruptionEngine({ wm: this.wm, sampleRate: o.sampleRate, flash: this.flash, transport: this.transport, seed: o.seed ?? 23 }); // Corruption hook
     for (let i = 0; i < MAX_PENDING; i++) this.pending.push(new Float64Array(INTENT_SLOT));
     this.world = new World({ transport: this.transport, mem: this.wm.mem, w: o.w ?? 1, h: o.h ?? 1, seed: o.seed ?? 23 });
     const factory = o.governor ?? ((g) => new NullGovernor(g));
@@ -218,6 +205,24 @@ export class SimCore {
       onRequestAnchor: (time, x, y) => this.world.requestAnchor(time, x, y),
     });
     this.world.hooks = this.governor;
+    // Visitors hook: they act through queued Intents, at step 3 of each World step.
+    this.visitors = new VisitorDirector({
+      world: this.world,
+      mem: this.wm.mem,
+      seed: o.seed ?? 23,
+      push: (code, time, payload, source) => void this.intent(code, time, payload, source),
+      chipA: () => (this.lastReport && this.lastReport.length >= REPORT_SIZE ? this.lastReport[RH.chipA] : 0),
+      firstSaucerDone: o.firstSaucerDone,
+      playedS: o.playedS,
+    });
+    this.world.onVisitors = (t0, t1) => this.visitors.step(t0, t1);
+    this.ghosts = new GhostBank({
+      transport: this.transport,
+      world: this.world,
+      push: (rec) => void this.pushIntent(rec),
+      event: (type, time, x, y, strength, id, a, b) => this.flash.event(type, time, x, y, strength, id, a, b),
+    });
+    this.capture = this.ghosts.capture;
     if (o.restore && o.restore.matter.length) {
       this.world.fromCartridgeMatter(o.restore.matter, o.restore.shape, this.simTime);
       this.world.events.clear();
@@ -319,6 +324,8 @@ export class SimCore {
 
     // First touch starts everything (22 §Startup): bar 1 at the touch, Governor start, a Pulse there.
     if (code === Intent.setLevel || code === Intent.setMute) this.mirrorLevel(code, num(0), num(1));
+    if (code === Intent.stress) this.corruption.setStress(num(0) > 0); // Corruption hook (still routed on)
+    if (code === Intent.captureBars || code === Intent.ghostControl) return this.ghostIntent(code, num(0), num(1), num(2), time);
 
     if (!this.started) {
       const startsIt = (code === Intent.contact && num(2) > 0) || (this.isMatter(code) && code !== Intent.cancelGesture) || code === Intent.createPulsar;
@@ -330,8 +337,13 @@ export class SimCore {
       this.start(time, clamp(num(0), -this.world.w, this.world.w), clamp(num(1), -this.world.h, this.world.h));
     }
 
-    if (source === 0 && this.isMatter(code)) {
-      this.capture.push(rec, off, time);
+    // Always-On Capture (player matter only), with what each Intent refers to (Ghost references).
+    const matter = this.isMatter(code);
+    const ev0 = this.world.events.count;
+    if (source === 0 && matter) {
+      this.capture.push(rec, off, time, this.transport.beatAt(time));
+      const ref = code >= Intent.strikeObject && code <= Intent.deleteObject ? this.world.get(num(0)) : code === Intent.dialPulsar ? this.world.get(num(0)) : undefined;
+      if (ref && !ref.gone) this.capture.annotate(-1, ref.kind, ref.x, ref.y);
     }
 
     if (code === Intent.setMacro || code === Intent.setLaw) {
@@ -344,18 +356,62 @@ export class SimCore {
       this.firstPulseTime = -1;
       if (near && soon) return; // the first-touch Pulse already fired for this tap
     }
-    if (this.world.applyIntent(code, rec, off, time)) return;
+    if (this.visitors.intercept(code, rec, off, time)) return; // Visitors hook: their own Intents, touches on Visitors
+    if (this.world.applyIntent(code, rec, off, time)) {
+      if (matter && (source === 0 || (source >= Source.GhostBase && source < Source.VisitorBase))) this.noteCreated(source, rec[off + IF.handle] | 0, ev0);
+      return;
+    }
     if (!this.governor.handleIntent(code, rec, off, time)) {
       if (code === Intent.reseat) this.wm.reseat();
     }
   }
 
-  /** Mirror player levels / mutes (save state) and kind-group mutes (snapshot dimming). */
+  /** The first object an Intent created (objectBorn since `ev0`): for capture references and Ghost reuse. */
+  private noteCreated(source: number, handle: number, ev0: number): void {
+    const ev = this.world.events;
+    for (let i = ev0; i < ev.count; i++) {
+      const e = ev.at(i);
+      if (e.type !== Evt.objectBorn) continue;
+      const m = this.world.get(e.id);
+      if (!m || m.owner !== source) continue;
+      if (source === 0) this.capture.annotate(e.id);
+      else this.ghosts.onCreated(source, handle, e.id);
+      return;
+    }
+  }
+
+  /** captureBars (bars, armNext: 0 past, 1 next, 2 cancel) and ghostControl (id, op, value). */
+  private ghostIntent(code: number, a: number, b: number, c: number, time: number): void {
+    const gh = this.ghosts;
+    if (code === Intent.captureBars) {
+      if (!this.started) return;
+      if (b === 2) gh.cancelCapture();
+      else if (b > 0) gh.armNext(time, a);
+      else gh.capturePast(time, a);
+      return;
+    }
+    const id = Math.round(a);
+    const op = Math.round(b);
+    if (!gh.control(id, op, c, time)) return;
+    // The Governor owns Ghost sound (setLevel / setMute 100+n).
+    if (op === 0 || op === 1) this.sendGov(Intent.setMute, time, Source.VisitorBase + id, op === 0 ? 1 : 0);
+    else if (op === 3) this.sendGov(Intent.setLevel, time, Source.VisitorBase + id, gh.get(id)!.level);
+    else if (op === 2) {
+      this.sendGov(Intent.setMute, time, Source.VisitorBase + id, 0);
+      this.sendGov(Intent.setLevel, time, Source.VisitorBase + id, 1);
+    }
+  }
+
+  /** Mirror player levels / mutes (save state), Ghost mutes / levels (100+n) and kind-group mutes (snapshot dimming). */
   private mirrorLevel(code: number, target: number, v: number): void {
     const t = Math.round(target);
     if (t >= 0 && t < ROLE_COUNT) {
       if (code === Intent.setLevel) this.roleLevels[t] = clamp(v, 0, 1);
       else this.roleMutes[t] = v ? 1 : 0;
+    } else if (t > Source.VisitorBase && t <= Source.VisitorBase + GHOST.max) {
+      const g = this.ghosts.get(t - Source.VisitorBase);
+      if (g && code === Intent.setLevel) g.level = clamp(v, 0, 1);
+      else if (g) g.muted = !!v;
     } else if (code === Intent.setMute && t >= 200 && t < 208) {
       const bit = 1 << (t - 200);
       this.world.kindMuteMask = v ? this.world.kindMuteMask | bit : this.world.kindMuteMask & ~bit;
@@ -465,6 +521,17 @@ export class SimCore {
         if (this.world.cancelPendingAnchor()) this.anchorOnStart = true;
       } else this.sendGov(Intent.loadDimension, t, slot);
     }
+    // Chips (and pins) after the Dimension, before the first touch only (later they'd need the downbeat).
+    if (s.chips && !this.started && g.restoreChips) g.restoreChips(s.chips.sound, s.chips.video, s.chips.split, t);
+    if (s.flightPlan !== undefined && g.loadFlightPlan) g.loadFlightPlan(s.flightPlan);
+    if (s.ghosts) {
+      const ids = this.ghosts.fromCartridge(s.ghosts);
+      for (const id of ids) {
+        const gh = this.ghosts.get(id)!;
+        this.sendGov(Intent.setMute, t, Source.VisitorBase + id, gh.muted ? 1 : 0);
+        this.sendGov(Intent.setLevel, t, Source.VisitorBase + id, gh.level);
+      }
+    }
     const l = s.laws;
     if (l) {
       encodeLaws(
@@ -523,7 +590,21 @@ export class SimCore {
       mutes: Array.from(this.roleMutes),
       key: { root: decKey(c[G.key]), scale: decScale(c[G.scale]) },
       tempo: { bpm: decBpm(c[G.bpm]), swing: decSwing(c[G.swing]) },
+      ghosts: this.ghosts.toCartridge(),
+      flightPlan: (this.governor as GovernorExtras).flightPlanState ?? null,
+      ...this.chipsState(),
     };
+  }
+
+  /** Installed chips and pins, in Cartridge form (when the Governor knows them). */
+  private chipsState(): { chips?: Cartridge['chips'] } {
+    const g = this.governor as GovernorLike & GovernorExtras;
+    const c = g.soundChips;
+    if (!c) return {};
+    const pin = g.pinned ?? 0;
+    const sound = [{ id: c.soundA, revision: 1, pinned: (pin & 1) !== 0 }];
+    if (c.soundB >= 0) sound.push({ id: c.soundB, revision: 1, pinned: (pin & 2) !== 0 });
+    return { chips: { sound, video: { id: c.video, revision: 1, pinned: (pin & 4) !== 0 }, split: c.soundB >= 0 ? clamp(c.splitA, 1, 22) : 16 } };
   }
 
   /** One Intent straight to the Governor (and the level/mute mirror). Allocation-free. */
@@ -583,14 +664,23 @@ export class SimCore {
     const t1 = t0 + this.stepSamples;
     const w = this.world;
     if (this.started) this.transport.update(t0);
-    this.wm.heal(this.healPerStep, t0);
+    this.wm.heal(this.corruption.healBytes(this.healPerStep), t0); // Corruption hook: × the Style's heal multiplier
     if (this.report) {
       const f = this.report.read();
       this.lastReport = f;
       w.mirrorUnits(f);
     }
+    const dv = this.corruption.dejaVuTime;
+    this.corruption.step(t1, this.started && w.holdState === 0, this.lastReport); // Corruption hook: damage, stage, Déjà vu
+    // Déjà vu sound: the socket replays its last bar from that downbeat (the renderer replays the light).
+    if (this.corruption.dejaVuTime !== dv && this.requests) this.requests.system(this.corruption.dejaVuTime, Op.dejaVu, -1, this.transport.samplesPerBar, 1);
     w.beginStep(t0, t1);
     this.drainRing();
+    if (this.started && this.ghosts.busy) {
+      // Ghosts: close a capture window that has ended, then queue this step's replayed Intents.
+      this.ghosts.updateCapture(t0);
+      this.ghosts.update(t0, t1);
+    }
     this.applyDue(t0, t1);
     if (this.started) w.step();
     const ev = w.events;
@@ -629,7 +719,7 @@ export class SimCore {
       const d = Math.max(-128, Math.min(127, Math.round(sum / PALETTE_BYTES)));
       mem[SCRATCH_SHARED_DELTA + p] = d & 255;
     }
-    const stage = clamp(Math.round(this.governor.corruptionStage ?? 0), 0, 5);
+    const stage = clamp(Math.round(this.corruption.stage), 0, 5); // Corruption hook
     if (stage !== this.lastStage || mem[HDR.corruptionStage] !== stage) {
       this.lastStage = stage;
       this.wm.writeLegit(HDR.corruptionStage, stage);
@@ -643,6 +733,7 @@ export class SimCore {
       if (e.a === 2) this.requests.system(e.time, Op.fadeAll, -1, this.transport.samplesPerBar / this.sampleRate);
     }
     this.governor.onEvent(e);
+    this.visitors.onEvent(e); // Visitors hook
     const fe = this.flash.event as FlashEventFn;
     let a = e.a;
     let b = e.b;
@@ -726,20 +817,29 @@ export class SimCore {
     h[SH.viscosity] = L.viscosity;
     h[SH.elasticity] = L.elasticity;
     h[SH.interference] = L.interference ? 1 : 0;
-    h[SH.ghostCount] = g.ghostCount ?? 0;
-    h[SH.capture] = 0;
-    h[SH.captureBars] = 0;
+    h[SH.ghostCount] = this.ghosts.count;
+    h[SH.capture] = this.ghosts.state;
+    h[SH.captureBars] = this.ghosts.bars;
     h[SH.firstVisit] = this.firstVisit ? 1 : 0;
     h[SH.captureBand] = g.captureBand();
     h[SH.ringAlpha] = g.ringAlpha();
     h[SH.sampleRate] = this.sampleRate;
     h[SH.lastKickTime] = rep ? rep[RH.lastKickTime] : -1;
     h[SH.visitorCount] = g.visitorCount ?? 0;
-    h[SH.corruptionStage] = g.corruptionStage ?? 0;
+    this.visitors.writeSnapshot(h); // Visitors hook: SH.visitorCount, SH.visitorEnabledMask, firstSaucerDone (slot 58, requested)
+    this.corruption.writeSnapshot(h); // Corruption hook: SH.corruptionStage, SH.stress, SH.dejaVuTime
     h[SH.soundA] = rep ? rep[RH.chipA] : -1;
     h[SH.soundB] = rep ? rep[RH.chipB] : -1;
-    h[SH.video] = this.videoChip;
-    h[SH.ghostMask] = 0;
+    const gx = g as GovernorLike & GovernorExtras;
+    h[SH.video] = gx.soundChips ? gx.soundChips.video : this.videoChip;
+    // Ghosts, Dimensions and Flight Plan (bit id − 1 per Ghost).
+    h[SH.ghostMask] = this.ghosts.mask;
+    h[SH.ghostMuteMask] = this.ghosts.muteMask;
+    h[SH.thresholdA] = gx.thresholdA ?? -1;
+    h[SH.thresholdB] = gx.thresholdB ?? -1;
+    h[SH.flightStep] = gx.flightStep ?? -1;
+    h[SH.kit] = gx.kit ?? 0;
+    h[SH.pinned] = gx.pinned ?? 0;
     h[SH.oneFingerArm] = 0;
   }
 }

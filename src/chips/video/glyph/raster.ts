@@ -405,8 +405,10 @@ export class GlyphRaster {
     g.split += (clip - g.split) * Math.min(1, dt * (clip > g.split ? 20 : 3));
     const pressure = rep ? rep[RH.pressure] | 0 : 1;
     g.collapse += ((pressure >= 4 ? 1 : 0) - g.collapse) * Math.min(1, dt * (pressure >= 4 ? 6 : 1.5));
-    // Slow attribute blink: 0.8 Hz (well under Safe Light's 3 flashes/s even if it covered the screen).
-    g.blink = Math.floor(f.wall * 1.6) % 2;
+    // Slow attribute blink: toggles every two beats (about 0.5 Hz at 124 BPM; under 1 Hz at any tempo
+    // up to 240), well under Safe Light's 3 flashes/s even if it covered the screen. Caused by the beat.
+    const bb = f.hasWorld && s[SH.bpm] > 0 ? s[SH.beat] / 2 : f.wall * 0.5;
+    g.blink = Math.floor(bb) & 1;
 
     this.idIndex.clear();
     for (let i = 0; i < n; i++) this.idIndex.set(s[SNAP_HEADER + i * OBJ_STRIDE + OF.id], i);

@@ -121,6 +121,9 @@ export interface SoundChip {
   /** Kill everything immediately and return all units (Reseat / chip reset / non-finite guard). */
   reset(): void;
 
+  /** Optional: select kit 0..2 (default + 2 variants). */
+  setKit?(kit: number): void;
+
   /** Optional: switch a voice's patch slot (Inspector timbre; 0..7 = BRASS GLASS SLAP WARM PLUCK METAL TICK DRUM). */
   setPatch?(id: number, slot: number): void;
   /** Optional: play DAC pages (rim leak-back, Crush cover). On a live id it plays through that voice. */

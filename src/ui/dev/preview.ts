@@ -3,6 +3,7 @@
  * panels and touch glow can be seen and screenshotted without the other modules.
  * Query: ?started=1&deck=1&panel=laws|time|chip|dims&settings=1&fault=audio|cartridge|video&pressure=1..4&glyphs=1
  *        &inspect=<object id>&hover=1&scale=1.5|2&contrast=1&install=1
+ *        Session 3: &ghosts=<n>&plan=1&boot=1&faults=1&stress=1&undo=1&dock=time,chip,laws,dims&carts=1&pair=1&visitors=1
  */
 import { createChannels } from '../../app/channels';
 import { SH, OF, OE, SNAP_HEADER, OBJ_STRIDE, RH, REPORT_UNITS_BASE, REPORT_UNIT_FLAGS_BASE, UnitFlag, TS, IF, Intent } from '../../core/protocol';
@@ -10,11 +11,40 @@ import { Kind, HOME_HUES } from '../../core/types';
 import { attachInput } from '../../input/pointer';
 import { mountUI } from '../bridge';
 import { actions } from '../state.svelte';
+import { SoundChipId, VideoChipId } from '../../core/types';
+import { setChipAvailable } from '../../data/dimensions';
+import { EVT_SLOT, EF, Evt } from '../../core/protocol';
+import { validateCartridge } from '../../storage/cartridge';
+import { saveToLibrary } from '../cartridges';
 
 const q = new URLSearchParams(location.search);
 const channels = createChannels(false);
 const canvas = document.getElementById('void') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
+
+// Session 3 chips: Halcyon, Sparrow, Nebula, Glyph.
+setChipAvailable((k, id) => (k === 'sound' ? id === SoundChipId.Halcyon || id === SoundChipId.Sparrow : id === VideoChipId.Nebula || id === VideoChipId.Glyph));
+const chips = { a: 0, b: -1, v: 0 };
+const nGhosts = Number(q.get('ghosts') ?? 0);
+let ghostMask = (1 << nGhosts) - 1;
+let ghostMute = nGhosts > 2 ? 0b10 : 0;
+let flightStep = -1;
+let stress = 0;
+let kit = 0;
+let pinned = 0;
+let visMask = 0x1ff;
+let pair = q.get('pair') ? [7, 12] : [0, 0];
+const later: { at: number; rec: number[]; run?: () => void }[] = [];
+function evt(type: number, a = 0, b = 0, kind = 0): number[] {
+  const r = new Array(EVT_SLOT).fill(0);
+  r[EF.type] = type;
+  r[EF.time] = -1;
+  r[EF.a] = a;
+  r[EF.b] = b;
+  r[EF.kind] = kind;
+  return r;
+}
+
 
 interface Obj { id: number; kind: number; x: number; y: number; r: number; x2?: number; y2?: number; }
 const objs: Obj[] = [
@@ -52,7 +82,20 @@ function publish(t: number): void {
   s[SH.gravityStrength] = 1;
   s[SH.swing] = 54;
   s[SH.dimension] = 7;
-  s[SH.soundB] = -1;
+  s[SH.soundA] = chips.a;
+  s[SH.soundB] = chips.b;
+  s[SH.video] = chips.v;
+  s[SH.ghostMask] = ghostMask;
+  s[SH.ghostMuteMask] = ghostMute;
+  s[SH.ghostCount] = nGhosts;
+  s[SH.flightStep] = flightStep;
+  s[SH.stress] = stress;
+  s[SH.kit] = kit;
+  s[SH.pinned] = pinned;
+  s[SH.visitorEnabledMask] = visMask;
+  s[SH.thresholdA] = pair[0];
+  s[SH.thresholdB] = pair[1];
+  s[SH.corruptionStage] = q.get('faults') ? 3 : 0;
   s[SH.tideRoot] = (Math.floor(t / 4000) % 4) * 5;
   s[SH.anchorId] = 1;
   s[SH.objectCount] = objs.length;
@@ -84,7 +127,7 @@ function publish(t: number): void {
   r[RH.kickLevel] = Math.max(0, 1 - ((t % 500) / 160));
   r[RH.noiseOwner] = 5;
   r[RH.dacOwner] = -1;
-  r[RH.chipA] = 0;
+  r[RH.chipA] = chips.a;
   for (let i = 0; i < 23; i++) {
     r[REPORT_UNITS_BASE + i] = owners[i];
     let f = owners[i] >= 0 ? UnitFlag.Sounding : 0;
@@ -104,9 +147,31 @@ function drain(t: number): void {
     if (type !== Intent.contact) log.push(type);
     if (type === Intent.createPulse) rings.push({ x: d[o + IF.p0], y: d[o + IF.p0 + 1], t });
     if (type === Intent.setMacro) macros[d[o + IF.p0]] = d[o + IF.p0 + 1];
+    const p = (n: number): number => d[o + IF.p0 + n];
+    if (type === Intent.installChip) {
+      const sock = p(0);
+      const id = p(1);
+      later.push({ at: t + 900, rec: evt(Evt.chipSwapped, sock, id), run: () => { if (sock === 0) chips.a = id; else if (sock === 1) chips.b = id; else chips.v = id; } });
+      later.push({ at: t + 901, rec: evt(Evt.boot, id, sock === 2 ? 2 : 0) });
+    }
+    if (type === Intent.stress) stress = p(0);
+    if (type === Intent.setKit) kit = p(0);
+    if (type === Intent.pinChip) pinned = p(1) ? pinned | (1 << p(0)) : pinned & ~(1 << p(0));
+    if (type === Intent.setVisitorEnabled) visMask = p(1) ? visMask | (1 << p(0)) : visMask & ~(1 << p(0));
+    if (type === Intent.setThresholdPair) pair = [p(0), p(1)];
+    if (type === Intent.ghostControl) {
+      if (p(1) === 2) { ghostMask &= ~(1 << p(0)); later.push({ at: t, rec: evt(Evt.ghostEnded, p(0)) }); }
+      else ghostMute = p(1) === 0 ? ghostMute | (1 << p(0)) : ghostMute & ~(1 << p(0));
+    }
+    if (type === Intent.flightPlanControl) flightStep = p(0) === 1 || p(0) === 2 ? 0 : -1;
+    if (type === Intent.captureBars) {
+      const id = [...Array(23).keys()].find((i) => !(ghostMask & (1 << i))) ?? -1;
+      if (id >= 0) { ghostMask |= 1 << id; later.push({ at: t + 400, rec: evt(Evt.ghostCaptured, id, p(0) || 4) }); }
+    }
     channels.intents.release();
   }
   for (let o = channels.touch.peek(); o >= 0; o = channels.touch.peek()) channels.touch.release();
+  for (let i = later.length - 1; i >= 0; i--) if (t >= later[i].at) { later[i].run?.(); channels.eventsMain.push(later[i].rec); later.splice(i, 1); }
 }
 
 const hex = (c: number, a: number): string => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`;
@@ -171,7 +236,14 @@ function draw(t: number): void {
 }
 
 const input = attachInput(canvas, channels, {});
-const ui = mountUI(document.getElementById('ui')!, { channels, input, storage: null, glyphDelayMs: q.get('glyphs') ? 0 : 45000 });
+const ui = mountUI(document.getElementById('ui')!, {
+  channels,
+  input,
+  storage: null,
+  glyphDelayMs: q.get('glyphs') ? 0 : 45000,
+  onSave: async (title) => validateCartridge({ format: 1, seed: (Math.random() * 1e6) | 0, dimension: { slot: ui.state.dimension }, label: { title, catalogue: '' }, matter: objs.filter((o) => [2, 4, 5, 6].includes(o.kind)).map((o) => ({ kind: o.kind, nx: o.x, ny: o.y, radius: o.r })) }),
+  onLoad: (c) => console.log('[preview] load', c.label),
+});
 (window as unknown as { lsd: unknown }).lsd = { ui, input, channels, log };
 
 if (q.get('started')) ui.start();
@@ -197,6 +269,37 @@ if (q.get('hover'))
   setTimeout(() => {
     ui.state.hover = { xSu: 0.12, ySu: 0.21, degree: 2, beat: 1.5, bars: 0.4, pulsarId: 1, objectId: -1, objectKind: -1 };
   }, 300);
+
+const t0 = performance.now();
+if (nGhosts) for (let i = 0; i < nGhosts; i++) later.push({ at: t0 + 100, rec: evt(Evt.ghostCaptured, i, [4, 2, 8, 1][i % 4]) });
+if (q.get('plan')) {
+  ui.state.flight.steps = [{ slot: 5, bars: 8 }, { slot: 7, bars: 4 }, { slot: 16, bars: 16 }, { slot: 22, bars: 2 }];
+  ui.state.flight.mode = 2;
+  flightStep = 1;
+}
+if (q.get('stress')) stress = 1;
+if (q.get('undo')) setTimeout(() => actions.roll(0), 400);
+if (q.get('visitors')) ui.state.visitorSeen = 0b11;
+const dock = q.get('dock');
+if (dock) ui.state.docked = dock.split(',') as never;
+if (q.get('boot')) setTimeout(() => later.push({ at: 0, rec: evt(Evt.boot, 3, 2) }), 2700);
+if (q.get('faults')) {
+  const codes = [0x17, 0x10018, 0x2044, 0x07];
+  codes.forEach((c, i) => setTimeout(() => later.push({ at: 0, rec: evt(Evt.fault, c) }), 400 + i * 350));
+}
+if (q.get('carts')) {
+  const mk = (seed: number, slot: number, title: string, n: number) =>
+    validateCartridge({
+      format: 1, seed, dimension: { slot }, shape: 1.6, label: { title, catalogue: '' },
+      matter: Array.from({ length: n }, (_, i) => ({ kind: [4, 2, 2, 5, 6][i % 5], nx: Math.sin(seed + i * 1.7) * 0.4, ny: Math.cos(seed * 0.3 + i * 2.1) * 0.4, radius: 0.03 + (i % 3) * 0.03, nx2: Math.sin(i) * 0.3, ny2: Math.cos(i) * 0.3 })),
+      ghosts: Array.from({ length: seed % 4 }, () => ({ lengthBars: 4, intents: [] })),
+    });
+  void (async () => {
+    await saveToLibrary(mk(101, 5, 'Nursery rhyme', 6), undefined, 1);
+    await saveToLibrary(mk(7, 16, 'Burnt toast', 9), undefined, 2);
+    await saveToLibrary(mk(23, 22, '', 3), undefined, 3);
+  })();
+}
 
 function loop(t: number): void {
   drain(t);
