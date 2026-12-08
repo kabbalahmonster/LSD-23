@@ -2,6 +2,8 @@
 
 **Cosmic physics rendered through arcade hardware.** The space between a nebula photo and a 16-bit title screen.
 
+*This page describes the default look, from the **Nebula** video chip. Other chips render the same world very differently ([17](17-video-chips.md)), and Safe Light applies to all of them.*
+
 ## Look at the two ends of Crunch
 
 | | **Studio** (low Crunch) | **Blown Cartridge** (high Crunch) |

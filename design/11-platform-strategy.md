@@ -107,7 +107,7 @@ To be tested as part of experiment B.
 
 MIDI and gamepad support are confirmed as future features (Phase 4), and both plug into the Intent layer without touching the core.
 
-- **MIDI:** notes strike objects or create matter; knobs map to the Big Four and Laws. Clock sync comes after that.
+- **MIDI:** notes strike objects or create matter; knobs map to the Big Five and Laws. Clock sync comes after that.
 - **Gamepad:** a natural fit for the theme. The two sticks act as **two fingers**, so a String or a pinch works with one controller. The triggers could drive Crunch and Heat, and the face buttons create matter.
 
 ## Android: the wrapper options

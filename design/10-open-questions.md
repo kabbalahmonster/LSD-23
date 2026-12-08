@@ -12,6 +12,9 @@ These are the calls that belong to you. Each open one has a working assumption, 
 | **Platforms** | An online web app, designed specifically for mobile touch, also usable in desktop browsers. An Android wrapper is wanted. See [11](11-platform-strategy.md). |
 | **Screen shape** | Always fills the screen, on any device. Everything adapts, and sound may differ between devices. |
 | **Controllers** | MIDI and gamepad support are wanted in the future. |
+| **Hardware** | All chips and Styles are available in any combination, at least during development. The chip powers the Style, and the combination forms the texture. The Style-to-chip defaults are approved. |
+| **Default look** | Nebula, to start. |
+| **Theme** | A holographic universe running on a low-budget computer: a Generated Experience Engine ([18](18-lore.md)). |
 | **Core direction** | The first design pass is approved: space is time, operators as matter, gesture is the tool. |
 
 ## Vision
@@ -43,4 +46,25 @@ These are the calls that belong to you. Each open one has a working assumption, 
 |---|---|---|---|
 | 12 | **Do the invented names work?** Leash, Governor, Keeper, Ghosts, Cartridges, Threshold, Pressure. | Provisional | They'll show up in the interface and in the code |
 | 13 | **Do you plan to go commercial, or stay open experiment?** It's MIT licensed for now. | Open experiment | Affects sound-design licensing and third-party library choices |
+
+## Visitors, Corruption and Styles
+
+| # | Question | Working assumption | Why it matters |
+|---|---|---|---|
+| 14 | **How strange should a first visit be?** | Alone for the first minutes, then a rare Saucer sighting, as a surprise | Invite too early and it hurts the first impression; too late and people may never see it |
+| 15 | **Can a player keep a happy accident?** Corruption is non-permanent, but a "keep this mutation" action could save a great glitch as a new patch. | No, not in the first version. The damage always heals. | It's the one exception to non-permanence |
+| 16 | **Is this the right set of 23 Styles?** Not included: Disco, Drum & Bass (folded into Jungle), Metal subgenres, Noise (hidden in Entry 24), Lo-fi Hip-Hop, Hyperpop, Shoegaze and others. | This set, as listed | They're the seeds for all 23 Dimension slots |
+
+## Hardware
+
+| # | Question | Working assumption | Why it matters |
+|---|---|---|---|
+| 17 | **Should the public release also have everything available at once?** All chips are open during development. A release could keep that, or hold some back to be discovered. | Keep everything open | Too many choices might overwhelm a first visit, but the default experience is simple either way |
+
+## Lore
+
+| # | Question | Working assumption | Why it matters |
+|---|---|---|---|
+| 18 | **Should "you're the 24th operator" stay a secret?** | Yes. The lore implies it but never states it. | Public marketing could spoil it |
+| 19 | **Should the Service Manual become a real, downloadable artifact?** | Later, if the project has an audience | A lovely extra, but also real writing work |
 

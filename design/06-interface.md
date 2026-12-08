@@ -11,9 +11,9 @@
 
 Controls live in the corners and not along the edges because phones reserve the edges for system gestures.
 
-## The Macro Deck: the Big Four
+## The Macro Deck: the Big Five
 
-Pull down the Operator Strip to reveal four oversized controls. These can do almost everything a casual player would need.
+Pull down the Operator Strip to reveal five oversized controls. These can do almost everything a casual player would need.
 
 | Macro | From / to | Affects |
 |---|---|---|
@@ -21,6 +21,7 @@ Pull down the Operator Strip to reveal four oversized controls. These can do alm
 | **Crunch** | Studio to Blown Cartridge | Audio **and** visual fidelity |
 | **Heat** | Cold to Molten | Matter lifespan, activity, energy |
 | **Threshold** | Dimension A to Dimension B | Morphs laws, kit and palette |
+| **Strangeness** | Alone to Invaded | Visitors and Corruption ([12](12-visitors.md), [13](13-corruption.md)) |
 
 ## The corner panels
 
@@ -29,9 +30,9 @@ Each panel slides in from its own corner and is translucent. The world behind it
 | Corner | Panel | Contains |
 |---|---|---|
 | **Top left** | **Time** | Tempo (labelled as *speed of light*), swing, grid, Ghost capture and Ghost list, key and scale, Tides |
-| **Top right** | **Chip** | Patch per matter kind, kit, tick macros, Hack Library, output stage |
+| **Top right** | **Chip** | Hardware Bay for swapping sound and video chips ([15](15-hardware-bay.md)), patch per matter kind, kit, tick macros, Hack Library, output stage |
 | **Bottom left** | **Laws** | Gravity, edges, reflections, viscosity, elasticity, time |
-| **Bottom right** | **Dimensions** | 23 slots, Threshold pair, save and load Cartridges, share, export |
+| **Bottom right** | **Dimensions** | 23 slots and their Styles, Threshold pair, Visitor cast, save and load Cartridges, share, export |
 
 On a phone in portrait mode, panels become bottom sheets occupying no more than the lower ~40%, so the void stays playable above them.
 
@@ -70,7 +71,7 @@ Saved work is a **Cartridge**: a small file with laws, patches, Ghosts and a see
 |---|---|
 | **Play** | Default state as described above |
 | **Bare** | Everything hidden, for performance or as a screensaver |
-| **X-Ray** | An overlay exposing the machine: rings, operators, Governor decisions, patch labels. Helps Chip Nerds and helps us debug. |
+| **X-Ray** | An overlay exposing the machine: rings, operators, Governor decisions, patch labels, Working Memory and its damage. Helps Chip Nerds and helps us debug. |
 
 ## Accessibility
 

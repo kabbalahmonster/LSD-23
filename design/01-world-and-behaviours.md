@@ -64,7 +64,7 @@ This gives any player a build and a drop with no arrangement knowledge at all.
 
 ## Dimensions: the presets
 
-A **Dimension** bundles laws, a sound kit, a palette and a default Leash. There are **23 slots**. The **Threshold** control morphs live between two of them, interpolating both physics and patches. Standing halfway between two sets of laws *is* the liminal state in the name.
+A **Dimension** bundles laws, a sound kit, a palette and a default Leash, starting from one of the 23 **Styles** ([14](14-style-encyclopedia.md)). There are **23 slots**, each seeded with one Style. The scene names below are provisional, and any of them can sit on top of a Style: Accretion on Techno, Deep Field on Ambient, Cartridge Burn on Gabber. The **Threshold** control morphs live between two of them, interpolating both physics and patches. Standing halfway between two sets of laws *is* the liminal state in the name.
 
 Starter ideas, all named provisionally:
 

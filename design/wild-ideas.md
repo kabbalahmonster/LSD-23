@@ -2,6 +2,8 @@
 
 The parking lot. None of these are commitments, and some are bad. They're here so we don't lose them and so nobody has to be sensible yet.
 
+**Promoted so far:** Attract Mode ([12](12-visitors.md)), Fnord, Bad Contacts and Blow on the Cartridge as Corruption and Reseat ([13](13-corruption.md)), the Enigma Pulsar and Overclock as Style ingredients ([14](14-style-encyclopedia.md)), and the black hole sampler, standing waves and the 24th Operator as lore hooks ([18](18-lore.md)). The lore replaces the 24th Operator idea below with a better answer.
+
 ## Physics as instrument
 
 - **Black hole sampler.** A Void records whatever falls in, then its rim spits the sample back out in crunchy slices, timed to whatever orbits it. Feed it your groove and it's a glitch machine.

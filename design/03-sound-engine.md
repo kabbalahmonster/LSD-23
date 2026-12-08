@@ -2,6 +2,8 @@
 
 The flagship feature. It's a **fictional sound chip**: a piece of hardware from a console that never existed, designed around one constraint.
 
+*This page describes **Halcyon**, the default chip and the one the rest of these documents assume. Other chips can be swapped in ([15](15-hardware-bay.md), [16](16-sound-chips.md)).*
+
 ## Why not just emulate a Genesis?
 
 The Mega Drive/Genesis YM2612 is the inspiration, and building its drum machine is a dream worth honouring. But emulating it exactly would tie us to its register quirks and its rigid channels. A made-up chip keeps the *character* (four-operator FM, grit, frame-rate tricks) while letting us redesign the limits around physical play.

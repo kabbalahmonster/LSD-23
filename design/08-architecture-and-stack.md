@@ -23,10 +23,14 @@ Four independent parts, connected by lock-free message queues so that none of th
 |---|---|---|
 | **Input & UI** | Main thread | Translates touch, mouse and keyboard into device-neutral Intents ([11](11-platform-strategy.md)); panels |
 | **Audible World + Governor** | Web Worker | Fixed-rate physics, musical decisions, Ghost replay |
-| **The Chip** | AudioWorklet | Synthesis. Must never miss a deadline. |
-| **The Visible World** | Render loop (ideally OffscreenCanvas) | GPU fluid, particles, post effects |
+| **Sound Socket** | AudioWorklet | Whichever sound chip is installed. Must never miss a deadline. Output always passes through the limiter. |
+| **Video Socket (the Visible World)** | Render loop (ideally OffscreenCanvas) | Whichever video chip is installed, as a WebGL2 pipeline. Output always passes through Safe Light. |
 
 Data flows in a loop: touch → Audible World → Governor → Chip → chip state → renderer, as shown in [the loop diagram](images/03-one-world-loop.svg). Chip state also returns to the Audible World, so a kick can physically shove matter. The Visible World only ever receives.
+
+**Visitors** run inside the Audible World and act through the same Intents as players ([12](12-visitors.md)).
+
+**Table-driven from day one:** patches, macros, scales, palettes and Style rules all live as data in a Working Memory copied from a read-only Master ROM. Corruption targets that copy and never our real code ([13](13-corruption.md)). Limiter and flash-safety code sit outside it.
 
 **Two timing rules:**
 - **Audio is the master clock.** Everything else follows it. Visuals never drive time.

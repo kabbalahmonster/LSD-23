@@ -12,6 +12,8 @@ A web app that fills the whole screen with a dark void. Touch creates matter: wa
 
 **Lineage:** the touch-and-flow delight of fluid-light toys, the immediacy of a groovebox, and the resourcefulness of 16-bit game composers.
 
+**The fiction:** it's a Generated Experience Engine, a cheap old computer projecting a holographic universe. The screen is the universe's boundary, and you're touching it from the outside ([18](18-lore.md)).
+
 ## The guiding principle: limitation as physics
 
 Old game composers had too few voices, so they cheated. They rapidly switched a voice's timbre to fake a drum kit, arpeggiated at frame rate to fake chords, and spent a channel on echo. Those tricks came from scarcity, and they sound great.

@@ -17,6 +17,8 @@ One control, from strict to free. It's the most important control in the app.
 
 The Leash is continuous, not four modes. These stages describe points along it.
 
+**The Style chooses the rules, and the Leash sets how strictly they apply** ([14](14-style-encyclopedia.md)). Locked Techno and Locked Punk are strict about very different things.
+
 ## The tools the Governor uses
 
 ### Musical grid

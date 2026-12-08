@@ -1,0 +1,220 @@
+# 17: Video Chips
+
+Seven fictional graphics chips for the [Hardware Bay](15-hardware-bay.md), each rendering the same world a completely different way. Numbers are starting values, to be tuned by eye.
+
+![The same scene on seven video chips](images/07-video-chips.svg)
+
+**All of them fill the screen on any device.** Resolution is defined along the screen's short side, and the long side simply extends as far as it needs ([11](11-platform-strategy.md)).
+
+## Comparison
+
+| Chip | Method | The 23 | Resolution (short side) | Colour | Character | Relative GPU* |
+|---|---|---|---|---|---|---|
+| **Nebula** | Fluid simulation | Fluid injectors | Adaptive, up to native | Full colour, additive | Luminous, liquid | High |
+| **Prism** | Tiles and sprites | Sprites per scanline | About 224 pixels | 64 colours from a 9-bit range | Arcade, punchy | Low |
+| **Cathode** | Vector beam | Screen-lengths of beam per frame | Native, lines only | 1 or 2 phosphor colours | Glowing, ghostly | Low to medium |
+| **Glyph** | Character cells | Cells across short side | 23 cells | 2 colours per cell | Textual, cryptic | Very low |
+| **Copper** | Per-line programs | Register writes per line | About 240 lines | Large, per line | Rainbow, hypnotic | Low |
+| **Horizon** | Low-poly 3D | Polygons per object | About 240 pixels | Flat shading and fog | Wobbly, early-3D | Medium |
+| **Silt** | Slow LCD | Rows refreshed per tick | About 144 pixels | 4 shades | Smeary, gentle | Very low |
+
+*\*These are expectations, not measurements.*
+
+## How each chip shows the sound
+
+Every chip gets the same report from the sound chip. Each one has to answer the same question: how do you show this?
+
+| | **Pitch** | **Loudness** | **Harshness** | **Kick** | **Over budget** |
+|---|---|---|---|---|---|
+| **Nebula** | Ripple wavelength | Glow | Chromatic fringe | Shoves the fluid | Injectors merge, colour goes muddy |
+| **Prism** | Sprite wobble rate | Palette brightness | Palette cycling speed | Per-line scroll shock | Sprites flicker and vanish |
+| **Cathode** | Wave drawn on the line | Beam intensity | Jagged line | Whole picture jumps | Refresh falls, image dims and flickers |
+| **Glyph** | Which character is shown | Colour intensity | Characters get denser | Whole rows shift | Colours clash between neighbouring objects |
+| **Copper** | Bar spacing | Bar brightness | Bar noise | Bars jump | Lines fall back to the previous colour |
+| **Horizon** | Ripple height across the floor | Glow and fog | Polygon jitter | Floor heaves | Objects lose polygons |
+| **Silt** | Dither pattern | Darkness | Dither roughness | Smear jolt | Refresh falls behind and motion tears |
+
+---
+
+## Nebula: fluid
+
+*The default, and the closest to the project's original inspiration. Liquid light from a processor that shouldn't exist.*
+
+**Its 23:** fluid injectors: points where matter pours light into the fluid. Each object that's visibly active holds one. Beyond 23, objects share injectors and their light merges.
+
+| Parameter | Range |
+|---|---|
+| Fluid resolution | Adaptive, based on what the device can sustain |
+| Viscosity and dissipation | Taken from the Laws |
+| Curl | How much it swirls |
+| Bloom and phosphor trails | Tied to audio decay |
+| Colour | Full, or dropped by Crunch to 9-bit style |
+
+**Corruption:** velocity data leaks into colour and vice versa, so light flows in impossible ways.
+
+**Best for:** House, Trance, Dub, Dubstep, Ambient.
+
+**Risk:** the most demanding chip, and the one most likely to heat a phone. This is experiment E's subject.
+
+---
+
+## Prism: tiles and sprites
+
+*The classic 16-bit picture processor. Everything is made from small stamped pieces.*
+
+**Its 23:** sprites per scanline. Put too many objects on one horizontal line and some disappear or flicker, exactly as they did on old consoles. Stack things side by side and you can watch it happen.
+
+| Parameter | Range |
+|---|---|
+| Layers | 2 scrolling tile layers plus sprites |
+| Palettes | 4 palettes of 16 colours, from a 9-bit range |
+| Per-line scroll | Each line can scroll separately, for wobble and parallax |
+| Shadow and highlight | Darkens and brightens using sprites |
+| Sprite size | Stepped sizes, so Masses snap between them as they grow |
+
+**Signature tricks:** palette cycling makes Streams flow without moving a pixel. Bass drives a per-line wobble. The Fake Crash's garbage tiles are completely native here.
+
+**Corruption:** wrong tiles and swapped palettes. The classic cartridge-tilt look.
+
+**Best for:** 16-Bit FM, Thrash, Jungle.
+
+---
+
+## Cathode: vector beam
+
+*Inspired by vector arcade machines and oscilloscopes. A single electron beam traces lines on phosphor, with nothing filled in.*
+
+**Its 23:** screen-lengths of beam per frame. Long, complicated scenes take longer to draw, so the picture dims and flickers. Scarcity becomes visible as the light itself weakening.
+
+| Parameter | Range |
+|---|---|
+| Beam travel | 23 screen-lengths per frame |
+| Phosphor colour | Green, amber, white or two-colour overlay |
+| Phosphor decay | Tied to audio decay |
+| Beam speed | Faster lines are dimmer |
+| Scope mode | Left and right audio steer the beam directly |
+
+**Signature tricks:**
+
+- **Scope mode.** The beam is driven by the stereo signal, so **the sound literally draws itself**, in an image made entirely of audio. It's the purest form of "one world, two senses" in the whole design.
+- **Matter drawn as its own waveform.** A String's line is its actual wave.
+
+**Corruption:** the beam's coordinates are damaged, so it shoots off across the screen, drawing long stray lines.
+
+**Best for:** Techno, Acid, Electro, Minimalism.
+
+**Risk:** a flickering beam needs special care under Safe Light. Sparse line drawings also need thought to be readable on small screens.
+
+---
+
+## Glyph: character cells
+
+*Inspired by teletext and early home-computer text modes. There are no pixels, only a grid of symbols.*
+
+**Its 23:** cells across the short side, so a portrait phone gets 23 columns and many more rows. Each cell holds one symbol, with **just two colours**. When two objects overlap in the same cell, they have to share colours. Old-computer users called this attribute clash, and here it's a law.
+
+| Parameter | Range |
+|---|---|
+| Grid | 23 cells across the short side |
+| Character ROM | 256 symbols, stored in Working Memory |
+| Colour | 2 per cell, from a palette of 8 to 16 |
+| Blink | A slow, Safe Light-compliant attribute blink |
+| Cell update | Each cell updates at tick rate |
+
+**Signature tricks:**
+
+- Masses are made from symbols that get denser toward the centre. Streams are lines of punctuation.
+- **Words appear,** especially under Corruption, and they might be messages. Fnord belongs here.
+- The whole picture is a small amount of data, so this chip costs almost nothing to run.
+
+**Corruption:** the character ROM itself decays. Everything starts turning into the wrong symbols.
+
+**Best for:** Footwork, Glitch / IDM.
+
+---
+
+## Copper: per-line programs
+
+*Inspired by the demoscene's raster-bar tricks. There's no picture stored at all. A tiny program changes the colour registers as the beam crosses each line.*
+
+**Its 23:** register writes per scanline. Each line can have only 23 changes, so anything crossing it has to fit. The program that does this, a **Copper List**, is a Tick Program stored in Working Memory ([13](13-corruption.md)).
+
+| Parameter | Range |
+|---|---|
+| Lines | About 240 along the short side |
+| Writes per line | 23 |
+| Raster bars | Count, speed and gradient |
+| Line offset | Sideways shift per line, for wobble |
+| Plasma | Sine-based colour fields |
+
+**Signature tricks:** rainbow bars and plasma that follow the beat; Masses appear as bulges in the bars, Pulses as ripples through them.
+
+**Corruption:** the picture *is* a program, so damage makes it run differently. Bars roll, split and tear into new patterns.
+
+**Best for:** Tracker, Gabber.
+
+**Risks:** the most abstract chip, so finding things to touch could be hard, and it may need faint touch guides. It's also the likeliest to strobe, so Safe Light needs testing here first.
+
+---
+
+## Horizon: low-poly 3D
+
+*Inspired by early 3D arcade boards and consoles: wobbly textures, flat polygons and dense fog hiding the fact that nothing could be drawn far away.*
+
+**Its 23:** polygons per object. Big, complicated objects are stuck with the same count, so they look crude. They lose polygons as Pressure rises.
+
+| Parameter | Range |
+|---|---|
+| Camera tilt | Fixed by default, so touch stays predictable |
+| Vertex snap | Positions jump to a coarse grid, making things wobble |
+| Texture warp | No perspective correction, on purpose |
+| Fog | Depth, hides distant things |
+| Floor | A grid plane where Pulses ripple like water |
+
+**Signature tricks:** the void tilts into a landscape: Pulses are ripples rolling toward a horizon, and Masses are faceted planets floating over them. Mid-air collisions throw shards.
+
+**Corruption:** vertices fly off to wild coordinates, producing the classic exploding-polygon glitch.
+
+**Best for:** Synthwave, Krautrock, Trap.
+
+**Risks:**
+
+- **Height is pitch** becomes "further away is higher". This breaks the most intuitive mapping, so it needs testing.
+- **Touch** has to land on a tilted plane.
+- **Motion sickness:** keep the camera gentle, respect reduced-motion settings.
+
+---
+
+## Silt: slow LCD
+
+*The handheld's screen. Four shades of olive, a slow crystal and a refresh you can see.*
+
+**Its 23:** rows refreshed per tick. The screen is redrawn in a slow rolling band, so fast movement tears and smears. Whole-screen flashes get spread out into a rolling band.
+
+| Parameter | Range |
+|---|---|
+| Resolution | About 144 pixels on the short side |
+| Shades | 4, with dithering for in-between tones |
+| Ghosting | How long old pixels linger, tied to audio decay |
+| Refresh | 23 rows per tick, rolling |
+| Tint | Olive, grey, or a sickly backlight blue |
+
+**Signature tricks:** motion leaves long ghost trails, and rapid action turns into a soft smear of echoes.
+
+**Corruption:** dead rows, stuck pixels, and bands of inverted shades.
+
+**Best for:** Chiptune, Punk, Boom Bap.
+
+**A hidden strength:** Silt softens flashes by design and should use very little power, and its high-contrast look may hold up well in sunlight. **It's the natural low-stimulation and battery-saver option,** and it should be offered as one once tested. Safe Light still applies, since a full redraw could still roll across the screen about 10 times a second.
+
+---
+
+## Adding another chip
+
+The same tests apply as for [sound chips](16-sound-chips.md):
+
+1. **What are its 23?** The answer has to create a limit you can watch it run into.
+2. **How does it show sound?** It has to fill in all five columns of the table above.
+3. **Is it more than a filter?** If it's just a colour treatment on another chip, make it a palette instead.
+
+There's also one chip that isn't in this catalogue. It has no budget or resolution, and it only shows its own previous frame.

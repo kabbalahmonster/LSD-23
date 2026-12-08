@@ -53,7 +53,8 @@ All the words we made up, plus the few audio terms the rest of the docs assume. 
 
 | Term | Meaning |
 |---|---|
-| **Big Four / Macro Deck** | Leash, Crunch, Heat and Threshold, revealed by pulling down the Operator Strip |
+| **Big Five / Macro Deck** | Leash, Crunch, Heat, Threshold and Strangeness, revealed by pulling down the Operator Strip |
+| **Strangeness** | Macro controlling how many Visitors appear and how much Corruption they bring |
 | **Crunch** | Macro controlling both audio and visual fidelity |
 | **Heat** | Macro controlling matter lifespan and energy |
 | **Threshold** | Macro morphing between two Dimensions |
@@ -62,6 +63,50 @@ All the words we made up, plus the few audio terms the rest of the docs assume. 
 | **Safe Light** | Flash-limiting system, on by default |
 | **Intent** | A device-neutral instruction, such as "create a Mass here", produced by any input method |
 | **Workbench** | Desktop layout with panels docked around the void |
+
+## The strange
+
+| Term | Meaning |
+|---|---|
+| **Style** | A musical genre translated into a set of universe rules; 23 of them seed the Dimensions |
+| **Taboo** | What a Style's Governor blocks under a tight Leash |
+| **Visitor** | An autonomous entity with its own algorithmic mind |
+| **The Saucer** | The flagship Visitor: darts around, abducts objects and returns them altered |
+| **Attract Mode** | Visitors take over when the app is left alone |
+| **Corruption** | Temporary damage to the machine's data, which heals over time |
+| **Master ROM** | The read-only clean copy of all data |
+| **Working Memory** | The live, corruptible copy that everything actually reads from |
+| **Tick Program** | A tiny program stored in Working Memory, which can be rewritten as it runs |
+| **Reseat** | Full reset of Corruption: shake the phone or press R |
+| **Fake Crash** | A staged lock-up with garbage tiles and a buzzing loop, followed by a reboot on the downbeat |
+
+## The hardware
+
+| Term | Meaning |
+|---|---|
+| **Hardware Bay** | Where sound and video chips get swapped, in the Chip panel |
+| **Socket** | A slot for a chip. Any chip fits, because all of them honour the same agreement. |
+| **The rule of 23** | Every chip has exactly 23 of something, and that's what it runs out of |
+| **Console** | A named pairing of sound and video chips, with its own boot chime |
+| **Daughterboard** | Two sound chips installed at once, splitting the same 23 |
+| **Cross-Bus** | Shared memory that lets one chip's data leak into another |
+| **Harshness** | A chip-neutral measure of how aggressive a voice currently sounds |
+| **Silicon seed** | A per-install value that makes each Marrow chip's filter unique |
+| **Sound chips** | Halcyon (FM), Sparrow (pulse), Tin Whisker (one-bit), Mnemosyne (samples), Marrow (subtractive), Psalm (speech), Dust (granular) |
+| **Video chips** | Nebula (fluid), Prism (tiles), Cathode (vector), Glyph (text), Copper (scanlines), Horizon (low-poly), Silt (LCD) |
+
+## The lore
+
+| Term | Meaning |
+|---|---|
+| **Generated Experience Engine** | The fictional computer, which projects the holographic universe |
+| **The Surface** | The two-dimensional boundary where the universe's information lives: the screen |
+| **The Projection** | The apparent universe, with its depth, matter and sound |
+| **The Observer** | The player, touching the Surface from outside |
+| **Liminal Sonic Devices** | The fictional company that built the machines |
+| **Field Technician 5 (FT5)** | The repair technician whose log tells the story |
+| **Daemon** | What Visitors are: background processes nobody remembers starting |
+| **Appendix Z** | The section of the Service Manual not included in all printings |
 
 ## Real audio terms
 
