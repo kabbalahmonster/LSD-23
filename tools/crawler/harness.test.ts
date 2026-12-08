@@ -1,0 +1,145 @@
+/**
+ * Full-stack audits (real SimCore + Governor + socket host in lockstep): the Governor ↔ chip socket
+ * rules end to end, Pressure 4 with the Keeper's kick, the Bang, rim memory, and a 23-Style smoke run.
+ */
+import { describe, it, expect } from 'vitest';
+import { Harness, ScriptBuilder, standardScript, crowdedScript, runCombo, CEILING, type HarnessResult } from './harness';
+import { Evt, Op, RF } from '../../src/core/protocol';
+import { Kind, Role, ROLE_COUNT, ROLE_NAMES, SoundChipId } from '../../src/core/types';
+import { DAC_BASE, DAC_PAGE } from '../../src/memory/map';
+
+function expectValid(r: HarnessResult): void {
+  expect(r.exceptions).toEqual([]);
+  expect(r.nonFinite).toBe(0);
+  expect(r.peak).toBeLessThanOrEqual(CEILING + 1e-6);
+  expect(r.conservationFailures).toBe(0);
+  expect(r.sustainViolations).toBe(0);
+  expect(r.lostVoices).toBe(0);
+  expect(r.dropped).toBe(0);
+  expect(r.late).toBe(0);
+}
+
+describe('full stack: standard performance (Nursery, Halcyon)', () => {
+  const h = new Harness({});
+  // Measure apply lateness at the host: nothing may wait behind a future-timed request.
+  const host = h.renderer.host;
+  const orig = host.apply.bind(host);
+  let lateApplies = 0;
+  host.apply = (d: Float64Array, o: number) => {
+    const t = d[o + RF.time];
+    if (t >= 0 && host.frame - t > 128) lateApplies++;
+    orig(d, o);
+  };
+  const r = h.run(standardScript(23), 23, 2);
+
+  it('runs valid: finite, under the ceiling, conserved, every held voice sustained before its strike, none lost', () => {
+    expectValid(r);
+    expect(lateApplies).toBe(0);
+  });
+  it('every role is reachable and sounds', () => {
+    const silent = r.rolePeak.map((p, i) => (p > 0.01 ? '' : ROLE_NAMES[i])).filter(Boolean);
+    expect(silent).toEqual([]);
+    expect(r.rolePeak.length).toBe(ROLE_COUNT);
+  });
+  it('the anchor kick is heard every time', () => {
+    expect(r.kicks).toBeGreaterThan(40);
+    expect(r.kicksHeard).toBe(r.kicks);
+  });
+  it('loudness lands near −16 LUFS', () => {
+    expect(Math.abs(r.lufs + 16)).toBeLessThan(3);
+    expect(r.loudnessRange).toBeGreaterThan(1); // not a wall
+  });
+  it('Panic leaks nothing: no units, chip voices or Governor voices left', () => {
+    expect(r.unitsAtEnd).toBe(0);
+    expect(r.chipVoicesAtEnd).toBe(0);
+    expect(r.governorVoicesAtEnd).toBe(0);
+  });
+  it('Hold freezes and resumes the chip (one holdAll each way, sent by the Governor)', () => {
+    const holds = r.log.filter((e) => e[0] === Op.holdAll).map((e) => e[3]);
+    expect(holds).toEqual([1, 0]);
+  });
+  it('the Bang fires every held voice, a kick and a full-spectrum hit at one sample', () => {
+    const tb = r.eventTimes.get(Evt.bang)![0];
+    const at = r.log.filter((e) => e[0] === Op.strike && Math.abs(e[1] - tb) < 1);
+    const roles = new Set(at.map((e) => e[3]));
+    expect(roles.has(Role.Kick)).toBe(true);
+    expect(roles.has(Role.Clang)).toBe(true);
+    expect(roles.has(Role.Hat)).toBe(true);
+    expect(roles.has(Role.Bass)).toBe(true); // held Masses fire too
+    expect(at.length).toBeGreaterThan(5);
+  });
+  it('rim memory: the swallow captures its own pages, which then leak back on grid points through the Void', () => {
+    const cap = r.log.filter((e) => e[0] === Op.captureVoid);
+    expect(cap.length).toBe(1);
+    const [, ts, voidId, , page, count] = cap[0];
+    expect(count).toBe(2);
+    const leaks = r.log.filter((e) => e[0] === Op.playDac);
+    expect(leaks.length).toBeGreaterThan(0);
+    const tr = r.core.transport;
+    for (const l of leaks) {
+      expect(l[2]).toBe(voidId);
+      expect(l[1]).toBeGreaterThan(ts);
+      expect(l[1]).toBeLessThanOrEqual(ts + 2 * tr.samplesPerBar + 1);
+      expect([page, page + 1]).toContain(l[3]);
+      expect(Math.abs(tr.nextGrid(l[1] - 1) - l[1])).toBeLessThan(2); // on a grid point
+    }
+    // The captured pages hold sound (8-bit, centred on 128).
+    const mem = r.renderer.wm.mem;
+    let dev = 0;
+    for (let i = 0; i < count * DAC_PAGE; i++) dev = Math.max(dev, Math.abs(mem[DAC_BASE + page * DAC_PAGE + i] - 128));
+    expect(dev).toBeGreaterThan(2);
+  });
+  it('the Crunch macro reaches the chip (setCrunch)', () => {
+    expect(r.log.some((e) => e[0] === Op.setCrunch)).toBe(true);
+  });
+});
+
+describe('full stack: Pressure', () => {
+  for (const leash of [0.33, 0.66]) {
+    it(`crowded at Leash ${leash}: stage 4 is reached and the Keeper's kick is still heard under Crush`, () => {
+      const r = new Harness({}).run(crowdedScript(leash), 12, 2);
+      expectValid(r);
+      expect(r.maxPressure).toBe(4);
+      expect(r.patternHasKick).toBe(true);
+      // At Groove the full Keeper holds through a long Crush. At Drift the half Keeper yields all but a
+      // Thin share to the queue, which relieves the Crush itself (so it is brief) — the kick still plays.
+      if (leash < 0.5) expect(r.crushKicks).toBeGreaterThan(0);
+      expect(r.crushKicksHeard).toBe(r.crushKicks);
+      expect(r.kicksHeard).toBe(r.kicks);
+      expect(r.unitsAtEnd).toBe(0);
+      expect(r.governorVoicesAtEnd).toBe(0);
+    }, 120000);
+  }
+});
+
+describe('full stack: full stop and resume', () => {
+  it('a double Hold fades and resets; the next touch resumes and re-claims every held voice', () => {
+    const b = new ScriptBuilder();
+    b.tap(0, 0, 0).pulsar(0.25, 0, 0).mass(1, 0.3, 0.1, 0.06).string(2, -0.5, 0.2, -0.2, 0.25);
+    b.intent(4, 21 /* hold */, []).intent(4.2, 21, []); // double press → full stop
+    b.tap(12, 0.2, -0.2); // a touch resumes
+    b.strikeNth(16, Kind.Mass, 0);
+    const r = new Harness({}).run(b.build(), 6, 0);
+    expectValid(r);
+    expect(r.log.some((e) => e[0] === Op.fadeAll && e[3] > 0)).toBe(true);
+    expect(r.log.some((e) => e[0] === Op.fadeAll && e[3] < 0)).toBe(true);
+    // After the resume, the Mass voice exists on the chip again and sounds when struck.
+    expect(r.rolePeak[Role.Bass]).toBeGreaterThan(0.01);
+  }, 120000);
+});
+
+describe('Combo Crawler smoke: all 23 Styles on Halcyon', () => {
+  it('every Style runs valid, not silent, with its kick', () => {
+    const rows: string[] = ['slot style                 LUFS   peak  maxP kick'];
+    const fails: string[] = [];
+    for (let slot = 1; slot <= 23; slot++) {
+      const r = runCombo(slot, SoundChipId.Halcyon, standardScript(8), 8, { log: true });
+      const kick = r.patternHasKick ? (r.kicks > 0 && r.kicksHeard === r.kicks ? 'yes' : 'NO') : 'n/a';
+      rows.push(`${String(slot).padStart(4)} ${r.style.padEnd(20)} ${r.lufs.toFixed(1).padStart(6)} ${r.peak.toFixed(3)} ${String(r.maxPressure).padStart(4)} ${kick}`);
+      if (r.exceptions.length || r.nonFinite || r.peak > CEILING + 1e-6 || r.lufs < -50 || kick === 'NO' || r.conservationFailures || r.sustainViolations || r.lostVoices)
+        fails.push(`${slot} ${r.style}: ${JSON.stringify({ exc: r.exceptions[0]?.slice(0, 200), nf: r.nonFinite, peak: r.peak, lufs: r.lufs, kick, cons: r.conservationFailures, sus: r.sustainViolations, lost: r.lostVoices })}`);
+    }
+    console.log(rows.join('\n'));
+    expect(fails).toEqual([]);
+  }, 600000);
+});

@@ -916,7 +916,7 @@ export class World implements WorldAccess {
       }
       case Intent.strikeObject: {
         const b = this.byId.get(f(0));
-        if (b && !b.gone) this.strike(b, -1, clamp(f(1) > 0 ? f(1) : 1, 0, 1), te, 0, 1, b.x, b.y);
+        if (b && !b.gone) this.strike(b, -1, clamp(f(1) > 0 ? f(1) : 1, 0, 1), te, 0, source === 0 ? 1 : 3, b.x, b.y); // b: 1 direct touch, 3 Ghost/Visitor replay
         return true;
       }
       case Intent.moveObject: {

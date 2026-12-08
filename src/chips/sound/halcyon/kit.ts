@@ -58,7 +58,7 @@ export const KIT_DEFAULT: PatchDesc[] = [
   },
   // Bass — two-into-one 1, 1, 2, 1; low feedback; slap.
   {
-    alg: 1, fb: 0.2, thinFb: 0.55, harshSens: 0.7, velBright: 0.3,
+    alg: 1, fb: 0.2, thinFb: 0.38, harshSens: 0.7, velBright: 0.3,
     noiseMode: 3, noiseCut: 1400, noiseQ: 0.7, strikeDecay: 1.2, trim: 0.5, drive: 1.7,
     lfoCents: 0, track: 1, fixedHz: 55, noiseTrim: 0.4, pitchSmoothMs: 4,
     ops: [op(1, 0.9, 0, 3.5, 0.8, 0.15), op(1, 0.46, 0, 0.3, 0.24, 0.15), op(2, 0.28, 0, 0.13, 0.08, 0.1), op(1, 0.28, 0, 0.08, 0.06, 0.1)],
@@ -86,7 +86,7 @@ export const KIT_DEFAULT: PatchDesc[] = [
   },
   // Bell — paired 1, 3.5, 1, 7; no feedback; glass.
   {
-    alg: 2, fb: 0, thinFb: 0.14, harshSens: 0.45, velBright: 0.5,
+    alg: 2, fb: 0, thinFb: 0.6, harshSens: 0.45, velBright: 0.5,
     noiseMode: 1, noiseCut: 5000, noiseQ: 2, strikeDecay: 0.6, trim: 0.5, drive: 1.0,
     lfoCents: 2, track: 1, fixedHz: 660, noiseTrim: 0.2, pitchSmoothMs: 2,
     ops: [op(1, 0.7, 0, 2.4, 0, 0.4), op(3.5, 0.32, 0, 0.55, 0, 0.2), op(1.0078, 0.4, 0, 1.7, 0, 0.4), op(7, 0.2, 0, 0.25, 0, 0.1)],

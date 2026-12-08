@@ -47,7 +47,8 @@ test('boots, wakes on first touch, gestures make matter, all threads alive', asy
   await page.waitForTimeout(2500);
   s = await state(page);
   console.log(JSON.stringify(s));
-  await page.screenshot({ path: `test-results/${info.project.name}-1-playing.png`, timeout: 60000 });
+  // Evidence, not a gate: software GL in CI can be too slow to capture a frame in time.
+  await page.screenshot({ path: `test-results/${info.project.name}-1-playing.png`, timeout: 60000 }).catch(() => undefined);
   expect(s.repSeq).toBeGreaterThan(10);
   expect(s.kinds).toContain(4); // Pulsar
   expect(s.kinds).toContain(2); // Mass

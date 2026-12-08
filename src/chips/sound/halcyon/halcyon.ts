@@ -18,7 +18,8 @@
 import type { SoundChip, SoundChipDescriptor, ChipContext, RoleBuffers, ChipFrame } from '../../../audio/socket';
 import { Role, Tier, SoundChipId } from '../../../core/types';
 import { RH, REPORT_UNITS_BASE, REPORT_UNIT_FLAGS_BASE, REPORT_VOICE_STRIDE, VF, UnitFlag } from '../../../core/protocol';
-import { programSlotFor, HDR, PATCH_A, DAC_BASE, DAC_PAGE, DAC_PAGES } from '../../../memory/map';
+import { programSlotFor, HDR, PATCH_A, DAC_BASE, DAC_PAGE, DAC_PAGES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from '../../../memory/map';
+import { isUiBlipId } from '../../../audio/ids';
 import { decodeTickDivider, decExp, decRange, decUnit, decEnum } from '../../../memory/decode';
 import { TickMachine, TState, CODE_START } from '../../../memory/tick-machine';
 import { UnitPool, PERMANENT } from '../../../audio/pool';
@@ -45,6 +46,20 @@ const K_ECHO = 1;
 const K_SUB = 2;
 const K_STRESS = 3;
 const K_DAC = 4;
+/** UI blip voice: outside the unit pool, two fixed operators, quiet. */
+const K_UI = 5;
+/** Inspector patch slots (src/audio/ids.ts PATCH_SLOT_LABELS) → Halcyon patch of that role:
+ *  BRASS lead, GLASS bell, SLAP bass, WARM pad, PLUCK pluck, METAL clang, TICK hat, DRUM tom. */
+const PATCH_SLOT_ROLE = [Role.Lead, Role.Bell, Role.Bass, Role.Pad, Role.Pluck, Role.Clang, Role.Hat, Role.Tom] as const;
+/** Echo voices never take the last few voice slots (X sub-voices, blips and DAC need them). */
+const ECHO_SLOT_RESERVE = 8;
+const UI_OPS = 2;
+const UI_MAX_STRENGTH = 0.1;
+/** Rim memory / DAC capture rate (22 §Voids: 4 kHz, 8-bit). */
+const CAPTURE_HZ = 4000;
+/** Shared Zone timbre offset: modulator ratio nudge and feedback nudge at full delta. */
+const SHARED_RATIO = 0.06;
+const SHARED_FB = 0.6;
 
 export const HALCYON_DESC: SoundChipDescriptor = {
   id: SoundChipId.Halcyon,
@@ -127,6 +142,7 @@ export class Halcyon implements SoundChip {
   private vSubAllowed = new Uint8Array(MAXV);
   private vSince = new Uint16Array(MAXV);
   private vOneShot = new Int16Array(MAXV);
+  private vPatch = new Int8Array(MAXV).fill(-1);
   private vBaseHz = new Float32Array(MAXV);
   private vGlide = new Float32Array(MAXV);
   private vHz = new Float64Array(MAXV);
@@ -194,6 +210,10 @@ export class Halcyon implements SoundChip {
   private dacInc = 0;
   private dacLevel = 0;
   private dacOwner = -1;
+  /** True when the DAC plays through its own (claimed) voice; false when it rides an existing voice. */
+  private dacOwn = true;
+  /** Shared Zone delta → timbre offset (−1..1; exactly 0 for clean memory). */
+  private sharedOff = 0;
   // capture
   private capRole = -1;
   private capAddr = 0;
@@ -225,7 +245,7 @@ export class Halcyon implements SoundChip {
     this.kDown = 1 - Math.exp(-1 / (0.006 * this.sr));
     this.kEnv = 1 - Math.exp(-1 / (0.003 * this.sr));
     this.hpC = Math.exp((-2 * Math.PI * 120) / this.sr);
-    this.capDiv = Math.max(1, Math.round(this.sr / 8000));
+    this.capDiv = Math.max(1, Math.round(this.sr / CAPTURE_HZ));
     for (let v = 0; v < MAXV; v++) this.vRng[v] = (0x9e3779b9 ^ (ctx.seed * 7919 + v * 104729)) | 1;
     this.updateTickRate();
     this.gTicks = 0;
@@ -248,6 +268,27 @@ export class Halcyon implements SoundChip {
     return -1;
   }
 
+  private freeSlots(): number {
+    let c = 0;
+    for (let v = 0; v < MAXV; v++) if (!this.vOn[v]) c++;
+    return c;
+  }
+
+  /** Free the oldest echo / sub-voice slot (its units go back to the pool). −1 if none. */
+  private evictExpendable(): number {
+    let best = -1;
+    let bestAge = -1;
+    for (let v = 0; v < MAXV; v++) {
+      if (!this.vOn[v] || (this.vKind[v] !== K_ECHO && this.vKind[v] !== K_SUB)) continue;
+      if (this.vSince[v] > bestAge) {
+        bestAge = this.vSince[v];
+        best = v;
+      }
+    }
+    if (best >= 0) this.finalize(best);
+    return best;
+  }
+
   private alloc(): number {
     for (let v = 0; v < MAXV; v++) if (!this.vOn[v]) return v;
     return -1;
@@ -267,6 +308,7 @@ export class Halcyon implements SoundChip {
     this.vSubAllowed[v] = 1;
     this.vSince[v] = 0;
     this.vOneShot[v] = -1;
+    this.vPatch[v] = -1;
     this.vBaseHz[v] = 220;
     this.vGlide[v] = 0;
     this.vHz[v] = 220;
@@ -418,12 +460,13 @@ export class Halcyon implements SoundChip {
     const sel = mem[tb + 1];
     let warp = mem[tb + 2] / 255;
     const kit = decEnum(mem[hb + H_HEADER + HH.kit], 3);
-    const prole = sel === 0 ? mem[hb + H_ROLEMAP + (this.vRole[v] % 10)] % 10 : (sel - 1) % 10;
+    const po = this.vPatch[v];
+    const prole = po >= 0 && this.vRole[v] === this.vHome[v] ? PATCH_SLOT_ROLE[po & 7] : sel === 0 ? mem[hb + H_ROLEMAP + (this.vRole[v] % 10)] % 10 : (sel - 1) % 10;
     const pb = hb + H_PATCHES + (kit * 10 + prole) * PATCH_BYTES;
 
     const alg = mem[pb + PF.alg] & 7;
     const inPool = this.vInPool[v] === 1;
-    let n = inPool ? this.pool.units[v] : 0;
+    let n = inPool ? this.pool.units[v] : this.vKind[v] === K_UI ? UI_OPS : 0;
     if (n > OPS) n = OPS;
     const suspended = inPool && this.pool.suspended[v] > 0;
     this.vN[v] = n;
@@ -451,7 +494,9 @@ export class Halcyon implements SoundChip {
 
     // Feedback: on the outermost remaining operator; alone, the carrier uses thinFb for harshness.
     this.vFbOp[v] = n > 0 ? n - 1 : 0;
-    const fbRad = n <= 1 ? dFb(mem[pb + PF.thinFb]) * (0.3 + 1.4 * h) : dFb(mem[pb + PF.fb]) * hm;
+    const so = this.sharedOff;
+    let fbRad = n <= 1 ? dFb(mem[pb + PF.thinFb]) * (0.3 + 1.4 * h) : dFb(mem[pb + PF.fb]) * hm;
+    if (so !== 0) fbRad *= 1 + SHARED_FB * (so < 0 ? -so : so);
     this.vFbHalf[v] = fbRad * IDX * 0.5;
 
     // Coupling warp: independent operator tuning while coupled.
@@ -464,7 +509,7 @@ export class Halcyon implements SoundChip {
     for (let k = 0; k < OPS; k++) {
       const o = v * OPS + k;
       const ob = pb + PF.ops + k * OP_BYTES;
-      this.oRatio[o] = dRatio(mem[ob + OPF.coarse], mem[ob + OPF.fine]) * (1 + warp * WARP[k]);
+      this.oRatio[o] = dRatio(mem[ob + OPF.coarse], mem[ob + OPF.fine]) * (1 + warp * WARP[k]) * (k > 0 && so !== 0 ? 1 + so * SHARED_RATIO * k : 1);
       const lvl = dLevel(mem[ob + OPF.level]);
       const sus = decUnit(mem[ob + OPF.sustain]);
       const loop = decEnum(mem[ob + OPF.loop], 3);
@@ -602,6 +647,14 @@ export class Halcyon implements SoundChip {
 
   private globalTick(): void {
     this.updateTickRate();
+    // Corruption stage ≥ 4 is Mutiny: POKE may reach neighbouring slots (13).
+    this.tm.mutiny = this.mem[HDR.corruptionStage] >= 4;
+    // Shared Zone (13 §One memory map): the live palette's delta, plus a quarter of the others' average.
+    const m = this.mem;
+    let acc = 0;
+    for (let i = 1; i < SCRATCH_SHARED_DELTA_BYTES; i++) acc += ((m[SCRATCH_SHARED_DELTA + i] ^ 128) - 128) / 128;
+    const off = ((m[SCRATCH_SHARED_DELTA] ^ 128) - 128) / 128 + (0.25 * acc) / (SCRATCH_SHARED_DELTA_BYTES - 1);
+    this.sharedOff = off > 1 ? 1 : off < -1 ? -1 : off;
     this.pool.tick();
     this.lfoPh += decExp(this.hdr(HH.lfoRate), 0.5, 12) / this.tickHz;
     if (this.lfoPh >= 1) this.lfoPh -= Math.floor(this.lfoPh);
@@ -835,21 +888,26 @@ export class Halcyon implements SoundChip {
   }
 
   private renderDac(out: RoleBuffers, a: number, b: number): void {
-    const L = out[Role.Pad * 2];
-    const R = out[Role.Pad * 2 + 1];
+    const dv = this.dacVoice;
+    const role = this.dacOwn ? Role.Pad : this.vRole[dv];
+    const L = out[role * 2];
+    const R = out[role * 2 + 1];
     const mem = this.mem;
+    // Riding a held voice: it needs units to sound (Pressure applies to rim memory too).
+    const lvl = !this.dacOwn && this.vInPool[dv] && this.pool.units[dv] === 0 ? 0 : this.dacLevel;
+    const pl = this.dacOwn ? 0.7 : this.vPanL[dv];
+    const pr = this.dacOwn ? 0.7 : this.vPanR[dv];
     for (let i = a; i < b; i++) {
       if (this.dacPos >= this.dacLen) {
-        const v = this.dacVoice;
         this.dacVoice = -1;
         this.dacOwner = -1;
-        if (v >= 0) this.finalize(v);
+        if (this.dacOwn) this.finalize(dv);
         return;
       }
       const addr = this.dacAddr + (this.dacPos | 0);
-      const s = (((mem[DAC_BASE + ((addr - DAC_BASE) % (DAC_PAGES * DAC_PAGE))] ^ 128) - 128) / 128) * this.dacLevel;
-      L[i] += s * 0.7;
-      R[i] += s * 0.7;
+      const s = (((mem[DAC_BASE + ((addr - DAC_BASE) % (DAC_PAGES * DAC_PAGE))] ^ 128) - 128) / 128) * lvl;
+      L[i] += s * pl;
+      R[i] += s * pr;
       this.dacPos += this.dacInc;
     }
   }
@@ -928,12 +986,14 @@ export class Halcyon implements SoundChip {
       v = -1;
     }
     if (v >= 0) {
-      if (this.vInPool[v]) this.pool.retier(v, keeper ? Tier.Keeper : tier);
+      if (this.vInPool[v]) this.pool.setKeeper(v, keeper, tier, priority);
       this.vHome[v] = rl;
       if (!this.vRecipe[v]) this.vRole[v] = rl;
       return;
     }
     v = this.alloc();
+    // Slots full (an echo storm): a Governor voice outranks the oldest echo or sub-voice.
+    if (v < 0) v = this.evictExpendable();
     if (v < 0) return;
     this.initVoice(v, id, rl, K_NORMAL);
     this.vInPool[v] = 1;
@@ -943,11 +1003,33 @@ export class Halcyon implements SoundChip {
   strike(id: number, role: Role, pitchHz: number, strength: number, pan: number, echo: boolean, decayMul: number, attackSoft: number): void {
     const rl = (role >>> 0) % 10;
     const hz = pitchHz > 10 && pitchHz < 12000 ? pitchHz : pitchHz >= 12000 ? 12000 : pitchHz > 0 ? 10 : 220;
-    const st = strength > 0 ? (strength < 1 ? strength : 1) : 0;
+    const cap = isUiBlipId(id) ? UI_MAX_STRENGTH : 1;
+    const st = strength > 0 ? (strength < cap ? strength : cap) : 0;
     const pn = pan > -1 ? (pan < 1 ? pan : 1) : -1;
     const dm = decayMul > 0.1 ? (decayMul < 8 ? decayMul : 8) : decayMul > 0 ? 0.1 : 1;
     const soft = attackSoft > 0 ? (attackSoft < 1 ? attackSoft : 1) : 0;
     let v = this.find(id);
+    // An echo of a voice that has already gone plays on its own echo voice, never through an implicit claim.
+    if (v < 0 && echo && !isUiBlipId(id)) {
+      if (this.pool.countFree() >= 1 && this.freeSlots() > ECHO_SLOT_RESERVE) {
+        const e = this.alloc();
+        if (e >= 0) {
+          this.initVoice(e, -(1e6 + (this.echoCounter++ % 1e6)), rl, K_ECHO);
+          this.vInPool[e] = 1;
+          this.pool.claim(e, Tier.Thin, -1, false, false);
+          this.startProgram(e, rl, hz, st, pn, dm, soft, decUnit(this.hdr(HH.echoLevel)));
+        }
+      }
+      return;
+    }
+    if (v < 0 && isUiBlipId(id)) {
+      // UI blip: a voice outside the pool (no units, never counted by Pressure), capped quiet.
+      v = this.alloc();
+      if (v < 0) return;
+      this.initVoice(v, id, rl, K_UI);
+      this.startProgram(v, rl, hz, st, pn, dm, soft, 1);
+      return;
+    }
     if (v < 0) {
       // Implicit one-shot claim (Governor normally claims first).
       this.claim(id, Tier.Medium, 0, rl as Role, false, false);
@@ -956,7 +1038,7 @@ export class Halcyon implements SoundChip {
     }
     const echoLvl = decUnit(this.hdr(HH.echoLevel));
     if (echo) {
-      if (this.pool.countFree() >= 1) {
+      if (this.pool.countFree() >= 1 && this.freeSlots() > ECHO_SLOT_RESERVE) {
         const e = this.alloc();
         if (e >= 0) {
           this.initVoice(e, -(1e6 + (this.echoCounter++ % 1e6)), rl, K_ECHO);
@@ -984,6 +1066,8 @@ export class Halcyon implements SoundChip {
         this.startProgram(s, rl, hz, st, pn, dm, soft, 1);
         return;
       }
+      // No slot for the second hit: the first (the Keeper's kick on an X) keeps the voice.
+      return;
     }
     this.startProgram(v, rl, hz, st, pn, dm, soft, 1);
   }
@@ -1030,6 +1114,12 @@ export class Halcyon implements SoundChip {
       return;
     }
     this.beginRelease(v);
+  }
+
+  /** Inspector timbre: this voice plays patch slot `slot` (0..7), or its role's own patch (−1). */
+  setPatch(id: number, slot: number): void {
+    const v = this.find(id);
+    if (v >= 0) this.vPatch[v] = slot >= 0 && slot < 8 ? slot | 0 : -1;
   }
 
   allowSub(id: number, allowed: boolean): void {
@@ -1109,12 +1199,19 @@ export class Halcyon implements SoundChip {
 
   /** Crunch DAC: play DAC pages (it locks two operators while playing — the DAC sacrifice). */
   playDac(id: number, pageStart: number, pageCount: number, rateHz: number, level: number): void {
-    if (this.dacVoice >= 0) this.finalize(this.dacVoice);
-    const s = this.alloc();
-    if (s < 0) return;
-    this.initVoice(s, -(4e6 + (id > 0 ? id % 1e6 : 0)), Role.Pad, K_DAC);
-    this.vInPool[s] = 1;
-    this.pool.claim(s, Tier.Medium, 0, false, false);
+    if (this.dacVoice >= 0 && this.dacOwn) this.finalize(this.dacVoice);
+    this.dacVoice = -1;
+    // Rim memory: an id with a live voice (the Void) plays the DAC through that voice — no new claim.
+    let s = this.find(id);
+    if (s >= 0 && this.vKind[s] === K_NORMAL && !this.vReleasing[s]) this.dacOwn = false;
+    else {
+      s = this.alloc();
+      if (s < 0) return;
+      this.initVoice(s, -(4e6 + (id > 0 ? id % 1e6 : 0)), Role.Pad, K_DAC);
+      this.vInPool[s] = 1;
+      this.pool.claim(s, Tier.Medium, 0, false, false);
+      this.dacOwn = true;
+    }
     const p = ((pageStart % DAC_PAGES) + DAC_PAGES) % DAC_PAGES;
     this.dacVoice = s;
     this.dacAddr = DAC_BASE + p * DAC_PAGE;

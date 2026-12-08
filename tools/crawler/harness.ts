@@ -1,0 +1,597 @@
+/**
+ * Full-stack offline harness: the real SimCore (World + Governor) and the real socket host
+ * (OfflineRenderer → SocketHost → chip → bus → limiter) in lockstep, exactly as the live threads run:
+ *
+ *   - The Sim steps until it is `lookahead` ahead of the audio frame (the Sim Worker's 30 ms lead).
+ *   - The Governor writes socket requests straight into the host's Note ring, in WRITE order (not
+ *     sorted), so ring-order effects are exercised as live. A tee logs every request for the audits.
+ *   - The host's Chip Report reaches SimCore through the real `reportSim` triple buffer.
+ *   - Both sides share one Working Memory, as they do with SharedArrayBuffer.
+ *
+ * Scripts are lists of player Intents at musical positions (beats after the first touch).
+ * This is the seed of the Combo Crawler (24 §The Combo Crawler): `runCombo(style, chip, script)`
+ * returns one row of checks; `tools/crawler/run.ts` loops it over Styles × chips.
+ *
+ * Not shipped code: allocation here is fine.
+ */
+import { OfflineRenderer, loudnessLufs, scan } from '../../src/audio/offline';
+import { RingRequestWriter } from '../../src/core/writers';
+import { Evt, Intent, Op, RH } from '../../src/core/protocol';
+import type { FlashWriter, RequestWriter } from '../../src/core/sim-contract';
+import { Kind, Macro, Role, ROLE_COUNT, SoundChipId, Tier } from '../../src/core/types';
+import { SimCore } from '../../src/world/sim-core';
+import { Governor } from '../../src/governor/governor';
+import { ROM_INSTALLERS } from '../../src/app/rom';
+import { QUANTUM } from '../../src/audio/quantum';
+import { Halcyon } from '../../src/chips/sound/halcyon/halcyon';
+import { LIMITER_CEILING } from '../../src/safety/limiter';
+import { dimensionBySlot } from '../../src/data/dimensions';
+import { STYLES } from '../../src/data/styles';
+import { G, decBpm, patternHasSteps, readStep } from '../../src/governor/tables';
+
+// ───────────────────────────── Scripts ─────────────────────────────
+
+export interface ScriptStep {
+  /** Beats after the first touch. */
+  beat: number;
+  code: number;
+  payload: number[];
+  source?: number;
+  handle?: number;
+}
+export type Script = ScriptStep[];
+
+/** Tiny builder for readable scripts. Coordinates in su, centre origin. */
+export class ScriptBuilder {
+  readonly steps: Script = [];
+  private handle = 1;
+  private at(beat: number, code: number, payload: number[], handle = 0, source = 0): this {
+    this.steps.push({ beat, code, payload, handle, source });
+    return this;
+  }
+  tap(beat: number, x: number, y: number, s = 1, source = 0): this {
+    return this.at(beat, Intent.createPulse, [x, y, s], 0, source);
+  }
+  pulsar(beat: number, x: number, y: number, rate = -1): this {
+    return this.at(beat, Intent.createPulsar, [x, y, rate]);
+  }
+  /** Charge a Mass and release it: still (parks), or thrown with (vx, vy). */
+  mass(beat: number, x: number, y: number, r: number, vx = 0, vy = 0, holdBeats = 0.5): this {
+    const h = this.handle++;
+    this.at(beat, Intent.beginMass, [x, y, r * 0.5], h);
+    this.at(beat + holdBeats * 0.5, Intent.growMass, [x, y, r], h);
+    return this.at(beat + holdBeats, Intent.releaseMass, [x, y, r, vx, vy, 0], h);
+  }
+  stream(beat: number, pts: [number, number][], beatsPerPoint = 0.125): this {
+    const h = this.handle++;
+    this.at(beat, Intent.beginStream, pts[0], h);
+    for (let i = 1; i < pts.length - 1; i++) this.at(beat + i * beatsPerPoint, Intent.extendStream, pts[i], h);
+    return this.at(beat + (pts.length - 1) * beatsPerPoint, Intent.endStream, pts[pts.length - 1], h);
+  }
+  string(beat: number, x1: number, y1: number, x2: number, y2: number): this {
+    return this.at(beat, Intent.createString, [x1, y1, x2, y2]);
+  }
+  sparks(beat: number, x: number, y: number, vx: number, vy: number, count: number): this {
+    return this.at(beat, Intent.createSparks, [x, y, vx, vy, count]);
+  }
+  voidAt(beat: number, x: number, y: number, r: number): this {
+    const h = this.handle++;
+    this.at(beat, Intent.beginVoid, [x, y, r * 0.5], h);
+    return this.at(beat + 0.25, Intent.endVoid, [x, y, r], h);
+  }
+  /** Strike object by creation order: resolved at run time (n-th object of `kind`). */
+  strikeNth(beat: number, kind: number, n: number, s = 1, source = 0): this {
+    return this.at(beat, Intent.strikeObject, [-(1000 + kind * 100 + n), s], 0, source);
+  }
+  crunch(beat: number, releaseBeat: number): this {
+    this.at(beat, Intent.beginCrunch, []);
+    return this.at(releaseBeat, Intent.releaseCrunch, []);
+  }
+  hold(beat: number, releaseBeat: number): this {
+    this.at(beat, Intent.hold, []);
+    return this.at(releaseBeat, Intent.releaseHold, []);
+  }
+  panic(beat: number): this {
+    return this.at(beat, Intent.panic, []);
+  }
+  leash(beat: number, v: number): this {
+    return this.at(beat, Intent.setMacro, [Macro.Leash, v]);
+  }
+  macro(beat: number, id: number, v: number): this {
+    return this.at(beat, Intent.setMacro, [id, v]);
+  }
+  intent(beat: number, code: number, payload: number[], source = 0): this {
+    return this.at(beat, code, payload, 0, source);
+  }
+  build(): Script {
+    return this.steps.slice().sort((a, b) => a.beat - b.beat);
+  }
+}
+
+/** The standard performance: every kind of matter and every gesture, ending in a Panic (23 bars in 4/4). */
+export function standardScript(bars = 23): Script {
+  const b = new ScriptBuilder();
+  const end = bars * 4;
+  b.tap(0, 0.1, 0.05);
+  b.pulsar(0.5, 0, 0);
+  b.tap(1.5, -0.4, 0.2);
+  b.tap(2.5, 0.4, -0.1);
+  b.mass(2, 0.3, 0.1, 0.05);
+  b.mass(4, -0.3, -0.2, 0.12);
+  b.string(6, -0.7, 0.3, -0.25, 0.36);
+  b.stream(8, [[-0.6, -0.3], [-0.4, -0.2], [-0.2, -0.1], [0, 0], [0.2, 0.05], [0.4, 0.1]]);
+  b.sparks(10, 0.5, -0.2, 0.3, 0.4, 12);
+  // Free Mass flicked into the right edge: tom.
+  b.mass(12, 0.6, 0.0, 0.04, 2.5, 0);
+  // Collisions at three impulse bands: heavy (kick), medium (snare), light (clang).
+  b.mass(14, -0.75, -0.42, 0.08, 3, 0);
+  b.mass(14, -0.05, -0.42, 0.08, -3, 0);
+  b.mass(16, -0.75, 0.42, 0.06, 1.2, 0);
+  b.mass(16, -0.1, 0.42, 0.06, -1.2, 0);
+  b.mass(18, 0.25, -0.35, 0.03, 0.25, 0);
+  b.mass(18, 0.45, -0.35, 0.03, -0.25, 0);
+  b.strikeNth(20, Kind.Mass, 0);
+  b.strikeNth(20.5, Kind.String, 0);
+  // A Void, and a Mass thrown into it: rim memory.
+  b.voidAt(22, 0.55, 0.3, 0.08);
+  b.mass(24, 0.55, -0.1, 0.03, 0, 1.4);
+  b.tap(26, 0.2, 0.3);
+  b.tap(27, -0.2, -0.3);
+  b.hold(28, 30);
+  b.strikeNth(32, Kind.Mass, 1);
+  b.crunch(36, 38);
+  // After the Bang: Drift, Feral and back.
+  b.leash(44, 0.66);
+  for (let k = 0; k < 8; k++) b.tap(45 + k, -0.6 + k * 0.15, -0.4 + k * 0.1);
+  b.leash(54, 1);
+  b.sparks(55, -0.2, 0.2, -0.3, 0.2, 10);
+  b.leash(60, 0.33);
+  b.mass(62, 0.1, 0.2, 0.05);
+  b.stream(64, [[0.6, -0.3], [0.5, -0.1], [0.4, 0.1], [0.3, 0.3]]);
+  for (let k = 0; k < 8; k++) b.strikeNth(66 + k, Kind.Mass, k % 3);
+  b.panic(Math.max(8, end - 12));
+  return b.build();
+}
+
+/** The crowded script: fill the world past the 23 units (24 §Under Pressure). */
+export function crowdedScript(leash = 0.33, bars = 12): Script {
+  const b = new ScriptBuilder();
+  b.tap(0, 0, 0);
+  b.pulsar(0.25, 0, 0);
+  b.leash(0.5, leash);
+  // 23 Full Masses on a grid that never touches (so none fuse), skipping the anchor at the centre.
+  let placed = 0;
+  for (let row = 0; row < 4 && placed < 23; row++) {
+    for (let col = 0; col < 7 && placed < 23; col++) {
+      const x = -0.75 + col * 0.25;
+      const y = -0.36 + row * 0.24;
+      if (Math.abs(x) < 0.15 && Math.abs(y) < 0.15) continue;
+      b.mass(1 + placed * 0.25, x, y, 0.095, 0, 0, 0.2);
+      placed++;
+    }
+  }
+  for (let i = 0; i < 12; i++) b.string(8 + i * 0.25, -0.85 + i * 0.14, 0.47, -0.8 + i * 0.14, 0.49);
+  for (let i = 0; i < 8; i++) {
+    const y = -0.45 + i * 0.03;
+    b.stream(11 + i * 0.5, [[-0.85, y], [-0.7, y + 0.02], [-0.55, y]], 0.125);
+  }
+  // Three Voids (held Thin voices) at the edges, clear of the grid.
+  b.voidAt(15, -0.86, 0.0, 0.05).voidAt(15.5, 0.86, 0.0, 0.05).voidAt(16, 0.86, -0.45, 0.04);
+  for (let k = 0; k < 8; k++) b.sparks(16 + k, 0.7, -0.3, -0.4, 0.4, 16);
+  for (let k = 0; k < 16; k++) b.strikeNth(20 + k, Kind.Mass, k % 23);
+  b.panic(bars * 4 - 4);
+  return b.build();
+}
+
+// ───────────────────────────── Request log ─────────────────────────────
+
+/** Tees every request into the host's Note ring and a log for the audits. */
+export class TeeWriter implements RequestWriter {
+  readonly ring: RingRequestWriter;
+  /** op, time, id, f0..f6 */
+  readonly log: number[][] = [];
+  late = 0;
+  /** op, lateness in samples (first 64). */
+  readonly lateLog: number[][] = [];
+  frameNow = 0;
+  constructor(ring: RingRequestWriter, private readonly keep: boolean) {
+    this.ring = ring;
+  }
+  private note(op: number, time: number, id: number, f: number[]): void {
+    if (time >= 0 && time < this.frameNow) {
+      this.late++;
+      if (this.lateLog.length < 64) this.lateLog.push([op, Math.round(this.frameNow - time), id, Math.round(this.frameNow), ...f.slice(0, 3)]);
+    }
+    if (this.keep) this.log.push([op, time, id, ...f]);
+  }
+  claim(time: number, id: number, tier: Tier, priority: number, role: Role, keeper: boolean, visitor: boolean): void {
+    this.note(Op.claim, time, id, [tier, priority, role, keeper ? 1 : 0, visitor ? 1 : 0]);
+    this.ring.claim(time, id, tier, priority, role, keeper, visitor);
+  }
+  strike(time: number, id: number, role: Role, pitchHz: number, strength: number, pan: number, echo: boolean, decayMul = 1, attackSoft = 0): void {
+    this.note(Op.strike, time, id, [role, pitchHz, strength, pan, echo ? 1 : 0, decayMul, attackSoft]);
+    this.ring.strike(time, id, role, pitchHz, strength, pan, echo, decayMul, attackSoft);
+  }
+  sustain(time: number, id: number, pitchHz: number, level: number, harshness: number, pan: number, glide = 0): void {
+    this.note(Op.sustain, time, id, [pitchHz, level, harshness, pan, glide]);
+    this.ring.sustain(time, id, pitchHz, level, harshness, pan, glide);
+  }
+  couple(time: number, idA: number, idB: number, depth: number, durationS: number): void {
+    this.note(Op.couple, time, idA, [idB, depth, durationS]);
+    this.ring.couple(time, idA, idB, depth, durationS);
+  }
+  release(time: number, id: number): void {
+    this.note(Op.release, time, id, []);
+    this.ring.release(time, id);
+  }
+  setLevel(time: number, roleBus: number, level: number, muted: boolean): void {
+    this.note(Op.setLevel, time, -1, [roleBus, level, muted ? 1 : 0]);
+    this.ring.setLevel(time, roleBus, level, muted);
+  }
+  system(time: number, op: number, id: number, ...fields: number[]): void {
+    this.note(op, time, id, fields);
+    this.ring.system(time, op, id, ...fields);
+  }
+}
+
+class EventCounter implements FlashWriter {
+  readonly counts = new Map<number, number>();
+  readonly times = new Map<number, number[]>();
+  flashes = 0;
+  flash(): void {
+    this.flashes++;
+  }
+  event(type: number, time: number): void {
+    this.counts.set(type, (this.counts.get(type) ?? 0) + 1);
+    if (type === Evt.bang || type === Evt.swallow || type === Evt.holdChanged || type === Evt.panicSweep) {
+      const l = this.times.get(type) ?? [];
+      l.push(time);
+      this.times.set(type, l);
+    }
+  }
+}
+
+// ───────────────────────────── Harness ─────────────────────────────
+
+export interface HarnessOptions {
+  /** Dimension slot 1..23 (its Style, laws and macros); default 5 (Nursery). */
+  slot?: number;
+  /** Sound chip id (default Halcyon). Unbuilt chips resolve to Halcyon until they land. */
+  chip?: number;
+  sampleRate?: number;
+  seed?: number;
+  w?: number;
+  h?: number;
+  /** Sim lead over audio in seconds (Sim Worker: 30 ms). */
+  lookahead?: number;
+  /** Keep the request log (audits). Default true. */
+  log?: boolean;
+  /** Keep the stereo output. Default true. */
+  keepAudio?: boolean;
+  /** Override the Leash after the Dimension loads. */
+  leash?: number;
+}
+
+export interface HarnessResult {
+  slot: number;
+  style: string;
+  chip: number;
+  seconds: number;
+  /** Wall time / audio time. */
+  realtimeFactor: number;
+  left: Float32Array;
+  right: Float32Array;
+  lufs: number;
+  peak: number;
+  nonFinite: number;
+  /** Short-term loudness range (3 s windows), LU. */
+  loudnessRange: number;
+  maxPressure: number;
+  /** Quanta at each Pressure stage 1..4. */
+  pressureQuanta: number[];
+  /** Max |sample| per role bus (chip output, before bus gain). */
+  rolePeak: number[];
+  /** Anchor kicks requested during Crush, and how many were heard on the kick bus. */
+  crushKicks: number;
+  crushKicksHeard: number;
+  /** Anchor kicks overall, and heard. */
+  kicks: number;
+  kicksHeard: number;
+  /** Each anchor kick: time, strength, heard, under Crush. */
+  kickList: { t: number; s: number; crush: boolean; heard: boolean }[];
+  patternHasKick: boolean;
+  conservationFailures: number;
+  /** Held voices whose first Strike was not preceded by a Sustain. */
+  sustainViolations: number;
+  /** Governor voices the chip no longer has (lost to an early auto-release etc.). */
+  lostVoices: number;
+  lostList: number[][];
+  /** Units still held and voices still on at the end. */
+  unitsAtEnd: number;
+  chipVoicesAtEnd: number;
+  governorVoicesAtEnd: number;
+  dropped: number;
+  late: number;
+  events: Map<number, number>;
+  eventTimes: Map<number, number[]>;
+  log: number[][];
+  exceptions: string[];
+  core: SimCore;
+  gov: Governor;
+  renderer: OfflineRenderer;
+}
+
+const DEFAULT_LOOKAHEAD = 0.03;
+
+export class Harness {
+  readonly renderer: OfflineRenderer;
+  readonly core: SimCore;
+  readonly gov: Governor;
+  readonly tee: TeeWriter;
+  readonly fx = new EventCounter();
+  readonly sr: number;
+  private readonly opts: HarnessOptions;
+
+  constructor(o: HarnessOptions = {}) {
+    this.opts = o;
+    this.sr = o.sampleRate ?? 48000;
+    this.renderer = new OfflineRenderer({ sampleRate: this.sr, seed: o.seed ?? 23, installers: ROM_INSTALLERS, host: { chipId: o.chip ?? SoundChipId.Halcyon } });
+    this.tee = new TeeWriter(new RingRequestWriter(this.renderer.channels.notes), o.log ?? true);
+    let gov!: Governor;
+    this.core = new SimCore({
+      sampleRate: this.sr,
+      wm: this.renderer.wm,
+      requests: this.tee,
+      flash: this.fx,
+      report: this.renderer.channels.reportSim,
+      governor: (g) => (gov = new Governor(g)),
+      seed: o.seed ?? 23,
+      w: o.w ?? 16 / 9,
+      h: o.h ?? 1,
+      firstVisit: false,
+    });
+    this.gov = gov;
+    const slot = o.slot ?? 5;
+    if (slot !== 5) this.gov.loadDimensionNow(slot, 0);
+    if (o.leash !== undefined) this.core.intent(Intent.setMacro, -1, [Macro.Leash, o.leash]);
+  }
+
+  /** Run a script for `bars` bars (+ `tailBars`) and audit it. */
+  run(script: Script, bars: number, tailBars = 0): HarnessResult {
+    const { renderer, core, gov, tee } = this;
+    const host = renderer.host;
+    const sr = this.sr;
+    const look = Math.round((this.opts.lookahead ?? DEFAULT_LOOKAHEAD) * sr);
+    const exceptions: string[] = [];
+    const keepAudio = this.opts.keepAudio ?? true;
+    // Duration from the Style's tempo (the script is in beats).
+    // The Style's tempo from Working Memory (the transport only takes it at the first touch).
+    const bpm = decBpm(renderer.wm.mem[G.bpm]);
+    const totalBeats = (bars + tailBars) * 4;
+    const frames = Math.ceil(((totalBeats * 60) / bpm) * sr) + QUANTUM;
+    const left = new Float32Array(keepAudio ? frames : QUANTUM);
+    const right = new Float32Array(keepAudio ? frames : QUANTUM);
+    const ql = new Float32Array(QUANTUM);
+    const qr = new Float32Array(QUANTUM);
+    const rolePeak = new Array<number>(ROLE_COUNT).fill(0);
+    const pressureQuanta = [0, 0, 0, 0, 0];
+    let maxPressure = 0;
+    let conservationFailures = 0;
+    let lostVoices = 0;
+    const lostList: number[][] = [];
+    const created = new Map<number, number[]>(); // kind → ids in birth order
+    const seenIds = new Set<number>();
+    let next = 0;
+    const t0 = performance.now();
+    // Kick audit: anchor kick strikes (from the log) checked against the kick bus.
+    const kickChecks: { t: number; s: number; crush: boolean; heard: boolean }[] = [];
+    let logScan = 0;
+    const kickBusWin: { start: number; end: number; idx: number }[] = [];
+    let lastLostCheck = 0;
+
+    const resolve = (step: ScriptStep): number[] => {
+      if (step.code !== Intent.strikeObject || step.payload[0] > -1000) return step.payload;
+      const k = Math.floor((-step.payload[0] - 1000) / 100);
+      const n = (-step.payload[0] - 1000) % 100;
+      const ids = created.get(k) ?? [];
+      const alive = ids.filter((id) => !!core.world.get(id));
+      const id = alive.length ? alive[n % alive.length] : -1;
+      return [id, ...step.payload.slice(1)];
+    };
+    const beatToSample = (beat: number): number => (core.started ? core.originTime + beat * core.transport.samplesPerBeat : 0);
+
+    for (let f = 0; f < frames; f += QUANTUM) {
+      // Intents due within the Sim's window.
+      while (next < script.length) {
+        const s = script[next];
+        if (!core.started && next > 0) break;
+        const at = next === 0 && !core.started ? Math.max(0, f) : beatToSample(s.beat);
+        if (at > core.simTime + look + core.stepSamples * 2) break;
+        core.intent(s.code, at, resolve(s), s.source ?? 0, s.handle ?? 0);
+        next++;
+        if (!core.started) {
+          // The first touch starts the world inside the next step.
+          break;
+        }
+      }
+      tee.frameNow = host.frame;
+      try {
+        core.runUntil(host.frame + QUANTUM + look);
+      } catch (e) {
+        exceptions.push(String((e as Error)?.stack ?? e));
+        break;
+      }
+      // Track creation order (for strikeNth).
+      core.world.forEach((m) => {
+        if (seenIds.has(m.id)) return;
+        seenIds.add(m.id);
+        const l = created.get(m.kind) ?? [];
+        l.push(m.id);
+        created.set(m.kind, l);
+      });
+      try {
+        host.processQuantum(ql, qr, QUANTUM);
+      } catch (e) {
+        exceptions.push(String((e as Error)?.stack ?? e));
+        break;
+      }
+      if (keepAudio) {
+        const n = Math.min(QUANTUM, frames - f);
+        left.set(ql.subarray(0, n), f);
+        right.set(qr.subarray(0, n), f);
+      }
+      // Role buses (raw chip output for this quantum).
+      const bufs = host.bus.roleBufs;
+      for (let r = 0; r < ROLE_COUNT; r++) {
+        const L = bufs[r * 2];
+        const R = bufs[r * 2 + 1];
+        let p = rolePeak[r];
+        for (let i = 0; i < QUANTUM; i++) {
+          const a = Math.abs(L[i]) + Math.abs(R[i]);
+          if (a > p) p = a;
+        }
+        rolePeak[r] = p;
+      }
+      const stage = host.report[RH.pressure] | 0;
+      if (stage >= 1 && stage <= 4) pressureQuanta[stage]++;
+      if (stage > maxPressure) maxPressure = stage;
+      const chip = host.chip;
+      if (chip instanceof Halcyon && !chip.pool.conserved()) conservationFailures++;
+
+      // Kick audit: new anchor kicks in the log.
+      const log = tee.log;
+      for (; logScan < log.length; logScan++) {
+        const e = log[logScan];
+        if (e[0] === Op.strike && e[3] === Role.Kick && e[2] === gov.anchor && e[5] > 0.05) {
+          kickChecks.push({ t: e[1], s: e[5], crush: false, heard: false });
+          kickBusWin.push({ start: e[1], end: e[1] + 0.06 * sr, idx: kickChecks.length - 1 });
+        }
+      }
+      const fq0 = host.frame - QUANTUM;
+      const fq1 = host.frame;
+      const kb = bufs[Role.Kick * 2];
+      for (let k = kickBusWin.length - 1; k >= 0; k--) {
+        const w = kickBusWin[k];
+        if (w.end < fq0) {
+          kickBusWin.splice(k, 1);
+          continue;
+        }
+        if (w.start >= fq1) continue;
+        const c = kickChecks[w.idx];
+        if (stage === 4) c.crush = true;
+        const i0 = Math.max(0, Math.floor(w.start - fq0));
+        const i1 = Math.min(QUANTUM, Math.ceil(w.end - fq0));
+        for (let i = i0; i < i1; i++) if (Math.abs(kb[i]) > 0.01) c.heard = true;
+      }
+      // Lost voices: once per beat, every held Governor voice should exist on the chip.
+      if (chip instanceof Halcyon && core.started && !gov.stopped && host.frame > gov.resumedAt + look + QUANTUM && host.frame - lastLostCheck > core.transport.samplesPerBeat) {
+        lastLostCheck = host.frame;
+        gov.forEachVoice((id, _role, sustained, since) => {
+          if (sustained && since < host.frame - look - QUANTUM && !chip.has(id)) {
+            lostVoices++;
+            if (lostList.length < 16) lostList.push([id, host.frame]);
+          }
+        });
+      }
+    }
+    const wall = (performance.now() - t0) / 1000;
+    const seconds = frames / sr;
+
+    // Sustain before Strike, per held voice (write order = ring order).
+    const heldKinds = new Set<number>([Kind.Mass, Kind.Stream, Kind.String, Kind.Void]);
+    const sustained = new Set<number>();
+    const claimedHeld = new Set<number>();
+    let sustainViolations = 0;
+    const kindOf = new Map<number, number>();
+    for (const [k, ids] of created) for (const id of ids) kindOf.set(id, k);
+    for (const e of tee.log) {
+      const op = e[0];
+      const id = e[2];
+      if (op === Op.claim && heldKinds.has(kindOf.get(id) ?? -1)) {
+        // A re-claim (retier) of a live voice keeps its Sustain; a fresh claim needs a new one.
+        if (!claimedHeld.has(id)) sustained.delete(id);
+        claimedHeld.add(id);
+      } else if (op === Op.release || op === Op.reset) {
+        if (op === Op.reset) {
+          claimedHeld.clear();
+          sustained.clear();
+        } else {
+          claimedHeld.delete(id);
+          sustained.delete(id);
+        }
+      } else if (op === Op.sustain) sustained.add(id);
+      else if (op === Op.strike && claimedHeld.has(id) && !sustained.has(id)) {
+        sustainViolations++;
+        sustained.add(id); // count each voice once
+      }
+    }
+
+    const { peak, nonFinite } = keepAudio ? scan(left, right) : { peak: host.limiter.peak, nonFinite: 0 };
+    const skip = Math.min(frames - 1, Math.round(2 * sr));
+    const lufs = keepAudio ? loudnessLufs(left, right, sr, skip, frames) : NaN;
+    let lo = Infinity;
+    let hi = -Infinity;
+    if (keepAudio) {
+      const win = 3 * sr;
+      for (let s = skip; s + win <= frames; s += sr) {
+        const l = loudnessLufs(left, right, sr, s, s + win);
+        if (l < -60) continue;
+        lo = Math.min(lo, l);
+        hi = Math.max(hi, l);
+      }
+    }
+    const chip = host.chip;
+    let gv = 0;
+    gov.forEachVoice(() => gv++);
+    const dim = dimensionBySlot(gov.dimension);
+    const mem = renderer.wm.mem;
+    let patternHasKick = false;
+    if (patternHasSteps(mem, G.pattern)) for (let s = 0; s < 16; s++) if (readStep(mem, G.pattern, s) & 1) patternHasKick = true;
+    return {
+      slot: dim.slot,
+      style: STYLES[dim.styleId].name,
+      chip: host.chipId,
+      seconds,
+      realtimeFactor: seconds / Math.max(1e-6, wall),
+      left,
+      right,
+      lufs,
+      peak,
+      nonFinite,
+      loudnessRange: hi >= lo ? hi - lo : 0,
+      maxPressure,
+      pressureQuanta,
+      rolePeak,
+      crushKicks: kickChecks.filter((k) => k.crush).length,
+      crushKicksHeard: kickChecks.filter((k) => k.crush && k.heard).length,
+      kicks: kickChecks.length,
+      kicksHeard: kickChecks.filter((k) => k.heard).length,
+      kickList: kickChecks,
+      patternHasKick,
+      conservationFailures,
+      sustainViolations,
+      lostVoices,
+      lostList,
+      unitsAtEnd: chip instanceof Halcyon ? chip.unitsInUse() : -1,
+      chipVoicesAtEnd: chip instanceof Halcyon ? chip.voiceCount() : -1,
+      governorVoicesAtEnd: gv,
+      dropped: tee.ring.dropped,
+      late: tee.late,
+      events: this.fx.counts,
+      eventTimes: this.fx.times,
+      log: tee.log,
+      exceptions,
+      core,
+      gov,
+      renderer,
+    };
+  }
+}
+
+/** One crawler row: a Style (by Dimension slot) on a chip, with a script. */
+export function runCombo(slot: number, chip: number, script: Script, bars: number, o: Partial<HarnessOptions> = {}): HarnessResult {
+  const h = new Harness({ slot, chip, ...o });
+  return h.run(script, bars, 2);
+}
+
+export const CEILING = LIMITER_CEILING;

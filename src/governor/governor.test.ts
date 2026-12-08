@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Transport } from '../core/transport';
+import { dbToGain } from '../core/units';
 import { Evt, Intent, IF, Op, INTENT_SLOT } from '../core/protocol';
 import { Flag, Kind, PulsarRate, Role, Tier } from '../core/types';
 import type { FlashWriter, Matter, RequestWriter, WorldAccess, WorldEvent } from '../core/sim-contract';
@@ -245,7 +246,7 @@ describe('quantize at each Leash stage', () => {
     const g0 = tr.sampleAtBeat(8); // a downbeat
     const step = tr.samplesPerBeat / 4;
     const t = g0 + offsetSteps * step;
-    gov.onEvent(ev({ type: Evt.strike, time: t, id: 5, other: direct ? -1 : 99, strength: 0.8 }));
+    gov.onEvent(ev({ type: Evt.strike, time: t, id: 5, other: direct ? -1 : 99, b: direct ? 1 : 0, strength: 0.8 }));
     const s = req.of(Op.strike).at(-1)!;
     return { st: s.time, t, next: tr.nextGrid(t) };
   };
@@ -279,7 +280,7 @@ describe('density gate', () => {
       gov.onEvent(ev({ type: Evt.objectBorn, id: 10 + i, kind: Kind.Mass }));
     }
     const t = tr.sampleAtBeat(8) - 10; // just before a downbeat: all land on it
-    for (let i = 0; i < n; i++) gov.onEvent(ev({ type: Evt.strike, time: t, id: 10 + i, other, strength: 1 }));
+    for (let i = 0; i < n; i++) gov.onEvent(ev({ type: Evt.strike, time: t, id: 10 + i, other, b: other < 0 ? 1 : 0, strength: 1 }));
     return req.of(Op.strike).map((s) => s.f[2]);
   };
   it('Locked: bass limit 2 per beat; the rest play as −24 dB flickers, never silent', () => {
@@ -433,9 +434,13 @@ describe('claims lifecycle', () => {
     expect(req.of(Op.claim).find((c) => c.id === 5)!.f[0]).toBe(Tier.Thin);
     gov.onEvent(ev({ type: Evt.edgeHit, time: 100, id: 1, strength: 0.5 }));
     expect(req.of(Op.strike).at(-1)!.f[0]).toBe(Role.Tom);
-    gov.onEvent(ev({ type: Evt.swallow, time: 200, id: 1, other: 5 }));
-    expect(req.of(Op.release).map((r) => r.id)).toEqual([1]);
-    expect(req.of(Op.captureVoid)[0]).toMatchObject({ id: 5, f: [Role.Bass, 6, 6] });
+    gov.onEvent(ev({ type: Evt.swallow, time: 200, id: 1, other: 5, a: 8, b: 2 }));
+    // Released once the capture (2 pages at 4 kHz = 128 ms) has run, so the rim hears it.
+    const rel = req.of(Op.release);
+    expect(rel.map((r) => r.id)).toEqual([1]);
+    expect(rel[0].time).toBeCloseTo(200 + 0.128 * SR, 3);
+    // The event's own pages (a = first page, b = count), not the Void's base.
+    expect(req.of(Op.captureVoid)[0]).toMatchObject({ id: 5, f: [Role.Bass, 8, 2] });
   });
   it('Visitors share at most 7 units: later arrivals are thinned', () => {
     const { world, req, gov } = setup();
@@ -592,5 +597,214 @@ describe('Corruption reaches the music but nothing breaks', () => {
       for (const f of r.f) expect(Number.isFinite(f)).toBe(true);
     }
     expect(req.of(Op.strike).length).toBeGreaterThan(40);
+  });
+});
+
+// ─────────────────────────── Session 2 ───────────────────────────
+
+const setTaboo = (wm: WorkingMemory, bit: number) => {
+  if (bit < 8) wm.writeLegit(G.taboos, wm.mem[G.taboos] | (1 << bit));
+  else wm.writeLegit(G.taboos + 1, wm.mem[G.taboos + 1] | (1 << (bit - 8)));
+};
+
+describe('Session 2: socket rules', () => {
+  it('a held voice gets its Sustain with its claim, ahead of any Strike', () => {
+    const { world, req, gov } = setup();
+    world.add(matter({ id: 5, temperature: 0.8 }));
+    gov.onEvent(ev({ type: Evt.objectBorn, id: 5, time: 100 }));
+    gov.onEvent(ev({ type: Evt.strike, id: 5, time: 100, other: -1, b: 1 }));
+    const ops = req.log.filter((r) => r.id === 5).map((r) => r.op);
+    expect(ops.slice(0, 3)).toEqual([Op.claim, Op.sustain, Op.strike]);
+    expect(req.of(Op.sustain)[0].f[1]).toBeCloseTo(TUNING.massSustain * 0.8, 6);
+  });
+  it("a Ghost's strikeObject (b = 3) is not a direct touch: no finger-drum exemption", () => {
+    for (const [b, immediate] of [[1, true], [3, false]] as const) {
+      const { world, req, gov, tr } = setup(0.33);
+      world.add(matter({ id: 5 }));
+      gov.onEvent(ev({ type: Evt.objectBorn, id: 5 }));
+      const t = tr.sampleAtBeat(2) + 0.01 * SR; // 10 ms after a grid point
+      gov.onEvent(ev({ type: Evt.strike, time: t, id: 5, other: -1, b }));
+      expect(req.of(Op.strike).at(-1)!.time === t).toBe(immediate);
+    }
+  });
+  it('the Crunch macro is sent to the chip when it changes', () => {
+    const { req, gov, wm } = setup();
+    gov.tick(10);
+    const n = req.of(Op.setCrunch).length;
+    expect(n).toBe(1);
+    gov.tick(20);
+    expect(req.of(Op.setCrunch).length).toBe(1);
+    wm.writeLegit(L.crunch, 200);
+    gov.tick(30);
+    expect(req.of(Op.setCrunch).at(-1)!.f[0]).toBeCloseTo(200 / 255, 3);
+  });
+});
+
+describe('Session 2: Hold and full stop', () => {
+  it('Hold freezes, a full stop fades over one bar, resuming re-claims every held voice', () => {
+    const { world, req, gov, tr } = setup();
+    world.add(matter({ id: 5 }));
+    gov.onEvent(ev({ type: Evt.objectBorn, id: 5 }));
+    expect(gov.handlesHoldAudio).toBe(true);
+    gov.onEvent(ev({ type: Evt.holdChanged, time: 100, a: 1 }));
+    expect(req.of(Op.holdAll).at(-1)!.f[0]).toBe(1);
+    gov.onEvent(ev({ type: Evt.holdChanged, time: 200, a: 2 }));
+    expect(req.of(Op.fadeAll).at(-1)!.f[0]).toBeCloseTo(tr.samplesPerBar / SR, 6);
+    req.clear();
+    gov.onEvent(ev({ type: Evt.holdChanged, time: 300, a: 0 }));
+    const ops = req.log.map((r) => r.op);
+    expect(ops).toContain(Op.reset);
+    expect(req.of(Op.fadeAll)[0].f[0]).toBeLessThan(0);
+    expect(req.of(Op.claim).some((c) => c.id === 5)).toBe(true);
+    expect(ops.indexOf(Op.reset)).toBeLessThan(ops.indexOf(Op.claim));
+    expect(req.of(Op.sustain).some((c) => c.id === 5)).toBe(true);
+  });
+});
+
+describe('Session 2: the Bang', () => {
+  it('every held voice fires, plus a kick and a full-spectrum hit, at the Bang sample', () => {
+    const { world, req, gov } = setup();
+    world.add(matter({ id: 5 }));
+    world.add(matter({ id: 6, kind: Kind.String }));
+    gov.onEvent(ev({ type: Evt.objectBorn, id: 5 }));
+    gov.onEvent(ev({ type: Evt.objectBorn, id: 6, kind: Kind.String }));
+    req.clear();
+    gov.onEvent(ev({ type: Evt.bang, time: 5000 }));
+    const s = req.of(Op.strike);
+    expect(s.every((r) => r.time === 5000)).toBe(true);
+    expect(s.map((r) => r.id)).toEqual(expect.arrayContaining([5, 6]));
+    const roles = s.map((r) => r.f[0]);
+    expect(roles).toEqual(expect.arrayContaining([Role.Kick, Role.Clang, Role.Hat, Role.Bass, Role.Pluck]));
+  });
+  it('noSuddenEvents reduces it to a swell: soft attacks, quieter, no voice re-strikes', () => {
+    const { world, req, gov, wm } = setup();
+    setTaboo(wm, Taboo.noSuddenEvents);
+    world.add(matter({ id: 5 }));
+    gov.onEvent(ev({ type: Evt.objectBorn, id: 5 }));
+    req.clear();
+    gov.onEvent(ev({ type: Evt.bang, time: 5000 }));
+    const s = req.of(Op.strike);
+    expect(s.some((r) => r.id === 5)).toBe(false);
+    expect(s.every((r) => r.f[6] === 1 && r.f[2] <= TUNING.bangSwellStrength)).toBe(true);
+  });
+});
+
+describe('Session 2: noReverbTails', () => {
+  it('forces the Reflections law to 0 while in force and gives it back when it lifts', () => {
+    const { gov, wm } = setup(0.33);
+    wm.writeLegit(L.reflections, 3);
+    setTaboo(wm, Taboo.noReverbTails);
+    gov.tick(10);
+    expect(wm.mem[L.reflections]).toBe(0);
+    expect(readLaws(wm.mem, newLaws()).reflections).toBe(0);
+    setLeash(wm, 1); // Feral: Taboos off
+    gov.tick(20);
+    expect(wm.mem[L.reflections]).toBe(3);
+  });
+});
+
+describe('Session 2: uiBlip', () => {
+  it('a quiet in-key blip on a chip-internal id: no claim, no density gate, played now', () => {
+    const { req, gov, wm } = setup();
+    req.clear();
+    for (const deg of [-7, -3, 0, 2, 7]) gov.handleIntent(Intent.uiBlip, intent(Intent.uiBlip, deg, 0.32, 0.5), 0, 1234);
+    expect(req.of(Op.claim).length).toBe(0);
+    const s = req.of(Op.strike);
+    expect(s.length).toBe(5);
+    for (const r of s) {
+      expect(r.id).toBeLessThan(0);
+      expect(r.time).toBe(1234);
+      expect(r.f[0]).toBe(Role.Bell);
+      expect(r.f[2]).toBeCloseTo(0.32 * TUNING.uiBlipGain, 6);
+      expect(r.f[3]).toBe(0.5);
+      // In key: an exact semitone on the equal-tempered grid.
+      const midi = 69 + 12 * Math.log2(r.f[1] / 440);
+      expect(Math.abs(midi - Math.round(midi))).toBeLessThan(1e-6);
+    }
+    expect(new Set(s.map((r) => r.f[1])).size).toBe(5);
+    void wm;
+  });
+});
+
+describe('Session 2: Voids', () => {
+  it('duck: a strike at the core is ~−12 dB, beyond radius × 4 untouched', () => {
+    const { world, req, gov } = setup();
+    world.add(matter({ id: 9, kind: Kind.Void, x: 0, y: 0, radius: 0.08, coreRadius: 0.02 }));
+    world.add(matter({ id: 5, x: 0.01, y: 0 }));
+    world.add(matter({ id: 6, x: 0.6, y: 0 }));
+    for (const id of [9, 5, 6]) gov.onEvent(ev({ type: Evt.objectBorn, id }));
+    gov.tick(10);
+    gov.onEvent(ev({ type: Evt.strike, time: 20, id: 5, other: -1, b: 1, x: 0.01, strength: 1 }));
+    gov.onEvent(ev({ type: Evt.strike, time: 20, id: 6, other: -1, b: 1, x: 0.6, strength: 1 }));
+    const s = req.of(Op.strike);
+    expect(s.find((r) => r.id === 5)!.f[2]).toBeCloseTo(dbToGain(-12), 3);
+    expect(s.find((r) => r.id === 6)!.f[2]).toBeCloseTo(1, 6);
+  });
+  it('the hum never goes silent, and grows with what the Void holds', () => {
+    const { world, req, gov } = setup();
+    const v = world.add(matter({ id: 9, kind: Kind.Void, temperature: 0, radius: 0.08, coreRadius: 0.02 }));
+    gov.onEvent(ev({ type: Evt.objectBorn, id: 9 }));
+    expect(req.of(Op.sustain).at(-1)!.f[1]).toBeGreaterThan(0.01);
+    const empty = req.of(Op.sustain).at(-1)!.f[1];
+    v.rimPageCount = 6;
+    gov.tick(100);
+    expect(req.of(Op.sustain).at(-1)!.f[1]).toBeGreaterThan(empty);
+  });
+  it('rim memory: the swallow captures its own pages; fragments leak on grid points for up to 2 bars', () => {
+    const { world, req, gov, tr } = setup();
+    world.add(matter({ id: 9, kind: Kind.Void, radius: 0.08, coreRadius: 0.02 }));
+    world.add(matter({ id: 5 }));
+    gov.onEvent(ev({ type: Evt.objectBorn, id: 9 }));
+    gov.onEvent(ev({ type: Evt.objectBorn, id: 5 }));
+    const t = tr.sampleAtBeat(4);
+    world.objs.delete(5);
+    gov.onEvent(ev({ type: Evt.swallow, time: t, id: 5, other: 9, a: 2, b: 2 }));
+    expect(req.of(Op.captureVoid)[0].f).toEqual([Role.Bass, 2, 2]);
+    run(gov, t, t + 3 * tr.samplesPerBar);
+    const leaks = req.of(Op.playDac);
+    expect(leaks.length).toBeGreaterThan(2);
+    let prev = -Infinity;
+    for (const l of leaks) {
+      expect(l.id).toBe(9);
+      expect([2, 3]).toContain(l.f[0]);
+      expect(l.f[1]).toBe(1); // one page at a time
+      expect(l.f[2]).toBe(4000);
+      expect(l.time).toBeGreaterThan(t + 0.128 * SR - 1); // after the capture has run
+      expect(l.time).toBeLessThanOrEqual(t + 2 * tr.samplesPerBar);
+      expect(Math.abs(tr.nextGrid(l.time - 1) - l.time)).toBeLessThan(1);
+      expect(l.time - prev).toBeGreaterThanOrEqual(0.5 * tr.samplesPerBeat - 1);
+      prev = l.time;
+    }
+  });
+});
+
+describe('Session 2: mutes and patches', () => {
+  it('a kind mute lands on the next grid point; the voice keeps its units', () => {
+    const { world, req, gov, tr } = setup();
+    world.add(matter({ id: 5 }));
+    gov.onEvent(ev({ type: Evt.objectBorn, id: 5 }));
+    const t = tr.sampleAtBeat(2) + 10;
+    gov.handleIntent(Intent.setMute, intent(Intent.setMute, 200 + Kind.Mass, 1), 0, t);
+    const g = tr.nextGrid(t);
+    req.clear();
+    // A strike that sounds before the grid point still plays; one after is muted.
+    gov.onEvent(ev({ type: Evt.strike, time: t + 1, id: 5, other: -1, b: 1 }));
+    gov.onEvent(ev({ type: Evt.strike, time: g + 10, id: 5, other: -1, b: 1 }));
+    const s = req.of(Op.strike);
+    expect(s.length).toBe(1);
+    expect(s[0].time).toBeLessThan(g);
+    expect(req.of(Op.release).length).toBe(0);
+  });
+  it("Inspector patch slot (field 6) reaches the chip as a re-claim's field 5", () => {
+    const { world, req, gov } = setup();
+    const m = world.add(matter({ id: 5 }));
+    gov.onEvent(ev({ type: Evt.objectBorn, id: 5 }));
+    m.patchOverride = 3;
+    gov.tick(100);
+    const c = req.of(Op.claim).filter((r) => r.id === 5).at(-1)!;
+    expect(c.f[5]).toBe(4);
+    m.patchOverride = -1;
+    gov.tick(200);
+    expect(req.of(Op.claim).filter((r) => r.id === 5).at(-1)!.f[5]).toBe(-1);
   });
 });

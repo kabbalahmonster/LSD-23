@@ -230,3 +230,40 @@ H1 kit, H2 finger drum, H3 60-second test, H4 on-beat physics, H5 the look, H9 k
   - Level 0 is unverified on a strong GPU.
   - The fixed per-pass overhead on weak GPUs isn't optimised.
   - The GPU Glyph chip comes in Session 3.
+
+### Sound & Governor, Session 2 (specialist report)
+- **Full-stack offline harness** (`tools/crawler/harness.ts`, `npm run crawl`): the real SimCore, Governor and Halcyon in lockstep.
+  - 23/23 Styles pass the standard and crowded runs.
+  - LUFS −17.4…−16.3. Every Style reaches Pressure 4, and every requested kick is heard.
+  - Stress runs at 18.1× real time.
+- **Bugs it found and fixed:**
+  1. **Latency:** the FIFO note ring let one future-timed strike hold back everything after it (1,071 late requests, worst 127 ms). The host now keeps a time-ordered queue that allocates nothing.
+  2. **Crunch never reached audio.** The Governor now sends `Op.setCrunch`.
+  3. **Hold:** a full stop fades and resume re-claims every held voice (`handlesHoldAudio`).
+  4. **Sustain ordering:** held voices get their Sustain with their Claim, before any Strike.
+  5. **Keeper flag** could never be cleared at Feral.
+  6. **Lost kick:** an X-step snare overwrote the kick when every slot was full.
+  7. **Echo storms** starved Claims. Echoes now keep 8 slots free, and a Claim evicts the oldest echo.
+  8. **Echo unit leak** on finished voices.
+  9. **Releases** could land before a quantized Strike was due.
+  10. **Rim capture:** it ran at 8 kHz instead of 4 kHz, and overwrote the base page every time.
+  11. **Thin-tier** bass was buzzy and the bell lost its glass.
+- **Tuned:**
+  - Thin feedback: bass 0.55→0.38, bell 0.14→0.6.
+  - Rim leak: at most every half beat, 60% chance per grid point, level 0.5, 2 bars.
+  - Void hum +0.04 at a full rim.
+  - Bang re-strike 0.6; the swell under `noSuddenEvents` is 0.45.
+  - UI blip about −34 dB at strength 0.32.
+  - Sound events more than 50 ms stale are dropped.
+- **Decisions:**
+  - Void ducking scales each object's own sound via `duckAt`, not per-role `Op.duck`.
+  - A half Keeper at Crush keeps at least one unit.
+  - Recording is Int16, folded into Blobs every 8 MB.
+  - Patch slots 0–7 BRASS…DRUM map to the lead, bell, bass, pad, pluck, clang, hat and tom patches.
+- **Contract changes (lead):** optional `SoundChip.setPatch` and `playDac`. Protocol comments added for the Claim patch slot, `fadeAll` < 0 and `playDac` on a live id.
+- **Lead fix:** the World marks Ghost/Visitor `strikeObject` strikes with `b = 3`, so they aren't treated as direct touches.
+- **Gaps:**
+  - The World can still emit strikes up to 1.3 s stale after a Hold release (the Governor drops them).
+  - Flight Plan crossfade.
+  - Slow Epoch filter drift.
+  - Corruption reruns and spectrogram sheets in the crawler.
