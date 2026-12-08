@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { existsSync, readFileSync } from 'node:fs';
+import { serviceWorker } from './tools/sw-plugin';
 
 // Cross-origin isolation is required for SharedArrayBuffer (20-system-spec §2).
-const isolation = {
+const isolation: Record<string, string> = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'require-corp',
   'Cross-Origin-Resource-Policy': 'same-origin',
@@ -16,7 +17,7 @@ const https =
     : undefined;
 
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte(), serviceWorker()],
   server: { headers: isolation, https, port: 5223 },
   preview: { headers: isolation, https, port: 5223 },
   worker: { format: 'es' },

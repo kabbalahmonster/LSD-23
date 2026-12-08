@@ -55,6 +55,7 @@ import {
 import { blendLaws, blendMusic, thresholdSide } from './threshold';
 import { Epoch, Taboo } from './vocab';
 import { Rng, hash01 } from './rng';
+import { UI_BLIP_ID, UI_BLIP_IDS } from '../audio/ids';
 
 /** Tuned starting values (list them in the build log when changed). */
 export const TUNING = {
@@ -82,6 +83,26 @@ export const TUNING = {
   tapBellHoldS: 1.5,
   /** Collision Couple duration (s). */
   coupleS: 0.1,
+  /** Events older than this behind the last tick are dropped (s). */
+  staleEventS: 0.05,
+  /** Void duck: up to −12 dB at the core, reaching radius × 4 (22 §Voids). */
+  voidDuckDb: 12,
+  voidDuckReach: 4,
+  /** Rim memory: fragments leak for this many bars after a swallow, one per grid point at most every half beat. */
+  rimLeakBars: 2,
+  rimLeakChance: 0.6,
+  rimLeakLevel: 0.5,
+  rimRateHz: 4000,
+  /** Void hum grows with what it holds (rim fill 0..1). */
+  voidHumRim: 0.04,
+  /** The Bang: re-strike strength of every held voice, and the full-spectrum hit. */
+  bangVoiceStrength: 0.6,
+  bangHitStrength: 1,
+  /** noSuddenEvents: the Bang becomes a swell at this strength. */
+  bangSwellStrength: 0.45,
+  /** UI blip: about −24 dB. */
+  uiBlipGain: dbToGain(-24),
+  uiBlipOctave: 5,
   /** Kick shove (su/s) — 23 §Kick shove maximum. */
   shove: 0.1,
   anchorStrength: 1,
@@ -118,6 +139,12 @@ export const TUNING = {
 
 /** Voice id of the shared Spark hat group. */
 export const SPARK_GROUP_ID = 0x7ffffff0;
+/** Voice id of the Bang's full-spectrum hit (one-shot, released by the chip). */
+export const BANG_HIT_ID = 0x7ffffff1;
+/** UI blips use chip-internal ids at and below this (no player units; see src/audio/ids.ts). */
+export { UI_BLIP_ID } from '../audio/ids';
+/** Sound events this much older than the last tick are stale and dropped, never played late. */
+const STALE_SENSITIVE = (type: number): boolean => type === Evt.strike || type === Evt.collision || type === Evt.edgeHit || type === Evt.pulsarFire;
 const EPS = 0.5 / 255;
 const DIRECT = 1;
 const EXEMPT = 2;
@@ -139,6 +166,12 @@ class Voice {
   harsh = -1;
   pan = 9;
   glide = -1;
+  /** Sample time the claim was sent (diagnostics). */
+  since = 0;
+  /** Patch slot override last sent (−1 none). */
+  patch = -1;
+  /** Latest sound time of a Strike sent on this voice: a release never lands before it. */
+  lastStrike = -Infinity;
 }
 
 const LAYER_ROLES: Role[] = [Role.Hat, Role.Pad, Role.Lead, Role.Pluck, Role.Bell, Role.Snare, Role.Clang, Role.Tom, Role.Bass];
@@ -242,6 +275,27 @@ export class Governor {
 
   private readonly po: PitchOpts = { leash: 0.33, tideStep: 0, noMelody: false, noChords: false };
 
+  /** SimCore leaves Hold/stop audio (holdAll, fadeAll) to us. */
+  readonly handlesHoldAudio = true;
+  private lastTick = -Infinity;
+  private holdState = 0;
+  private sentCrunch = NaN;
+  /** noReverbTails: the reflections byte we zeroed, to restore when the Taboo lifts (−1 none). */
+  private savedReflections = -1;
+  // Voids (≤ 3): positions for ducking, refreshed each tick.
+  private nVoids = 0;
+  private readonly voidX = new Float64Array(8);
+  private readonly voidY = new Float64Array(8);
+  private readonly voidCore = new Float64Array(8);
+  private readonly voidReach = new Float64Array(8);
+  private readonly voidId = new Float64Array(8);
+  // Rim memory per Void id: captured pages ring and leak window.
+  private readonly rims = new Map<number, { pages: number[]; until: number; ready: number; last: number; cursor: number; n: number }>();
+  private blipN = 0;
+  /** Kind mutes wait for the next grid point (23 §Mix controls). */
+  private readonly kindMuteAt = new Float64Array(8).fill(Infinity);
+  private readonly kindMuteNext = new Uint8Array(8);
+
   constructor(o: GovernorOptions) {
     this.world = o.world;
     this.wm = o.wm;
@@ -275,6 +329,12 @@ export class Governor {
   get scale(): number {
     return decScale(this.mem[G.scale]);
   }
+  /** Fully stopped (double Hold): the chip has faded and reset; voices come back on resume. */
+  get stopped(): boolean {
+    return this.holdState === 2;
+  }
+  /** Sample time of the last resume from a full stop (diagnostics). */
+  resumedAt = -Infinity;
   get soundChips(): StyleChips {
     return this.chips;
   }
@@ -306,8 +366,12 @@ export class Governor {
 
   onEvent(e: WorldEvent): void {
     if (!this.started) return;
+    // Sound events from before the last step are stale (e.g. computed across a Hold): never play them late.
+    if (e.time < this.lastTick - TUNING.staleEventS * this.world.transport.sampleRate && STALE_SENSITIVE(e.type)) return;
     this.advance(e.time);
     switch (e.type) {
+      case Evt.holdChanged:
+        return this.onHoldChanged(e);
       case Evt.objectBorn:
         return this.onBorn(e);
       case Evt.objectDied:
@@ -336,7 +400,11 @@ export class Governor {
   tick(time: number): void {
     if (!this.started) return;
     this.advance(time);
+    this.lastTick = time;
     this.syncTransport();
+    this.syncCrunch(time);
+    this.syncReflections();
+    this.scanVoids();
     this.updateThresholdNumbers();
     if (this.anchorId >= 0) {
       const m = this.world.get(this.anchorId);
@@ -344,6 +412,7 @@ export class Governor {
     }
     this.updateKeeper(time);
     this.updateSustains(time);
+    this.leakRims(time);
   }
 
   handleIntent(code: number, rec: Float64Array, off: number, time: number): boolean {
@@ -369,7 +438,8 @@ export class Governor {
           if (code === Intent.setLevel) this.ghostLevel[g] = clamp01(v);
           else this.ghostMute[g] = v ? 1 : 0;
         } else if (code === Intent.setMute && target >= 200 && target < 208) {
-          this.kindMute[target - 200] = v ? 1 : 0;
+          this.kindMuteNext[target - 200] = v ? 1 : 0;
+          this.kindMuteAt[target - 200] = tr.nextGrid(time);
         }
         return true;
       }
@@ -411,6 +481,9 @@ export class Governor {
       case Intent.reseat:
         this.pendingReseat = true;
         return true;
+      case Intent.uiBlip:
+        this.uiBlip(time, p(0), p(1), p(2));
+        return true;
       case Intent.captureBars: // stub: Ghost capture lands in Session 3
       case Intent.undoOracle: // stub: the Oracle lands with Visitors
         return true;
@@ -442,6 +515,19 @@ export class Governor {
   /** Whether a Taboo is in force right now (Leash, Threshold and the per-bar Drift roll applied). */
   tabooOn(bit: number): boolean {
     return ((this.effectiveTaboos() >> bit) & 1) === 1;
+  }
+
+  /** Diagnostics (harness, tests): every live voice the Governor believes it holds. */
+  forEachVoice(cb: (id: number, role: Role, sustained: boolean, since: number) => void): void {
+    for (let i = 0; i < this.list.length; i++) {
+      const v = this.list[i];
+      cb(v.id, v.role, v.sustained, v.since);
+    }
+  }
+
+  /** Load a Dimension immediately (offline harness / Cartridge restore before the first touch). */
+  loadDimensionNow(slot: number, time: number): void {
+    this.applyLoad(slot, time);
   }
 
   /** Start a Flight Plan on the next bar line (null stops it). */
@@ -739,6 +825,8 @@ export class Governor {
       const v = this.list[i];
       this.req.claim(t, v.id, v.tier, v.visitor ? TUNING.visitorPriority : TUNING.defaultPriority, v.role, false, v.visitor);
       v.level = -1;
+      v.patch = -1;
+      if (v.sustained) this.sustainNow(v, t);
     }
     this.keeperId = -1;
     this.keeperStrength = 0;
@@ -761,17 +849,70 @@ export class Governor {
     v.pan = 9;
     v.glide = -1;
     v.pitch = 0;
+    v.since = t;
+    v.patch = -1;
+    v.lastStrike = -Infinity;
     v.units = visitor ? tierUnits(this.chips.soundA, tier) : 0;
     v.index = this.list.length;
     this.list.push(v);
     this.voices.set(id, v);
     if (visitor) this.visitorUnits += v.units;
     this.req.claim(t, id, tier, visitor ? TUNING.visitorPriority : TUNING.defaultPriority, role, false, visitor);
+    // Socket rule: a held voice needs its Sustain at or before its first Strike (else the chip plays a one-shot).
+    if (sustained) this.sustainNow(v, t);
     return v;
   }
 
+  /** Inspector timbre (setObjectValue field 6): a re-claim carrying the patch slot in field 5. */
+  private sendPatch(v: Voice, slot: number, t: number): void {
+    const s = slot >= 0 && slot < 8 ? slot | 0 : -1;
+    v.patch = s;
+    this.req.system(t, Op.claim, v.id, v.tier, v.visitor ? TUNING.visitorPriority : TUNING.defaultPriority, v.role, 0, v.visitor ? 1 : 0, s >= 0 ? s + 1 : -1);
+  }
+
+  /** Send a held voice's Sustain now (claim time), so it's in the ring ahead of any Strike. */
+  private sustainNow(v: Voice, t: number): void {
+    const m = this.world.get(v.id);
+    const lvl = m ? this.sustainLevel(m, v, t) : 0;
+    const hz = m ? this.pitchFor(v.role, m.y, m) : 220;
+    const pan = m ? panFromX(m.x, this.world.w, this.world.h) : 0;
+    const harsh = m ? clamp01(Math.hypot(m.vx, m.vy) / TUNING.harshSpeed) : 0;
+    const glide = decUnit(this.mem[L.viscosity]) * TUNING.glideAtViscosity1;
+    v.pitch = hz;
+    v.level = lvl;
+    v.harsh = harsh;
+    v.pan = pan;
+    v.glide = glide;
+    this.req.sustain(t, v.id, hz, lvl, harsh, pan, glide);
+  }
+
+  /** Sustain level for a held voice's matter (before Taboo voice caps). */
+  private sustainLevel(m: Matter, v: Voice, t: number): number {
+    let level: number;
+    switch (m.kind) {
+      case Kind.Mass:
+        level = TUNING.massSustain * clamp01(m.temperature);
+        break;
+      case Kind.Stream:
+        level = TUNING.leadSustain * clamp01(m.temperature);
+        break;
+      case Kind.Void:
+        // Never silent: a low hum when empty, more with what it holds.
+        level = TUNING.voidHumBase + TUNING.voidHumTemp * clamp01(m.temperature) + TUNING.voidHumRim * clamp01(m.rimPageCount / 6);
+        break;
+      default:
+        level = 0; // Strings sound on plucks; the sustain carries pitch only.
+    }
+    level *= this.ownerGain(m.owner);
+    if (this.kindMuted(m.kind, t)) level = 0;
+    if (m.kind !== Kind.Void) level *= this.duckGain(m.x, m.y, m.id);
+    void v;
+    return level;
+  }
+
   private dropVoice(v: Voice, t: number, send = true): void {
-    if (send) this.req.release(t, v.id);
+    // A quantized Strike may still be due after `t`: release just after it, so it isn't orphaned.
+    if (send) this.req.release(Math.max(t, v.lastStrike + 1), v.id);
     if (v.visitor) this.visitorUnits = Math.max(0, this.visitorUnits - v.units);
     const last = this.list.pop()!;
     if (last !== v) {
@@ -1008,7 +1149,10 @@ export class Governor {
     if (!this.ensureVoice(m, e.time) && m.kind !== Kind.Spark) return;
     const vid = this.voiceIdFor(m);
     if (!this.voices.has(vid)) return;
-    const direct = e.other < 0;
+    // Direct = the player's own touch (strikeObject: b = 1). Ghost/Visitor strikeObject replays (b = 3,
+    // or a non-player source) go through the density gate like any other event.
+    const src = (e as WorldEvent & { source?: number }).source;
+    const direct = e.other < 0 && e.b === 1 && (src === undefined || src === Source.Player);
     const flags = (direct ? DIRECT | EXEMPT : 0) | (e.a ? ECHO : 0);
     this.play(e.time, vid, this.roleForStruck(m), m.x, m.y, clamp01(e.strength), flags, -1, m, m.owner, m.kind, m.id);
   }
@@ -1060,8 +1204,34 @@ export class Governor {
     const vid = m ? this.voiceIdFor(m) : e.id;
     const v = this.voices.get(vid);
     const role = v ? v.role : Role.Hat;
-    if (voidM) this.req.system(e.time, Op.captureVoid, voidM.id, role, voidM.rimPageStart, voidM.rimPageCount);
-    if (v && vid === e.id) this.dropVoice(v, e.time);
+    // World: a = first DAC page of this capture, b = its page count (the Void's ring of 6 pages).
+    const page = e.a | 0;
+    const count = Math.max(1, e.b | 0);
+    const capS = (count * 256) / TUNING.rimRateHz;
+    if (voidM) {
+      this.req.system(e.time, Op.captureVoid, voidM.id, role, page, count);
+      const tr = this.world.transport;
+      let r = this.rims.get(voidM.id);
+      if (!r) {
+        r = { pages: [], until: 0, ready: 0, last: -Infinity, cursor: 0, n: 0 };
+        this.rims.set(voidM.id, r);
+      }
+      for (let k = 0; k < count; k++) {
+        const pg = page + k;
+        const at = r.pages.indexOf(pg);
+        if (at >= 0) r.pages.splice(at, 1);
+        r.pages.push(pg);
+      }
+      while (r.pages.length > 6) r.pages.shift();
+      r.cursor = Math.max(0, r.pages.length - count);
+      r.ready = e.time + capS * tr.sampleRate;
+      r.until = e.time + TUNING.rimLeakBars * tr.samplesPerBar;
+    }
+    // Keep the swallowed voice sounding while the capture runs, then let it go.
+    if (v && vid === e.id) {
+      this.dropVoice(v, e.time, false);
+      this.req.release(e.time + capS * this.world.transport.sampleRate, e.id);
+    }
   }
 
   private onFuse(e: WorldEvent): void {
@@ -1093,13 +1263,176 @@ export class Governor {
     }
   }
 
+  /**
+   * The Bang (22 §Big Crunch and the Bang): every unit fires at once for one tick — every held voice is
+   * struck together — plus a kick and a full-spectrum hit (an inharmonic clang with a noise hat on its
+   * sub-voice). noSuddenEvents reduces it to a swell: soft attacks, lower strength, no voice re-strikes.
+   */
   private onBang(e: WorldEvent): void {
-    const a = this.anchorId >= 0 ? this.world.get(this.anchorId) : undefined;
-    if (!a) return;
+    const t = e.time;
     const soft = this.tabooOn(Taboo.noSuddenEvents);
-    const s = soft ? 0.5 : 1;
-    this.req.strike(e.time, a.id, Role.Kick, recipeHz(this.mem, Role.Kick, a.y), s, 0, false, 1, soft ? 1 : 0);
-    this.fx.flash(e.time, a.id, Role.Kick, s, 0, 0);
+    const att = soft ? 1 : 0;
+    const a = this.anchorId >= 0 ? this.world.get(this.anchorId) : undefined;
+    const kickS = soft ? TUNING.bangSwellStrength : 1;
+    const kickId = a ? a.id : BANG_HIT_ID;
+    if (!soft) {
+      for (let i = 0; i < this.list.length; i++) {
+        const v = this.list[i];
+        if (v.id === SPARK_GROUP_ID || v.id === kickId) continue;
+        const m = this.world.get(v.id);
+        const hz = v.pitch > 0 ? v.pitch : this.pitchFor(v.role, m ? m.y : 0, m);
+        this.req.strike(t, v.id, v.role, hz, TUNING.bangVoiceStrength * this.ownerGain(m ? m.owner : 0), m ? panFromX(m.x, this.world.w, this.world.h) : 0, false, 1, 0);
+      }
+    }
+    this.req.strike(t, kickId, Role.Kick, recipeHz(this.mem, Role.Kick, a ? a.y : 0), kickS, 0, false, 1, att);
+    const hitS = soft ? TUNING.bangSwellStrength : TUNING.bangHitStrength;
+    // Full-spectrum: clang (inharmonic body) + hat (noise top) on one chip voice and its sub-voice.
+    const hitId = kickId === BANG_HIT_ID ? BANG_HIT_ID - 1 : BANG_HIT_ID;
+    this.req.strike(t, hitId, Role.Clang, recipeHz(this.mem, Role.Clang, 0), hitS, 0, false, soft ? 2 : 1.5, att);
+    this.req.strike(t, hitId, Role.Hat, recipeHz(this.mem, Role.Hat, 0), hitS, 0, false, soft ? 2 : 1.5, att);
+    this.fx.flash(t, kickId, Role.Kick, kickS, 0, 0);
+  }
+
+  // ─────────────────────────── Hold, Crunch, laws, Voids, blips ───────────────────────────
+
+  /** Hold freezes voices (decays run); a full stop fades over one bar and resets the chip; resuming re-claims. */
+  private onHoldChanged(e: WorldEvent): void {
+    const state = e.a | 0;
+    const prev = this.holdState;
+    if (state === prev) return;
+    this.holdState = state;
+    const tr = this.world.transport;
+    if (state === 1) this.req.system(e.time, Op.holdAll, -1, 1);
+    else if (state === 2) {
+      this.req.system(e.time, Op.holdAll, -1, 1);
+      this.req.system(e.time, Op.fadeAll, -1, tr.samplesPerBar / tr.sampleRate);
+    } else {
+      this.req.system(e.time, Op.holdAll, -1, 0);
+      if (prev === 2) {
+        // The fade reset the chip (or is about to): cancel it and claim every held voice again.
+        this.req.system(e.time, Op.fadeAll, -1, -1);
+        this.req.system(e.time, Op.reset, -1);
+        this.reclaimAll(e.time);
+        this.resumedAt = e.time;
+      }
+    }
+  }
+
+  /** The Crunch macro reaches the chip's output stage (Op.setCrunch) whenever its byte changes. */
+  private syncCrunch(t: number): void {
+    const c = decUnit(this.mem[L.crunch]);
+    if (c === this.sentCrunch) return;
+    this.sentCrunch = c;
+    this.req.system(t, Op.setCrunch, -1, c);
+  }
+
+  /** noReverbTails forces the Reflections law to 0 while it's in force, and gives it back after. */
+  private syncReflections(): void {
+    const on = this.tabooOn(Taboo.noReverbTails);
+    const cur = this.mem[L.reflections];
+    if (on) {
+      if (cur !== 0) {
+        this.savedReflections = cur;
+        encodeLaws({ reflections: 0 }, this.legit);
+      }
+    } else if (this.savedReflections >= 0) {
+      if (cur === 0) this.legit(L.reflections, this.savedReflections);
+      this.savedReflections = -1;
+    }
+  }
+
+  private readonly voidScan = (m: Matter): void => {
+    if (m.kind !== Kind.Void || this.nVoids >= 8 || (m.flags & Flag.Dying) !== 0) return;
+    const i = this.nVoids++;
+    this.voidX[i] = m.x;
+    this.voidY[i] = m.y;
+    this.voidCore[i] = m.coreRadius;
+    this.voidReach[i] = m.radius * TUNING.voidDuckReach;
+    this.voidId[i] = m.id;
+  };
+  private scanVoids(): void {
+    this.nVoids = 0;
+    this.world.forEach(this.voidScan);
+    for (let k = 0; k < 8; k++) {
+      if (this.lastTick >= this.kindMuteAt[k]) {
+        this.kindMute[k] = this.kindMuteNext[k];
+        this.kindMuteAt[k] = Infinity;
+      }
+    }
+  }
+
+  /** Void ducking at (x, y) as a gain (22 §Voids: up to −12 dB at a core, reaching radius × 4). */
+  private duckGain(x: number, y: number, selfId: number): number {
+    if (this.nVoids === 0) return 1;
+    let db = 0;
+    const w = this.world;
+    if (w.duckAt) {
+      // The World's own answer (asked only near a Void: it scans every body); a Void never ducks itself.
+      let near = false;
+      for (let i = 0; i < this.nVoids; i++) {
+        if (this.voidId[i] === selfId) return 1;
+        const dx = x - this.voidX[i];
+        const dy = y - this.voidY[i];
+        const r = this.voidReach[i];
+        if (dx * dx + dy * dy < r * r) near = true;
+      }
+      if (near) db = w.duckAt(x, y);
+    } else {
+      for (let i = 0; i < this.nVoids; i++) {
+        if (this.voidId[i] === selfId) continue;
+        const d = Math.hypot(x - this.voidX[i], y - this.voidY[i]);
+        const reach = this.voidReach[i];
+        if (d >= reach) continue;
+        const core = this.voidCore[i];
+        const k = d <= core ? 1 : 1 - (d - core) / Math.max(1e-6, reach - core);
+        db = Math.min(db, -TUNING.voidDuckDb * k);
+      }
+    }
+    return db < 0 && Number.isFinite(db) ? dbToGain(Math.max(-TUNING.voidDuckDb, db)) : 1;
+  }
+
+  private kindMuted(kind: number, t: number): boolean {
+    const k = kind & 7;
+    return (t >= this.kindMuteAt[k] ? this.kindMuteNext[k] : this.kindMute[k]) === 1;
+  }
+
+  /** Rim memory: after a swallow, fragments leak back one at a time on grid points, through the Void's voice. */
+  private leakRims(t: number): void {
+    if (this.rims.size === 0) return;
+    const tr = this.world.transport;
+    const ahead = tr.sampleRate / 30;
+    for (const [id, r] of this.rims) {
+      const v = this.voices.get(id);
+      if (!v || t > r.until) {
+        this.rims.delete(id);
+        continue;
+      }
+      const from = Math.max(t, r.ready, r.last + 0.5 * tr.samplesPerBeat);
+      const g = tr.nextGrid(from);
+      if (g - t > ahead || g > r.until) continue;
+      r.last = g;
+      r.n++;
+      if (hash01(this.seed + id, r.n) >= TUNING.rimLeakChance) continue;
+      const m = this.world.get(id);
+      const page = r.pages[r.cursor++ % r.pages.length];
+      const lvl = TUNING.rimLeakLevel * (m ? 0.4 + 0.6 * clamp01(m.temperature) : 0.5) * this.duckGain(m ? m.x : 0, m ? m.y : 0, id);
+      this.req.system(g, Op.playDac, id, page, 1, TUNING.rimRateHz, lvl);
+      this.fx.flash(g, id, v.role, lvl * 0.5, m ? m.x : 0, m ? m.y : 0);
+    }
+  }
+
+  /** A control's tiny in-key blip: no units, no density gate, ~−24 dB, right now (the finger is never late). */
+  private uiBlip(time: number, degree: number, strength: number, pan: number): void {
+    const deg = Number.isFinite(degree) ? Math.max(-23, Math.min(23, Math.round(degree))) : 0;
+    const o = this.po;
+    o.leash = Math.min(this.leash(), LeashPoint.Groove);
+    o.tideStep = this.tideStep;
+    o.noChords = this.tabooOn(Taboo.noChords);
+    o.noMelody = false;
+    const hz = pitchFromHeight(this.mem, deg * 0.1, TUNING.uiBlipOctave, o, true);
+    const s = TUNING.uiBlipGain * (Number.isFinite(strength) ? Math.max(0, Math.min(1, strength)) : 0.5);
+    const id = UI_BLIP_ID - (this.blipN++ % UI_BLIP_IDS);
+    this.req.strike(time, id, Role.Bell, hz, s, Number.isFinite(pan) ? Math.max(-1, Math.min(1, pan)) : 0, false, 0.5, 0);
   }
 
   // ─────────────────────────── The pipeline ───────────────────────────
@@ -1174,8 +1507,8 @@ export class Governor {
     // 4. Quantize
     const st = (flags & ON_TIME) !== 0 ? t : this.quantize(t, (flags & DIRECT) !== 0);
     // 3. Density (decided at the sound time's beat)
-    let s = strength * this.ownerGain(owner);
-    if (this.kindMute[kind & 7]) s = 0;
+    let s = strength * this.ownerGain(owner) * this.duckGain(x, y, flashId);
+    if (this.kindMuted(kind, st)) s = 0;
     if (!exempt && !this.admit(role, st, s)) s *= TUNING.flickerGain;
     // Taboos
     if (!exempt && this.tabooOn(Taboo.maxVoices)) {
@@ -1204,7 +1537,11 @@ export class Governor {
     }
     if ((role === Role.Lead || role === Role.Pluck) && this.tabooOn(Taboo.singleLead)) this.currentLead = voiceId;
     // 7. Send, 8. Deferred Flash
-    if (s > 0) this.req.strike(st, voiceId, role, hz, s, panFromX(x, this.world.w, this.world.h), (flags & ECHO) !== 0, decay, soft);
+    if (s > 0) {
+      this.req.strike(st, voiceId, role, hz, s, panFromX(x, this.world.w, this.world.h), (flags & ECHO) !== 0, decay, soft);
+      const pv = this.voices.get(voiceId);
+      if (pv && st > pv.lastStrike) pv.lastStrike = st;
+    }
     this.fx.flash(st, flashId, role, s > 0 ? s : strength * 0.25, x, y);
     return st;
   }
@@ -1222,25 +1559,11 @@ export class Governor {
         i--;
         continue;
       }
-      if (!v.sustained) continue;
       const m = this.world.get(v.id);
+      if (m && m.patchOverride !== v.patch && v.id === m.id) this.sendPatch(v, m.patchOverride, t);
+      if (!v.sustained) continue;
       if (!m) continue;
-      let level: number;
-      switch (m.kind) {
-        case Kind.Mass:
-          level = TUNING.massSustain * clamp01(m.temperature);
-          break;
-        case Kind.Stream:
-          level = TUNING.leadSustain * clamp01(m.temperature);
-          break;
-        case Kind.Void:
-          level = TUNING.voidHumBase + TUNING.voidHumTemp * clamp01(m.temperature);
-          break;
-        default:
-          level = 0; // Strings sound on plucks; the sustain carries pitch only.
-      }
-      level *= this.ownerGain(m.owner);
-      if (this.kindMute[m.kind & 7]) level = 0;
+      let level = this.sustainLevel(m, v, t);
       if (single && (v.role === Role.Lead || v.role === Role.Pluck) && this.currentLead >= 0 && v.id !== this.currentLead) level = 0;
       if (level > 0.001 && ++sounding > mv) level *= TUNING.flickerGain;
       const hz = this.pitchFor(v.role, m.y, m);

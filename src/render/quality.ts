@@ -33,13 +33,19 @@ export interface QualityProfile {
   bloomSimple: boolean;
 }
 
-/** The ladder. "Halved" is per the spec; the base numbers are tuned starting values. */
+/**
+ * The ladder. "Halved" is per the spec; the base numbers are tuned starting values.
+ * TUNED (logged, Session 2): level 0 is the "glorious" tier for strong GPUs (only devices that measure
+ * or identify as strong get there): a finer fluid and dye, 7 bloom levels and dense decorative
+ * particles. Level 1 keeps the Session 1 full-quality simulation at 75% resolution, so the 0 → 1 step
+ * sheds both resolution and the extra richness. Levels 2–4 are unchanged (the low-spec path).
+ */
 export function profileFor(level: number): QualityProfile {
   const l = Math.max(0, Math.min(4, level | 0));
   const base = { fluidShort: 160, dyeShort: 720, particles: 12288 };
   switch (l) {
     case 0:
-      return { level: 0, renderScale: 1, ...base, pressureIters: 22, diffuseIters: 3, bloomLevels: 6, bloomSimple: false };
+      return { level: 0, renderScale: 1, fluidShort: 256, dyeShort: 1080, particles: 32768, pressureIters: 28, diffuseIters: 3, bloomLevels: 7, bloomSimple: false };
     case 1:
       return { level: 1, renderScale: 0.75, ...base, pressureIters: 20, diffuseIters: 2, bloomLevels: 6, bloomSimple: false };
     case 2:
@@ -83,6 +89,14 @@ export interface AdaptiveOptions {
    */
   backoff: boolean;
   backoffWindowS: number;
+  /**
+   * TUNED (logged): fast climb. For `fastS` seconds after start, a full window averaging under
+   * `fastUpMs` steps up at once (one level per window), so a strong GPU that the probe under-rated
+   * (masked or unknown renderer string) reaches level 0 in seconds, not minutes. Needs a real GPU
+   * measurement (timer query or a synchronised probe frame); the host only feeds those.
+   */
+  fastUpMs: number;
+  fastS: number;
 }
 
 export const ADAPTIVE_DEFAULTS: AdaptiveOptions = {
@@ -93,6 +107,8 @@ export const ADAPTIVE_DEFAULTS: AdaptiveOptions = {
   upAfterS: 60,
   backoff: true,
   backoffWindowS: 30,
+  fastUpMs: 6.5,
+  fastS: 20,
 };
 
 /** Pure state machine. Feed it one frame time per frame with the current time in seconds. */
@@ -113,10 +129,17 @@ export class AdaptiveQuality {
   average = 0;
   /** Set true to stop automatic changes (lab selector). */
   locked = false;
+  /** Fast-climb window end (seconds, same clock as `sample`); −∞ = off. */
+  fastUntil = -Infinity;
 
   constructor(startLevel = 0, opts: Partial<AdaptiveOptions> = {}) {
     this.level = Math.max(0, Math.min(4, startLevel | 0));
     this.opts = { ...ADAPTIVE_DEFAULTS, ...opts };
+  }
+
+  /** Allow the fast climb for the next `fastS` seconds (called when a chip starts). */
+  startFastClimb(now: number): void {
+    this.fastUntil = now + this.opts.fastS;
   }
 
   /** Force a level (lab, or probe correction). Restarts the timers. */
@@ -163,6 +186,12 @@ export class AdaptiveQuality {
     } else this.underSince = NaN;
 
     if (this.locked) return this.level;
+    if (now < this.fastUntil && this.level > 0 && this.average > 0 && this.average < o.fastUpMs) {
+      this.level--;
+      this.lastChange = now;
+      this.resetWindow(now);
+      return this.level;
+    }
     const canChange = now - this.lastChange >= o.gapS;
     if (!canChange) return this.level;
 

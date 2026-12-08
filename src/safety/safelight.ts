@@ -14,7 +14,7 @@
  * If the device can't render float targets, the 32 × 18 analysis is read back synchronously (before
  * the frame is shown) and the state runs in JS — the same math, so the same result.
  */
-import { SL_COLS, SL_ROWS, SL_CELLS, limitsFor, type SafeLightSettings } from './safelight-math';
+import { SL_COLS, SL_ROWS, SL_CELLS, ENGAGE_MARGIN, limitsFor, type SafeLightSettings } from './safelight-math';
 import { SafeLightCpu } from './safelight-cpu';
 import { SL_FULLSCREEN_VS, SL_ANALYSE_FS, SL_STATE_FS, SL_REDUCE_FS, SL_FINAL_FS } from './safelight-shaders';
 
@@ -141,7 +141,7 @@ export class SafeLightGpu {
       const rs = this.reduce[this.reduceIdx];
       const rd = this.reduce[1 - this.reduceIdx];
       const re = this.use('reduce');
-      re.tex('uS2', 0, dst.tex[2]).tex('uPrev', 1, rs.tex).f1('uDt', dt).f1('uArea', lim.area).f1('uEnabled', this.settings.enabled ? 1 : 0);
+      re.tex('uS2', 0, dst.tex[2]).tex('uPrev', 1, rs.tex).f1('uDt', dt).f1('uArea', lim.area * ENGAGE_MARGIN).f1('uEnabled', this.settings.enabled ? 1 : 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, rd.fbo);
       gl.viewport(0, 0, 1, 1);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

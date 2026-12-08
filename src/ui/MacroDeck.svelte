@@ -146,7 +146,7 @@
       {/each}
     </div>
 
-    <div class="row" role="toolbar" aria-label="Action Row">
+    <div class="row" class:eight={ui.settings.oneFinger && ui.portrait} role="toolbar" aria-label="Action Row">
       <ActionKey
         icon={ICON.capture}
         label="Capture"
@@ -244,6 +244,11 @@
     gap: 6px 2px;
     padding-top: 8px;
     border-top: 1px solid rgba(150, 180, 255, 0.08);
+  }
+  .row.eight {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    justify-items: center;
   }
   .dice {
     display: flex;

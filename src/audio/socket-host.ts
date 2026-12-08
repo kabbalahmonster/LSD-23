@@ -16,7 +16,7 @@
  * out, but the per-quantum peak is coarse). Underruns are estimated: a gap between consecutive
  * `processQuantum` calls longer than 3 quantum budgets counts as one (worklet only).
  */
-import { Op, RF, TF, RH, REPORT_VOICES_BASE, REPORT_MAX_VOICES, REPORT_VOICE_STRIDE, VF, CK, REPORT_SIZE } from '../core/protocol';
+import { REQ_SLOT, Op, RF, TF, RH, REPORT_VOICES_BASE, REPORT_MAX_VOICES, REPORT_VOICE_STRIDE, VF, CK, REPORT_SIZE } from '../core/protocol';
 import type { SpscRing, TripleBuffer, SharedBlock } from '../core/channels';
 import { Role, Tier, SoundChipId } from '../core/types';
 import { PATCH_A, PATCH_B } from '../memory/map';
@@ -57,6 +57,8 @@ export interface SocketHostOptions {
 }
 
 const WAKE_IDS = [-5001, -5002, -5003, -5004] as const;
+/** Requests waiting for their sample (the ring is FIFO; the Sim writes future-timed Strikes, so the host re-orders). */
+const PEND_MAX = 2048;
 const FIELD_MAX = 9;
 
 export class SocketHost {
@@ -109,6 +111,18 @@ export class SocketHost {
   private wakeLevel = 0;
   private readonly wakeHz = new Float64Array(4);
 
+  // pending requests, kept in time order (stable): slot storage + sorted index list + free list
+  private readonly pend = new Float64Array(PEND_MAX * REQ_SLOT);
+  private readonly pendTime = new Float64Array(PEND_MAX);
+  private readonly pendSeq = new Float64Array(PEND_MAX);
+  private readonly order = new Int32Array(PEND_MAX);
+  private readonly freeSlots = new Int32Array(PEND_MAX);
+  private nFree = PEND_MAX;
+  private nPend = 0;
+  private pendCounter = 0;
+  /** Requests applied immediately because the pending queue was full (diagnostic). */
+  pendOverflow = 0;
+
   /** Post-limiter, pre-volume tap (recording). Set by the worklet. */
   tap: ((l: Float32Array, r: Float32Array, frames: number) => void) | null = null;
 
@@ -135,6 +149,7 @@ export class SocketHost {
       chip.init({ sampleRate: o.sampleRate, mem: o.mem, poked: o.poked, patchBase: PATCH_A, half: 0, units: 23, unitOffset: 0, seed: (o.seed ?? 23) + id });
       this.chips.set(id, chip);
     }
+    for (let i = 0; i < PEND_MAX; i++) this.freeSlots[i] = PEND_MAX - 1 - i;
     this.chipId = o.chipId ?? SoundChipId.Halcyon;
     const c = this.chips.get(this.chipId) ?? this.chips.values().next().value;
     if (!c) throw new Error('no sound chip registered');
@@ -156,6 +171,11 @@ export class SocketHost {
       case Op.claim:
         if (!Number.isFinite(id)) return;
         chip.claim(id, (d[a] | 0) as Tier, Number.isFinite(d[a + 1]) ? d[a + 1] : 0, ((d[a + 2] >>> 0) % 10) as Role, d[a + 3] === 1, d[a + 4] === 1);
+        // Field f (a + 5): patch slot override — 0 unchanged, 1..8 slot 0..7, −1 clear (Inspector timbre).
+        if (d[a + 5] !== 0 && Number.isFinite(d[a + 5])) {
+          const c = chip as SoundChip & { setPatch?: (id: number, slot: number) => void };
+          if (c.setPatch) c.setPatch(id, d[a + 5] > 0 ? ((d[a + 5] - 1) | 0) & 7 : -1);
+        }
         return;
       case Op.strike: {
         if (!Number.isFinite(id)) return;
@@ -213,6 +233,12 @@ export class SocketHost {
         chip.setHold(d[a] === 1);
         return;
       case Op.fadeAll: {
+        if (d[a] < 0) {
+          // Cancel a full-stop fade (a touch resumed before it finished).
+          this.fading = false;
+          this.fade = 1;
+          return;
+        }
         const s = d[a] > 0.01 ? (d[a] < 30 ? d[a] : 30) : 0.01;
         this.fadeK = 1 - Math.exp(-1 / (s * 0.25 * this.sr));
         this.fading = true;
@@ -246,6 +272,32 @@ export class SocketHost {
       default:
         return;
     }
+  }
+
+  /** Copy a ring record into the pending queue at its time-ordered place. False if the queue is full. */
+  private enqueue(d: Float64Array, o: number): boolean {
+    if (this.nFree === 0) return false;
+    const slot = this.freeSlots[--this.nFree];
+    const base = slot * REQ_SLOT;
+    for (let i = 0; i < REQ_SLOT; i++) this.pend[base + i] = d[o + i];
+    const raw = d[o + RF.time];
+    // "As soon as possible" (−1) and non-finite times sort first.
+    const t = raw >= 0 && raw < Infinity ? raw : -1;
+    this.pendTime[slot] = t;
+    const seq = ++this.pendCounter;
+    this.pendSeq[slot] = seq;
+    // Stable insert: after every entry with time ≤ t (scan from the end; new records are usually latest).
+    let i = this.nPend;
+    while (i > 0 && this.pendTime[this.order[i - 1]] > t) i--;
+    this.order.copyWithin(i + 1, i, this.nPend);
+    this.order[i] = slot;
+    this.nPend++;
+    return true;
+  }
+
+  /** Requests waiting for their sample (diagnostic). */
+  get pending(): number {
+    return this.nPend;
   }
 
   /** Scratch record for direct calls (offline renderer, lab, tests). */
@@ -338,24 +390,37 @@ export class SocketHost {
 
     this.wakeStep();
 
-    // Note ring: split the render at each request's sample; late requests apply now.
+    // Note ring → time-ordered pending queue (a future Strike must not hold back what follows it).
     const notes = this.ch.notes;
     const nd = notes.data;
     const f0 = this.frame;
-    let pos = 0;
     for (let k = 0; k < 4096; k++) {
       const o = notes.peek();
       if (o < 0) break;
-      const t = nd[o + RF.time];
+      if (!this.enqueue(nd, o)) {
+        this.pendOverflow++;
+        this.apply(nd, o);
+      }
+      notes.release();
+    }
+    // Split the render at each due request's sample; late requests apply now.
+    let pos = 0;
+    const pd = this.pend;
+    while (this.nPend > 0) {
+      const slot = this.order[0];
+      const t = this.pendTime[slot];
       const rel = t - f0;
       if (rel >= n) break;
       const at = rel > pos ? Math.floor(rel) : pos;
       if (at > pos) {
-        chip.render(bus.roleBufs, pos, at, this.frameInfo);
+        this.chip.render(bus.roleBufs, pos, at, this.frameInfo);
         pos = at;
       }
-      this.apply(nd, o);
-      notes.release();
+      // Pop first (apply may not re-enter the queue, but keep the structure consistent anyway).
+      this.order.copyWithin(0, 1, this.nPend);
+      this.nPend--;
+      this.freeSlots[this.nFree++] = slot;
+      this.apply(pd, slot * REQ_SLOT);
     }
     const c = this.chip; // may have been swapped by installChip
     if (pos < n) c.render(bus.roleBufs, pos, n, this.frameInfo);

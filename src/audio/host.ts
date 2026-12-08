@@ -11,7 +11,7 @@ import processorUrl from './worklet/processor.ts?worker&url';
 import { toInits, type Channels } from '../app/channels';
 import type { MemoryInit } from '../memory/working-memory';
 import { CK, CKF, CLOCK_F64 } from '../core/protocol';
-import { encodeWav } from './wav';
+import { wavHeader, wavPartsFromInt16 } from './wav';
 
 export class AudioFault extends Error {
   readonly code: number;
@@ -133,24 +133,25 @@ export async function createAudioEngine(channels: Channels, mem: MemoryInit, opt
 
   // ── Messages from the worklet ──
   let recChunks: Int16Array[] = [];
+  /** Finished ~8 MB pieces, already folded into Blobs (the browser may keep them off the JS heap). */
+  let recBlobs: Blob[] = [];
+  let recChunkFrames = 0;
   let recFrames = 0;
+  const REC_FOLD_FRAMES = 2 * 1024 * 1024; // 8 MB of stereo Int16
   let recording = false;
   /** Accept chunks until the worklet confirms the stop (its last partial buffer arrives after). */
   let accepting = false;
   let recResolve: ((b: Blob) => void) | null = null;
   const finishRecording = () => {
-    const l = new Float32Array(recFrames);
-    const r = new Float32Array(recFrames);
-    let o = 0;
-    for (const c of recChunks) {
-      for (let i = 0; i + 1 < c.length && o < recFrames; i += 2, o++) {
-        l[o] = c[i] / 32767;
-        r[o] = c[i + 1] / 32767;
-      }
-    }
+    // Int16 chunks go straight into the Blob (no Float32 copy, no full-size WAV buffer).
+    const parts = wavPartsFromInt16(recChunks, recChunkFrames, sr);
+    const header = wavHeader(recFrames, sr);
+    const blob = new Blob([header, ...recBlobs, ...(parts.slice(1) as BlobPart[])] as BlobPart[], { type: 'audio/wav' });
     recChunks = [];
+    recBlobs = [];
+    recChunkFrames = 0;
     recFrames = 0;
-    return new Blob([encodeWav(l, r, sr) as BlobPart], { type: 'audio/wav' });
+    return blob;
   };
   node.port.onmessage = (e: MessageEvent) => {
     const m = e.data as { t: string; [k: string]: unknown };
@@ -174,6 +175,12 @@ export async function createAudioEngine(channels: Channels, mem: MemoryInit, opt
           for (let i = 0; i < take * 2; i++) c[i] = Math.round(Math.max(-1, Math.min(1, buf[i])) * 32767);
           recChunks.push(c);
           recFrames += take;
+          recChunkFrames += take;
+          if (recChunkFrames >= REC_FOLD_FRAMES) {
+            recBlobs.push(new Blob(wavPartsFromInt16(recChunks, recChunkFrames, sr).slice(1) as BlobPart[]));
+            recChunks = [];
+            recChunkFrames = 0;
+          }
           if (recFrames >= REC_CAP_S * sr && recording) void engine.stopRecording().then((b) => opts.onRecordingCapped?.(b));
         }
         if (buf.length === 4096 * 2) node.port.postMessage({ t: 'recBuf', buf }, [buf.buffer]);
@@ -224,6 +231,8 @@ export async function createAudioEngine(channels: Channels, mem: MemoryInit, opt
       recording = true;
       accepting = true;
       recChunks = [];
+      recBlobs = [];
+      recChunkFrames = 0;
       recFrames = 0;
       node.port.postMessage({ t: 'recStart' });
     },

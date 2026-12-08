@@ -160,3 +160,113 @@ Dated entries: decisions where the specs are silent, conflicts and how they were
 
 ### Human checkpoints, Session 1: PENDING (owner)
 H1 kit, H2 finger drum, H3 60-second test, H4 on-beat physics, H5 the look, H9 kill question, H10 slice, H11 phone speaker. Instructions are in `docs/CHECKPOINTS-SESSION-1.md`. Beat Steering ships on by default (at Groove or tighter) until H4 says otherwise.
+
+## 2026-12-08: Session 2
+
+### Owner instructions
+- Session 1 merged into `main` locally (no push). Session 2 continues on `build/s2`. The owner is testing in parallel.
+
+### Lead
+- **Contracts added:** `Intent.uiBlip` (46) and `Intent.restoreState` (47, reserved). `SCRATCH_SHARED_DELTA` ($D700, 32 bytes, Sim-written). `HDR.corruptionStage` ($0011).
+- **Offline PWA:**
+  - A Vite plugin (`tools/sw-plugin.ts`) generates `sw.js`, precaching every built file under a content-hashed cache name.
+  - Navigation is network-first, falling back to the cached page.
+  - It registers in production only.
+- **Browser tests (`tests/e2e/platform.spec.ts`):**
+  - The postMessage fallback without isolation passes (audio running, world started, Chip Reports flowing, audible output).
+  - The offline relaunch of the installed PWA passes.
+  - They're served by `tools/serve-dist.mjs`, because Vite 8 allows only one dev or preview process per project.
+
+### World, Session 2 (specialist report)
+- **Laws demonstrate themselves:** a player change to Gravity mode or strength, or Edges, drops one audible test Spark from near the top. It doesn't fire for Ghosts, before the first touch, during Hold or Crunch, or when the value is unchanged.
+- **Rim memory:** each Void owns 6 DAC pages and each swallow writes the next 2, overwriting the oldest. The snapshot rim fill is pages held / 6, fading over 2 bars.
+- **Hold sound:** SimCore sends `Op.holdAll` on Hold and resume, and `Op.fadeAll` (one bar) on a full stop, unless the Governor sets `handlesHoldAudio`.
+- **Panic** also drops queued touches and clears a Hold.
+- **Cartridge restore:**
+  - The `restoreState` message, or `settings.state` at init, loads the Dimension at once, then writes the Cartridge's laws and macros over its defaults.
+  - The save reply now includes `state`, read from the Clean Image and the Governor (main.ts uses it, so damage is never saved).
+  - Interpretation: "queued touches fire on release" means they fire on the resume beat.
+- **Kind-group mutes** set `Flag.Muted` in the snapshot only; muted matter keeps its units.
+- **Shared Zone delta** and `HDR.corruptionStage` are written every 15 steps.
+- **Performance, all limits full (~170 objects):** a step averages 0.49–0.60 ms, p95 under 1.2 ms (budget ~2 ms).
+- **Contract change (lead):** added optional `WorldAccess.duckAt`.
+- **Tuned:** `rimLeakBars` 2, `lawDemoInset` 0.04 su, `lawDemoVx` 0.25 su/s, `lawDemoVy` 0.15 su/s, `lawDemoMinS` 0.4 s.
+
+### Interface, Session 2 (specialist report)
+- **Added:** the Inspector ring (per-kind actions), the Time panel, the full Laws panel, Mix levels and mutes, a Dimensions slot grid, `uiBlip` from controls, desktop hover preview and keyboard navigation (focus rings, Escape returns focus), One-Finger buttons, the Pressure 4 beat haptic, glyph size/contrast scaling, and the install item in Settings. Lab D now runs on the real `createAudioEngine`.
+- **Tuned:**
+  - Blips: at most one per control every 60 ms, 14 steps, strength 0.32.
+  - Ring radius 66–124 px, petals 46 px.
+  - Opening spring k 260, c 17.
+  - Delete needs a confirming second tap within 2.6 s.
+  - Arrow keys repeat after 380 ms, then every 85 ms.
+  - Rate trim steps by 0.1%, tension by 0.05.
+- **Decisions:**
+  - Visitor names show in the Inspector only in X-Ray, so the lore stays unexplained.
+  - Patch slot labels 0–7 are proposed as BRASS, GLASS, SLAP, WARM, PLUCK, METAL, TICK, DRUM.
+- **Gaps:**
+  - The Inspector has no key binding.
+  - Visitor pin/dismiss/reseed waits for Phase 4.
+
+### Video, Session 2 (specialist report)
+- **Canvas 2D Glyph fallback (20 §3):**
+  - Without WebGL2, the world draws as character cells, 23 across the short side, from `CHAR_ROM`.
+  - Each cell has two colours, and overlapping objects clash.
+  - The JS Safe Light runs on the cell image.
+  - The old `fallback2d/` was removed. The rasteriser has no DOM, so the GPU Glyph chip can reuse it in Session 3.
+- **Mappings:**
+  - All 10 required sound→light mappings are tested.
+  - Amplitude brightness 1.1→1.35. Harshness fringe 0.006→0.009.
+  - Colour steps at harshness 0.25/0.5/0.75 (timbre-flip stepping).
+  - Pressure 3 sharing lights small objects in rotating groups of up to 3, at 2.5 turns/s under Safe Light.
+  - With sound off, mean brightness swings 20% with the beat on Nebula and 12% on Glyph. That's only a proxy for H12.
+- **Also new:** greyscale shape distinctness checked on both chips. Muted matter dims to 30% and greys. Hold freezes the fluid. There's a Panic sweep ring, interference nodes, Void rim pages, and the Pressure 4 chunky look.
+- **Quality:**
+  - Level 0 is now high-end: fluid 256, dye 1080, 7 bloom levels, 32k particles.
+  - A fast climb (under 6.5 ms for 20 s) lifts a GPU the probe under-rated.
+  - HD 4400 GPU ms by level 0–4: 20.5 / 11.0 / 11.5 / 9.7 / 9.1. There's about 6 ms of fixed per-pass overhead.
+- **Safety change:** Safe Light engages at 80% of the 25% area limit (a Glyph strobe was letting the odd frame through at 0.253). After it, no output frames are flagged on any path. With Safe Light on, the Bang's biggest one-frame brightness jump is 0.046 (0.60 with it off).
+- **Gaps:**
+  - Level 0 is unverified on a strong GPU.
+  - The fixed per-pass overhead on weak GPUs isn't optimised.
+  - The GPU Glyph chip comes in Session 3.
+
+### Sound & Governor, Session 2 (specialist report)
+- **Full-stack offline harness** (`tools/crawler/harness.ts`, `npm run crawl`): the real SimCore, Governor and Halcyon in lockstep.
+  - 23/23 Styles pass the standard and crowded runs.
+  - LUFS −17.4…−16.3. Every Style reaches Pressure 4, and every requested kick is heard.
+  - Stress runs at 18.1× real time.
+- **Bugs it found and fixed:**
+  1. **Latency:** the FIFO note ring let one future-timed strike hold back everything after it (1,071 late requests, worst 127 ms). The host now keeps a time-ordered queue that allocates nothing.
+  2. **Crunch never reached audio.** The Governor now sends `Op.setCrunch`.
+  3. **Hold:** a full stop fades and resume re-claims every held voice (`handlesHoldAudio`).
+  4. **Sustain ordering:** held voices get their Sustain with their Claim, before any Strike.
+  5. **Keeper flag** could never be cleared at Feral.
+  6. **Lost kick:** an X-step snare overwrote the kick when every slot was full.
+  7. **Echo storms** starved Claims. Echoes now keep 8 slots free, and a Claim evicts the oldest echo.
+  8. **Echo unit leak** on finished voices.
+  9. **Releases** could land before a quantized Strike was due.
+  10. **Rim capture:** it ran at 8 kHz instead of 4 kHz, and overwrote the base page every time.
+  11. **Thin-tier** bass was buzzy and the bell lost its glass.
+- **Tuned:**
+  - Thin feedback: bass 0.55→0.38, bell 0.14→0.6.
+  - Rim leak: at most every half beat, 60% chance per grid point, level 0.5, 2 bars.
+  - Void hum +0.04 at a full rim.
+  - Bang re-strike 0.6; the swell under `noSuddenEvents` is 0.45.
+  - UI blip about −34 dB at strength 0.32.
+  - Sound events more than 50 ms stale are dropped.
+- **Decisions:**
+  - Void ducking scales each object's own sound via `duckAt`, not per-role `Op.duck`.
+  - A half Keeper at Crush keeps at least one unit.
+  - Recording is Int16, folded into Blobs every 8 MB.
+  - Patch slots 0–7 BRASS…DRUM map to the lead, bell, bass, pad, pluck, clang, hat and tom patches.
+- **Contract changes (lead):** optional `SoundChip.setPatch` and `playDac`. Protocol comments added for the Claim patch slot, `fadeAll` < 0 and `playDac` on a live id.
+- **Lead fix:** the World marks Ghost/Visitor `strikeObject` strikes with `b = 3`, so they aren't treated as direct touches.
+- **Gaps:**
+  - The World can still emit strikes up to 1.3 s stale after a Hold release (the Governor drops them).
+  - Flight Plan crossfade.
+  - Slow Epoch filter drift.
+  - Corruption reruns and spectrogram sheets in the crawler.
+
+### Human checkpoints, Session 2: PENDING (owner)
+H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix. Instructions are in `docs/CHECKPOINTS-SESSION-2.md`. Session 1's checkpoints are still pending.

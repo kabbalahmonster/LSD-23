@@ -130,6 +130,8 @@ export interface WorldAccess {
   scheduleShove(time: number, x: number, y: number, strength: number): void;
   /** Add temperature (strikes re-energise matter). */
   warm(id: number, amount: number): void;
+  /** Void ducking at a point, in dB (≤ 0; −12 at a core). */
+  duckAt?(x: number, y: number): number;
 }
 
 /** Typed writer for socket requests (the Governor's only output to the audio thread). */

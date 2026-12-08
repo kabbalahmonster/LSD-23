@@ -160,6 +160,7 @@ uniform vec4 uVoids[4]; // xy, core, pull
 uniform int uVoidN;
 uniform float uGather;  // Crunch: pull toward centre
 uniform float uDamp;    // per-step velocity keep (viscosity law)
+uniform vec4 uPanic;    // panic sweep: origin xy, radius, strength
 in vec2 vUv;
 out vec4 o;
 void main() {
@@ -183,6 +184,9 @@ void main() {
     v += (dv / rv) * 0.02 / (rv * rv + 0.01) * smoothstep(pull, pull * 0.5, rv) * uDt;
   }
   v += -p * uGather * uDt;
+  vec2 dp = p - uPanic.xy;
+  float rp = length(dp) + 1e-4;
+  v += (dp / rp) * uPanic.w * 3.0 * exp(-pow((rp - uPanic.z) / 0.08, 2.0)) * uDt;
   o = vec4(v, 0.0, 1.0);
 }`;
 
@@ -299,6 +303,8 @@ uniform float uPx;    // one drawing-buffer pixel in su
 uniform float uTime;
 uniform vec4 uVoids[4];
 uniform int uVoidN;
+uniform vec4 uInterf[4]; // interference pairs: source xy, partner xy
+uniform float uSpacing;  // ring spacing (su)
 out vec4 o;
 
 float glow(float d, float w) { return exp(-(d * d) / (w * w)); }
@@ -457,6 +463,12 @@ void main() {
     c3 += col * glow(d - r * (1.0 + v2.z * 3.0), r * 0.15) * exp(-v2.z * 6.0) * 0.8;
     outc = c3 * smoothstep(ext, ext * 0.6, d);
   }
+  // Interference (22): rings of paired Pulsars show dark nodes and bright antinodes, |cos(π Δd / spacing)|.
+  if ((shape == 1 || shape == 9) && v3.w > 0.5) {
+    vec4 P = uInterf[clamp(int(v3.w + 0.5) - 1, 0, 3)];
+    float fi = abs(cos(3.14159265 * (length(vP - P.xy) - length(vP - P.zw)) / max(uSpacing, 1e-3)));
+    outc *= 0.08 + 1.05 * fi * fi;
+  }
   // Voids are true black: nothing drawn crisp over them either.
   for (int i = 0; i < 4; i++) {
     if (i >= uVoidN) break;
@@ -554,7 +566,14 @@ void main() {
     float fill = uVoidRim[i].x;
     float wob = (sin(a * 5.0 + uTime * 1.7) * 0.0009 + sin(a * 13.0 - uTime * 2.9) * 0.0005 + sin(a * 2.0 + uTime * 0.6) * 0.0012) * (0.6 + fill);
     float dr = rv - core * 1.04 - wob;
-    rim += uVoidColour * pres * (glow(dr, 0.0035 + fill * 0.004) * (0.9 + 1.4 * fill) + glow(dr, 0.03) * (0.18 + 0.3 * fill));
+    // Rim memory: six pages round the rim, filling clockwise from the top as the Void captures sound.
+    float ang = atan(dv.x, dv.y);
+    if (ang < 0.0) ang += 6.2831853;
+    float pg = ang / 6.2831853 * 6.0;
+    float lit = step(floor(pg) + 0.5, floor(fill * 6.0 + 0.5));
+    float gap = smoothstep(0.0, 0.05, fract(pg)) * smoothstep(1.0, 0.95, fract(pg));
+    float pageK = mix(0.5, 1.7, lit) * mix(0.35, 1.0, gap);
+    rim += uVoidColour * pres * (glow(dr, 0.0035 + lit * 0.004) * (0.9 + 0.6 * fill) * pageK + glow(dr, 0.03) * (0.18 + 0.3 * fill));
   }
   vec2 uv = q / uWorld + 0.5;
   vec3 c = texture(uDye, uv).rgb * uDyeGain + texture(uPhos, uv).rgb;

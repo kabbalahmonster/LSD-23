@@ -77,6 +77,13 @@
       />
       <Toggle label="High contrast" on={ui.settings.highContrast} onchange={(v) => actions.setSettings({ highContrast: v })} />
       <Toggle label="One-Finger Mode" note="String and Void keys" on={ui.settings.oneFinger} onchange={(v) => actions.setSettings({ oneFinger: v })} />
+      {#if ui.installable}
+        <button type="button" class="install" onclick={() => actions.install()}>
+          <PixelText text={String.fromCharCode(ICON.down)} size={1} color="var(--gold)" decorative />
+          <PixelText text="INSTALL THIS UNIT" size={1} color="var(--ink)" />
+          <PixelText text="WORKS OFFLINE" size={1} color="var(--faint)" decorative />
+        </button>
+      {/if}
     </div>
 
     {#if confirming}
@@ -174,6 +181,22 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
+  }
+  .install {
+    all: unset;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 10px;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(255, 233, 168, 0.22);
+    cursor: pointer;
+  }
+  .install > :global(:last-child) {
+    margin-left: auto;
+  }
+  .install:focus-visible {
+    outline: 1px dashed var(--focus);
   }
   .confirm {
     position: absolute;

@@ -29,6 +29,16 @@ export interface FakeSceneOptions {
   crowd: number;
   /** Stress: a strobing full-screen flash scene for Safe Light (beats of white Pulses at 8 Hz). */
   strobe: boolean;
+  /** Show only matter of this Kind (−1 = all): the colour-independence contact sheet. */
+  solo: number;
+  /** Bitmask of Kinds whose matter carries Flag.Muted (kind-group mutes). */
+  mutedKinds: number;
+  /** 0 running, 1 Hold (world frozen from `holdAt`), 2 full stop. */
+  hold: number;
+  /** Interference law on, with both Pulsars at the Whole rate. */
+  interference: boolean;
+  /** Report this Pressure stage (1..4). 3 = the crowd time-shares; 4 = Crush (clipping too). */
+  pressure: number;
 }
 
 export const FAKE_DEFAULTS: FakeSceneOptions = {
@@ -43,6 +53,11 @@ export const FAKE_DEFAULTS: FakeSceneOptions = {
   autoBang: true,
   crowd: 0,
   strobe: false,
+  solo: -1,
+  mutedKinds: 0,
+  hold: 0,
+  interference: false,
+  pressure: 0,
 };
 
 type Emit = (type: number, time: number, x: number, y: number, strength: number, id: number, role: number, kind: number, a: number, b: number) => void;
@@ -57,6 +72,10 @@ export class FakeScene {
   /** Taps: Pulses fired from a touch (sample time, x, y). */
   readonly taps: Array<{ t: number; x: number; y: number; id: number }> = [];
   private tapId = 0;
+  /** Sample time the world froze at (Hold). */
+  holdAt = 0;
+  /** Panic sweeps (sample times). */
+  readonly panics: number[] = [];
   constructor(opts: Partial<FakeSceneOptions> = {}) {
     this.o = { ...FAKE_DEFAULTS, ...opts };
   }
@@ -89,6 +108,18 @@ export class FakeScene {
     this.bangs.push(tb);
     if (this.bangs.length > 8) this.bangs.shift();
     return tb;
+  }
+
+  /** Hold (1) or full stop (2) from time t; 0 resumes. */
+  setHold(state: number, t: number): void {
+    if (state > 0 && this.o.hold === 0) this.holdAt = t;
+    this.o.hold = state;
+  }
+
+  /** A Panic sweep at time t: matter fades as the wipe passes, and (in the lab) returns 4 s later. */
+  panic(t: number): void {
+    this.panics.push(t);
+    if (this.panics.length > 4) this.panics.shift();
   }
 
   /** A tap: a striking Pulse from (x, y) at time t. */
@@ -184,12 +215,16 @@ export class FakeScene {
 
   // ───────────────────────── snapshot ─────────────────────────
 
-  writeSnapshot(t: number, s: Float64Array): void {
+  writeSnapshot(tAudible: number, s: Float64Array): void {
     const o = this.o;
+    // Hold: the world is frozen (objects stop) while the audible clock runs on.
+    const t = o.hold > 0 ? Math.min(tAudible, this.holdAt) : tAudible;
     s.fill(0, 0, SNAP_HEADER);
     s[SH.seq] = ++this.seq;
-    s[SH.time] = t;
+    s[SH.time] = tAudible;
     s[SH.beat] = t / this.spb;
+    s[SH.hold] = o.hold;
+    s[SH.interference] = o.interference ? 1 : 0;
     s[SH.bpm] = o.bpm;
     s[SH.beatsPerBar] = o.beatsPerBar;
     s[SH.worldW] = o.worldW;
@@ -271,7 +306,17 @@ export class FakeScene {
     }
     // Second Pulsar's plain rings.
     const P2 = this.P(0.62, 0.3, [0, 0]);
-    this.p2Steps(Math.max(0, t - 1 * this.spBar), t, (time, num) => {
+    if (o.interference) {
+      for (let bar = Math.max(0, Math.floor(t / this.spBar) - 3); bar * this.spBar <= t; bar++) {
+        const R = ((t - bar * this.spBar) / sr) * this.speed;
+        if (R > maxR) continue;
+        const strength = Math.max(0.05, 1 - (0.8 * R) / maxR);
+        const bb = put(2500 + bar, Kind.Pulse, P2[0], P2[1], 0, 0, R, strength, Flag.Strikes);
+        s[bb + OE.pulse.strength] = strength;
+        s[bb + OE.pulse.source] = ID.P2;
+        s[bb + OE.pulse.ringKind] = 0;
+      }
+    } else this.p2Steps(Math.max(0, t - 1 * this.spBar), t, (time, num) => {
       const R = ((t - time) / sr) * this.speed;
       if (R > 0.45) return;
       const b = put(2000 + num, Kind.Pulse, P2[0], P2[1], 0, 0, R, 0, 0);
@@ -305,7 +350,7 @@ export class FakeScene {
     s[b + OE.pulsar.rate] = 0;
     s[b + OE.pulsar.phase] = (t / this.spBar) % 1;
     b = put(ID.P2, Kind.Pulsar, P2[0], P2[1], 0, 0, 0.025, 0.7, Flag.Parked);
-    s[b + OE.pulsar.rate] = 4;
+    s[b + OE.pulsar.rate] = o.interference ? 1 : 4;
 
     // Parked Masses on Beat Rings.
     const spacing = ringSpacing(o.beatsPerBar);
@@ -413,7 +458,24 @@ export class FakeScene {
       }
     }
 
-    s[SH.objectCount] = n;
+    // Lab filters: solo one kind, mute kind groups, the Panic sweep.
+    let w = 0;
+    for (let i = 0; i < n; i++) {
+      const src = SNAP_HEADER + i * OBJ_STRIDE;
+      const kind = s[src + OF.kind];
+      if (o.solo >= 0 && kind !== o.solo) continue;
+      if (o.mutedKinds & (1 << kind)) s[src + OF.flags] = s[src + OF.flags] | Flag.Muted;
+      let gone = false;
+      for (const tp of this.panics) {
+        const reach = tp + (Math.hypot(s[src + OF.x], s[src + OF.y]) / 1.5) * sr;
+        if (tAudible >= reach && tAudible < reach + 0.3 * sr) s[src + OF.flags] = s[src + OF.flags] | Flag.Dying;
+        else if (tAudible >= reach + 0.3 * sr && tAudible < tp + 4 * sr) gone = true;
+      }
+      if (gone) continue;
+      if (w !== i) s.copyWithin(SNAP_HEADER + w * OBJ_STRIDE, src, src + OBJ_STRIDE);
+      w++;
+    }
+    s[SH.objectCount] = w;
     s[SH.pointCount] = pts;
   }
 
@@ -424,13 +486,14 @@ export class FakeScene {
 
   // ───────────────────────── report ─────────────────────────
 
-  writeReport(t: number, r: Float64Array): void {
+  writeReport(tAudible: number, r: Float64Array): void {
     const o = this.o;
+    const t = o.hold > 0 ? Math.min(tAudible, this.holdAt) : tAudible;
     const sr = o.sampleRate;
     r.fill(0);
     r[RH.seq] = ++this.seq;
     r[RH.time] = t;
-    r[RH.pressure] = o.crowd > 10 ? 3 : 1;
+    r[RH.pressure] = o.pressure > 0 ? o.pressure : o.crowd > 10 ? 3 : 1;
     r[RH.pool] = 23;
     r[RH.sampleRate] = sr;
     r[RH.tickRate] = 60;
@@ -443,8 +506,8 @@ export class FakeScene {
     r[RH.bassEnergy] = 0.25 + 0.5 * Math.exp(-kAge * 5);
     const bt = this.bangTimeAt(t);
     const bAge = bt > 0 ? (t - bt) / sr : 9;
-    r[RH.clipping] = bAge < 0.4 ? 1 : 0;
-    r[RH.gainReduction] = bAge < 0.6 ? 6 * (1 - bAge / 0.6) : 0;
+    r[RH.clipping] = bAge < 0.4 || o.pressure >= 4 ? 1 : 0;
+    r[RH.gainReduction] = Math.max(bAge < 0.6 ? 6 * (1 - bAge / 0.6) : 0, o.pressure >= 4 ? 5 + 3 * Math.exp(-kAge * 6) : 0);
     r[RH.echoCount] = 1;
     r[RH.peak] = 0.5 + 0.4 * Math.exp(-kAge * 6);
     let v = 0;
@@ -480,7 +543,7 @@ export class FakeScene {
     voice(ID.STRING, 0.7 * Math.exp(-(ls < 0 ? 9 : (t - ls) / sr) * 2), 196, 0.25, 1, Role.Pluck);
     voice(ID.VOID, 0.08, 40, 0.05, 1, Role.Pad);
     voice(ID.VISITOR, 0.2, 1200, 0.6, 1, Role.Bell);
-    for (let k = 0; k < Math.min(o.crowd, 20); k++) voice(100 + k, 0.2, 300 + k * 40, 0.2, 1, Role.Pluck, o.crowd > 10 ? 1 : 0);
+    for (let k = 0; k < Math.min(o.crowd, 20); k++) voice(100 + k, 0.2, 300 + k * 40, 0.2, 1, Role.Pluck, o.crowd > 10 || o.pressure === 3 ? 1 : 0);
     r[RH.voiceCount] = v;
     r[RH.free] = Math.max(0, 23 - v);
   }
@@ -488,8 +551,17 @@ export class FakeScene {
   // ───────────────────────── events ─────────────────────────
 
   /** Emit every event with time in (t0, t1]. */
-  events(t0: number, t1: number, emit: Emit): void {
+  events(t0: number, t1: number, emitAll: Emit): void {
     const o = this.o;
+    // Solo: only events of the shown kind (a kindless event, like the Bang, shows with Pulses).
+    const emit: Emit =
+      o.solo < 0
+        ? emitAll
+        : (type, time, x, y, strength, id, role, kind, a, b) => {
+            if (kind === o.solo || (kind < 0 && o.solo === Kind.Pulse)) emitAll(type, time, x, y, strength, id, role, kind, a, b);
+          };
+    for (const tp of this.panics) if (tp > t0 && tp <= t1) emit(Evt.panicSweep, tp, 0, 0, 1, -1, -1, -1, 0, 0);
+    if (o.hold > 0) return;
     const A = this.anchorPos([0, 0]);
     // Anchor fires: flash on the Pulsar (kick / snare voice lands then).
     this.anchorSteps(t0 + 1e-9, t1, (time, step, kind) => {

@@ -220,7 +220,8 @@ export class NebulaChip implements VideoChip {
     if (!this.ready) return;
     const cap = Math.max(1, q.particles);
     if (cap !== this.partCap) this.setupParticles(cap);
-    this.scene.particles.scale = q.particles > 0 ? Math.min(1.5, q.particles / 8192) : 0;
+    // Level 0 (strong GPUs): dense decorative particles from audible events (rule 1: only audible events spawn them).
+    this.scene.particles.scale = q.particles > 0 ? Math.min(4, q.particles / 8192) : 0;
     this.applySizes();
   }
 
@@ -329,7 +330,9 @@ export class NebulaChip implements VideoChip {
     const g = this.scene.g;
     const q = this.q;
     // Sub-step only when the frame was long (keeps the solver stable at low frame rates).
-    const dtAll = Math.min(0.1, f.dt);
+    // Hold: the World is frozen, and so is the fluid (the light hangs).
+    const dtAll = Math.min(0.1, f.dt) * g.motion;
+    if (dtAll < 1e-5) return;
     const steps = dtAll > 0.034 ? 2 : 1;
     const dt = dtAll / steps;
     const vw = this.vel.width;
@@ -350,6 +353,7 @@ export class NebulaChip implements VideoChip {
         .f1('uBass', g.bass)
         .f4('uBang', g.bang[0], g.bang[1], g.bang[2], g.bangForce)
         .f1('uGather', g.gather)
+        .f4('uPanic', g.panic[0], g.panic[1], g.panic[2], g.panic[3])
         .f1('uDamp', Math.pow(g.velocityKeep, 1 / steps));
       gl.uniform4fv(pf.u('uVoids'), g.voids);
       gl.uniform1i(pf.u('uVoidN'), g.voidCount);
@@ -457,8 +461,9 @@ export class NebulaChip implements VideoChip {
     gl.blendFunc(gl.ONE, gl.ONE);
     const px = this.worldH / this.h;
     const sp = this.p.shape.use();
-    sp.f2('uWorld', this.worldW, this.worldH).f1('uPx', px).f1('uTime', f.wall);
+    sp.f2('uWorld', this.worldW, this.worldH).f1('uPx', px).f1('uTime', f.wall).f1('uSpacing', g.spacing);
     const sc = this.scene;
+    gl.uniform4fv(sp.u('uInterf'), g.interf);
     gl.uniform4fv(sp.u('uVoids'), g.voids);
     gl.uniform1i(sp.u('uVoidN'), g.voidCount);
     if (sc.quads.count > 0) {
@@ -476,7 +481,7 @@ export class NebulaChip implements VideoChip {
         gl.bufferSubData(gl.ARRAY_BUFFER, P.dirtyLo * PARTICLE_FLOATS * 4, P.data, P.dirtyLo * PARTICLE_FLOATS, (P.dirtyHi - P.dirtyLo) * PARTICLE_FLOATS);
         P.clean();
       }
-      this.p.particle.use().f2('uWorld', this.worldW, this.worldH).f1('uTime', f.wall).f1('uPxPerSu', this.h / this.worldH);
+      this.p.particle.use().f2('uWorld', this.worldW, this.worldH).f1('uTime', sc.clock).f1('uPxPerSu', this.h / this.worldH);
       gl.bindVertexArray(this.partVao);
       gl.drawArrays(gl.POINTS, 0, this.partCap);
     } else P.clean();
@@ -516,7 +521,8 @@ export class NebulaChip implements VideoChip {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       const sp = this.p.shape.use();
-      sp.f2('uWorld', this.worldW, this.worldH).f1('uPx', this.worldH / this.h).f1('uTime', f.wall).i1('uAnnulus', 1);
+      sp.f2('uWorld', this.worldW, this.worldH).f1('uPx', this.worldH / this.h).f1('uTime', f.wall).i1('uAnnulus', 1).f1('uSpacing', g.spacing);
+      gl.uniform4fv(sp.u('uInterf'), g.interf);
       gl.uniform4fv(sp.u('uVoids'), g.voids);
       gl.uniform1i(sp.u('uVoidN'), g.voidCount);
       gl.bindVertexArray(this.annVao);
@@ -555,12 +561,15 @@ export class NebulaChip implements VideoChip {
     // Final + Crunch.
     const short = Math.min(target.width, target.height);
     const sPix = Math.pow(smooth(0.22, 1, c), 1.35);
-    const lowShort = short + (96 - short) * sPix;
+    // Pressure 4 (Crush): whatever the Crunch, the light gets chunky and the palette collapses.
+    const crush = g.crush;
+    const lowShort = Math.min(short + (96 - short) * sPix, short + (120 - short) * crush);
     const pix = Math.max(1, Math.round(short / Math.max(16, lowShort)));
     const qz = smooth(0.12, 0.95, c);
-    const levels = c < 0.12 ? 255 : Math.exp(Math.log(64) + (Math.log(7) - Math.log(64)) * qz);
-    const scan = smooth(0.45, 0.9, c) * 0.38;
-    const cycle = smooth(0.62, 1, c) * 0.55;
+    let levels = c < 0.12 ? 255 : Math.exp(Math.log(64) + (Math.log(7) - Math.log(64)) * qz);
+    if (crush > 0.01) levels = Math.min(levels, 255 + (4 - 255) * crush);
+    const scan = Math.max(smooth(0.45, 0.9, c) * 0.38, crush * 0.25);
+    const cycle = Math.max(smooth(0.62, 1, c) * 0.55, crush * 0.45);
     const beat = f.hasWorld ? f.snap[SH.beat] : f.wall * 2;
     const cycleOff = Math.floor(beat * 2) / 16;
     const grain = 0.022 * smooth(0.08, 0.35, c) * (1 - smooth(0.6, 0.9, c));
@@ -574,7 +583,7 @@ export class NebulaChip implements VideoChip {
       .f3('uTint', f.palette.tint[0] * g.presence, f.palette.tint[1] * g.presence, f.palette.tint[2] * g.presence)
       .f1('uPix', pix)
       .f1('uLevels', levels)
-      .f1('uDither', 1)
+      .f1('uDither', 1 - 0.65 * crush)
       .f1('uScan', scan)
       .f2('uCycle', cycle, cycleOff)
       .f1('uSplit', g.split)

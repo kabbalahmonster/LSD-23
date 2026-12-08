@@ -11,6 +11,7 @@ import { Kind, Flag, Role } from '../../../core/types';
 import { ringSpacing } from '../../../core/units';
 import type { VideoFrame } from '../types';
 import { SHAPE } from './shaders';
+import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, snapSpacing, holdLook, PANIC_SPEED } from '../shared';
 
 export const INJECTORS = 23;
 export const INST_FLOATS = 16;
@@ -115,6 +116,17 @@ export interface NebulaGlobals {
   chroma: number;
   /** Before the first touch: only the breathing point. */
   black: boolean;
+  /** Hold: multiplier on fluid time and decays (1 running; tiny while the light hangs). */
+  motion: number;
+  decay: number;
+  /** Pressure 4 "Crush": palette collapses and light gets chunky. 0..1 (smoothed). */
+  crush: number;
+  /** Interference pairs: 4 × (source xy, partner xy), count, and the ring spacing. */
+  interf: Float32Array;
+  interfCount: number;
+  spacing: number;
+  /** The panic sweep: origin xy, radius, strength. */
+  panic: [number, number, number, number];
 }
 
 /** Colour of a role's light when the event has no object (kind it most often belongs to). */
@@ -151,6 +163,13 @@ export class NebulaScene {
     viscosity: 0,
     chroma: 0,
     black: true,
+    motion: 1,
+    decay: 1,
+    crush: 0,
+    interf: new Float32Array(16),
+    interfCount: 0,
+    spacing: 0.25,
+    panic: [0, 0, 0, 0],
   };
 
   /** Injector accounting (for stats and the over-budget look). */
@@ -182,7 +201,20 @@ export class NebulaScene {
   private presence = 0;
   private lastTouchIds = new Float64Array(16).fill(-1);
   private lastTouchCount = 0;
+  /** Particle / decoration clock: wall time that slows to a crawl while the World is held. */
   private wall = 0;
+  /** Visual clock for decoration motion (motes, shimmer, jitter): frozen with the World in Hold. */
+  clock = 0;
+  private holdSince = -1;
+  private panicWall = -10;
+  private panicX = 0;
+  private panicY = 0;
+  private shareIds = new Float64Array(48);
+  private shareN = 0;
+  private shareTurn = 0;
+  private partner = new Int32Array(MAX_OBJ);
+  /** Object index → interference pair slot + 1 (0 = none). */
+  private interfSlot = new Int32Array(MAX_OBJ);
 
   constructor(particleCap = 8192) {
     this.particles = new Particles(particleCap);
@@ -273,8 +305,16 @@ export class NebulaScene {
     this.rings.clear();
     this.dye.clear();
     this.vel.clear();
-    this.wall = f.wall;
     const g = this.g;
+    // Hold: the World is frozen and the light hangs (decays nearly stop); a full stop settles to dark.
+    const holdState = f.hasWorld ? f.snap[SH.hold] | 0 : 0;
+    if (holdState > 0 && this.holdSince < 0) this.holdSince = f.wall;
+    if (holdState === 0) this.holdSince = -1;
+    const hl = holdLook(holdState, this.holdSince < 0 ? 0 : f.wall - this.holdSince);
+    g.motion += (hl.motion - g.motion) * Math.min(1, f.dt * 10);
+    g.decay = hl.decay;
+    this.clock += f.dt * g.motion;
+    this.wall = this.clock;
     g.voidCount = 0;
     const s = f.snap;
     const pal = f.palette;
@@ -350,11 +390,14 @@ export class NebulaScene {
     const visc = f.hasWorld ? s[SH.viscosity] : 0.3;
     const echoes = rep ? Math.min(4, rep[RH.echoCount]) : 0;
     const tauPhos = 0.03 + 0.2 * el * el + 0.035 * echoes;
-    g.phosphorKeep = Math.exp(-dt / tauPhos);
+    g.phosphorKeep = Math.exp((-dt * g.decay) / tauPhos);
     g.haze = Math.min(1, el * 0.8 + echoes * 0.08);
     const tauDye = 0.35 + 1.1 * (0.3 + 0.7 * el) * (0.35 + 0.65 * Math.min(1, this.energy * 3 + 0.25));
-    g.dyeKeep = Math.exp(-dt / tauDye);
+    g.dyeKeep = Math.exp((-dt * g.decay) / tauDye);
     g.velocityKeep = Math.exp(-dt * (0.35 + visc * 2.2));
+    // Pressure 4 (Crush): the palette collapses and the light gets chunky (03 §Pressure, Sight).
+    const stage = rep ? rep[RH.pressure] | 0 : 1;
+    g.crush += ((stage >= 4 ? 1 : 0) - g.crush) * Math.min(1, dt * (stage >= 4 ? 6 : 1.2));
     g.viscosity = visc;
     g.curl = 22 * (1 - visc * 0.6);
 
@@ -390,6 +433,42 @@ export class NebulaScene {
       g.invert = 0;
     }
 
+    // ── Interference pairs: rings of these Pulsars show their nodes (dark) and antinodes (bright) ──
+    g.spacing = f.hasWorld ? snapSpacing(s) : 0.25;
+    g.interfCount = 0;
+    this.interfSlot.fill(0, 0, n);
+    if (interferencePartners(s, n, this.partner) > 0) {
+      for (let i = 0; i < n && g.interfCount < 4; i++) {
+        const j = this.partner[i];
+        if (j < 0) continue;
+        const k = g.interfCount++;
+        const oi = SNAP_HEADER + i * OBJ_STRIDE;
+        const oj = SNAP_HEADER + j * OBJ_STRIDE;
+        g.interf[k * 4] = s[oi + OF.x];
+        g.interf[k * 4 + 1] = s[oi + OF.y];
+        g.interf[k * 4 + 2] = s[oj + OF.x];
+        g.interf[k * 4 + 3] = s[oj + OF.y];
+        this.interfSlot[i] = k + 1;
+      }
+    }
+
+    // ── Pressure 3: who is time-sharing, and whose turn it is (tick-derived, slowed for Safe Light) ──
+    this.shareN = sharingIds(rep, this.shareIds);
+    const tickRate = rep && rep[RH.tickRate] > 0 ? rep[RH.tickRate] : 60;
+    this.shareTurn = sharingTurn(f.time, f.wall, tickRate, f.safeLight ? 2.5 : 6, this.shareN);
+
+    // ── The panic sweep: a wipe of light racing out at the World's doom speed ──
+    const pAge = f.wall - this.panicWall;
+    if (pAge >= 0 && pAge < 2.2) {
+      const fade = 1 - pAge / 2.2;
+      g.panic[0] = this.panicX;
+      g.panic[1] = this.panicY;
+      g.panic[2] = pAge * PANIC_SPEED;
+      g.panic[3] = fade * motion;
+      const a = f.palette.accent;
+      this.quad(SHAPE.ring, this.panicX, this.panicY, 0, a[0] * 0.6 + 0.4, a[1] * 0.6 + 0.4, a[2] * 0.6 + 0.4, 1.1 * fade, g.panic[2], 0.006, 0.004, 3, 0.03, 0, 1);
+    } else g.panic[3] = 0;
+
     // ── Injector assignment (the 23) ──
     this.assignInjectors(f, n);
 
@@ -413,7 +492,7 @@ export class NebulaScene {
           const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
           const bar = k % bpb === 0 ? 1.6 : 1;
           const a = (ringA * (anchor ? 0.2 : 0.12) * bar * (1 + near * 0.6)) / (1 + k * 0.22);
-          this.quad(SHAPE.beatRing, x, y, 0, kc[c], kc[c + 1], kc[c + 2], 1, R, a, Math.round((R * 2 * Math.PI) / 0.018), k * 0.3);
+          this.quad(SHAPE.beatRing, x, y, 0, kc[c], kc[c + 1], kc[c + 2], 1, R, a, Math.round((R * 2 * Math.PI) / 0.018), k * 0.3, 0, 0, 0, this.interfSlot[i]);
         }
       }
     }
@@ -435,7 +514,7 @@ export class NebulaScene {
     let w = 0;
     for (let i = 0; i < this.glowCount; i++) {
       const o = i * GLOW_FLOATS;
-      const age = f.wall - G[o + 7];
+      const age = this.clock - G[o + 7];
       if (age > G[o + 8] || age < -1) continue;
       if (w !== i) G.copyWithin(w * GLOW_FLOATS, o, o + GLOW_FLOATS);
       const q = w * GLOW_FLOATS;
@@ -572,6 +651,11 @@ export class NebulaScene {
         case Evt.kickShove:
           this.kickX = x;
           this.kickY = y;
+          break;
+        case Evt.panicSweep:
+          this.panicWall = f.wall;
+          this.panicX = x || 0;
+          this.panicY = y || 0;
           break;
         default:
           break;
@@ -739,13 +823,35 @@ export class NebulaScene {
     const pitch = vo >= 0 && rep ? rep[vo + VF.pitch] : 0;
     const harsh = vo >= 0 && rep ? Math.min(1, rep[vo + VF.harsh]) : 0;
     const sharingVoice = vo >= 0 && rep ? rep[vo + VF.sharing] > 0 : false;
+    const muted = (flags & Flag.Muted) !== 0;
     // Amplitude → brightness. Without audio, temperature stands in.
-    let bright = this.objBright[i] * (0.55 + 0.45 * Math.min(1, temp) + amp * 1.1);
+    let bright = this.objBright[i] * (0.5 + 0.4 * Math.min(1, temp) + amp * 1.35);
     if (dying) bright *= 0.5;
-    // Time-sharing (Pressure 3): small objects take turns flickering, slowed visually (07).
-    if (sharingVoice && rad < 0.06) bright *= 0.6 + 0.4 * (Math.floor(f.wall * 2.5 + id * 0.37) % 2);
-    const fringe = (harsh * 0.006 + this.g.chroma * 0.004) * (f.reducedMotion ? 0.5 : 1);
-    const pours = this.pours(i);
+    // Muted matter dims and greys (it's silent, but still there: 05 never silently removes the visible).
+    if (muted) {
+      bright *= 0.3;
+      const l = 0.3 * r + 0.55 * g + 0.15 * b;
+      r = r * 0.45 + l * 0.55;
+      g = g * 0.45 + l * 0.55;
+      b = b * 0.45 + l * 0.55;
+    }
+    // Time-sharing (Pressure 3): small sharing objects take turns, in step with the arpeggio's ticks but
+    // slowed visually (07, Safe Light: small objects only).
+    if (sharingVoice && rad < 0.06 && this.shareN > 1) bright *= sharingLit(rankOf(this.shareIds, this.shareN, id), this.shareN, this.shareTurn) ? 1.25 : 0.4;
+    // Timbre-flip recipe stepping → the colour steps tick by tick (quantized harshness from the report).
+    const step = muted ? 0 : harshStep(harsh);
+    if (step >= 2 && kind !== Kind.Visitor) {
+      const a = f.palette.accent;
+      const k = step === 3 ? 0.55 : 0.4;
+      const tr = step === 3 ? 1 : a[0];
+      const tg = step === 3 ? 0.95 : a[1];
+      const tb = step === 3 ? 0.86 : a[2];
+      r += (tr - r) * k;
+      g += (tg - g) * k;
+      b += (tb - b) * k;
+    }
+    const fringe = (harsh * 0.009 + this.g.chroma * 0.004) * (f.reducedMotion ? 0.5 : 1);
+    const pours = this.pours(i) && !muted;
     const q = this.owner[i];
     const ic = q >= 0 ? q * 3 : -1;
     const dr = ic >= 0 ? this.injCol[ic] : r;
@@ -771,7 +877,9 @@ export class NebulaScene {
         const ghosts = echo ? 3 : echoes > 0 && strikes ? 1 : 0;
         // Snare rings are a double line (shape, not colour, tells them apart).
         const dbl = ringKind === 2 || ringKind === 3 ? 0.0055 : 0;
-        this.quad(SHAPE.ring, x, y, 0, r, g, b, I, rad, Math.max(thick, px * 1.2), fringe + (echo ? 0.0015 : 0), ghosts, 0.016 + rad * 0.02, dbl, strikes ? 1 : 0);
+        const si = this.idIndex.get(s[o + OE.pulse.source]);
+        const slot = si !== undefined ? this.interfSlot[si] : 0;
+        this.quad(SHAPE.ring, x, y, 0, r, g, b, I * (muted ? 0.3 : 1), rad, Math.max(thick, px * 1.2), fringe + (echo ? 0.0015 : 0), ghosts, 0.016 + rad * 0.02, dbl, strikes ? 1 : 0, slot);
         break;
       }
       case Kind.Spark: {
@@ -797,14 +905,14 @@ export class NebulaScene {
         const units = Math.max(0, Math.min(23, s[o + OE.mass.units] | 0));
         const heat = Math.min(1, temp * 0.6 + glow + amp * 0.6);
         const R = Math.max(rad, 0.012);
-        this.quad(SHAPE.mass, x, y, R * 2.2, r, g, b, bright * (0.6 + glow * 0.7), R, heat, f.wall * 0.25 + spin * f.wall * 0.1 + id, fringe * 6);
+        this.quad(SHAPE.mass, x, y, R * 2.2, r, g, b, bright * (0.6 + glow * 0.7), R, heat, this.clock * 0.25 + spin * this.clock * 0.1 + id, fringe * 6);
         const ms = Math.max(0.0026, R * 0.085);
         for (let u = 0; u < units; u++) {
           // Motes: inclined orbits at a few radii; speed from spin.
           const ring = u % 3;
           const orbit = R * (1.45 + ring * 0.32);
           const speed = (0.9 + ring * 0.35) * (1 + Math.abs(spin) * 0.5) * (ring === 1 ? -1 : 1);
-          const a = f.wall * speed + (u * Math.PI * 2 * 0.618) + id;
+          const a = this.clock * speed + (u * Math.PI * 2 * 0.618) + id;
           const tilt = 0.45 + ring * 0.15;
           const mx = x + Math.cos(a) * orbit;
           const my = y + Math.sin(a) * orbit * tilt;
@@ -834,7 +942,7 @@ export class NebulaScene {
           const bx = s[pb];
           const by = s[pb + 1];
           const u = p / count; // 0 tail → 1 head
-          const shimmer = 0.85 + 0.15 * Math.sin(f.wall * 6 - p * 0.45 + id);
+          const shimmer = 0.85 + 0.15 * Math.sin(this.clock * 6 - p * 0.45 + id);
           const I = bright * (0.25 + 0.95 * u * u) * shimmer * (drawing ? 1.1 : 1);
           // Silky plasma: a thin hot core in a soft sheath, tapering to the tail.
           const w = width * (0.25 + 0.45 * u);
@@ -915,7 +1023,7 @@ export class NebulaScene {
       }
       case Kind.Visitor: {
         // Mint, always; moves strangely: a twitchy, non-physical wobble on top of its position.
-        const t = f.wall + id * 1.7;
+        const t = this.clock + id * 1.7;
         const jx = Math.sin(t * 2.3) * 0.006 + Math.sin(t * 7.9) * 0.002 * (Math.floor(t * 3) % 2);
         const jy = Math.cos(t * 1.7) * 0.006 + Math.sin(t * 11.3) * 0.002;
         const size = Math.max(0.02, (rad || 0.018) * 1.4);
@@ -942,7 +1050,7 @@ export class NebulaScene {
     const lam = Math.min(0.11, Math.max(0.009, 0.028 * Math.sqrt(220 / pitch)));
     const speed = lam * 2.2; // su/s: long waves travel slowly in phase-count terms
     const ext = base + 0.04 + amp * 0.18;
-    const phase = (f.wall * speed) % lam;
+    const phase = (this.clock * speed) % lam;
     this.quad(SHAPE.ripple, x, y, ext, r, g, b, amp * 0.55, lam, phase, ext, fringe * 0.5);
   }
 

@@ -1,95 +1,27 @@
 /**
  * Lab D (checkpoint H2, finger drum). Pointer-down → instant visual + Contact Tick + chip strike.
  *
- * `src/audio/host.ts` (createAudioEngine) did not exist when this lab was written, so it carries a
- * minimal self-contained AudioWorklet: a Contact Tick plus a two-voice drum, fed by the same
- * lock-free SpscRing the product uses for the touch ring (postMessage when not cross-origin
- * isolated). Swap in createAudioEngine once the Audio module lands; the input side stays the same.
+ * Runs the real product audio path: `createAudioEngine` (src/audio/host.ts) with the 'lsd-socket'
+ * worklet, Working Memory built from the product ROM (Halcyon), the Touch ring for the Contact
+ * Tick and the Note ring for Socket requests. The lab stands in for the Sim: it writes claim +
+ * strike requests itself (immediate, or on the next 16th when "quantized" is on). Without
+ * cross-origin isolation the engine's postMessage fallback carries the same records.
  */
-import { SpscRing, hasSharedMemory } from '../../src/core/channels';
-import { TOUCH_SLOT, TF } from '../../src/core/protocol';
+import { createChannels } from '../../src/app/channels';
+import { ROM_INSTALLERS } from '../../src/app/rom';
+import { createAudioEngine, type AudioEngine } from '../../src/audio/host';
+import { WorkingMemory } from '../../src/memory/working-memory';
+import { RingRequestWriter } from '../../src/core/writers';
+import { CK, TF } from '../../src/core/protocol';
+import { Role, Tier } from '../../src/core/types';
 import { createHaptics } from '../../src/input/haptics';
 import { contactStrength } from '../../src/input/recognizer';
 
-const STRIKE_SLOT = 4; // kind (0 kick, 1 snare), strength, quantize (0/1), pan
-
-const WORKLET = /* js */ `
-const TICK_SLOT = 4, STRIKE_SLOT = 4, CAP = 64;
-class Ring {
-  constructor(buf, slot) { this.ctl = new Int32Array(buf, 0, 4); this.d = new Float64Array(buf, 16, CAP * slot); this.slot = slot; }
-  peek() { const r = Atomics.load(this.ctl, 0); return r === Atomics.load(this.ctl, 1) ? -1 : (r & (CAP - 1)) * this.slot; }
-  release() { Atomics.store(this.ctl, 0, (Atomics.load(this.ctl, 0) + 1) | 0); }
-}
-class LabD extends AudioWorkletProcessor {
-  constructor(opts) {
-    super();
-    const o = opts.processorOptions;
-    this.shared = o.shared;
-    if (o.shared) { this.touch = new Ring(o.touch, TICK_SLOT); this.strikes = new Ring(o.strike, STRIKE_SLOT); }
-    this.q = new Float64Array(64 * 5); this.qn = 0; // fallback queue: type, a, b, c, d
-    this.port.onmessage = (e) => { const m = e.data; if (m.metro !== undefined) { this.metro = m.metro; return; } if (this.qn < 64) { this.q.set(m, this.qn * 5); this.qn++; } };
-    this.sched = new Float64Array(16 * 4); this.sn = 0; // at, kind, strength, pan
-    this.click = 0; this.clickPan = 0;
-    this.kEnv = 0; this.kPh = 0; this.kT = 1; this.kPan = 0;
-    this.sEnv = 0; this.sT = 1; this.sPan = 0; this.hp = 0; this.lastN = 0;
-    this.hat = 0; this.seed = 22222; this.metro = 0;
-    this.spb = sampleRate * 60 / 120; this.grid = this.spb / 4; this.grace = 0.03 * sampleRate;
-  }
-  rnd() { let x = this.seed; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; this.seed = x; return ((x >>> 0) / 4294967296) * 2 - 1; }
-  tick(strength, pan) { this.click = 0.125 * (0.5 + strength); this.clickPan = pan; }
-  strike(kind, strength, quant, pan, now) {
-    let at = now;
-    if (quant) {
-      const prev = Math.floor(now / this.grid) * this.grid;
-      at = now - prev <= this.grace ? now : prev + this.grid;
-    }
-    if (this.sn < 16) { const o = this.sn * 4; this.sched[o] = at; this.sched[o + 1] = kind; this.sched[o + 2] = strength; this.sched[o + 3] = pan; this.sn++; }
-  }
-  fire(kind, strength, pan) {
-    if (kind === 0) { this.kEnv = strength; this.kT = 0; this.kPan = pan; }
-    else { this.sEnv = strength; this.sT = 0; this.sPan = pan; }
-  }
-  process(_in, outputs) {
-    const out = outputs[0]; const L = out[0]; const R = out[1] || out[0]; const n = L.length; const now = currentFrame;
-    if (this.shared) {
-      for (let o = this.touch.peek(); o >= 0; o = this.touch.peek()) { if (this.touch.d[o + 2] === 0) this.tick(this.touch.d[o], this.touch.d[o + 1]); this.touch.release(); }
-      for (let o = this.strikes.peek(); o >= 0; o = this.strikes.peek()) { const d = this.strikes.d; this.strike(d[o], d[o + 1], d[o + 2], d[o + 3], now); this.strikes.release(); }
-    }
-    for (let k = 0; k < this.qn; k++) { const o = k * 5; if (this.q[o] === 0) this.tick(this.q[o + 1], this.q[o + 2]); else this.strike(this.q[o + 1], this.q[o + 2], this.q[o + 3], this.q[o + 4], now); }
-    this.qn = 0;
-    const dt = 1 / sampleRate;
-    for (let i = 0; i < n; i++) {
-      const f = now + i;
-      for (let s = this.sn - 1; s >= 0; s--) {
-        const o = s * 4;
-        if (this.sched[o] <= f) { this.fire(this.sched[o + 1], this.sched[o + 2], this.sched[o + 3]); this.sched.copyWithin(o, (this.sn - 1) * 4, this.sn * 4); this.sn--; }
-      }
-      if (this.metro && f % Math.round(this.spb) === 0) this.hat = 0.05;
-      let l = 0, r = 0;
-      if (this.click > 1e-4) { const v = this.click * (this.rnd() * 0.5 + 0.5); this.click *= 0.96; l += v * (1 - this.clickPan) * 0.5; r += v * (1 + this.clickPan) * 0.5; }
-      if (this.kT < 0.6) {
-        const freq = 45 + 110 * Math.exp(-this.kT / 0.03);
-        this.kPh += 2 * Math.PI * freq * dt;
-        const v = Math.sin(this.kPh) * this.kEnv * Math.exp(-this.kT / 0.16) * 0.8;
-        this.kT += dt; l += v * (1 - this.kPan * 0.3); r += v * (1 + this.kPan * 0.3);
-      }
-      if (this.sT < 0.4) {
-        const nz = this.rnd(); this.hp = 0.6 * (this.hp + nz - this.lastN); this.lastN = nz;
-        const v = (this.hp * 0.7 * Math.exp(-this.sT / 0.07) + Math.sin(2 * Math.PI * 190 * this.sT) * 0.4 * Math.exp(-this.sT / 0.03)) * this.sEnv * 0.6;
-        this.sT += dt; l += v * (1 - this.sPan * 0.4); r += v * (1 + this.sPan * 0.4);
-      }
-      if (this.hat > 1e-4) { const v = this.rnd() * this.hat; this.hat *= 0.996; l += v; r += v; }
-      L[i] = Math.tanh(l); R[i] = Math.tanh(r);
-    }
-    return true;
-  }
-}
-registerProcessor('lab-d', LabD);
-`;
-
-const shared = hasSharedMemory();
-const touch = new SpscRing(64, TOUCH_SLOT, shared);
-const strikes = new SpscRing(64, STRIKE_SLOT, shared);
+const BPM = 120;
+const GRACE_S = 0.03;
+const channels = createChannels();
+const shared = channels.shared;
+const notes = new RingRequestWriter(channels.notes);
 const haptics = createHaptics();
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const pad = $<HTMLDivElement>('pad');
@@ -98,37 +30,82 @@ const g = canvas.getContext('2d')!;
 const readout = $<HTMLDivElement>('readout');
 const opt = { quant: $<HTMLInputElement>('quant'), tick: $<HTMLInputElement>('tick'), haptic: $<HTMLInputElement>('haptic'), metro: $<HTMLInputElement>('metro') };
 
-let ctx: AudioContext | null = null;
-let node: AudioWorkletNode | null = null;
+let engine: AudioEngine | null = null;
+let booting = false;
 let fault = '';
 const lags: number[] = [];
 const rings: { x: number; y: number; t: number; hue: string }[] = [];
+let voiceId = 1;
 
 async function boot(): Promise<void> {
-  if (ctx) return;
+  if (engine || booting) return;
+  booting = true;
   try {
-    ctx = new AudioContext({ latencyHint: 'interactive' });
-    if (!ctx.audioWorklet) throw new Error('no worklet');
-    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
-    await ctx.audioWorklet.addModule(url);
-    node = new AudioWorkletNode(ctx, 'lab-d', {
-      outputChannelCount: [2],
-      processorOptions: { shared, touch: shared ? touch.buffer : null, strike: shared ? strikes.buffer : null },
-    });
-    node.connect(ctx.destination);
-    node.port.postMessage({ metro: opt.metro.checked ? 1 : 0 });
-  } catch {
-    fault = 'FAULT 0x05: NO AUDIO BUS';
+    const wm = WorkingMemory.create(ROM_INSTALLERS, shared);
+    const AC = (globalThis as { AudioContext?: typeof AudioContext }).AudioContext;
+    // Create (and resume) the context inside the gesture, before the async worklet load.
+    const context = AC ? new AC({ latencyHint: 'interactive' }) : undefined;
+    void context?.resume();
+    engine = await createAudioEngine(channels, wm.toInit(), { context, volume: 0.8 });
+    await engine.resume();
+  } catch (e) {
+    fault = (e as Error).message || 'FAULT 0x05: NO AUDIO BUS';
   }
+  booting = false;
 }
 
-function send(ring: SpscRing, rec: number[], type: number): void {
-  if (shared) {
-    ring.push(rec);
+/** Contact Tick on the Touch ring (the socket plays it on the next quantum). */
+function tick(strength: number, pan: number): void {
+  const o = channels.touch.beginWrite();
+  if (o < 0) return;
+  const d = channels.touch.data;
+  d[o + TF.strength] = strength;
+  d[o + TF.pan] = pan;
+  d[o + TF.kind] = 0;
+  d[o + TF.reserved] = 0;
+  channels.touch.commitWrite();
+  engine?.flush();
+}
+
+/** Strike a one-shot voice: now (time 0 = late = immediately) or on the next 16th. */
+function strike(role: number, pitchHz: number, strength: number, pan: number, quantize: boolean): void {
+  if (!engine) return;
+  const sr = engine.sampleRate;
+  let at = 0;
+  if (quantize) {
+    const now = channels.clock.load(CK.frame) >>> 0;
+    const grid = (sr * 60) / BPM / 4;
+    const prev = Math.floor(now / grid) * grid;
+    at = now - prev <= GRACE_S * sr ? 0 : Math.round(prev + grid);
+  }
+  const id = voiceId++;
+  notes.claim(at, id, Tier.Full, 1, role as Role, false, false);
+  notes.strike(at, id, role as Role, pitchHz, strength, pan, false);
+  notes.release((at || channels.clock.load(CK.frame) >>> 0) + Math.round(sr * 0.7), id);
+  engine.flush();
+}
+
+// Metronome: a quiet hat on every beat, scheduled a little ahead from the audio clock.
+let nextBeat = -1;
+setInterval(() => {
+  if (!engine || !opt.metro.checked || engine.context.state !== 'running') {
+    nextBeat = -1;
     return;
   }
-  node?.port.postMessage(Float64Array.from([type, ...rec.slice(0, 4)]));
-}
+  const sr = engine.sampleRate;
+  const spb = (sr * 60) / BPM;
+  const now = channels.clock.load(CK.frame) >>> 0;
+  if (nextBeat < now) nextBeat = Math.ceil(now / spb) * spb;
+  while (nextBeat < now + sr * 0.2) {
+    const id = voiceId++;
+    const t = Math.round(nextBeat);
+    notes.claim(t, id, Tier.Thin, 0, Role.Hat, false, false);
+    notes.strike(t, id, Role.Hat, 6000, 0.35, 0, false);
+    notes.release(t + Math.round(sr * 0.2), id);
+    nextBeat += spb;
+  }
+  engine.flush();
+}, 50);
 
 pad.addEventListener(
   'pointerdown',
@@ -145,25 +122,19 @@ pad.addEventListener(
     const strength = contactStrength(e.pressure, 0.9);
     const kind = x < r.width / 2 ? 0 : 1;
     rings.push({ x, y, t: performance.now(), hue: kind === 0 ? '255,122,42' : '63,242,255' });
-    if (opt.tick.checked) {
-      const rec = [0, 0, 0, 0];
-      rec[TF.strength] = strength;
-      rec[TF.pan] = pan;
-      rec[TF.kind] = 0;
-      send(touch, rec, 0);
-    }
-    send(strikes, [kind, strength, opt.quant.checked ? 1 : 0, pan], 1);
+    if (opt.tick.checked) tick(strength, pan);
+    if (kind === 0) strike(Role.Kick, 55, strength, pan, opt.quant.checked);
+    else strike(Role.Snare, 196, strength, pan, opt.quant.checked);
     if (opt.haptic.checked) haptics.play('kick');
     lags.push(lag);
     if (lags.length > 30) lags.shift();
-    if (!ctx) void boot();
-    else if (ctx.state !== 'running') void ctx.resume();
+    if (!engine) void boot();
+    else if (engine.context.state !== 'running') void engine.resume();
   },
   { passive: false },
 );
-pad.addEventListener('pointerup', () => void ctx?.resume());
+pad.addEventListener('pointerup', () => void engine?.resume().catch(() => undefined));
 for (const ev of ['contextmenu', 'touchstart', 'dblclick', 'gesturestart']) pad.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-opt.metro.addEventListener('change', () => node?.port.postMessage({ metro: opt.metro.checked ? 1 : 0 }));
 
 function frame(): void {
   const dpr = Math.min(2, devicePixelRatio || 1);
@@ -197,11 +168,16 @@ requestAnimationFrame(frame);
 
 setInterval(() => {
   const avg = lags.length ? lags.reduce((a, b) => a + b, 0) / lags.length : 0;
-  const c = ctx as (AudioContext & { outputLatency?: number }) | null;
+  const c = engine?.context as (AudioContext & { outputLatency?: number }) | undefined;
   readout.textContent = fault
     ? fault
     : c
       ? `audio ${c.state} · ${c.sampleRate} Hz · baseLatency ${(c.baseLatency * 1000).toFixed(1)} ms · outputLatency ${c.outputLatency !== undefined ? (c.outputLatency * 1000).toFixed(1) + ' ms' : 'n/a'}\n` +
-        `transport ${shared ? 'shared ring (SAB)' : 'postMessage'} · event→handler ${avg.toFixed(1)} ms avg (${lags.length} taps) · haptics ${haptics.available ? 'yes' : 'not on this device'}`
-      : 'Touch the pad to start audio.';
+        `real socket + Halcyon · transport ${shared ? 'shared ring (SAB)' : 'postMessage'} · event→handler ${avg.toFixed(1)} ms avg (${lags.length} taps) · haptics ${haptics.available ? 'yes' : 'not on this device'}`
+      : booting
+        ? 'Loading the chip…'
+        : 'Touch the pad to start audio.';
 }, 500);
+
+// Read-only test hook (headless checks).
+(globalThis as { __labd?: unknown }).__labd = { channels, get engine() { return engine; }, get fault() { return fault; } };

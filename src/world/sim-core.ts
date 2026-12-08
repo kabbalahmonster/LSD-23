@@ -14,13 +14,15 @@
  */
 import { Transport } from '../core/transport';
 import { SIM_HZ, clamp, worldSize } from '../core/units';
-import { Intent, IF, INTENT_SLOT, Evt, SH, SNAP_HEADER, REPORT_SIZE, RH } from '../core/protocol';
-import { Law, Macro, Kind } from '../core/types';
+import { Intent, IF, INTENT_SLOT, Evt, SH, SNAP_HEADER, REPORT_SIZE, RH, Op } from '../core/protocol';
+import { Law, Macro, Kind, ROLE_COUNT, Source } from '../core/types';
 import type { RequestWriter, FlashWriter, WorldEvent } from '../core/sim-contract';
 import type { SpscRing, TripleBuffer } from '../core/channels';
 import type { WorkingMemory } from '../memory/working-memory';
-import { encodeLaws, encodeMacros, type LawsView, type MacrosView } from '../memory/tables';
-import type { CartridgeObject } from '../storage/cartridge';
+import { encodeLaws, encodeMacros, readLaws, readMacros, newLaws, newMacros, L as LA, type LawsView, type MacrosView } from '../memory/tables';
+import { HDR, PALETTE_BASE, PALETTE_BYTES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from '../memory/map';
+import { G, decBpm, decSwing, decKey, decScale } from '../governor/tables';
+import type { Cartridge, CartridgeObject } from '../storage/cartridge';
 import { World } from './world';
 import { NullGovernor, type GovernorFactory, type GovernorLike } from './governor-like';
 import { T } from './tuning';
@@ -61,6 +63,24 @@ export interface SimCoreOptions {
 }
 
 const MAX_PENDING = 512;
+/** Shared Zone delta summary refresh: every 15 steps (≈ 4 Hz at 60 Hz). */
+const DELTA_EVERY = 15;
+
+/**
+ * The non-matter part of a Cartridge (21): restored before the first touch ('restoreState') and
+ * returned with every 'save' reply, so autosave never reconstructs it from a snapshot.
+ */
+export type CartridgeState = Pick<Cartridge, 'macros' | 'laws' | 'levels' | 'mutes' | 'key' | 'tempo'> & { dimension: { slot: number } };
+
+/** Optional Governor extras SimCore uses when present (see governor-like.ts). */
+interface GovernorExtras {
+  /** Load a Dimension now (not on the next downbeat). Preferred over the private fallback. */
+  loadDimensionNow?: (slot: number, time: number) => void;
+  /** Runtime fallback: the Governor's own (TS-private) immediate loader. */
+  applyLoad?: (slot: number, time: number) => void;
+  /** True if the Governor itself sends Op.holdAll / Op.fadeAll for Hold and full stop. */
+  handlesHoldAudio?: boolean;
+}
 const CAPTURE_CAPACITY = 4096;
 const CAPTURE_BARS = 16;
 
@@ -164,6 +184,13 @@ export class SimCore {
   private scratchLaws: Partial<LawsView> = {};
   private scratchMacros: Partial<MacrosView> = {};
   private readonly writeLegit = (a: number, b: number) => this.wm.writeLegit(a, b);
+  /** Player role levels and mutes as last set (for the 'save' state; the Governor owns the sound). */
+  readonly roleLevels = new Float64Array(ROLE_COUNT).fill(1);
+  readonly roleMutes = new Uint8Array(ROLE_COUNT);
+  private readonly scratchRec = new Float64Array(INTENT_SLOT);
+  /** A Dimension restored before the first touch asked for an anchor Pulsar: make it at the first downbeat. */
+  private anchorOnStart = false;
+  private lastStage = -1;
 
   constructor(o: SimCoreOptions) {
     this.sampleRate = o.sampleRate;
@@ -291,6 +318,8 @@ export class SimCore {
     const num = (i: number) => (Number.isFinite(rec[p + i]) ? rec[p + i] : 0);
 
     // First touch starts everything (22 §Startup): bar 1 at the touch, Governor start, a Pulse there.
+    if (code === Intent.setLevel || code === Intent.setMute) this.mirrorLevel(code, num(0), num(1));
+
     if (!this.started) {
       const startsIt = (code === Intent.contact && num(2) > 0) || (this.isMatter(code) && code !== Intent.cancelGesture) || code === Intent.createPulsar;
       if (!startsIt) {
@@ -321,11 +350,27 @@ export class SimCore {
     }
   }
 
+  /** Mirror player levels / mutes (save state) and kind-group mutes (snapshot dimming). */
+  private mirrorLevel(code: number, target: number, v: number): void {
+    const t = Math.round(target);
+    if (t >= 0 && t < ROLE_COUNT) {
+      if (code === Intent.setLevel) this.roleLevels[t] = clamp(v, 0, 1);
+      else this.roleMutes[t] = v ? 1 : 0;
+    } else if (code === Intent.setMute && t >= 200 && t < 208) {
+      const bit = 1 << (t - 200);
+      this.world.kindMuteMask = v ? this.world.kindMuteMask | bit : this.world.kindMuteMask & ~bit;
+    }
+  }
+
   /** setMacro / setLaw → legitimate Working Memory writes (healing keeps them). */
   private controlIntent(code: number, rec: Float64Array, off: number, time: number): void {
     const p = off + IF.p0;
     const id = rec[p] | 0;
     const v = Number.isFinite(rec[p + 1]) ? rec[p + 1] : 0;
+    const mem = this.wm.mem;
+    // Self-demonstrating Laws (06): a player change of Gravity / its strength / Edges drops a test Spark.
+    const demoAddr = code !== Intent.setLaw ? -1 : id === Law.Gravity ? LA.gravity : id === Law.GravityStrength ? LA.gravityStrength : id === Law.Edges ? LA.edges : -1;
+    const before = demoAddr >= 0 ? mem[demoAddr] : -1;
     if (code === Intent.setMacro) {
       const m = this.scratchMacros;
       for (const k in m) delete (m as Record<string, unknown>)[k];
@@ -367,7 +412,12 @@ export class SimCore {
           break;
       }
       encodeLaws(l, this.writeLegit);
+      if (demoAddr >= 0 && mem[demoAddr] !== before && this.started && (rec[off + IF.source] | 0) === Source.Player) {
+        this.world.refreshTables();
+        this.world.demoSpark(Math.min(this.simTime + this.stepSamples, Math.max(this.simTime, time)));
+      }
     }
+    this.world.refreshTables(); // the snapshot of this very step shows the new value
     // Let the Governor know too (e.g. Leash curves, Inspector state); it must not write these bytes again.
     this.governor.handleIntent(code, rec, off, time);
   }
@@ -390,6 +440,102 @@ export class SimCore {
     this.firstPulseX = x;
     this.firstPulseY = y;
     if (hb >= 0) this.world.scheduleHeartbeat(this.transport.nextDownbeat(time), x, y, hb);
+    else if (this.anchorOnStart && this.world.count(Kind.Pulsar) === 0) this.world.requestAnchor(this.transport.nextDownbeat(time), 0, 0);
+    this.anchorOnStart = false;
+  }
+
+  // ───────────────────────────── Cartridge state ─────────────────────────────
+
+  /**
+   * Restore the non-matter part of a validated Cartridge, as legitimate Working Memory writes.
+   * Before the first touch the Dimension loads at once (not on a future downbeat), then the
+   * Cartridge's own laws and macros are written over the Dimension's defaults, so they win.
+   * Tempo, swing, key, levels and mutes go through the Governor's handleIntent with the usual codes.
+   * After the first touch it still works, but the Dimension waits for the downbeat as usual.
+   */
+  restoreState(s: CartridgeState): void {
+    const t = this.simTime;
+    const g = this.governor as GovernorLike & GovernorExtras;
+    const slot = Math.round(s.dimension?.slot ?? 0);
+    if (slot >= 1 && slot <= 23) {
+      if (!this.started && (g.loadDimensionNow || g.applyLoad)) {
+        if (g.loadDimensionNow) g.loadDimensionNow(slot, t);
+        else g.applyLoad!.call(g, slot, t);
+        // An anchor the load asked for appears at the first downbeat after the touch, not now.
+        if (this.world.cancelPendingAnchor()) this.anchorOnStart = true;
+      } else this.sendGov(Intent.loadDimension, t, slot);
+    }
+    const l = s.laws;
+    if (l) {
+      encodeLaws(
+        {
+          gravity: clamp(Math.round(l.gravity), 0, 4) as LawsView['gravity'],
+          gravityStrength: clamp(l.gravityStrength, 0, 2),
+          edges: clamp(Math.round(l.edges), 0, 2) as LawsView['edges'],
+          reflections: clamp(l.reflections, 0, 8),
+          viscosity: clamp(l.viscosity, 0, 1),
+          elasticity: clamp(l.elasticity, 0, 1),
+          timeMul: l.time,
+          interference: l.interference > 0,
+        },
+        this.writeLegit,
+      );
+    }
+    const m = s.macros;
+    if (m) {
+      encodeMacros(
+        { leash: clamp(m.leash, 0, 1), crunch: clamp(m.crunch, 0, 1), heat: clamp(m.heat, 0, 1), threshold: clamp(m.threshold, 0, 1), strangeness: clamp(m.strangeness, 0, 1) },
+        this.writeLegit,
+      );
+    }
+    if (s.tempo) {
+      this.sendGov(Intent.setTempo, t, s.tempo.bpm);
+      this.sendGov(Intent.setSwing, t, s.tempo.swing);
+    }
+    if (s.key) this.sendGov(Intent.setKey, t, s.key.root, s.key.scale);
+    for (let r = 0; r < ROLE_COUNT; r++) {
+      if (s.levels && Number.isFinite(s.levels[r])) this.sendGov(Intent.setLevel, t, r, clamp(s.levels[r], 0, 1));
+      if (s.mutes) this.sendGov(Intent.setMute, t, r, s.mutes[r] ? 1 : 0);
+    }
+    this.world.refreshTables();
+  }
+
+  /** The current non-matter state for a Cartridge: from the Clean Image (never damage) and the Governor. */
+  saveState(): CartridgeState {
+    const c = this.wm.clean ?? this.wm.mem;
+    const laws = readLaws(c, newLaws());
+    const mac = readMacros(c, newMacros());
+    const r3 = (v: number) => Math.round(v * 1000) / 1000;
+    return {
+      dimension: { slot: this.governor.dimension },
+      macros: { leash: r3(mac.leash), crunch: r3(mac.crunch), heat: r3(mac.heat), threshold: r3(mac.threshold), strangeness: r3(mac.strangeness) },
+      laws: {
+        gravity: laws.gravity,
+        gravityStrength: r3(laws.gravityStrength),
+        edges: laws.edges,
+        reflections: laws.reflections,
+        viscosity: r3(laws.viscosity),
+        elasticity: r3(laws.elasticity),
+        time: laws.timeMul,
+        interference: laws.interference ? 1 : 0,
+      },
+      levels: Array.from(this.roleLevels),
+      mutes: Array.from(this.roleMutes),
+      key: { root: decKey(c[G.key]), scale: decScale(c[G.scale]) },
+      tempo: { bpm: decBpm(c[G.bpm]), swing: decSwing(c[G.swing]) },
+    };
+  }
+
+  /** One Intent straight to the Governor (and the level/mute mirror). Allocation-free. */
+  private sendGov(code: number, time: number, ...payload: number[]): void {
+    const r = this.scratchRec;
+    r.fill(0);
+    r[IF.type] = code;
+    r[IF.time] = time;
+    r[IF.source] = Source.Player;
+    for (let i = 0; i < payload.length; i++) r[IF.p0 + i] = payload[i];
+    if (code === Intent.setLevel || code === Intent.setMute) this.mirrorLevel(code, payload[0], payload[1]);
+    this.governor.handleIntent(code, r, 0, time);
   }
 
   /** Tab hidden / phone locked: physics stops with audio (20 §4). */
@@ -455,6 +601,7 @@ export class SimCore {
     if (this.started) this.capture.prune(t1 - CAPTURE_BARS * this.transport.samplesPerBar);
     this.simTime = t1;
     this.seq++;
+    if (this.seq % DELTA_EVERY === 0) this.writeSharedDelta();
     this.publish();
   }
 
@@ -464,7 +611,37 @@ export class SimCore {
     while (this.simTime < sampleTime && guard++ < 1e7) this.step();
   }
 
+  /**
+   * Shared Zone delta summary (13 §One memory map): for each of the 32 palettes at $6000 (96 bytes),
+   * the average of (Working − Clean), rounded and clamped to a signed byte, at SCRATCH_SHARED_DELTA.
+   * Zero when clean. Also the Corruption stage byte in the header (0 until Session 3), as a
+   * legitimate write so healing never fights it.
+   */
+  writeSharedDelta(): void {
+    const mem = this.wm.mem;
+    const clean = this.wm.clean;
+    for (let p = 0; p < SCRATCH_SHARED_DELTA_BYTES; p++) {
+      let sum = 0;
+      if (clean) {
+        const a0 = PALETTE_BASE + p * PALETTE_BYTES;
+        for (let a = a0; a < a0 + PALETTE_BYTES; a++) sum += mem[a] - clean[a];
+      }
+      const d = Math.max(-128, Math.min(127, Math.round(sum / PALETTE_BYTES)));
+      mem[SCRATCH_SHARED_DELTA + p] = d & 255;
+    }
+    const stage = clamp(Math.round(this.governor.corruptionStage ?? 0), 0, 5);
+    if (stage !== this.lastStage || mem[HDR.corruptionStage] !== stage) {
+      this.lastStage = stage;
+      this.wm.writeLegit(HDR.corruptionStage, stage);
+    }
+  }
+
   private dispatch(e: WorldEvent): void {
+    if (e.type === Evt.holdChanged && !(this.governor as GovernorExtras).handlesHoldAudio) {
+      // Hold freezes voices (decays still run); a full stop fades everything over one bar (22 §Hold).
+      this.requests.system(e.time, Op.holdAll, -1, e.a === 0 ? 0 : 1);
+      if (e.a === 2) this.requests.system(e.time, Op.fadeAll, -1, this.transport.samplesPerBar / this.sampleRate);
+    }
     this.governor.onEvent(e);
     const fe = this.flash.event as FlashEventFn;
     let a = e.a;

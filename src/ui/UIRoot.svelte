@@ -3,7 +3,7 @@
   touch, only the breathing point; after it, the Operator Strip; corner glyphs from ~45 s.
 -->
 <script lang="ts">
-  import { ui } from './state.svelte';
+  import { ui, actions } from './state.svelte';
   import { ICON } from './font/charrom';
   import BreathingPoint from './BreathingPoint.svelte';
   import OperatorStrip from './OperatorStrip.svelte';
@@ -17,6 +17,9 @@
   import SettingsSheet from './SettingsSheet.svelte';
   import FaultScreen from './FaultScreen.svelte';
   import PixelText from './font/PixelText.svelte';
+  import Inspector from './Inspector.svelte';
+  import { degreeName } from './music';
+  import { styleVars } from './settings';
 
   let w = $state(typeof innerWidth === 'number' ? innerWidth : 800);
   let h = $state(typeof innerHeight === 'number' ? innerHeight : 600);
@@ -27,7 +30,8 @@
 
   function key(e: KeyboardEvent): void {
     if (e.key !== 'Escape') return;
-    if (ui.settingsOpen) ui.settingsOpen = false;
+    if (ui.inspect) actions.closeInspector();
+    else if (ui.settingsOpen) ui.settingsOpen = false;
     else if (ui.panel) ui.panel = null;
     else if (ui.deckOpen) ui.deckOpen = false;
   }
@@ -41,8 +45,11 @@
   const hoverText = $derived.by(() => {
     const hv = ui.hover;
     if (!hv) return '';
-    const deg = (hv.degree > 0 ? '+' : '') + hv.degree;
-    return hv.beat >= 0 ? `${deg}  ${(hv.beat + 1).toFixed(1)}` : deg;
+    // Pitch name under the cursor (in key, from the current Tide root) and beat position in the bar.
+    const note = degreeName(hv.degree, ui.time.key, ui.time.scale, ui.time.tideRoot);
+    if (hv.beat < 0) return note;
+    const beat = (Math.floor((hv.beat + 1) * 4) / 4).toFixed(2).replace(/0$/, '');
+    return hv.bars >= 1 ? `${note}  ${beat}  +${Math.floor(hv.bars)}` : `${note}  ${beat}`;
   });
 </script>
 
@@ -52,7 +59,7 @@
   class="ui"
   class:contrast={ui.settings.highContrast}
   class:calm={ui.reducedMotion}
-  style="--glyph-scale:{ui.settings.glyphScale}"
+  style={styleVars(ui.settings)}
 >
   <BreathingPoint />
   {#if ui.started}
@@ -64,7 +71,8 @@
     <Panel corner="bl" title="Laws" icon={ICON.laws} open={ui.panel === 'laws'} onclose={close}><LawsPanel /></Panel>
     <Panel corner="br" title="Dimensions" icon={ICON.dimensions} open={ui.panel === 'dims'} onclose={close}><DimensionsPanel /></Panel>
     <SettingsSheet />
-    {#if hoverPos && !ui.deckOpen && !ui.panel}
+    <Inspector />
+    {#if hoverPos && !ui.deckOpen && !ui.panel && !ui.inspect}
       <div class="hover" style="transform:translate({Math.round(hoverPos.x + 14)}px,{Math.round(hoverPos.y + 12)}px)" aria-hidden="true">
         <PixelText text={hoverText} size={1} color="var(--faint)" decorative />
       </div>

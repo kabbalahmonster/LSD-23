@@ -248,6 +248,52 @@ export class UnitPool {
     return this.grantBest(v, this.cost(this.want[v]));
   }
 
+  /**
+   * Keeper semantics (23 §Leash values, Keeper strength). priority ≥ 1: full Keeper, never taken.
+   * priority < 1: half Keeper (Drift) — at Crush it yields all but a Thin share of its reservation to the
+   * queue (the kick stays a kick, thinner), and takes it back once Crush ends. It is never suspended or
+   * time-shared. keeper=false turns a Keeper into an ordinary voice at `tier` (Feral, or a former anchor).
+   */
+  setKeeper(v: number, keeper: boolean, tier: number, priority: number): number {
+    if (!this.active[v]) return 0;
+    this.priority[v] = priority;
+    if (keeper && !this.keeper[v]) {
+      this.keeper[v] = 1;
+      this.want[v] = Tier.Keeper;
+      this.sharing[v] = 0;
+      this.suspended[v] = 0;
+      this.reserveKeeper(v);
+    } else if (!keeper && this.keeper[v]) {
+      this.keeper[v] = 0;
+      this.want[v] = tier;
+      const c = this.cost(tier);
+      const own = this.units[v] - this.borrowed[v];
+      if (own > c) this.give(v, own - c);
+    } else if (!keeper) return this.retier(v, tier);
+    return this.units[v];
+  }
+
+  /** Half Keepers yield to Crush; everyone gets their reservation back after. */
+  private keeperPressure(): void {
+    const need = this.cfg.keeperUnits;
+    const thin = this.cfg.tiers.thin;
+    for (let v = 0; v < this.active.length; v++) {
+      if (!this.active[v] || !this.keeper[v]) continue;
+      const own = this.units[v] - this.borrowed[v];
+      if (this.stage === Pressure.Crush && this.priority[v] < 1) {
+        if (this.borrowed[v] > 0) this.returnBorrowed(v);
+        if (this.units[v] > thin) {
+          this.give(v, this.units[v] - thin);
+          this.serveWaiting(false);
+        }
+      } else if (own < need) {
+        if (this.priority[v] >= 1) this.reserveKeeper(v);
+        // Hysteresis: a yielded half Keeper takes its share back only once sharing is over.
+        else if (this.stage <= Pressure.Thin) this.take(v, Math.min(need - own, this.countFree()));
+      }
+    }
+  }
+
   /** Change a voice's requested tier (e.g. a Mass grew past 0.09 su). */
   retier(v: number, tier: number): number {
     if (!this.active[v]) return 0;
@@ -275,7 +321,7 @@ export class UnitPool {
   private reserveKeeper(v: number): void {
     const need = this.cfg.keeperUnits;
     let guard = 64;
-    while (this.countFree() < need && guard-- > 0) {
+    while (this.countFree() < need - (this.units[v] - this.borrowed[v]) && guard-- > 0) {
       // Thin the quietest (Visitors first); once everyone is Thin, take a whole voice's units.
       const t = this.pickThinVictim();
       if (t >= 0) this.thinOne(t);
@@ -285,7 +331,7 @@ export class UnitPool {
         this.give(q, this.units[q]);
       }
     }
-    this.take(v, Math.min(need, this.countFree()));
+    this.take(v, Math.min(Math.max(0, need - (this.units[v] - this.borrowed[v])), this.countFree()));
   }
 
   /** Release every unit of voice `v` (including borrowed ones) and free the slot. */
@@ -446,6 +492,7 @@ export class UnitPool {
     else if (sF >= this.cfg.pressureFree - 1e-6 && sW < 0.5) this.stage = Pressure.Abundant;
     else this.stage = Pressure.Thin;
 
+    this.keeperPressure();
     // Serve the queue with whatever is free.
     this.serveWaiting(this.stage === Pressure.Abundant);
 

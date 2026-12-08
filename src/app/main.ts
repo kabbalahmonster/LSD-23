@@ -13,8 +13,7 @@ import { attachInput } from '../input/pointer';
 import { mountUI, type UIHandle } from '../ui/bridge';
 import { loadSettings, saveSettings, effectiveReducedMotion } from '../ui/settings';
 import type { MemoryInit } from '../memory/working-memory';
-import { CK, SH, Intent } from '../core/protocol';
-import { Macro } from '../core/types';
+import { CK, SH } from '../core/protocol';
 import { validateCartridge, decodeShareFragment, catalogueNumber, CartridgeError, type Cartridge, type CartridgeObject } from '../storage/cartridge';
 import { saveCartridge, loadCartridge, stashAutosaveForRollback, AUTOSAVE_KEY } from '../storage/db';
 
@@ -75,10 +74,11 @@ async function boot(): Promise<void> {
     type: 'init',
     channels: inits,
     sampleRate: context?.sampleRate ?? 48000,
-    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, reducedMotion: effectiveReducedMotion(settings), restore },
+    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, reducedMotion: effectiveReducedMotion(settings), restore, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo } : undefined },
   });
 
-  const pendingSaves: Array<(m: { matter: CartridgeObject[]; shape: number }) => void> = [];
+  type Saved = { matter: CartridgeObject[]; shape: number; state: Record<string, unknown> };
+  const pendingSaves: Array<(m: Saved) => void> = [];
 
   sim.onmessage = async (e: MessageEvent) => {
     const m = e.data as { type: string; [k: string]: unknown };
@@ -103,7 +103,7 @@ async function boot(): Promise<void> {
       }
       case 'saved': {
         const cb = pendingSaves.shift();
-        cb?.(m as unknown as { matter: CartridgeObject[]; shape: number });
+        cb?.(m as unknown as Saved);
         return;
       }
       case 'out': // fallback transport from the Sim
@@ -168,12 +168,6 @@ async function boot(): Promise<void> {
   });
   if (cartError) ui.showFault('cartridge');
 
-  // Restore macros from the Cartridge (laws come with its Dimension in Session 3).
-  if (cart) {
-    const c = cart;
-    const m = c.macros;
-    for (const [id, v] of [[Macro.Leash, m.leash], [Macro.Crunch, m.crunch], [Macro.Heat, m.heat], [Macro.Strangeness, m.strangeness]] as const) input.send(Intent.setMacro, id, v);
-  }
 
   // ── 6. Fallback transport pumps (no cross-origin isolation) ──
   function pumpIntents(): void {
@@ -210,30 +204,18 @@ async function boot(): Promise<void> {
 
   // ── 8. Autosave (Cartridge format) ──
   const requestMatter = () =>
-    new Promise<{ matter: CartridgeObject[]; shape: number }>((res) => {
+    new Promise<Saved>((res) => {
       pendingSaves.push(res);
       sim.postMessage({ type: 'save' });
     });
   const autosave = async () => {
     const snap = channels.snapMain.read();
     if (!(snap[SH.started] > 0)) return; // nothing played yet
-    const { matter, shape } = await requestMatter();
+    // State comes from the Sim's Clean Image + Governor, so damage is never saved.
+    const { matter, shape, state } = await requestMatter();
     const c = validateCartridge({
       format: 1,
-      dimension: { slot: snap[SH.dimension] || 5 },
-      macros: { leash: snap[SH.leash], crunch: snap[SH.crunch], heat: snap[SH.heat], threshold: snap[SH.threshold], strangeness: snap[SH.strangeness] },
-      laws: {
-        gravity: snap[SH.gravity],
-        gravityStrength: snap[SH.gravityStrength],
-        edges: snap[SH.edges],
-        reflections: snap[SH.reflections],
-        viscosity: snap[SH.viscosity],
-        elasticity: snap[SH.elasticity],
-        time: snap[SH.timeMul],
-        interference: snap[SH.interference],
-      },
-      key: { root: snap[SH.key], scale: snap[SH.scale] },
-      tempo: { bpm: snap[SH.bpm], swing: snap[SH.swing] },
+      ...state,
       matter,
       seed: cart?.seed ?? 23,
       shape,
@@ -263,3 +245,8 @@ async function boot(): Promise<void> {
 }
 
 void boot();
+
+// Offline play (installed PWA). Production builds only; dev never caches.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => undefined));
+}

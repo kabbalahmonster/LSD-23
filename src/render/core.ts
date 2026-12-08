@@ -16,7 +16,7 @@ import { detectCaps, FULLSCREEN_VS, Program, Target, type GlCaps } from './gl';
 import { createVideoChip } from '../chips/video/registry';
 import type { VideoChip, VideoFrame, ScreenInfo } from '../chips/video/types';
 import { newPalette, readPalette } from '../chips/video/palette';
-import { Fallback2D } from '../chips/video/fallback2d';
+import { Glyph2D } from '../chips/video/glyph/canvas2d';
 import { SafeLightGpu } from '../safety/safelight';
 import { SL_CELLS } from '../safety/safelight-math';
 
@@ -113,7 +113,7 @@ export class RenderCore {
   private target: Target | null = null;
   private bootProg: Program | null = null;
   private bootVao: WebGLVertexArrayObject | null = null;
-  private fallback: Fallback2D | null = null;
+  private fallback: Glyph2D | null = null;
   private mode: RenderStats['mode'] = 'none';
   private lostCtx = false;
   private bootUntil = 0;
@@ -203,10 +203,11 @@ export class RenderCore {
         }
       }
     }
-    // No WebGL2 (20 §3): Canvas 2D, with the same Safe Light logic in JavaScript.
+    // No WebGL2 (20 §3): the Canvas 2D version of Glyph, with the same Safe Light logic in JavaScript.
     const ctx = c.getContext('2d', { alpha: false }) as CanvasRenderingContext2D | null;
     if (ctx) {
-      this.fallback = new Fallback2D(ctx);
+      this.fallback = new Glyph2D(ctx);
+      this.fallback.setQuality(this.profile);
       this.fallback.setSettings(this.settings);
       this.mode = '2d';
     }
@@ -228,6 +229,7 @@ export class RenderCore {
         floatTargets: this.caps.floatTargets,
       });
       this.adaptive.set(level, this.wall());
+      this.adaptive.startFastClimb(this.wall());
       this.profile = profileFor(level);
     }
     this.timer = (this.caps.timerQuery as TimerExt | null) ?? null;
@@ -243,6 +245,8 @@ export class RenderCore {
   }
 
   private probed = false;
+  private probeN = 0;
+  private probePx = new Uint8Array(4);
 
   private installChip(id: number): void {
     const gl = this.gl;
@@ -529,10 +533,20 @@ export class RenderCore {
     }
 
     this.cpuMs = performance.now() - t0;
+    // Probe frames (fast-climb window, no GPU timer): wait for the GPU on 1 frame in 8, so the climb is
+    // judged on real cost, never on submit time alone.
+    let synced = -1;
+    const fast = wall < this.adaptive.fastUntil && this.qualityAuto && this.mode === 'webgl2';
+    if (fast && this.gpuMs <= 0 && this.gl && (this.probeN++ & 7) === 0) {
+      this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, this.probePx);
+      synced = performance.now() - t0;
+    }
     // The adaptive metric: GPU time where measurable; else a missed frame shows as a long interval.
-    const metric = this.gpuMs > 0 ? Math.max(this.cpuMs, this.gpuMs) : rawDt * 1000 > 18 ? rawDt * 1000 : this.cpuMs;
+    const metric = this.gpuMs > 0 ? Math.max(this.cpuMs, this.gpuMs) : synced >= 0 ? synced : rawDt * 1000 > 18 ? rawDt * 1000 : this.cpuMs;
     this.metricAvg += (metric - this.metricAvg) * 0.05;
-    if (rawDt < 0.5) {
+    // In the fast window without a timer, only synchronised probe frames count.
+    const counts = !fast || this.gpuMs > 0 || synced >= 0;
+    if (rawDt < 0.5 && counts) {
       const before = this.adaptive.level;
       this.adaptive.sample(metric, wall);
       if (this.adaptive.level !== before) this.applyProfile();

@@ -73,6 +73,10 @@ export const Intent = {
   dialPulsar: 43, // objectId, steps (+/-)
   stopAll: 44, // full stop (double Hold)
   oneFingerArm: 45, // 1 String, 2 Void
+  /** A control made a small in-key chip sound (06 "controls that sound"): degree (signed), strength 0..1, pan. Costs no player units. */
+  uiBlip: 46,
+  /** Restore non-matter Cartridge state (laws, macros, tempo, key, levels, mutes, dimension slot). Fields come via the 'restoreState' worker message; this Intent is reserved. */
+  restoreState: 47,
 } as const;
 export type IntentCode = (typeof Intent)[keyof typeof Intent];
 
@@ -90,7 +94,7 @@ export const RF = {
 
 /** Socket agreement ops (21-data-model.md) plus socket-level system ops. */
 export const Op = {
-  claim: 1, // id, tier, priority, role, keeper(0/1), owner (0 player, 1 visitor)
+  claim: 1, // id, tier, priority, role, keeper(0/1), owner (0 player, 1 visitor), patch slot (0..7, −1 role default)
   strike: 2, // id, role, pitchHz, strength 0..1, pan −1..1, echo 0/1, decayMul, attackSoft 0..1
   sustain: 3, // id, pitchHz, level 0..1, harshness 0..1, pan, glide (s)
   couple: 4, // idA, idB, depth 0..1, durationS
@@ -104,9 +108,9 @@ export const Op = {
   kickPump: 24, // (reserved: bus already pumps from kick role energy)
   installChip: 25, // socket (0/1), chipId, splitUnits (units for socket 0 when 2 chips)
   holdAll: 26, // 1 freeze (decays still run), 0 resume
-  fadeAll: 27, // seconds (full stop / panic)
+  fadeAll: 27, // seconds (full stop / panic); a negative value cancels a fade in progress
   captureVoid: 28, // voidId, role bus to capture, page start, page count
-  playDac: 29, // id, page start, page count, rate Hz, level
+  playDac: 29, // id, page start, page count, rate Hz, level (on a live id: plays through that voice)
   reset: 30, // full chip reset (Reseat)
   wake: 31, // Wake Chord: rootHz, chord type (0 major, 1 minor), level
   tickBrightness: 32, // value 0..255 (Contact Tick shaping supplied by chip descriptor; override)
