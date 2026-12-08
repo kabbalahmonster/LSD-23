@@ -44,3 +44,25 @@ Dated entries: decisions where the specs are silent, conflicts and how they were
   - The Bang has no full-spectrum hit yet.
   - The Slow Epoch only drifts density.
   - Ghost strikes are treated as direct touches.
+
+### World (specialist report)
+- **Contract fix (lead):** the light-trim byte now decodes as 2^((b−128)/128), so byte 128 is exactly 1×. The old exponential decode gave 1.0027, which made strikes about 65 samples late at 120 BPM and broke "space is time".
+- **Contract fix (lead):** `ROM_INSTALLERS` now includes the Governor's installers.
+- **Fixes found by the World's tests:**
+  - Huge Intent velocities produced NaN. Velocities are now clamped, and speed is capped at 20 su/s.
+  - Beat steering's "5% per step" can't correct large errors. It's now a 5% total limit per approach, re-solved each step.
+  - A restored world was silent. Its objects now announce `objectBorn` at the first touch, so they claim voices.
+- **Decisions where the spec was silent:**
+  - Parking threshold 0.6 su/s (300 px/s × 0.002). Capture band read as ±band/2.
+  - The Crunch runs at least one beat before the Bang.
+  - A non-anchor Pulsar set to Pattern plays at the Whole rate. For Interference, an anchor's pattern counts as Whole.
+  - Absorb edges kill Sparks and stop Masses dead. Strike warming applies to every kind except Sparks.
+  - Each swallow takes 2 of a Void's 6 DAC pages.
+  - A deleted object reports `objectDied` immediately, then fades over 0.3 s.
+  - The first-touch Pulse absorbs a duplicate tap Pulse within 0.5 s and 0.05 su.
+  - All other starting values are in `src/world/tuning.ts`.
+- **Sim cost:** about 0.3 ms per step with 85 objects on the dev machine (desktop measurement).
+- **Gaps:**
+  - Visitors are a no-op, and Tilt falls back to Down.
+  - Ghost capture exists only as the 16-bar buffer.
+  - In fallback mode, Working Memory reaches the main thread through a `memorySync` copy about 4×/s.

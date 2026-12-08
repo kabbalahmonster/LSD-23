@@ -3,7 +3,7 @@
  * Read only through these decoders (rule 8). Law Leak corrupts these bytes; healing restores them.
  * Governor tables (grid, swing, scales, Tides) live at $1100–$1FFF, laid out in src/governor/tables.ts.
  */
-import { decEnum, decRange, decUnit, decExp, encRange, encUnit, encExp } from './decode';
+import { decEnum, decRange, decUnit, encRange, encUnit } from './decode';
 import { Gravity, Edges } from '../core/types';
 
 export const LAWS_BASE = 0x1000;
@@ -17,7 +17,7 @@ export const L = {
   time: LAWS_BASE + 6, // enum 3: Half, Normal, Double
   interference: LAWS_BASE + 7, // bit 0
   massG: LAWS_BASE + 8, // 0..10, default 5
-  lightTrim: LAWS_BASE + 9, // exp 0.5..2, default 1
+  lightTrim: LAWS_BASE + 9, // 2^((b−128)/128): 0.5..~2, byte 128 = exactly 1
   windStrength: LAWS_BASE + 10, // 0..0.4 su/s², default 0.1
   windAngle: LAWS_BASE + 11, // 0..2π, default 0 (to the right)
   restitutionFloor: LAWS_BASE + 12, // 0..0.5 — minimum restitution
@@ -66,7 +66,7 @@ export function readLaws(mem: Uint8Array, out: LawsView): LawsView {
   out.timeMul = TIME_VALUES[decEnum(mem[L.time], 3)];
   out.interference = (mem[L.interference] & 1) === 1;
   out.massG = decRange(mem[L.massG], 0, 10);
-  out.lightTrim = decExp(mem[L.lightTrim], 0.5, 2);
+  out.lightTrim = Math.pow(2, ((mem[L.lightTrim] & 255) - 128) / 128); // byte 128 = exactly 1×; 0 = 0.5×, 255 ≈ 1.99×
   out.windStrength = decRange(mem[L.windStrength], 0, 0.4);
   out.windAngle = decRange(mem[L.windAngle], 0, Math.PI * 2);
   out.restitutionFloor = decRange(mem[L.restitutionFloor], 0, 0.5);
@@ -110,7 +110,7 @@ export function encodeLaws(l: Partial<LawsView>, write: (addr: number, byte: num
   if (l.timeMul !== undefined) write(L.time, l.timeMul <= 0.75 ? 0 : l.timeMul >= 1.5 ? 2 : 1);
   if (l.interference !== undefined) write(L.interference, l.interference ? 1 : 0);
   if (l.massG !== undefined) write(L.massG, encRange(l.massG, 0, 10));
-  if (l.lightTrim !== undefined) write(L.lightTrim, encExp(l.lightTrim, 0.5, 2));
+  if (l.lightTrim !== undefined) write(L.lightTrim, Math.max(0, Math.min(255, Math.round(128 + 128 * Math.log2(l.lightTrim > 0 ? l.lightTrim : 1)))));
   if (l.windStrength !== undefined) write(L.windStrength, encRange(l.windStrength, 0, 0.4));
   if (l.windAngle !== undefined) write(L.windAngle, encRange(l.windAngle, 0, Math.PI * 2));
   if (l.restitutionFloor !== undefined) write(L.restitutionFloor, encRange(l.restitutionFloor, 0, 0.5));

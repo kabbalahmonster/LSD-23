@@ -1,8 +1,9 @@
 /**
  * Master ROM installer registry (lead-owned). The Sim Worker builds Working Memory from this list.
- * Specialists export their installers; the lead registers them here during integration.
+ * Order matters: later installers may overwrite defaults written by earlier ones.
  */
 import type { RomInstaller } from '../memory/working-memory';
 import { installLawDefaults } from '../memory/tables';
+import { romInstallers as governorInstallers } from '../governor/rom';
 
-export const ROM_INSTALLERS: RomInstaller[] = [installLawDefaults];
+export const ROM_INSTALLERS: RomInstaller[] = [installLawDefaults, ...governorInstallers()];
