@@ -53,6 +53,8 @@ export const HDR = {
   splitA: 0x0021,
   /** Video Corruption knobs. */
   videoGlitch: 0x0030,
+  /** Current Corruption stage 0..5 (5 = Fake Crash). The tick machine treats ≥ 4 as Mutiny. Written by the Sim. */
+  corruptionStage: 0x0011,
 } as const;
 
 // ── Style slots ──
@@ -86,6 +88,14 @@ export const DAC_BASE = 0xc000;
 export const DAC_PAGE = 256;
 export const DAC_PAGES = 23;
 export const dacPageAddr = (page: number): number => DAC_BASE + (((page % DAC_PAGES) + DAC_PAGES) % DAC_PAGES) * DAC_PAGE;
+
+/**
+ * Scratch layout (live, never healed).
+ *  $D700–$D71F  Shared Zone delta summary: 32 signed bytes, written by the Sim ~4×/s = (Working − Clean)
+ *               averaged over each palette's bytes, for chips to apply as a timbre offset (13 §One memory map).
+ */
+export const SCRATCH_SHARED_DELTA = 0xd700;
+export const SCRATCH_SHARED_DELTA_BYTES = 32;
 
 export function regionOf(addr: number): Region {
   const a = addr & 0xffff;

@@ -73,6 +73,10 @@ export const Intent = {
   dialPulsar: 43, // objectId, steps (+/-)
   stopAll: 44, // full stop (double Hold)
   oneFingerArm: 45, // 1 String, 2 Void
+  /** A control made a small in-key chip sound (06 "controls that sound"): degree (signed), strength 0..1, pan. Costs no player units. */
+  uiBlip: 46,
+  /** Restore non-matter Cartridge state (laws, macros, tempo, key, levels, mutes, dimension slot). Fields come via the 'restoreState' worker message; this Intent is reserved. */
+  restoreState: 47,
 } as const;
 export type IntentCode = (typeof Intent)[keyof typeof Intent];
 
