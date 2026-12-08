@@ -1,0 +1,368 @@
+/**
+ * DOM adapter for the void canvas (22 "Rules that override everything else").
+ *
+ * - `touch-action: none`; no context menu, selection, double-tap zoom or pull-to-refresh.
+ * - Every pointer-down plays a Contact Tick (touch ring) and writes touch state (triple buffer)
+ *   synchronously, before the gesture is known, so the renderer can glow on the very next frame.
+ * - Gestures become Intents in the `intents` ring (layout IF; time = audio frame or −1).
+ * - Hit-tests use the latest `snapMain` snapshot.
+ * - Desktop keys (keys.ts) and wheel are attached here too; right-drag makes a String.
+ */
+import type { Channels } from '../app/channels';
+import { Intent, SH, TS, TOUCH_STATE_MAX } from '../core/protocol';
+import { worldSize } from '../core/units';
+import { Recognizer, TouchVis, Phase, type GestureSink } from './recognizer';
+import { KeyController, type HoverInfo } from './keys';
+import { hitTestSnapshot, type Hit } from './hittest';
+import { IntentWriter } from './intents';
+import { createHaptics, type Haptics } from './haptics';
+
+/** Optional hooks. Every member may also be added later with `subscribe`. */
+export interface InputListener {
+  /** First pointer-down or key press ever: resume audio, request fullscreen + wake lock here. */
+  firstTouch?(xPx: number, yPx: number): void;
+  /**
+   * Called on every pointer-up and key-down (user-activation events on all browsers; touch
+   * pointer-down does not grant activation everywhere). Retry audio resume here if needed.
+   */
+  activation?(): void;
+  /** Any touch on the void (wakes the corner glyphs). */
+  activity?(xPx: number, yPx: number): void;
+  inspect?(objectId: number, kind: number, xPx: number, yPx: number): void;
+  hover?(info: HoverInfo | null): void;
+  toggleDeck?(): void;
+  xray?(): void;
+}
+
+export interface InputOptions extends InputListener {
+  oneFinger?: boolean;
+  haptics?: boolean | Haptics;
+  /** Share one writer between input and UI (keeps the rings single-producer). */
+  writer?: IntentWriter;
+  /** Bars for Capture Next (C held). */
+  captureBars?: () => number;
+  /** Where to listen for keys (default window). */
+  keyTarget?: Window | HTMLElement;
+}
+
+export interface InputController {
+  readonly writer: IntentWriter;
+  readonly recognizer: Recognizer;
+  readonly keys: KeyController;
+  readonly haptics: Haptics;
+  /** Send an Intent from UI code: send(Intent.setMacro, macroId, value). */
+  send(code: number, ...payload: number[]): void;
+  /** One-Finger Mode: arm the next touch(es). 1 String, 2 Void, 0 disarm. */
+  arm(kind: 0 | 1 | 2): void;
+  /** Action Row Crunch button: hold/release. */
+  setCrunchHeld(held: boolean): void;
+  setOptions(o: { oneFinger?: boolean; haptics?: boolean }): void;
+  subscribe(l: InputListener): () => void;
+  /** Latest snapshot frame, or null before the Sim has published one. */
+  snapshot(): Float64Array | null;
+  /** Re-read the canvas size (also automatic via ResizeObserver). */
+  resize(): void;
+  detach(): void;
+}
+
+export function attachInput(canvas: HTMLElement, channels: Channels, opts: InputOptions = {}): InputController {
+  const writer = opts.writer ?? new IntentWriter(channels.intents, channels.touch, channels.clock);
+  const haptics: Haptics = typeof opts.haptics === 'object' ? opts.haptics : createHaptics({ enabled: opts.haptics !== false });
+  const listeners: InputListener[] = [opts];
+  const call = <K extends keyof InputListener>(k: K, ...args: Parameters<NonNullable<InputListener[K]>>): void => {
+    for (const l of listeners) (l[k] as ((...a: unknown[]) => void) | undefined)?.(...args);
+  };
+
+  let rect = canvas.getBoundingClientRect();
+  let cssW = Math.max(1, rect.width);
+  let cssH = Math.max(1, rect.height);
+  let world = worldSize(cssW, cssH);
+  let started = false;
+
+  const snapshot = (): Float64Array | null => {
+    const s = channels.snapMain.read();
+    return s[SH.seq] > 0 ? s : null;
+  };
+  const hitTest = (x: number, y: number, out: Hit): boolean => {
+    const s = snapshot();
+    return !!s && hitTestSnapshot(s, x, y, cssW, cssH, out);
+  };
+
+  const first = (x: number, y: number): void => {
+    if (started) return;
+    started = true;
+    call('firstTouch', x, y);
+  };
+
+  const sink: GestureSink = {
+    intent: (code, h, a, b, c, d, e, f) => void writer.write(code, h, a, b, c, d, e, f),
+    contact: (_id, x, y, strength) => {
+      // Rule 2 of the 12: the finger is never late. Tick + glow first, everything else after.
+      writer.tick(strength, rec.sx(x), world.w, world.h, 0);
+      haptics.play('contact');
+      first(x, y);
+      call('activity', x, y);
+    },
+    inspect: (id, kind, x, y) => call('inspect', id, kind, x, y),
+  };
+
+  const rec = new Recognizer(sink, { width: cssW, height: cssH, hitTest, nextHandle: writer.nextHandle });
+  const keys = new KeyController(
+    sink,
+    { width: cssW, height: cssH, hitTest, snapshot, nextHandle: writer.nextHandle, captureBars: opts.captureBars },
+    {
+      toggleDeck: () => call('toggleDeck'),
+      xray: () => call('xray'),
+      crunch: (h) => (rec.externalCrunch = h || buttonCrunch),
+      noSnap: (h) => (rec.noSnap = h),
+      hover: (i) => call('hover', i),
+    },
+  );
+  let buttonCrunch = false;
+
+  // ── touch state (Main → Render) ──
+  let tsSeq = 0;
+  let lastCount = 0;
+  const writeTouchState = (): void => {
+    const f = channels.touchState.writeFrame();
+    let n = 0;
+    const put = (id: number, x: number, y: number, downMs: number, state: number, pressure: number, radius: number, target: number): void => {
+      if (n >= TOUCH_STATE_MAX) return;
+      const o = TS.base + n * TS.stride;
+      f[o + TS.id] = id;
+      f[o + TS.x] = rec.sx(x);
+      f[o + TS.y] = rec.sy(y);
+      f[o + TS.downMs] = downMs;
+      f[o + TS.state] = state;
+      f[o + TS.pressure] = pressure;
+      f[o + TS.radius] = radius;
+      f[o + TS.targetId] = target;
+      n++;
+    };
+    for (const p of rec.pointers) {
+      if (p.phase === Phase.Free) continue;
+      put(p.id, p.x, p.y, p.downT, Recognizer.visState(p), p.pressure, Recognizer.visRadius(p), p.hit.id >= 0 && !p.hit.dial ? p.hit.id : -1);
+    }
+    if (rightDrag) put(-2, rightDrag.x, rightDrag.y, rightDrag.t, TouchVis.two, 0, 0, -1);
+    keys.forEachVirtual((id, x, y, t, state, r) => put(id, x, y, t, state, 0, r, -1));
+    if (n === 0 && lastCount === 0) return;
+    lastCount = n;
+    f[TS.seq] = ++tsSeq;
+    f[TS.count] = n;
+    f[TS.perfMs] = performance.now();
+    channels.touchState.publish();
+  };
+
+  // ── pointer events ──
+  const local = (e: PointerEvent | WheelEvent | MouseEvent): { x: number; y: number } => ({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+  let rightDrag: { id: number; x0: number; y0: number; x: number; y: number; t: number; h: number } | null = null;
+
+  const onDown = (e: PointerEvent): void => {
+    e.preventDefault();
+    const { x, y } = local(e);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic events */
+    }
+    if (e.pointerType === 'mouse' && e.button === 2) {
+      // Right-drag: String from press to release. Still an instant contact.
+      sink.contact!(e.pointerId, x, y, 0.7);
+      rightDrag = { id: e.pointerId, x0: x, y0: y, x, y, t: e.timeStamp, h: writer.nextHandle() };
+      writeTouchState();
+      return;
+    }
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    rec.down(e.pointerId, x, y, e.timeStamp, e.pressure);
+    writeTouchState();
+  };
+
+  const onMove = (e: PointerEvent): void => {
+    const { x, y } = local(e);
+    if (e.pointerType === 'mouse') keys.mouseMove(x, y, e.timeStamp, e.buttons);
+    if (rightDrag && rightDrag.id === e.pointerId) {
+      rightDrag.x = x;
+      rightDrag.y = y;
+      writeTouchState();
+      return;
+    }
+    const list = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : null;
+    if (list && list.length > 1) {
+      for (const c of list) {
+        const p = local(c);
+        rec.move(e.pointerId, p.x, p.y, c.timeStamp, c.pressure);
+      }
+    } else rec.move(e.pointerId, x, y, e.timeStamp, e.pressure);
+    writeTouchState();
+  };
+
+  const onUp = (e: PointerEvent): void => {
+    const { x, y } = local(e);
+    if (rightDrag && rightDrag.id === e.pointerId) {
+      const r = rightDrag;
+      rightDrag = null;
+      if (Math.hypot(x - r.x0, y - r.y0) >= 8) writer.write(Intent.createString, r.h, rec.sx(r.x0), rec.sy(r.y0), rec.sx(x), rec.sy(y));
+      writeTouchState();
+      call('activation');
+      return;
+    }
+    rec.up(e.pointerId, x, y, e.timeStamp);
+    writeTouchState();
+    call('activation');
+  };
+
+  const onCancel = (e: PointerEvent): void => {
+    if (rightDrag && rightDrag.id === e.pointerId) rightDrag = null;
+    rec.cancel(e.pointerId, e.timeStamp);
+    writeTouchState();
+  };
+
+  const prevent = (e: Event): void => e.preventDefault();
+  const onWheel = (e: WheelEvent): void => {
+    const { x, y } = local(e);
+    const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+    if (keys.wheel(x, y, dy, e.ctrlKey, e.timeStamp) || e.ctrlKey) e.preventDefault();
+  };
+  const onLeave = (): void => keys.mouseLeave();
+
+  // ── keys ──
+  const keyTarget: Window | HTMLElement = opts.keyTarget ?? window;
+  const isEditable = (t: EventTarget | null, code: string): boolean => {
+    const el = t as HTMLElement | null;
+    if (!el || !el.tagName) return false;
+    const tag = el.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable) return true;
+    // Space/Enter on a focused UI control should press that control.
+    if ((code === 'Space' || code === 'Enter') && (tag === 'BUTTON' || el.getAttribute('role') === 'slider' || el.getAttribute('role') === 'button')) return true;
+    return false;
+  };
+  const onKeyDown = (ev: Event): void => {
+    const e = ev as KeyboardEvent;
+    if (isEditable(e.target, e.code)) return;
+    if (e.code === 'Escape') return;
+    const handled = keys.keyDown(e.code, e.timeStamp, e.repeat, { ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey });
+    if (handled) {
+      e.preventDefault();
+      if (!e.repeat && !e.code.startsWith('Shift')) {
+        call('activity', -1, -1);
+        first(-1, -1);
+      }
+    }
+    call('activation');
+    writeTouchState();
+  };
+  const onKeyUp = (ev: Event): void => {
+    const e = ev as KeyboardEvent;
+    if (keys.keyUp(e.code, e.timeStamp)) e.preventDefault();
+    writeTouchState();
+  };
+  const onBlur = (): void => {
+    keys.releaseAll(performance.now());
+    writeTouchState();
+  };
+
+  // ── styles that keep the browser out of the way ──
+  const st = canvas.style as CSSStyleDeclaration & Record<string, string>;
+  st.touchAction = 'none';
+  st.userSelect = 'none';
+  st.webkitUserSelect = 'none';
+  st['webkitTouchCallout'] = 'none';
+  st['webkitTapHighlightColor'] = 'transparent';
+  const docSt = document.documentElement.style;
+  const prevOverscroll = docSt.overscrollBehavior;
+  docSt.overscrollBehavior = 'none';
+  document.body.style.overscrollBehavior = 'none';
+
+  const passiveFalse: AddEventListenerOptions = { passive: false };
+  canvas.addEventListener('pointerdown', onDown, passiveFalse);
+  canvas.addEventListener('pointermove', onMove, passiveFalse);
+  canvas.addEventListener('pointerup', onUp, passiveFalse);
+  canvas.addEventListener('pointercancel', onCancel, passiveFalse);
+  canvas.addEventListener('lostpointercapture', onCancel as EventListener);
+  canvas.addEventListener('pointerleave', onLeave);
+  canvas.addEventListener('contextmenu', prevent);
+  canvas.addEventListener('selectstart', prevent);
+  canvas.addEventListener('dblclick', prevent);
+  canvas.addEventListener('touchstart', prevent, passiveFalse);
+  canvas.addEventListener('touchmove', prevent, passiveFalse);
+  canvas.addEventListener('gesturestart', prevent, passiveFalse);
+  canvas.addEventListener('wheel', onWheel, passiveFalse);
+  keyTarget.addEventListener('keydown', onKeyDown);
+  keyTarget.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+
+  const resize = (): void => {
+    rect = canvas.getBoundingClientRect();
+    cssW = Math.max(1, rect.width);
+    cssH = Math.max(1, rect.height);
+    world = worldSize(cssW, cssH);
+    rec.setView(cssW, cssH);
+    keys.setView(cssW, cssH);
+  };
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+  ro?.observe(canvas);
+  window.addEventListener('resize', resize);
+  window.addEventListener('scroll', resize, { passive: true });
+
+  // ── time-based transitions: Charging growth, Inspect, Crunch hold, held keys ──
+  let raf = 0;
+  const frame = (): void => {
+    const t = performance.now();
+    rec.tick(t);
+    keys.tick(t);
+    if (rec.activeCount() > 0 || rightDrag || lastCount > 0) writeTouchState();
+    raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+
+  const controller: InputController = {
+    writer,
+    recognizer: rec,
+    keys,
+    haptics,
+    send: (code, ...payload) => void writer.send(code, writer.nextHandle(), ...payload),
+    arm: (kind) => rec.arm(kind),
+    setCrunchHeld: (held) => {
+      buttonCrunch = held;
+      rec.externalCrunch = held;
+      writer.write(held ? Intent.beginCrunch : Intent.releaseCrunch, writer.nextHandle());
+    },
+    setOptions: (o) => {
+      if (o.haptics !== undefined) haptics.enabled = o.haptics;
+      if (o.oneFinger === false && rec.armed) rec.arm(0);
+    },
+    subscribe: (l) => {
+      listeners.push(l);
+      return () => {
+        const i = listeners.indexOf(l);
+        if (i >= 0) listeners.splice(i, 1);
+      };
+    },
+    snapshot,
+    resize,
+    detach: () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onCancel);
+      canvas.removeEventListener('lostpointercapture', onCancel as EventListener);
+      canvas.removeEventListener('pointerleave', onLeave);
+      canvas.removeEventListener('contextmenu', prevent);
+      canvas.removeEventListener('selectstart', prevent);
+      canvas.removeEventListener('dblclick', prevent);
+      canvas.removeEventListener('touchstart', prevent);
+      canvas.removeEventListener('touchmove', prevent);
+      canvas.removeEventListener('gesturestart', prevent);
+      canvas.removeEventListener('wheel', onWheel);
+      keyTarget.removeEventListener('keydown', onKeyDown);
+      keyTarget.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('scroll', resize);
+      docSt.overscrollBehavior = prevOverscroll;
+    },
+  };
+  return controller;
+}

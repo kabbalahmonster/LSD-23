@@ -1,0 +1,162 @@
+# Build Log
+
+Dated entries: decisions where the specs are silent, conflicts and how they were resolved, changed numbers, checkpoints and experiment outcomes. The plan is in [BUILD-PLAN.md](BUILD-PLAN.md).
+
+## 2026-12-08: Session 1
+
+### Owner instructions
+- Build v1.0 to spec over several sessions with a documented plan; big team allowed; UX and aesthetics first; smooth on low-spec, glorious on high-spec.
+- Checkpoints: **batched** (keep building; deliver "what to try" lists; log PENDING).
+- Git: commit on branch `build/v1`; no push/merge/publish without asking.
+
+### Conflicts and resolutions
+- **Guide "stop at each checkpoint / Phase 0 is throwaway / gates before phases" vs owner "build v1.0, batch checkpoints".** The owner ranks first. Resolution: Phase 0 experiments become lab pages built on the real modules, and sessions follow the roadmap's phase order. Checkpoints are handed over in batches and never claimed. If one fails, its documented fallback becomes the next session's first task.
+
+### Decisions (specs silent)
+- **`src/core/`** added to the repo layout for cross-thread contracts (units, transport, record layouts, channels). Reason: four threads and five agents need one source of truth that belongs to none of the listed folders.
+- **All channels carry Float64 records**, so sample times stay exact past 2^24 samples (Float32 would lose precision after ~6 minutes).
+- **Clock frame counter is Int32 (Atomics)**: wraps after ~12 h at 48 kHz. Accepted; sessions that long are rare, and wrap handling can come later.
+- **Governor runs in the Sim Worker**, beside the World (per 20 §2 "Audible World owns Governor").
+- **Laws and Macros live in Working Memory at $1000–$10FF** (`src/memory/tables.ts`), so Law Leak and healing work on them; Governor tables start at $1100.
+- **Header tick divider** byte 128 = 1×, decoded exponentially from ⅛× to ~8× (Clock Slip can push macros toward audio rate).
+- **Style slots:** Style A at $0100, Threshold partner B at $0880 (0x780 bytes each).
+- **Program slots:** 0–9 chip A roles, 10–19 chip B roles, 20–31 macros.
+- **Palettes:** 32 palettes × 32 RGB colours at $6000; palette 0 is the live one.
+
+### Tooling
+- Vite 8.4, Svelte 5.60, TypeScript 5.9 (strict), Vitest 5, Playwright 1.65.
+- Local HTTPS via mkcert for `localhost`, `127.0.0.1` and the LAN IP, on port 5223. Cloudflare `_headers` set COOP/COEP.
+
+### Governor (specialist report)
+- **Byte layout:** the live Governor table sits at $1100–$11CF. It holds grid, swing, meter, bpm, key, scale, Tide length, 8 chord bytes, the 16-step pattern, the Taboo mask, maxVoices, per-role density, 9 scales as intervals, and Leash curves at 4 points. The Style record is 68 bytes at $0100 and $0880. Every byte decodes legally for all 256 values.
+- **Tuned numbers** (in `TUNING`, `DICE`, `BASE_OCTAVE`):
+  - Recipe pitches: kick at the key root in octave 1, snare octave 3, tom 2, clang 5, hat 8, shifted ±2 semitones per su of height. Pitch is clamped to 27.5 Hz–12 kHz.
+  - Stream sustain is 0.5 × temperature. Void hum is 0.02 + 0.08 × temperature.
+  - Harshness is full at 1.5 su/s. Glide is 0.25 s × viscosity. Decay multiplier is 2^(2(elasticity − 0.5)).
+  - Pulsar pings hold their claim for 1 beat, tap bells for 1.5 s. Couple lasts 0.1 s.
+  - The Keeper is at full strength while the Leash is below about 0.5. Parking turns off at Leash 0.95.
+  - The density limit scales by 0.5 + 0.5 × score, which favours louder and on-beat events.
+- **Deviation:** Epochs never mute a role. Removing one lowers it to −12 dB, because the guardrails say never silently remove something visible. Epochs also start only after the first 23-bar arc, so a newcomer's first minute is never thinned.
+- **Known gaps:**
+  - `captureBars` and `undoOracle` are stubs.
+  - Flight Plan has no one-bar crossfade.
+  - `noReverbTails` can't set the World's reflections law.
+  - The Bang has no full-spectrum hit yet.
+  - The Slow Epoch only drifts density.
+  - Ghost strikes are treated as direct touches.
+
+### World (specialist report)
+- **Contract fix (lead):** the light-trim byte now decodes as 2^((b−128)/128), so byte 128 is exactly 1×. The old exponential decode gave 1.0027, which made strikes about 65 samples late at 120 BPM and broke "space is time".
+- **Contract fix (lead):** `ROM_INSTALLERS` now includes the Governor's installers.
+- **Fixes found by the World's tests:**
+  - Huge Intent velocities produced NaN. Velocities are now clamped, and speed is capped at 20 su/s.
+  - Beat steering's "5% per step" can't correct large errors. It's now a 5% total limit per approach, re-solved each step.
+  - A restored world was silent. Its objects now announce `objectBorn` at the first touch, so they claim voices.
+- **Decisions where the spec was silent:**
+  - Parking threshold 0.6 su/s (300 px/s × 0.002). Capture band read as ±band/2.
+  - The Crunch runs at least one beat before the Bang.
+  - A non-anchor Pulsar set to Pattern plays at the Whole rate. For Interference, an anchor's pattern counts as Whole.
+  - Absorb edges kill Sparks and stop Masses dead. Strike warming applies to every kind except Sparks.
+  - Each swallow takes 2 of a Void's 6 DAC pages.
+  - A deleted object reports `objectDied` immediately, then fades over 0.3 s.
+  - The first-touch Pulse absorbs a duplicate tap Pulse within 0.5 s and 0.05 su.
+  - All other starting values are in `src/world/tuning.ts`.
+- **Sim cost:** about 0.3 ms per step with 85 objects on the dev machine (desktop measurement).
+- **Gaps:**
+  - Visitors are a no-op, and Tilt falls back to Down.
+  - Ghost capture exists only as the 16-bar buffer.
+  - In fallback mode, Working Memory reaches the main thread through a `memorySync` copy about 4×/s.
+
+### Input & Interface (specialist report)
+- **Layout:** in landscape and on desktop, the Big Five are vertical faders, and on short landscape screens the Action Row sits beside them. As horizontal sliders they pushed the Action Row below the fold.
+- **Tuned:**
+  - Strip long-press for Panic takes 800 ms. Tapping a free part of the Strip toggles the Deck.
+  - Slider spring is k 900, c 38, for a slight overshoot.
+  - A delete fling counts as off-screen if it would leave the screen within 500 ms.
+  - Releases under 300 px/s are sent with velocity 0, which the World parks (its threshold is 0.6 su/s).
+  - Three fingers that lift before 300 ms do nothing.
+- **Safety:** turning Safe Light off is never persisted, so it is back on at every load. That's stricter than the spec, deliberately.
+- **Integration notes:**
+  - The UI bridge plays the dull refused tick, so nothing else should.
+  - Audio resume is retried on `activation` (pointer-up or key-down), because pointer-down isn't user activation on every browser.
+  - `snapMain` freshness is judged by `SH.seq`.
+- **Gaps:**
+  - The Inspector has a callback only; its UI is Phase 2.
+  - Controls don't play chip blips yet.
+  - There's no Ghost, Tide or Threshold panel content yet.
+  - Lab D uses its own worklet until it's switched to `createAudioEngine`.
+
+### Audio (specialist report)
+- **Speed:** stress mode renders at 13–22× real time on the dev machine with 23 units active (budget 2×). The worklet bundle is 65 KB.
+- **Decisions:**
+  - Program byte 1 is the hold offset; code starts at byte 2.
+  - Each voice keeps its own tick phase from its strike, so recipes don't jitter. Pressure runs on the global tick.
+  - Operators drop in the order 4, 3, 2.
+  - There are 64 voice slots, so Crush is reachable. Stress voices are pinned.
+  - Recording taps after the limiter and before master volume.
+  - Load is timed with `performance.now()`, falling back to `Date.now()`.
+  - `UnitPool` lives in `src/audio/`.
+- **Socket rules the Governor must follow:**
+  - A held voice needs a Sustain at or before its first Strike, otherwise it's treated as a one-shot.
+  - Sustain `level` is the final amplitude.
+  - Negative voice ids in the Chip Report are chip-internal.
+- **Tuned:**
+  - Strike decays: bass 1.2 s, lead 3 s, pad 6 s, pluck 1.6 s.
+  - Bass trim 0.5.
+  - Loudness trim starts at −2 dB, clamped to −14…+10 dB, gated below −45 LUFS.
+  - Snare tone holds at 39% after the flip.
+  - Kick: 2-tick hold, fade −24 per tick, a noise click, drive 2.4.
+  - Bit depth 12 / 9 / 4.5 bits at Crunch 0 / 0.3 / 1. Lo-fi filter 15 kHz → 3.2 kHz.
+  - Sample-rate reduction up to 6× above Crunch 0.5. Hard panning above Crunch 0.62.
+  - Echo 0.25. One-shot auto-release after 40 ticks.
+  - Limiter: 2 ms lookahead, 120 ms release.
+  - Hat high-pass 450 Hz. Pad dip at 1.1 kHz, about −4 dB.
+  - Crush cover noise −16 dB.
+- **Gaps:**
+  - The Shared Zone timbre offset isn't done.
+  - The Keeper can't yet be preempted at Drift under Pressure 4.
+  - Daughterboard socket B isn't routed.
+  - In fallback mode, POKEs don't reach the Sim.
+  - A 23-minute recording as float is about 265 MB, which is over budget. It needs Int16 or chunked storage (Session 3, with export).
+
+### Video (specialist report)
+- **Palette layout at $6000** (proposed by Video, accepted by lead): colour 0 is the tint, 1 the accent, 2–9 per kind (already blended 30% toward the accent), 10–25 a cycling ramp. `installPalettes` is registered. The Dimension loader copies a slot into palette 0.
+- **Safe Light tuning:**
+  - While limiting, a 0.8 s smoothing applies on top of the under-10%-per-frame rule. The 10% cap alone still let a 5 Hz strobe swing by about 0.5.
+  - It engages in about 80 ms and releases over about 0.7 s.
+  - It watches the chip's image, not its own output.
+  - Reduced motion tightens the limits to 2 flashes/s over 10% of cells.
+- **Browser check:** an 8 Hz strobe that flashes 90–99% of cells is reduced to 0% flagged frames in the worker, main-thread and 2D paths.
+- **Adaptive quality:** if a step up has to be undone within 30 s, the next wait to step up doubles, up to 8×.
+- **Look:**
+  - The Dimension tint fades in with scene light, so silence stays pure black.
+  - Motion stepping starts above Crunch 0.62. Pixels reach 96 px on the short side at Crunch 1.
+  - Phosphor keeps the brighter of old and new (an additive version whited out).
+  - The Bang is a burst with a shockwave, particles and an RGB split, not a white-out.
+- **Dev machine (Intel HD 4400, 1280×720):** level 0 runs at ~50 fps (20 ms GPU), levels 1–4 at 60 fps. Auto picks level 3.
+- **Gaps:**
+  - The no-WebGL2 fallback is a 2D Nebula, not the Canvas 2D Glyph that 20 §3 specifies.
+  - The Threshold crossfade between video chips isn't built.
+  - Level 0 is unverified on a strong GPU.
+
+### Integration (lead)
+- **App wiring in `src/app/main.ts`:**
+  - The renderer starts first, so the breathing point shows at once.
+  - The AudioContext is created early (suspended), so the Sim learns the real sample rate. `createAudioEngine` gained a `context` option for this.
+  - The Sim builds Working Memory, then the engine loads.
+  - The first touch resumes audio, retried on later activations. On coarse-pointer devices only, it also requests fullscreen and a wake lock; desktop isn't forced fullscreen.
+  - Autosave runs every 23 s, on hide and on pagehide. A share link beats the autosave, which goes to the rollback slot.
+- **Bug fixed:** a page CSS rule let the UI's full-screen root swallow all pointer events.
+- **Bug fixed:** the World read setting id 1 as reduced motion, but the UI uses 2. `SettingId` moved to `src/core/types.ts`, and the Governor now forwards volume and speaker voicing to the audio thread.
+- **Postmessage fallback:** main relays between Sim, audio and renderer when the page isn't isolated. It is not yet exercised by a test.
+- **Cartridge restore:** brings back matter and macros only for now. Laws and Dimension return with Dimensions in Session 3.
+- **Look tuning:** non-striking pattern rings 0.32 → 0.16. Flash dye 0.32 → 0.17. Pulsar-fire glow 1.2 → 0.75. Pulsar pour ×0.35 → ×0.2. The anchor's rings were cluttering the screen and its fluid blew out to white.
+- **Verified in headless Chromium** (desktop 1280×800 and Pixel 7 emulation, SwiftShader GL):
+  - The page is cross-origin isolated and audio runs after the first touch.
+  - Bar 1 starts, and the heartbeat Pulsar appears. Taps, double-taps, holds and drags produce the right matter.
+  - Chip Reports flow, peak output is 0.045 (under the ceiling) and audio load is about 7%.
+  - There are no console errors.
+- **Budget:** the production bundle is about 198 KB gzipped across all threads (budget 1 MB).
+
+### Human checkpoints, Session 1: PENDING (owner)
+H1 kit, H2 finger drum, H3 60-second test, H4 on-beat physics, H5 the look, H9 kill question, H10 slice, H11 phone speaker. Instructions are in `docs/CHECKPOINTS-SESSION-1.md`. Beat Steering ships on by default (at Groove or tighter) until H4 says otherwise.

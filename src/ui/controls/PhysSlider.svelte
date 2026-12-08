@@ -1,0 +1,410 @@
+<!--
+  A slider with mass (06 "Physical controls"): the cap chases the finger on a slightly underdamped
+  spring (small overshoot), keeps its momentum when flung, bounces softly off the ends and settles
+  into named detents. The value sent is the cap's physical position, so sound follows what you see.
+  Each slider captures its own pointer: one finger can hold it while others play.
+-->
+<script lang="ts">
+  import { Spring, onFrame, hex } from '../physics';
+  import { ui, wake } from '../state.svelte';
+  import PixelText from '../font/PixelText.svelte';
+
+  interface Stop {
+    at: number;
+    label: string;
+  }
+  interface Props {
+    label: string;
+    value: number;
+    onchange: (v: number) => void;
+    lo?: string;
+    hi?: string;
+    stops?: Stop[];
+    hue?: number;
+    big?: boolean;
+    /** Vertical fader (bottom = 0). */
+    vertical?: boolean;
+    /** Spoken value for screen readers. */
+    format?: (v: number) => string;
+  }
+  let { label, value, onchange, lo = '', hi = '', stops = [], hue = 0x9fd8ff, big = false, vertical = false, format }: Props = $props();
+
+  let track: HTMLDivElement | undefined = $state();
+  let width = $state(240);
+  let height = $state(200);
+  let pos = $state(0);
+  const spring = new Spring(0, 900, 38);
+  let mode: 'rest' | 'held' | 'free' | 'settle' = 'rest';
+  let lastSent = -1;
+  let lastTouch = -1e9;
+  let grab: { id: number; off: number; lastX: number; lastT: number; v: number } | null = null;
+  let running = false;
+
+  // Initialise from the incoming value once.
+  let inited = false;
+  $effect.pre(() => {
+    if (!inited) {
+      spring.snap(value);
+      pos = value;
+      inited = true;
+    }
+  });
+
+  // Adopt values the world sets (Dice, Dimension load) once the player has let go for a while.
+  $effect(() => {
+    const v = value;
+    if (mode === 'rest' && performance.now() - lastTouch > 700 && Math.abs(v - spring.x) > 0.01) {
+      spring.k = 140;
+      spring.c = 20;
+      spring.target = v;
+      lastSent = v; // don't echo it back
+      mode = 'settle';
+      run(false);
+    }
+  });
+
+  /** Cap length along the travel axis. */
+  const capW = $derived(big ? 30 : 18);
+  const len = $derived(vertical ? height : width);
+  const usable = $derived(Math.max(1, len - capW));
+  const current = $derived(stops.length ? stops.reduce((a, s) => (Math.abs(s.at - pos) < Math.abs(a.at - pos) ? s : a), stops[0]) : null);
+
+  function valueAt(clientX: number, clientY: number): number {
+    if (!track) return 0;
+    const r = track.getBoundingClientRect();
+    if (vertical) return 1 - (clientY - r.top - capW / 2) / Math.max(1, r.height - capW);
+    return (clientX - r.left - capW / 2) / Math.max(1, r.width - capW);
+  }
+
+  function run(send = true): void {
+    if (running) return;
+    running = true;
+    onFrame((dt) => {
+      if (mode === 'held' || mode === 'settle') {
+        spring.step(dt);
+        if (mode === 'settle' && spring.settled(0.0008)) {
+          spring.snap();
+          mode = 'rest';
+        }
+      } else if (mode === 'free') {
+        spring.v *= Math.exp(-5.5 * dt);
+        spring.x += spring.v * dt;
+        if (Math.abs(spring.v) < 0.12) {
+          const near = stops.find((s) => Math.abs(s.at - spring.x) < 0.06);
+          spring.target = near ? near.at : Math.min(1, Math.max(0, spring.x));
+          spring.k = 500;
+          spring.c = 30;
+          mode = 'settle';
+        }
+      }
+      // Soft end stops: bounce with loss.
+      if (spring.x < 0) {
+        spring.x = 0;
+        if (spring.v < 0) spring.v = -spring.v * 0.35;
+      } else if (spring.x > 1) {
+        spring.x = 1;
+        if (spring.v > 0) spring.v = -spring.v * 0.35;
+      }
+      pos = spring.x;
+      if (send && Math.abs(spring.x - lastSent) > 0.002) {
+        lastSent = spring.x;
+        onchange(Math.min(1, Math.max(0, spring.x)));
+      }
+      if (mode === 'rest') {
+        if (send && lastSent !== spring.x) onchange(Math.min(1, Math.max(0, spring.x)));
+        lastSent = spring.x;
+        running = false;
+        return false;
+      }
+    });
+  }
+
+  function down(e: PointerEvent): void {
+    e.preventDefault();
+    e.stopPropagation();
+    wake();
+    track?.setPointerCapture(e.pointerId);
+    const v = valueAt(e.clientX, e.clientY);
+    const onCap = Math.abs(v - spring.x) * usable < capW * 0.8;
+    grab = { id: e.pointerId, off: onCap ? v - spring.x : 0, lastX: v, lastT: e.timeStamp, v: 0 };
+    spring.k = 900;
+    spring.c = 38;
+    spring.target = Math.min(1.04, Math.max(-0.04, v - grab.off));
+    mode = 'held';
+    lastTouch = performance.now();
+    run();
+  }
+
+  function move(e: PointerEvent): void {
+    if (!grab || grab.id !== e.pointerId) return;
+    const v = valueAt(e.clientX, e.clientY);
+    const dt = Math.max(1, e.timeStamp - grab.lastT) / 1000;
+    grab.v = 0.6 * grab.v + 0.4 * ((v - grab.lastX) / dt);
+    grab.lastX = v;
+    grab.lastT = e.timeStamp;
+    spring.target = Math.min(1.04, Math.max(-0.04, v - grab.off));
+    lastTouch = performance.now();
+  }
+
+  function up(e: PointerEvent): void {
+    if (!grab || grab.id !== e.pointerId) return;
+    const flung = grab.v;
+    grab = null;
+    lastTouch = performance.now();
+    if (Math.abs(flung) > 0.6 && !ui.reducedMotion) {
+      spring.v = flung;
+      mode = 'free';
+    } else {
+      const near = stops.find((s) => Math.abs(s.at - spring.target) < 0.04);
+      spring.target = near ? near.at : Math.min(1, Math.max(0, spring.target));
+      mode = 'settle';
+    }
+    run();
+  }
+
+  function key(e: KeyboardEvent): void {
+    const step = e.shiftKey ? 0.1 : 0.02;
+    let t: number | null = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') t = spring.target + step;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') t = spring.target - step;
+    else if (e.key === 'PageUp') t = spring.target + 0.1;
+    else if (e.key === 'PageDown') t = spring.target - 0.1;
+    else if (e.key === 'Home') t = 0;
+    else if (e.key === 'End') t = 1;
+    if (t === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    spring.target = Math.min(1, Math.max(0, t));
+    spring.k = 500;
+    spring.c = 30;
+    mode = 'settle';
+    lastTouch = performance.now();
+    run();
+  }
+
+  const fill = $derived(Math.min(1, Math.max(0, pos)));
+  /** CSS for a point at fraction t along the travel axis. */
+  const at = (t: number): string => (vertical ? `bottom:${capW / 2 + t * usable}px` : `left:${capW / 2 + t * usable}px`);
+  const spoken = $derived(format ? format(fill) : current ? current.label : `${Math.round(fill * 100)}%`);
+</script>
+
+<div class="slider" class:big class:vertical style="--hue:{hex(hue)};--fill:{fill}">
+  <div class="head">
+    <PixelText text={label.toUpperCase()} size={1} color="var(--dim)" decorative />
+    {#if current}
+      <PixelText text={current.label.toUpperCase()} size={1} color={hex(hue)} glow decorative />
+    {:else if vertical}
+      <span class="blank"></span>
+    {/if}
+  </div>
+  {#if vertical && hi}
+    <div class="end"><PixelText text={hi.toUpperCase()} size={1} color="var(--faint)" decorative /></div>
+  {/if}
+  <div
+    class="track"
+    bind:this={track}
+    bind:clientWidth={width}
+    bind:clientHeight={height}
+    aria-orientation={vertical ? 'vertical' : 'horizontal'}
+    role="slider"
+    tabindex="0"
+    aria-label={label}
+    aria-valuemin={0}
+    aria-valuemax={100}
+    aria-valuenow={Math.round(fill * 100)}
+    aria-valuetext={spoken}
+    onpointerdown={down}
+    onpointermove={move}
+    onpointerup={up}
+    onpointercancel={up}
+    onkeydown={key}
+  >
+    <span class="rail"></span>
+    <span class="lit" style="{vertical ? 'height' : 'width'}:{capW / 2 + fill * usable}px"></span>
+    {#each Array.from({ length: 11 }, (_, i) => i / 10) as t (t)}
+      <span class="tick" style={at(t)}></span>
+    {/each}
+    {#each stops as s (s.at)}
+      <span class="stop" class:on={current === s} style={at(s.at)}></span>
+    {/each}
+    <span class="cap" style="transform:{vertical ? `translateY(${-pos * usable}px)` : `translateX(${pos * usable}px)`}">
+      <span class="grip"></span>
+    </span>
+  </div>
+  {#if vertical && lo}
+    <div class="end"><PixelText text={lo.toUpperCase()} size={1} color="var(--faint)" decorative /></div>
+  {:else if !vertical && (lo || hi)}
+    <div class="ends">
+      <PixelText text={lo.toUpperCase()} size={1} color="var(--faint)" decorative />
+      <PixelText text={hi.toUpperCase()} size={1} color="var(--faint)" decorative />
+    </div>
+  {/if}
+</div>
+
+<style>
+  .slider {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    touch-action: none;
+  }
+  .head,
+  .ends {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 9px;
+  }
+  .track {
+    position: relative;
+    height: 30px;
+    cursor: grab;
+    touch-action: none;
+    outline: none;
+  }
+  .big .track {
+    height: 46px;
+  }
+  .track:focus-visible {
+    outline: 1px dashed var(--focus);
+    outline-offset: 3px;
+  }
+  .rail,
+  .lit {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    height: 2px;
+    transform: translateY(-50%);
+  }
+  .rail {
+    right: 0;
+    background: rgba(150, 180, 255, 0.12);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
+  }
+  .lit {
+    background: var(--hue);
+    box-shadow:
+      0 0 6px var(--hue),
+      0 0 14px color-mix(in srgb, var(--hue) 40%, transparent);
+    opacity: calc(0.35 + 0.65 * var(--fill));
+  }
+  .tick {
+    position: absolute;
+    top: calc(50% + 5px);
+    width: 1px;
+    height: 3px;
+    background: rgba(150, 180, 255, 0.18);
+  }
+  .stop {
+    position: absolute;
+    top: calc(50% - 11px);
+    width: 1px;
+    height: 22px;
+    margin-left: -0.5px;
+    background: rgba(150, 180, 255, 0.28);
+    transition: background-color 0.3s, box-shadow 0.3s;
+  }
+  .stop.on {
+    background: var(--hue);
+    box-shadow: 0 0 5px var(--hue);
+  }
+  .cap {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 18px;
+    height: 24px;
+    margin-top: -12px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #1b2130 0%, #0c0f17 55%, #07090e 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.9),
+      0 0 0 1px rgba(150, 180, 255, 0.22),
+      0 3px 6px rgba(0, 0, 0, 0.8),
+      0 0 10px color-mix(in srgb, var(--hue) calc(20% + 30% * var(--fill)), transparent);
+    will-change: transform;
+  }
+  .big .cap {
+    width: 30px;
+    height: 40px;
+    margin-top: -20px;
+  }
+  .grip {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 2px;
+    height: 60%;
+    transform: translate(-50%, -50%);
+    background: var(--hue);
+    box-shadow:
+      0 0 4px var(--hue),
+      -6px 0 0 -0.5px rgba(150, 180, 255, 0.15),
+      6px 0 0 -0.5px rgba(150, 180, 255, 0.15);
+    border-radius: 1px;
+  }
+
+  /* ── vertical fader ── */
+  .vertical {
+    align-items: center;
+    height: 100%;
+    gap: 7px;
+  }
+  .vertical .head {
+    flex-direction: column;
+    gap: 6px;
+    min-height: 22px;
+  }
+  .blank {
+    height: 7px;
+  }
+  .vertical .track {
+    height: auto;
+    flex: 1;
+    width: 48px;
+    min-height: 120px;
+  }
+  .vertical .rail,
+  .vertical .lit {
+    top: auto;
+    bottom: 0;
+    left: 50%;
+    width: 2px;
+    height: auto;
+    transform: translateX(-50%);
+  }
+  .vertical .rail {
+    top: 0;
+  }
+  .vertical .tick {
+    top: auto;
+    left: calc(50% + 6px);
+    width: 3px;
+    height: 1px;
+  }
+  .vertical .stop {
+    top: auto;
+    left: calc(50% - 12px);
+    width: 24px;
+    height: 1px;
+    margin: 0 0 -0.5px;
+  }
+  .vertical .cap {
+    top: auto;
+    bottom: 0;
+    left: 50%;
+    width: 40px;
+    height: 30px;
+    margin: 0 0 0 -20px;
+  }
+  .vertical .grip {
+    width: 60%;
+    height: 2px;
+    box-shadow:
+      0 0 4px var(--hue),
+      0 -6px 0 -0.5px rgba(150, 180, 255, 0.15),
+      0 6px 0 -0.5px rgba(150, 180, 255, 0.15);
+  }
+</style>

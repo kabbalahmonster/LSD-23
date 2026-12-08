@@ -1,0 +1,24 @@
+import { defineConfig } from 'vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { existsSync, readFileSync } from 'node:fs';
+
+// Cross-origin isolation is required for SharedArrayBuffer (20-system-spec §2).
+const isolation = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+};
+
+// Local HTTPS for phone testing over the LAN (mkcert certs in .certs/, see docs/PHONE-TESTING.md).
+const https =
+  existsSync('.certs/dev.pem') && existsSync('.certs/dev-key.pem')
+    ? { cert: readFileSync('.certs/dev.pem'), key: readFileSync('.certs/dev-key.pem') }
+    : undefined;
+
+export default defineConfig({
+  plugins: [svelte()],
+  server: { headers: isolation, https, port: 5223 },
+  preview: { headers: isolation, https, port: 5223 },
+  worker: { format: 'es' },
+  build: { target: 'es2022', sourcemap: true },
+});
