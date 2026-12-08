@@ -160,3 +160,19 @@ Dated entries: decisions where the specs are silent, conflicts and how they were
 
 ### Human checkpoints, Session 1: PENDING (owner)
 H1 kit, H2 finger drum, H3 60-second test, H4 on-beat physics, H5 the look, H9 kill question, H10 slice, H11 phone speaker. Instructions are in `docs/CHECKPOINTS-SESSION-1.md`. Beat Steering ships on by default (at Groove or tighter) until H4 says otherwise.
+
+## 2026-12-08: Session 2
+
+### Owner instructions
+- Session 1 merged into `main` locally (no push). Session 2 continues on `build/s2`. The owner is testing in parallel.
+
+### Lead
+- **Contracts added:** `Intent.uiBlip` (46) and `Intent.restoreState` (47, reserved). `SCRATCH_SHARED_DELTA` ($D700, 32 bytes, Sim-written). `HDR.corruptionStage` ($0011).
+- **Offline PWA:**
+  - A Vite plugin (`tools/sw-plugin.ts`) generates `sw.js`, precaching every built file under a content-hashed cache name.
+  - Navigation is network-first, falling back to the cached page.
+  - It registers in production only.
+- **Browser tests (`tests/e2e/platform.spec.ts`):**
+  - The postMessage fallback without isolation passes (audio running, world started, Chip Reports flowing, audible output).
+  - The offline relaunch of the installed PWA passes.
+  - They're served by `tools/serve-dist.mjs`, because Vite 8 allows only one dev or preview process per project.

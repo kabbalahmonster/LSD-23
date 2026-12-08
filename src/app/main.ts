@@ -263,3 +263,8 @@ async function boot(): Promise<void> {
 }
 
 void boot();
+
+// Offline play (installed PWA). Production builds only; dev never caches.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => undefined));
+}
