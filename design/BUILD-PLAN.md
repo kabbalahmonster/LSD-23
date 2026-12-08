@@ -48,15 +48,30 @@ Each session, the lead writes or adjusts the contracts, then runs parallel speci
 
 - [x] Scaffold: Vite 8, Svelte 5, TS strict, Vitest, Playwright; COOP/COEP headers; local HTTPS (mkcert) for phone testing
 - [x] Contracts (above), with tests
-- [ ] **Audio:** Tick Program machine; Halcyon with all 10 role recipes and patches as ROM bytes; unit pool and Pressure 1–4; master bus stages 1–8; limiter; Contact Tick; Wake Chord; worklet host; offline renderer; lab A (kit buttons, load readout, stress mode); render tests
-- [ ] **World:** all seven kinds, laws, parking and ring capture, collisions, fuse/split, cooling, Pulsar firing and anchor patterns, strikes with exact times, reflections, Crunch/Bang, Hold, Panic, population limits, reflow, SimCore, Sim Worker host
-- [ ] **Governor:** classify → exempt → density → quantize → pitch → Taboos/Keeper → send → flash; Leash curves; Tides; claims lifecycle; kick shove; all 23 Styles and Dimensions as data in Working Memory
-- [ ] **Input & Interface:** gesture recogniser (all of [22](22-input-and-physics-spec.md)); key map; haptics; first-touch ritual; breathing point; Operator Strip; corner glyphs; Macro Deck shell and Action Row; pixel font; lab D (latency)
-- [ ] **Video:** render host (worker + fallback); Nebula (fluid, glow, bloom, phosphor, Crunch); matter shapes; Beat Rings; Deferred Flash; adaptive quality levels 0–4; Safe Light on the GPU plus the JS reference analyser; Canvas 2D fallback
-- [ ] **Lead:** app wiring, startup and first touch, interruptions, session autosave (Cartridge format), browser tests, perf trace on this low-spec machine
+- [x] **Audio:** Tick Program machine; Halcyon with all 10 role recipes and patches as ROM bytes; unit pool and Pressure 1–4; master bus stages 1–8; limiter; Contact Tick; Wake Chord; worklet host; offline renderer; lab A (kit buttons, load readout, stress mode); render tests
+- [x] **World:** all seven kinds, laws, parking and ring capture, collisions, fuse/split, cooling, Pulsar firing and anchor patterns, strikes with exact times, reflections, Crunch/Bang, Hold, Panic, population limits, reflow, SimCore, Sim Worker host
+- [x] **Governor:** classify → exempt → density → quantize → pitch → Taboos/Keeper → send → flash; Leash curves; Tides; claims lifecycle; kick shove; all 23 Styles and Dimensions as data in Working Memory
+- [x] **Input & Interface:** gesture recogniser (all of [22](22-input-and-physics-spec.md)); key map; haptics; first-touch ritual; breathing point; Operator Strip; corner glyphs; Macro Deck shell and Action Row; pixel font; lab D (latency)
+- [x] **Video:** render host (worker + fallback); Nebula (fluid, glow, bloom, phosphor, Crunch); matter shapes; Beat Rings; Deferred Flash; adaptive quality levels 0–4; Safe Light on the GPU plus the JS reference analyser; Canvas 2D fallback
+- [x] **Lead:** app wiring, startup and first touch, interruptions, session autosave (Cartridge format), browser tests, perf trace on this low-spec machine
 - **Checkpoint pack for the owner:** H1 kit, H2 finger drum, H3 60-second test, H4 on-beat physics, H5 the look, H9 kill question, H10 slice, H11 phone speaker
 
+**Session 1 result:** built, integrated and committed. 359 unit tests plus browser tests pass. The checkpoint pack is in `docs/CHECKPOINTS-SESSION-1.md`, and all checkpoints are **PENDING** with the owner.
+
 ### Session 2: The Playground (Phase 2)
+
+**Start with:** the owner's checkpoint verdicts. Apply any fallback from [09](09-roadmap-and-experiments.md) first. Then the carry-overs from Session 1:
+- Inspector ring UI
+- Switch lab D to `createAudioEngine`
+- A browser test of the postMessage fallback
+- Chip blips on controls
+- Keeper preemption at Drift
+- The Bang's full-spectrum hit
+- The Canvas 2D *Glyph* fallback (20 §3)
+- Restoring laws and Dimension from a Cartridge
+- Int16/chunked recording (memory budget)
+- Shared Zone timbre offset
+
 
 Laws panel, Leash Locked↔Feral and the full Macro Deck, Inspector, Time panel, all sound↔light mappings with kick shove on the fluid, levels and mutes, One-Finger Mode, Pressure 4 polish, haptics tuning, colour-independent shapes verified, desktop keys and hover preview, PWA install with offline cache, Interference, rim memory, Beat Steering (if H4 approves). **Checkpoints:** H12, H13 (and any re-runs of S1 failures).
 

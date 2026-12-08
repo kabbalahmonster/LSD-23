@@ -157,3 +157,6 @@ Dated entries: decisions where the specs are silent, conflicts and how they were
   - Chip Reports flow, peak output is 0.045 (under the ceiling) and audio load is about 7%.
   - There are no console errors.
 - **Budget:** the production bundle is about 198 KB gzipped across all threads (budget 1 MB).
+
+### Human checkpoints, Session 1: PENDING (owner)
+H1 kit, H2 finger drum, H3 60-second test, H4 on-beat physics, H5 the look, H9 kill question, H10 slice, H11 phone speaker. Instructions are in `docs/CHECKPOINTS-SESSION-1.md`. Beat Steering ships on by default (at Groove or tighter) until H4 says otherwise.
