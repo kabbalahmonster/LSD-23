@@ -26,3 +26,21 @@ Dated entries: decisions where the specs are silent, conflicts and how they were
 ### Tooling
 - Vite 8.4, Svelte 5.60, TypeScript 5.9 (strict), Vitest 5, Playwright 1.65.
 - Local HTTPS via mkcert for `localhost`, `127.0.0.1` and the LAN IP, on port 5223. Cloudflare `_headers` set COOP/COEP.
+
+### Governor (specialist report)
+- **Byte layout:** the live Governor table sits at $1100–$11CF. It holds grid, swing, meter, bpm, key, scale, Tide length, 8 chord bytes, the 16-step pattern, the Taboo mask, maxVoices, per-role density, 9 scales as intervals, and Leash curves at 4 points. The Style record is 68 bytes at $0100 and $0880. Every byte decodes legally for all 256 values.
+- **Tuned numbers** (in `TUNING`, `DICE`, `BASE_OCTAVE`):
+  - Recipe pitches: kick at the key root in octave 1, snare octave 3, tom 2, clang 5, hat 8, shifted ±2 semitones per su of height. Pitch is clamped to 27.5 Hz–12 kHz.
+  - Stream sustain is 0.5 × temperature. Void hum is 0.02 + 0.08 × temperature.
+  - Harshness is full at 1.5 su/s. Glide is 0.25 s × viscosity. Decay multiplier is 2^(2(elasticity − 0.5)).
+  - Pulsar pings hold their claim for 1 beat, tap bells for 1.5 s. Couple lasts 0.1 s.
+  - The Keeper is at full strength while the Leash is below about 0.5. Parking turns off at Leash 0.95.
+  - The density limit scales by 0.5 + 0.5 × score, which favours louder and on-beat events.
+- **Deviation:** Epochs never mute a role. Removing one lowers it to −12 dB, because the guardrails say never silently remove something visible. Epochs also start only after the first 23-bar arc, so a newcomer's first minute is never thinned.
+- **Known gaps:**
+  - `captureBars` and `undoOracle` are stubs.
+  - Flight Plan has no one-bar crossfade.
+  - `noReverbTails` can't set the World's reflections law.
+  - The Bang has no full-spectrum hit yet.
+  - The Slow Epoch only drifts density.
+  - Ghost strikes are treated as direct touches.
