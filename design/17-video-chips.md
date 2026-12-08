@@ -52,7 +52,7 @@ Every chip gets the same report from the sound chip. Each one has to answer the 
 
 **Corruption:** velocity data leaks into colour and vice versa, so light flows in impossible ways.
 
-**Best for:** House, Trance, Dub, Dubstep, Ambient.
+**Best for:** House, Trance, UK Garage, Dub, Dubstep, Ambient.
 
 **Risk:** the most demanding chip, and the one most likely to heat a phone. This is experiment E's subject.
 
@@ -137,7 +137,7 @@ Every chip gets the same report from the sound chip. Each one has to answer the 
 
 *Inspired by the demoscene's raster-bar tricks. There's no picture stored at all. A tiny program changes the colour registers as the beam crosses each line.*
 
-**Its 23:** register writes per scanline. Each line can have only 23 changes, so anything crossing it has to fit. The program that does this, a **Copper List**, is a Tick Program stored in Working Memory ([13](13-corruption.md)).
+**Its 23:** register writes per scanline. Each line can have only 23 changes, so anything crossing it has to fit. The list of writes, a **Copper List**, is a table in Working Memory ([13](13-corruption.md)), rebuilt each frame and read by the renderer. It has its own simple format, and isn't a Tick Program.
 
 | Parameter | Range |
 |---|---|
@@ -149,7 +149,7 @@ Every chip gets the same report from the sound chip. Each one has to answer the 
 
 **Signature tricks:** rainbow bars and plasma that follow the beat; Masses appear as bulges in the bars, Pulses as ripples through them.
 
-**Corruption:** the picture *is* a program, so damage makes it run differently. Bars roll, split and tear into new patterns.
+**Corruption:** the picture *is* a list of instructions, so damage makes it run differently. Bars roll, split and tear into new patterns.
 
 **Best for:** Tracker, Gabber.
 
@@ -208,6 +208,26 @@ Every chip gets the same report from the sound chip. Each one has to answer the 
 **A hidden strength:** Silt softens flashes by design and should use very little power, and its high-contrast look may hold up well in sunlight. **It's the natural low-stimulation and battery-saver option,** and it should be offered as one once tested. Safe Light still applies, since a full redraw could still roll across the screen about 10 times a second.
 
 ---
+
+## Building the chips
+
+Each is a separate WebGL2 pipeline. They all take the same inputs ([21](21-data-model.md)), draw the same objects at the same positions, and return one image to Safe Light. **Low-resolution chips render to a small buffer, then scale up without smoothing.**
+
+| Chip | Core method | Decorative particles |
+|---|---|---|
+| **Nebula** | Stable-fluids solver in fragment shaders: advect, diffuse, project. Dye and velocity textures. Injectors add both. Bloom and phosphor trail passes. | Yes, on the GPU |
+| **Prism** | Build a tile layer and sprite list from the world each frame. A shader draws them from a tile atlas in Working Memory, line by line, with the sprite limit and per-line scroll. | Sprites, within the limit |
+| **Cathode** | Turn the world into a line list. Draw additive lines as thin quads, over a fading phosphor buffer. Scope mode draws a line strip from recent audio samples. | Short strokes, costing beam |
+| **Glyph** | Rasterize the world to a cell grid of symbols and colours, then draw from a font texture stored in Working Memory. Fallback renderer in Canvas 2D. | Punctuation |
+| **Copper** | A shader reads a per-line table (colour, offset, up to 23 spans) built from the Copper List. | None |
+| **Horizon** | A small 3D pass with a fixed tilt. Vertex positions snap to a coarse grid, and it uses no perspective correction. Fog from depth. | Shards |
+| **Silt** | Render to a small buffer in 4 shades with ordered dither. Each tick, copy only the next 23 rows to the display buffer, blended with the old for ghosting. | Small dither specks |
+
+### Rules for all video chips
+
+- **The same position must always mean the same place.** A touch lands where the world says it did, which is why Horizon needs an inverse mapping from touch to floor, and Copper and Horizon show faint touch guides.
+- **Every matter kind has to be recognisable** on each chip by shape or motion, not just colour ([07](07-visual-language.md)).
+- **Interface panels stay readable** on all chips. They aren't drawn by the video chip, and Corruption can only change their styling.
 
 ## Adding another chip
 

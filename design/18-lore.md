@@ -63,7 +63,7 @@ It doesn't come back. It only ever goes live when someone's touching the screen.
 
 ## The secret: you're the 24th operator
 
-**This is the heart of the lore, and the game never says it out loud.**
+**This is the heart of the lore, and the app never says it out loud.** It stays out of public marketing too.
 
 The universe has 23 operators, and the 24th is whoever's touching the screen. It makes literal sense: an FM operator is something that modulates something else, and that's exactly what your finger does to this universe.
 
@@ -99,7 +99,7 @@ The whole design gets an in-universe meaning. Nothing here changes how a feature
 | **Ghosts** | Interference patterns left on the Surface, still playing |
 | **Visitors** | **Daemons**: background processes nobody remembers starting |
 | **Corruption** | Faults in aging hardware. From inside: miracles, ghosts and déjà vu. |
-| **Healing** | The universe's error correction |
+| **Healing** | The universe's error correction, restoring the Clean Image |
 | **Master ROM** | The laws as originally written |
 | **Fake Crash** | The Projection stops, and for a moment, you see the machine |
 | **Styles** | Reality tunnels: the same universe, believed differently |
@@ -150,8 +150,8 @@ And a cheeky footnote: **LSD-23** was design number 23 at Liminal Sonic Devices.
 | Channel | What's there |
 |---|---|
 | **Boot screens** | Shown when swapping chips and after Fake Crashes, not on first launch |
-| **Fault codes** | Short messages during Corruption, such as `FAULT 0x17` (23) and `TABLE FAULT AT $0018` (24) |
-| **The Service Manual** | A hidden in-universe document, found only by those who look, containing Appendix Z |
+| **Fault codes** | Short messages during Corruption, such as `FAULT 0x17` (23) and `TABLE FAULT AT $0018` (24). Real errors use the same style, with other numbers. |
+| **The Service Manual** | A real, downloadable in-universe document, found only by those who look, containing Appendix Z |
 | **Glyph** | Words surfacing in the character grid under Corruption |
 | **Psalm** | Muttering that's almost, but never quite, speech |
 | **Cartridge labels** | Fake catalogue numbers and warranty text |
@@ -170,7 +170,7 @@ And a cheeky footnote: **LSD-23** was design number 23 at Liminal Sonic Devices.
 
 ## New design hooks
 
-These are the places where the lore suggests something real to build. All are optional, and none are in the roadmap's core phases.
+These are the places where the lore suggests something real to build. All six are approved and in the [roadmap](09-roadmap-and-experiments.md).
 
 | Hook | What it does | Why it's good |
 |---|---|---|

@@ -30,7 +30,7 @@ All the words we made up, plus the few audio terms the rest of the docs assume. 
 | **Operator Strip** | The row of 23 pips (plus Noise and DAC) at the top of the screen |
 | **Pressure** | How overloaded the pool is, in four stages: Abundant, Thin, Share, Crush |
 | **Time-sharing** | One operator rapidly cycling between sounds to fake polyphony |
-| **Tick** | The 60 Hz heartbeat at which chip tricks and macros update |
+| **Tick** | The heartbeat at which a chip's tricks and macros update: 60 Hz on Halcyon, and per chip elsewhere |
 | **Tick macro** | A short per-tick recipe for pitch, level or timbre |
 | **Hack Library** | The collection of old-school chip tricks available to patches |
 | **Crunch DAC** | The lo-fi sample channel |
@@ -44,8 +44,8 @@ All the words we made up, plus the few audio terms the rest of the docs assume. 
 | **Leash** | The master control from strict to free: Locked, Groove, Drift, Feral |
 | **Keeper** | Reserves operators so the groove's anchor always plays |
 | **Tides** | Slow chord movement every few bars |
-| **Epochs** | Very slow evolution of a scene over minutes |
-| **Deferred Flash** | Holding the big flash and sound until the next beat |
+| **Epochs** | Slow evolution of a scene, on 23-bar arcs |
+| **Deferred Flash** | Holding the big flash and sound until the next grid point |
 | **Beat Steering** | Nudging physics so collisions truly land on the beat |
 | **Ghost** | A recorded loop of gestures, replayed live in the world |
 
@@ -64,6 +64,34 @@ All the words we made up, plus the few audio terms the rest of the docs assume. 
 | **Intent** | A device-neutral instruction, such as "create a Mass here", produced by any input method |
 | **Workbench** | Desktop layout with panels docked around the void |
 
+## Specs and engineering
+
+| Term | Meaning |
+|---|---|
+| **su** | Short side: the world's unit of length. The screen's short side is always 1.0 su. |
+| **Audible World** | The exact, CPU-side simulation of everything that makes sound |
+| **Visible World** | The GPU-side picture. It only receives, and never feeds back. |
+| **Socket agreement** | The requests and reports that every chip has to honour |
+| **Unit** | A chip's generic term for one of its 23: operator, tone cell, time slot and so on |
+| **Tier** | What a voice asks for: Thin, Medium, Full or Keeper. Each chip sets what they cost. |
+| **Parked / free** | A parked object stays on its beat, ignoring gravity. A free one obeys all the laws. |
+| **Normalised impulse** | Collision strength from 0 to 1, deciding between kick, snare and clang |
+| **Working Memory** | The live, corruptible 64 KB that everything reads from |
+| **Chip Report** | What a sound chip publishes each tick: voices, pitch, loudness, harshness, Pressure |
+| **Role** | One of the ten musical jobs: kick, snare, hat, tom, clang, bass, lead, pad, pluck, bell |
+| **Recipe** | A chip's Tick Program for playing a role |
+| **Anchor** | The main Pulsar, playing the Style's rhythm. The Keeper protects it. |
+| **Anchor pattern** | A 16-step kick and snare rhythm, defined per Style |
+| **Contact Tick** | The instant, unquantized click that a direct touch makes |
+| **Action Row** | Capture, Hold, Dice, Crunch, Reseat and Panic, in the Macro Deck |
+| **Always-On Capture** | The rolling record of recent gestures, for turning into a Ghost after the fact |
+| **Auto-Engineer** | The stage of the master bus that keeps the mix working |
+| **Speaker voicing** | Master bus stage that makes bass audible on phone speakers |
+| **The Dice** | Rolls a new, musically safe setup |
+| **Flight Plan** | A simple chain of Dimensions that plays by itself |
+| **Combo Crawler** | Automated tool that checks every Style and chip combination |
+| **Build log** | `design/BUILD-LOG.md`, kept by the implementing agent |
+
 ## The strange
 
 | Term | Meaning |
@@ -74,7 +102,9 @@ All the words we made up, plus the few audio terms the rest of the docs assume. 
 | **The Saucer** | The flagship Visitor: darts around, abducts objects and returns them altered |
 | **Attract Mode** | Visitors take over when the app is left alone |
 | **Corruption** | Temporary damage to the machine's data, which heals over time |
-| **Master ROM** | The read-only clean copy of all data |
+| **Master ROM** | The read-only original copy of all data |
+| **Clean Image** | The ROM plus the player's legitimate changes: what healing restores |
+| **Striking ring** | A Pulse that sounds objects as it crosses them. By default, a Pulsar fires one per bar. |
 | **Working Memory** | The live, corruptible copy that everything actually reads from |
 | **Tick Program** | A tiny program stored in Working Memory, which can be rewritten as it runs |
 | **Reseat** | Full reset of Corruption: shake the phone or press R |

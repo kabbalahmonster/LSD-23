@@ -53,7 +53,7 @@ Seven fictional sound chips for the [Hardware Bay](15-hardware-bay.md). Numbers 
 |---|---|
 | **6** | Four pulse widths, 16 volume steps, pitch slides, envelope |
 | **3** | Two pulse widths, 4 volume steps |
-| **1** | One fixed square, on or off |
+| **1** | One fixed square, with tick-rate pitch steps, on or off |
 
 | Parameter | Range |
 |---|---|
@@ -126,7 +126,7 @@ Seven fictional sound chips for the [Hardware Bay](15-hardware-bay.md). Numbers 
 
 *Digital oscillators and a single analog-style filter, shared by all voices, and slightly different on every chip. Inspired by early-80s home-computer sound chips with analog filters.*
 
-**Its 23:** circuit units. An oscillator costs 5, and **the one shared filter costs 8. Three oscillators plus the filter uses exactly 23.** Remove the filter and you can run four oscillators with some units left over, but you lose the warmth.
+**Its 23:** circuit units. A full oscillator costs 5, and **the one shared filter costs 8. Three full oscillators plus the filter uses exactly 23.** A cheaper oscillator loses waveforms and modulation, and at 1 unit, it's a plain square with no filter access.
 
 | Parameter | Range |
 |---|---|
@@ -205,6 +205,56 @@ Seven fictional sound chips for the [Hardware Bay](15-hardware-bay.md). Numbers 
 **Risk:** without careful density control, grain clouds turn to mush. Rhythm isn't this chip's strength, so it needs another way to hold the Keeper's beat.
 
 ---
+
+## Tiers and costs
+
+The socket agreement asks for tiers, and each chip sets their cost. **Every chip must make Thin playable,** so a one-unit voice exists on all of them.
+
+| Chip | Thin | Medium | Full | Keeper | `pressureFree` | Permanent |
+|---|---|---|---|---|---|---|
+| **Halcyon** | 1 | 2 | 4 | 3 | 7 | |
+| **Sparrow** | 1 | 3 | 6 | 6 | 6 | |
+| **Tin Whisker** | 1 | 2 | 4 | 3 | 7 | |
+| **Mnemosyne** | 1 | 2 | 4 | 2 | 4 | 8 (the kit) |
+| **Marrow** | 1 | 3 | 5 | 5 | 5 | 8 (the filter) |
+| **Psalm** | 1 | 3 | 5 | 5 | 5 | |
+| **Dust** | 1 | 2 | 4 | 3 | 7 | |
+
+**Daughterboard:** the Keeper lives on the first chip, and each chip runs its own Pressure over its share of the 23.
+
+**Mnemosyne:** 8 pages hold the **shared, read-only kit**, which any voice may read. Tiers count a voice's own extra pages, for waves and captures. Waiting for one of its four read heads also counts as Waiting.
+
+**Sparrow:** the first Noise claim takes 5 cells from the pool, and it's shared by all noise roles from then on. Hats use it.
+
+## Building the chips
+
+All chips run in the AudioWorklet and honour the socket agreement ([15](15-hardware-bay.md), [21](21-data-model.md)). None may allocate while running. All tables are in Working Memory ([13](13-corruption.md)).
+
+| Chip | Core method |
+|---|---|
+| **Halcyon** | Phase-modulation operators with a sine table, 8 fixed routing patterns, stepped envelopes. The output stage rounds samples to 9 bits and adds a small offset near zero for the ladder effect. |
+| **Sparrow** | Band-limiting is deliberately absent: plain counters for pulses. Noise from a shift register, in long or short modes. |
+| **Tin Whisker** | `singleWire`. Voices are pulse counters writing to a single bit at sample rate, round-robin or XOR. The output is smoothed by a gentle low-pass to model the speaker. |
+| **Mnemosyne** | Four nearest-neighbour read heads over DAC pages, each at its own rate. Kits pre-render chip sounds into 8 pages at load, at around 8 to 11 kHz. Captures only use the other pages, taking the oldest not currently sounding. |
+| **Marrow** | Saw, pulse and triangle counters (mild aliasing is welcome) into one state-variable filter. The silicon seed curves cutoff and adds a small amount of random offset. |
+| **Psalm** | A pulse-and-noise source through up to 5 resonators in series. 23 phoneme frames in the table, each with formant frequencies and bandwidths. Internally about 8 kHz, with sample-and-hold up to output rate. |
+| **Dust** | 23 grain players with window tables, reading audio history or any memory region, as 8-bit values if not audio. |
+
+### Role recipes
+
+Every chip needs a recipe for all ten roles. [23](23-music-and-audio-spec.md) defines the shared shapes. These are the starting translations for the hardest roles:
+
+| Chip | Kick | Snare | Hat | Bass | Lead |
+|---|---|---|---|---|---|
+| **Halcyon** | Pitch-swept FM | Tone flip, into noise | Noise, or high-feedback operator | Slap FM | Brass FM |
+| **Sparrow** | Falling pulse sweep | Short noise after a tone blip | Short noise mode | Long-noise or 25% pulse | 50% pulse with arpeggio |
+| **Tin Whisker** | Falling pulse with all voices paused | Noise burst with voices paused | Very short noise burst | Wide slow pulse | Thin fast pulse |
+| **Mnemosyne** | Pre-rendered page, repitched | Pre-rendered page, chopped | Pre-rendered page, short | Single-cycle wave page | Single-cycle wave page, swept |
+| **Marrow** | Filter ping, with falling pitch | Noise into open band-pass | High-passed noise | Saw into a resonant low-pass | Detuned pulse |
+| **Psalm** | "b" plosive, pitched low | "t" with noise | "ts" | Low "oo" vowel | Sung vowels |
+| **Dust** | Short dense burst of low grains | Noisy grain burst | Single short grain | Slow, overlapping low grains | Grain cloud at one pitch |
+
+Pitched roles that a chip can't make precise (such as Dust's kick) must still be clearly the right role by feel. **Each chip must still deliver a groove,** since the Keeper's kick depends on it.
 
 ## Adding another chip
 

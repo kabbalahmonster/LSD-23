@@ -1,0 +1,110 @@
+# 10: Decisions
+
+**This is the record of what's settled.** Nothing here blocks the build. The owner can change any of it at any time, and the latest instruction wins.
+
+**Owner** means the project owner said so. **Default** means it was proposed and hasn't been overruled, so build to it. New decisions made during the build go in `BUILD-LOG.md`.
+
+## Vision
+
+| # | Decision | Source |
+|---|---|---|
+| D1 | A web app: a physics-based audio and visual playground, in the spirit of a lo-fi arcade groovebox. Easy to make music with, with guardrails that can be loosened for freeform soundscapes. | Owner |
+| D2 | First design pass approved: space is time, operators as conserved matter, gesture is the tool. | Owner |
+| D3 | A toy and instrument, not a game. No goals, score or unlocks. A few hidden secrets are fine. | Default |
+| D4 | Creating music comes first. Performing and zoning out are welcome side effects. | Default |
+| D5 | The name is **Liminal Sonic Dimension - 23**, publicly **LSD-23**. The cheekiness is intentional. | Owner |
+| D6 | Invented names (Leash, Governor, Keeper, Ghosts, Cartridges, Threshold, Pressure and others) are the working vocabulary, and they appear in the interface and code. | Default |
+| D7 | It's an open experiment, MIT licensed, in a public repo. | Owner |
+
+## The 23
+
+| # | Decision | Source |
+|---|---|---|
+| D8 | 23 refers to the **23 enigma**, after Robert Anton Wilson. It's built into the structure and never explained. | Owner |
+| D9 | Every chip has exactly 23 of something. Hidden 23s elsewhere are encouraged. | Owner approved |
+
+## Sound
+
+| # | Decision | Source |
+|---|---|---|
+| D10 | Fictional chips, inspired by the Genesis and others. Not emulation. | Owner |
+| D11 | Default character: clearly gritty, but pleasant over long sessions. | Default |
+| D12 | No audio input in v1: no mic or uploaded samples. The only captured sound is the world's own, through Voids. | Default |
+| D13 | All Core items from the brainstorm are in scope: Tiny Speaker design, Auto-Engineer, loudness target and others. | Default |
+
+## Hardware and Styles
+
+| # | Decision | Source |
+|---|---|---|
+| D14 | **7 sound chips** and **7 video chips**, in any combination, with no unlocking. | Owner |
+| D15 | The chip powers the Style, and the combination forms the texture of the sound. | Owner |
+| D16 | The Style-to-chip defaults in [14](14-style-encyclopedia.md) are approved. | Owner |
+| D17 | **Halcyon and Nebula** are the default chips. | Owner |
+| D18 | Chips get built one at a time, in the roadmap's order. "All available" means nothing that's been built is locked. | Default |
+| D19 | Everything stays open in the public release too. | Default |
+| D20 | Switching Dimension switches chips to the Style's defaults, unless a chip is pinned. | Default |
+| D21 | The 23 Styles in [14](14-style-encyclopedia.md) are the v1 set. Style Packs are in the backlog. | Default |
+
+## Visitors and Corruption
+
+| # | Decision | Source |
+|---|---|---|
+| D22 | Visitors exist as autonomous, algorithm-driven entities. | Owner |
+| D23 | Corruption is a real self-modifying glitch engine inside the sandbox, and it's non-permanent. | Owner |
+| D24 | Players can't keep corrupted results in v1. The damage always heals. | Default |
+| D25 | First visit: Alone for the first minutes, then a single rare Saucer sighting. | Default |
+
+## Lore
+
+| # | Decision | Source |
+|---|---|---|
+| D26 | Theme: a holographic universe running on a low-budget computer, a **Generated Experience Engine**. | Owner |
+| D27 | "You're the 24th operator" stays secret. It's implied, never stated in the app or marketing. | Owner |
+| D28 | It's fine for the secret to appear in this public repo. Don't treat it too seriously. | Owner |
+| D29 | The Service Manual becomes a real downloadable document. | Owner |
+| D30 | The six lore hooks are approved and in the roadmap. | Owner |
+| D31 | The lore stays a playful fiction. It never sincerely claims a player's reality isn't real. | Default |
+
+## Platform
+
+| # | Decision | Source |
+|---|---|---|
+| D32 | An online web app designed specifically for mobile touch, also usable in desktop browsers. | Owner |
+| D33 | Desktop is faster, never more capable. Mouse and keyboard mapping is in [11](11-platform-strategy.md). | Owner approved |
+| D34 | Android: installable PWA, then a Trusted Web Activity for Google Play. | Owner approved |
+| D35 | **The world always fills the screen, on any device.** Everything adapts, and sound may differ across devices. No letterboxing. | Owner |
+| D36 | MIDI and gamepad are wanted, as later features. | Owner |
+| D37 | Offline-capable, with no accounts, server or gallery in v1. Sharing is through links and files. | Default |
+| D38 | No analytics or tracking. | Default |
+| D39 | Baseline device: the owner's own mid-range Android phone. | Default |
+| D40 | iOS and Safari are best-effort in v1, not a release blocker. | Default |
+
+## Technology
+
+| # | Decision | Source |
+|---|---|---|
+| D41 | TypeScript, Vite and Svelte, per [20](20-system-spec.md). | Default |
+| D42 | The chip starts in TypeScript. Rust is a checkpoint decision, using measurements from experiments A and D. | Default, owner informed |
+| D43 | WebGL2 is the graphics baseline. Check WebGPU support again only if a need arises. | Default |
+| D44 | Cloudflare Pages hosting, so that cross-origin isolation headers are available. | Default |
+
+## Scope
+
+| # | Decision | Source |
+|---|---|---|
+| D45 | **All Core-rated brainstorm items, plus Flight Plan, are in v1.** All others in [19](19-brainstorm.md) are backlog, and not built unless the owner asks. | Default |
+| D46 | Questions to the owner are limited to human checkpoints, and to what the [Agent Guide](AGENT-GUIDE.md) lists. | Default |
+| D47 | Decorative particles in the Visible World are exempt from "everything visible makes sound", as long as they're caused by something audible. | Default |
+| D48 | Hot matter burns bright and brief: higher Heat means a shorter life. | Default |
+| D49 | Placed objects park on their beat, ignoring gravity, except at Feral. Thrown ones are free. | Default |
+| D50 | Bus Faults, chip abduction, Overclock and time reversal are backlog, not v1. | Default |
+| D51 | Only a Pulsar's bar-start ring strikes matter by default, so that distance really is a position in the bar. Faster rates are a choice. | Default, to confirm |
+
+## Accepted risks
+
+Known concerns, accepted so that work can go ahead:
+
+- Google Play might object to the name. The web app doesn't depend on Play, and a fallback listing can lead with the full title.
+- Names haven't been trademark-checked. Do that before any commercial use.
+- The holographic science in the lore was written from general knowledge, so it's worth checking before quoting it publicly.
+- The Style entries are from general knowledge, not research. They're design tools rather than histories, and the owner can correct them.

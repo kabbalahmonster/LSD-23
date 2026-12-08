@@ -24,7 +24,7 @@ Most retro-style synths apply the *sound* of those limits as an effect. We make 
 
 When two ideas conflict, the higher one wins.
 
-1. **One world, two senses.** Nothing makes sound without being visible, and nothing visible is silent. If a feature only exists in one sense, redesign it.
+1. **One world, two senses.** Nothing makes sound without being visible, and nothing that matters is silent. Decorative light is allowed when something audible causes it. If a feature only exists in one sense, redesign it.
 2. **Touch first, read never.** Everything essential must be discoverable by poking it. There's no tutorial text and no menu before the first sound.
 3. **The finger is never late.** Musical quantization may delay a *consequence*, but a touch always gets an instant response.
 4. **Good by default, wild by choice.** A first-timer sounds good straight away. Freedom is a control you loosen, not a mode you lose.

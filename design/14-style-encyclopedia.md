@@ -24,7 +24,7 @@ There are 23 entries, one to seed each of the 23 Dimension slots.
 ## How Styles fit with everything else
 
 - **Style chooses the rules. The Leash sets how strictly they apply.** Locked enforces every rule and every Taboo. At Feral, the Style is just a memory.
-- **A Dimension is a Style plus specifics:** a palette, a kit, a starting scene. Each of the 23 slots begins with one Style, and players can overwrite them.
+- **A Dimension is a Style plus specifics:** a palette and a kit. Each of the 23 slots begins with one Style, and players can overwrite them.
 - **The chip powers the Style.** Any Style runs on any chip, and the combination forms the texture of the sound. Each Style has default sound and video chips ([15](15-hardware-bay.md)). The **Chip** lines below use Halcyon's terms, and each chip translates them in its own way.
 - **Styles are data.** Each one fills the same set of fields, so adding a style means adding data, never new mechanics. They also live in Working Memory, so Corruption can bleed one into another.
 
@@ -68,6 +68,153 @@ Pairs at double or half tempo tend to mix best, because their beats still line u
 
 ---
 
+# The data
+
+These tables are **the starting values to load**. Each row becomes a Style and Dimension record ([21](21-data-model.md)). Tune by ear. If a table and an entry's prose disagree, the table wins, then fix the prose. Macros and Laws run from 0 to 1 unless noted.
+
+## Dimension catalogue
+
+The app opens in slot 05, **Nursery**. All names are provisional.
+
+| Slot | Dimension | Style | Sound | Video | Console |
+|---|---|---|---|---|---|
+| 01 | Coin Slot | Chiptune | Sparrow | Silt | Pocket |
+| 02 | Arcade Cathedral | 16-Bit FM | Halcyon + Sparrow | Prism | Sixteen, with a Daughterboard |
+| 03 | Row Zero | Tracker | Mnemosyne | Copper | Demo Machine |
+| 04 | Neon Tomorrow | Synthwave | Marrow | Horizon | |
+| 05 | **Nursery** | House | Halcyon | Nebula | Model 23 |
+| 06 | Accretion | Techno | Halcyon | Cathode | |
+| 07 | Squelch Orbit | Acid | Marrow | Cathode | Cabinet |
+| 08 | Event Horizon | Trance | Halcyon | Nebula | Model 23 |
+| 09 | Chrome Signal | Electro | Psalm | Cathode | |
+| 10 | Bounce Cellar | Jungle | Mnemosyne | Prism | |
+| 11 | Skip Protocol | UK Garage | Psalm | Nebula | |
+| 12 | Deep Pressure | Dubstep | Marrow | Nebula | |
+| 13 | Slow Collapse | Trap | Mnemosyne | Horizon | |
+| 14 | Battle Circle | Footwork | Mnemosyne | Glyph | |
+| 15 | Dust Crate | Boom Bap | Mnemosyne | Silt | |
+| 16 | Cartridge Burn | Gabber | Tin Whisker | Copper | |
+| 17 | No Permission | Punk | Tin Whisker | Silt | |
+| 18 | Iron Gallop | Thrash | Halcyon | Prism | Sixteen |
+| 19 | Bad Sector | Glitch / IDM | Dust | Glyph | |
+| 20 | Echo Chamber | Dub | Marrow | Nebula | |
+| 21 | Endless Road | Krautrock | Marrow | Horizon | |
+| 22 | Slow Phase | Minimalism | Halcyon | Cathode | |
+| 23 | Deep Field | Ambient | Dust | Nebula | Observatory |
+
+Two Consoles aren't used as defaults here: *Terminal* (Tin Whisker + Glyph) and *Deluxe* (Psalm + Horizon). Both are available from the Hardware Bay.
+
+## Music values
+
+Swing: 50 is straight, 66 is full triplet. Tide is in bars, and 0 means no chord changes. Meter is 4/4 throughout v1.
+
+**Anchor pattern:** the 16-step rhythm played by a Dimension's anchor Pulsar. **K** is kick, **S** is snare, **X** is both and **.** is a rest.
+
+| # | Style | BPM | Swing | Key | Scale | Progression | Tide | Anchor pattern | Taboos |
+|---|---|---|---|---|---|---|---|---|---|
+| 01 | Chiptune | 150 | 50 | C | major | I V vi IV | 4 | `K...S...K...S...` | noReverbTails, maxVoices(4) |
+| 02 | 16-Bit FM | 132 | 54 | E | naturalMinor | i VI III VII | 4 | `K..KS...K.K.S...` | |
+| 03 | Tracker | 125 | 50 | A | minorPent | i i iv i | 8 | `K.K.S..KK.K.S...` | onGridOnly |
+| 04 | Synthwave | 100 | 50 | A | naturalMinor | i VI III VII | 8 | `K...S...K...S...` | forbidSwing |
+| 05 | House | 124 | 56 | A | dorian | i7 IV7 | 8 | `K...X...K...X...` | keepKick |
+| 06 | Techno | 132 | 50 | F | minorPent | i | 16 | `K...K...K...K...` | noMelody |
+| 07 | Acid | 128 | 54 | A | minorPent | i | 0 | `K...K...K...K...` | singleLead, noChords |
+| 08 | Trance | 138 | 50 | F | naturalMinor | i VI III VII | 8 | `K...K...K...K...` | forbidSwing |
+| 09 | Electro | 120 | 52 | D | phrygian | i bII | 8 | `K..KS.K...K.S...` | noFourOnFloor |
+| 10 | Jungle | 170 | 50 | G | naturalMinor | i iv | 8 | `K.K.S.....K.S...` | noFourOnFloor |
+| 11 | UK Garage | 134 | 62 | C | dorian | i7 v7 | 8 | `K...S.....K.S...` | noFourOnFloor, requireSwing |
+| 12 | Dubstep | 140 | 50 | F | phrygian | i | 8 | `K.......S.......` | noBusyMix |
+| 13 | Trap | 140 | 50 | F | phrygian | i VI | 8 | `K..K....S..K....` | noBusyMix |
+| 14 | Footwork | 160 | 50 | D | minorPent | i | 4 | `K..K..K.S.K..K..` | noFourOnFloor, noReverbTails |
+| 15 | Boom Bap | 80 | 60 | D | dorian | i7 IV7 | 4 | `K...S..KK...S...` | requireSwing |
+| 16 | Gabber | 180 | 50 | A | minorPent | i | 8 | `K...K...K...K...` | keepKick |
+| 17 | Punk | 170 | 50 | E | mixolydian | I IV V | 4 | `K.K.S.K.K.K.S.K.` | noReverbTails |
+| 18 | Thrash | 190 | 50 | E | phrygian | i bII | 4 | `KK.KS.KKKK.KS.KK` | onGridOnly |
+| 19 | Glitch / IDM | 110 | 50 | C | chromatic | i | 8 | `K..S.K..S..K.K..` | |
+| 20 | Dub | 85 | 58 | G | minorPent | i iv | 8 | `........X.......` | noBusyMix |
+| 21 | Krautrock | 125 | 50 | E | mixolydian | I bVII | 16 | `K...S.K.K...S.K.` | noInterruptions |
+| 22 | Minimalism | 120 | 50 | C | majorPent | I | 16 | `K.......K.......` | noInterruptions |
+| 23 | Ambient | 40 | 50 | C | majorPent | I IV | 16 | `................` | noSuddenEvents |
+
+**Scales:** major, naturalMinor, dorian, phrygian, mixolydian, lydian, majorPent, minorPent, chromatic.
+
+**Grid** is 1/16 for all Styles in v1. **Epoch type** is set by family ([23](23-music-and-audio-spec.md)). **Healing rate** is normal, except Glitch / IDM (a quarter) and Ambient (a tenth). A Style uses its chip's default kit. Each chip also has 2 variant kits, for the Dice and Threshold to use.
+
+## World values
+
+| # | Style | Gravity | Edges | Reflect | Visc. | Elast. | Heat | Leash | Crunch | Strange | Max Corruption | Likely Visitors |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 01 | Chiptune | None | Reflect | 0 | .05 | .9 | .5 | .25 | .6 | .1 | 3 | Surveyor, Hive |
+| 02 | 16-Bit FM | Well .2 | Reflect | 2 | .15 | .7 | .55 | .3 | .45 | .15 | 5 | Saucer, Surveyor, Mimic |
+| 03 | Tracker | Down .3 | Wrap | 0 | .05 | .6 | .5 | .15 | .7 | .15 | 4 | Hive, Surveyor |
+| 04 | Synthwave | Well .1 | Reflect | 2 | .5 | .4 | .35 | .3 | .25 | .1 | 2 | Saucer |
+| 05 | House | Well .2 | Reflect | 1 | .35 | .5 | .5 | .33 | .3 | .05 | 2 | Mimic |
+| 06 | Techno | Well .5 | Reflect | 1 | .2 | .5 | .45 | .3 | .35 | .1 | 3 | Hive, Surveyor |
+| 07 | Acid | Well .4 | Reflect | 0 | .3 | .6 | .6 | .4 | .4 | .2 | 4 | Oracle, Parasite |
+| 08 | Trance | Well .1 | Reflect | 3 | .3 | .5 | .6 | .2 | .2 | .1 | 3 | Swarm |
+| 09 | Electro | None | Reflect | 1 | .1 | .8 | .5 | .3 | .4 | .15 | 3 | Saucer, Surveyor |
+| 10 | Jungle | Down .6 | Reflect | 1 | .1 | .85 | .7 | .4 | .6 | .2 | 4 | Oracle, Swarm |
+| 11 | UK Garage | Down .2 | Reflect | 1 | .25 | .6 | .5 | .35 | .35 | .1 | 2 | Mimic |
+| 12 | Dubstep | Well .6 | Reflect | 2 | .6 | .3 | .45 | .3 | .45 | .15 | 4 | Parasite, Saucer |
+| 13 | Trap | Down .2 | Reflect | 0 | .4 | .5 | .4 | .25 | .35 | .1 | 3 | Surveyor, Hive |
+| 14 | Footwork | None | Absorb | 0 | .05 | .7 | .65 | .4 | .55 | .15 | 3 | Mimic |
+| 15 | Boom Bap | Down .3 | Reflect | 1 | .4 | .35 | .35 | .45 | .65 | .1 | 2 | Mimic |
+| 16 | Gabber | Well .7 | Reflect | 0 | .05 | .8 | .95 | .35 | .9 | .5 | 5 | Parasite |
+| 17 | Punk | Down .5 | Reflect | 0 | .05 | .8 | .9 | .55 | .8 | .35 | 5 | Parasite |
+| 18 | Thrash | Well .6 | Reflect | 0 | .05 | .9 | .8 | .1 | .6 | .15 | 3 | Surveyor |
+| 19 | Glitch / IDM | None | Wrap | 1 | .2 | .6 | .5 | .75 | .7 | .7 | 5 | All |
+| 20 | Dub | Well .2 | Reflect | 6 | .45 | .5 | .35 | .45 | .3 | .1 | 3 | Saucer |
+| 21 | Krautrock | Wind | Wrap | 0 | .2 | .5 | .55 | .4 | .3 | .1 | 2 | Gardener, Swarm |
+| 22 | Minimalism | None | Absorb | 0 | .1 | .5 | .4 | .2 | .1 | .05 | 1 | Surveyor, Hive |
+| 23 | Ambient | None | Wrap | 0 | .9 | .3 | .2 | .95 | .15 | .15 | 2 | Gardener, Oracle |
+
+**Well** values are the pull strength in su/s² at the edge of the screen. **Down** values are multiples of the default −0.5 su/s².
+
+## Palettes
+
+Matter keeps its home hues ([07](07-visual-language.md)), blended 30% toward the **accent**. The **tint** colours the empty void. These are starting values, and Crunch and each video chip reduce them further.
+
+| # | Style | Tint | Accent | | # | Style | Tint | Accent |
+|---|---|---|---|---|---|---|---|---|
+| 01 | Chiptune | `#06080f` | `#6cf08a` | | 13 | Trap | `#0a0612` | `#b08cff` |
+| 02 | 16-Bit FM | `#090616` | `#39c8ff` | | 14 | Footwork | `#0c0806` | `#ffcf5c` |
+| 03 | Tracker | `#040a12` | `#ff9ad5` | | 15 | Boom Bap | `#0d0a06` | `#d9a066` |
+| 04 | Synthwave | `#100618` | `#ff5ec4` | | 16 | Gabber | `#120404` | `#ff3b30` |
+| 05 | House | `#0c0810` | `#ffb36b` | | 17 | Punk | `#0a0a0a` | `#f2f2f2` |
+| 06 | Techno | `#050608` | `#9fb4c7` | | 18 | Thrash | `#0a0606` | `#c7c7c7` |
+| 07 | Acid | `#0a0b02` | `#e6f23c` | | 19 | Glitch / IDM | `#04060a` | `#5cffd6` |
+| 08 | Trance | `#04061a` | `#7ad7ff` | | 20 | Dub | `#040a06` | `#52d273` |
+| 09 | Electro | `#060a12` | `#d6e2ff` | | 21 | Krautrock | `#0a0a06` | `#f2c14e` |
+| 10 | Jungle | `#060c06` | `#a5e063` | | 22 | Minimalism | `#08080a` | `#ffffff` |
+| 11 | UK Garage | `#0c0614` | `#ff8ad1` | | 23 | Ambient | `#03060c` | `#8fb8de` |
+| 12 | Dubstep | `#06040c` | `#8a5cff` | | | | | |
+
+## What each Taboo does
+
+Enforced by the Governor at Groove or tighter, half the time at Drift and not at all at Feral ([23](23-music-and-audio-spec.md)).
+
+| Taboo | Effect |
+|---|---|
+| `noSustain` | Bell and pad decays are limited to one beat |
+| `noReverbTails` | Reflections forced to 0 and decays shortened |
+| `maxVoices(n)` | At most n sounding voices |
+| `keepKick` | The anchor's kick can't be muted by automatic behaviour, or by Epochs |
+| `noDrop` | Epochs never fully remove a role |
+| `noMelody` | Lead and bell lock to root and fifth |
+| `noChords` | Tide is ignored, and only one pitch sounds at a time on pitched roles |
+| `singleLead` | One lead or pluck at a time; a new one replaces the old |
+| `requireSwing` | Swing is at least 56 |
+| `forbidSwing` | Swing is exactly 50 |
+| `onGridOnly` | Quantize strength stays at 1.0 |
+| `noFourOnFloor` | The Dimension's anchor pattern can't be replaced by a straight quarter-note rate |
+| `noBusyMix` | Density limits are halved |
+| `noSuddenEvents` | Attacks are softened, and the Bang is reduced to a swell |
+| `noInterruptions` | Epochs make only slow changes. Fills and breaks are off. |
+
+Prose Taboos in the entries below that aren't in this table (such as "harsh noise" or "virtuosity") describe the character to aim for when tuning kits and defaults, not code to write.
+
+---
+
 # Machine: music shaped by hardware
 
 ## 01 Chiptune
@@ -95,7 +242,7 @@ Pairs at double or half tempo tend to mix best, because their beats still line u
 - **What forms it:** slap bass, brassy leads, metallic bells, gritty DAC drums, fast tempo changes.
 - **Pulse:** 90–170 BPM. Driving rock and funk patterns with busy syncopated bass.
 - **Harmony:** dramatic minor keys, jazz-fusion chord substitutions, key changes at the big moment.
-- **Chip:** the full 23, in 4-operator voices. All of the Hack Library is live.
+- **Chip:** the full 23, split as Halcyon 16 and Sparrow 7, with 4-operator FM voices. All of the Hack Library is live.
 - **Laws:** moderate reflect edges, lively elasticity, medium Heat. Hard-panned stereo.
 - **Form:** intro, A, B, loop. A short "boss fight" variation can arrive with an Epoch.
 - **Visitors:** the Saucer, Surveyor and Mimic.
@@ -199,7 +346,7 @@ Pairs at double or half tempo tend to mix best, because their beats still line u
 - **Laws:** weak gravity, long reflections, luminous Streams. Maximum bloom.
 - **Form:** build, breakdown, rise, drop. **The Big Crunch is this style's native gesture.**
 - **Visitors:** the Swarm rising through the breakdown.
-- **Corruption:** rare. A Fake Crash right before a drop is cruel and wonderful.
+- **Corruption:** rare, and never at the wrong moment.
 - **Taboo:** a drop with no build; rhythmic irregularity.
 
 ## 09 Electro
@@ -263,7 +410,7 @@ Pairs at double or half tempo tend to mix best, because their beats still line u
 - **What forms it:** half-time snare, enormous sub bass, a modulated "wobble", lots of empty room.
 - **Pulse:** around 140 BPM, with the snare on beat 3 giving a half-time feel.
 - **Harmony:** dark minor, often only two or three notes.
-- **Chip:** a single vast bass voice holding most of the pool. LFO on modulation index makes the wobble. **Void pumping is core here.**
+- **Chip:** a single vast bass voice, at its fullest, with everything else kept thin. LFO on modulation index makes the wobble. **Void pumping is core here.**
 - **Laws:** heavy gravity, slow Masses, deep Voids. Kick shoves are at their strongest.
 - **Form:** long intro, drop, half-section, second drop.
 - **Visitors:** the Parasite on the bass; the Saucer abducting the sub for a moment of terrifying silence.
@@ -314,7 +461,7 @@ Pairs at double or half tempo tend to mix best, because their beats still line u
 - **Chip:** DAC-heavy, low-bitrate. Tick-level timing shifts per voice.
 - **Laws:** medium gravity and a soft, sluggish bounce. Grainy film-like visuals.
 - **Form:** a 2- or 4-bar loop with changes at the hook; space left for a voice.
-- **Visitors:** the Mimic as the crate-digger, sampling you via a Void.
+- **Visitors:** the Mimic as the crate-digger, flipping your phrases back at you.
 - **Corruption:** dust and warp. Slow Stuck Bits, like a warped record.
 - **Taboo:** perfectly quantized drums.
 
@@ -331,7 +478,7 @@ Pairs at double or half tempo tend to mix best, because their beats still line u
 - **What forms it:** a massively distorted, pitched kick; screaming stabs; simple, relentless patterns; total commitment.
 - **Pulse:** 160–200+ BPM. Four-on-the-floor, without mercy.
 - **Harmony:** minor stabs. The kick's pitch carries the riff.
-- **Chip:** most of the pool spent on the kick, with feedback and output distortion maxed out.
+- **Chip:** the kick dominates everything, with feedback and output distortion maxed out.
 - **Laws:** huge Heat, intense shoves on every kick, a violent well. Maximum Crunch visuals.
 - **Form:** kick, pause, kick louder. Breaks exist only so the return hits harder.
 - **Visitors:** the Parasite. It's a crowded, hot scene and it wants in.
@@ -379,8 +526,8 @@ Pairs at double or half tempo tend to mix best, because their beats still line u
 - **What forms it:** clicks, skips and digital artefacts; microscopic edits; generative systems; complex programming that's still listenable.
 - **Pulse:** any tempo. Fragmented, often with rhythms too fast or irregular to dance to.
 - **Harmony:** either absent or unexpectedly tender melody under the wreckage.
-- **Chip:** all Tick Programs writable, and encouraged to rewrite each other. Audio-rate macros from Overclock.
-- **Laws:** unstable. Laws shift by themselves. Time reversal and sudden Time changes are native here.
+- **Chip:** all Tick Programs writable, and encouraged to rewrite each other. Clock Slip takes macros up to audio rate.
+- **Laws:** unstable. The Oracle keeps changing them, and sudden Time changes are native here.
 - **Form:** no fixed form. Patterns mutate continuously.
 - **Visitors:** every one of them, especially the Oracle and Fnord.
 - **Corruption:** **this is its home.** Corruption is the main instrument, and healing is what's turned down.
@@ -432,7 +579,7 @@ Pairs at double or half tempo tend to mix best, because their beats still line u
 - **Pulse:** a steady pulse at any tempo. **Two identical patterns at slightly different speeds drift apart.**
 - **Harmony:** static modal fields, with slow and glowing changes.
 - **Chip:** clean mallet-like FM with few effects. Patterns get handed from voice to voice.
-- **Laws:** two Pulsars with almost equal rates, and space-time doing the phasing. Almost no drag or noise.
+- **Laws:** two Pulsars with almost equal rates (using rate trim), and space-time doing the phasing. Almost no drag or noise.
 - **Form:** a single process, exposed and completed.
 - **Visitors:** the Surveyor; the Hive. The Enigma Pulsar's 23-step drift belongs here.
 - **Corruption:** one Bit Flip that remains, audibly altering the whole process for a while.
@@ -451,7 +598,7 @@ Pairs at double or half tempo tend to mix best, because their beats still line u
 - **Laws:** no gravity, thick viscosity, long trails, Absorb or soft Wrap. Dim, slow palette.
 - **Form:** none is required. It could run forever. Attract Mode's natural home.
 - **Visitors:** the Gardener, and the Oracle, very rarely. The Saucer passes high overhead and doesn't stop.
-- **Corruption:** slow decay, with hours-long half-lives, like tape disintegrating gently.
+- **Corruption:** slow decay, with very slow healing, like tape disintegrating gently.
 - **Taboo:** sudden events; anything that demands attention.
 
 ---

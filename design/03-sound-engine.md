@@ -2,7 +2,7 @@
 
 The flagship feature. It's a **fictional sound chip**: a piece of hardware from a console that never existed, designed around one constraint.
 
-*This page describes **Halcyon**, the default chip and the one the rest of these documents assume. Other chips can be swapped in ([15](15-hardware-bay.md), [16](16-sound-chips.md)).*
+*This page describes **Halcyon**, the default chip and the one the rest of these documents assume. Other chips can be swapped in ([15](15-hardware-bay.md), [16](16-sound-chips.md)). Exact rules and starting patches are in [23](23-music-and-audio-spec.md).*
 
 ## Why not just emulate a Genesis?
 
@@ -83,6 +83,10 @@ A groovebox lives or dies on its drums, and pure FM drums often sound thin. The 
 | **Clang** | Inharmonic collision FM | Matter hitting matter |
 
 Each dimension can ship its own kit, so a kit is just a set of recipes.
+
+**It has to work on a phone speaker.** Touch-first means that most first listens happen on a tiny, often mono speaker that can't play sub-bass. A kick must carry its identity in its click and upper harmonics, and panning can't be essential. The master bus includes a voicing stage for this ([23](23-music-and-audio-spec.md)).
+
+**The mix has to look after itself.** The Governor keeps things in time and in key, but a mix can still turn to mud. The **Auto-Engineer** manages the low end, the gain and the space between roles ([23](23-music-and-audio-spec.md)).
 
 ## Timbres: starter families
 

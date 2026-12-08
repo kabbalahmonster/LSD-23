@@ -6,7 +6,7 @@
 
 ## At rest: two things on screen
 
-1. **The Operator Strip:** 23 tiny pips plus a Noise and a DAC pip, centred at the top. A dim pip is free, and a held pip glows in the colour of the matter holding it. It's a voice meter, a pressure gauge and a logo at the same time.
+1. **The Operator Strip:** 23 tiny pips plus a Noise and a DAC pip, centred at the top. A dim pip is free, and a held pip glows in the colour of the matter holding it. It's a voice meter, a pressure gauge and a logo at the same time. Tapping a colour group mutes that kind of matter.
 2. **Four corner glyphs:** tiny and dim, one per panel. They fade away after a few seconds with no use, and they appear only after the first ~45 seconds on a first visit.
 
 Controls live in the corners and not along the edges because phones reserve the edges for system gestures.
@@ -23,15 +23,19 @@ Pull down the Operator Strip to reveal five oversized controls. These can do alm
 | **Threshold** | Dimension A to Dimension B | Morphs laws, kit and palette |
 | **Strangeness** | Alone to Invaded | Visitors and Corruption ([12](12-visitors.md), [13](13-corruption.md)) |
 
+Below them is the **Action Row**: Capture, Hold, Dice, Crunch, Reseat and Panic ([02](02-interactions.md)).
+
+On a phone in portrait, the Deck can take up to the top three-quarters of the screen, and the void stays playable below it.
+
 ## The corner panels
 
 Each panel slides in from its own corner and is translucent. The world behind it keeps running and responds at once, so every control is learned by watching what it does.
 
 | Corner | Panel | Contains |
 |---|---|---|
-| **Top left** | **Time** | Tempo (labelled as *speed of light*), swing, grid, Ghost capture and Ghost list, key and scale, Tides |
-| **Top right** | **Chip** | Hardware Bay for swapping sound and video chips ([15](15-hardware-bay.md)), patch per matter kind, kit, tick macros, Hack Library, output stage |
-| **Bottom left** | **Laws** | Gravity, edges, reflections, viscosity, elasticity, time |
+| **Top left** | **Time** | Tempo (labelled as *speed of light*), swing, grid, Capture length and Ghost list, key and scale, Tides, Flight Plan |
+| **Top right** | **Chip** | Hardware Bay for swapping sound and video chips ([15](15-hardware-bay.md)), **Mix** (levels and mutes), speaker voicing, patch per matter kind, kit, tick macros, Hack Library, the Stress button |
+| **Bottom left** | **Laws** | Gravity, edges, reflections, viscosity, elasticity, time, interference |
 | **Bottom right** | **Dimensions** | 23 slots and their Styles, Threshold pair, Visitor cast, save and load Cartridges, share, export |
 
 On a phone in portrait mode, panels become bottom sheets occupying no more than the lower ~40%, so the void stays playable above them.
@@ -42,9 +46,11 @@ Press and hold an object, and a **radial ring** opens around it, right where you
 
 - Timbre family and patch
 - Pitch lock (ignore height)
-- Rate (Pulsars) or division
+- Rate and rate trim (Pulsars); mute the anchor
+- Tension (Strings)
 - Immortal (never cools)
 - Delete
+- Undo the Oracle's last change, when opened on the Oracle
 
 Everything here is optional. No object requires configuration in order to work.
 
@@ -58,12 +64,11 @@ Everything here is optional. No object requires configuration in order to work.
 
 ## Saving and sharing: Cartridges
 
-Saved work is a **Cartridge**: a small file with laws, patches, Ghosts and a seed. No audio, just the *recipe* for the universe. That makes it small enough to fit in a share link.
+Saved work is a **Cartridge**: a small file with laws, any patch edits, Ghosts and a seed. No audio, just the *recipe* for the universe. That makes it small enough to fit in a share link, unless it's large, in which case it's shared as a file.
 
 - Each one gets a generated label art and a title.
 - Opening a shared link "inserts" the Cartridge and starts it playing, reflowed to fill your screen ([11](11-platform-strategy.md)). Each screen performs it a little differently.
-- **Export** records audio (and optionally video) of a performance.
-- *Stretch:* retro **password codes**, like old games, for short Cartridges.
+- **Export** records audio of a performance, as a WAV file. Video and stem export are in the backlog.
 
 ## Modes of view
 
@@ -71,13 +76,13 @@ Saved work is a **Cartridge**: a small file with laws, patches, Ghosts and a see
 |---|---|
 | **Play** | Default state as described above |
 | **Bare** | Everything hidden, for performance or as a screensaver |
-| **X-Ray** | An overlay exposing the machine: rings, operators, Governor decisions, patch labels, Working Memory and its damage. Helps Chip Nerds and helps us debug. |
+| **X-Ray** | An overlay exposing the machine: rings, operators, Governor decisions, patch labels, Working Memory and its damage, Visitor process names, the boundary readout and the 24th pip ([18](18-lore.md)). Helps Chip Nerds and helps us debug. Toggled from the Chip panel, or with X on a keyboard. |
 
 ## Accessibility
 
 Details on flash safety are in [07](07-visual-language.md). Interface-specific commitments:
 
-- Everything can be played with one finger or one mouse.
+- Everything can be played with one finger or one mouse. **One-Finger Mode** adds String and Void buttons for players who can't use two fingers ([22](22-input-and-physics-spec.md)).
 - All panels are keyboard navigable with text labels available to screen readers.
 - A setting to enlarge the glyphs and raise their contrast.
 - A master volume with a safe limiter is always present.

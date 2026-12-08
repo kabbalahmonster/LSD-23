@@ -2,6 +2,8 @@
 
 Physics doesn't care about bar lines. **The Governor** is the invisible layer between the simulation and the chip, and it turns physical events into musical ones. Its strength is controlled by a single, friendly control.
 
+*The exact pipeline and values are in [23](23-music-and-audio-spec.md).*
+
 ## The Leash
 
 One control, from strict to free. It's the most important control in the app.
@@ -22,14 +24,14 @@ The Leash is continuous, not four modes. These stages describe points along it.
 ## The tools the Governor uses
 
 ### Musical grid
-Tempo, time signature (with odd meters allowed), swing and **groove templates**, which are micro-timing feels. Each Dimension has defaults.
+Tempo, meter, swing and the Style's **anchor pattern**, the rhythm its main Pulsar plays. Each Dimension has defaults. All v1 Styles are in 4/4.
 
 ### Harmony
-- **Key and scale:** pentatonics by default, since it's hard to go wrong with them, and chip-appropriate modes after that.
-- **Tides:** the slow harmonic motion. Every 4 or 8 bars the "tide" moves the root along a chord progression, and all pitches shift to match. The player gets chord changes without ever thinking about chords.
+- **Key and scale:** set by the Style. Scales are chosen so that it's hard to go wrong.
+- **Tides:** the slow harmonic motion. Every few bars, the "tide" moves the root along a chord progression, and pitches follow. The player gets chord changes without ever thinking about chords.
 
 ### The Keeper
-Reserves operators for the groove's anchor (typically a Pulsar kick), so the downbeat survives even Pressure stage 4. Chaos can be wild on top of a steady pulse, which is how a track stays a track.
+Reserves units for the groove's **anchor**, the main Pulsar playing the Style's rhythm, so the downbeat survives even Pressure stage 4. Chaos can be wild on top of a steady pulse, which is how a track stays a track.
 
 ### Density control
 Limits how many events can fire per beat and per role. When there are too many, it prefers the loudest and those closest to strong beats. Sparks are heavily thinned; deliberate touches are never thinned.
@@ -50,7 +52,7 @@ Sound and light must fire together, yet physics collisions rarely coincide with 
 | **2. Beat steering** | The simulation predicts collisions a little ahead and nudges velocities, so the impact *really happens* on the beat. | Magical if it works, invisible when done right. Harder to build, and less reliable with crowded scenes. |
 | **3. Time breathing** | The whole world subtly speeds up or slows down in the moments around a beat. | Experimental. Might feel organic, might feel seasick. |
 
-**Recommendation:** start with 1, prototype 2 for Masses only, treat 3 as a curiosity. This is the project's largest open design risk, so it gets its own experiment ([09](09-roadmap-and-experiments.md)).
+**Plan:** start with 1, prototype 2 for Masses only, and leave 3 out of v1. This is the project's largest open design risk, so it gets its own experiment ([09](09-roadmap-and-experiments.md)).
 
 ## What the Governor never does
 

@@ -22,6 +22,8 @@ A mouse alone is, because it's one point of contact where touch has ten. But des
 
 **On touch, the gesture says both where and what. On desktop, the mouse says where and the keyboard says what.**
 
+*Keys below are physical positions, on any keyboard layout. On a touch device with a keyboard attached, all of this works too.*
+
 | Desktop strength | What it enables |
 |---|---|
 | **Hover** | A preview that touch can't offer: before committing, see the pitch and beat position under the cursor |
@@ -51,6 +53,14 @@ The mouse works just like a finger for tap, flick, hold, throw, drag and double-
 | **Space** (hold, release) | Big Crunch, then Bang |
 | **Shift** (hold) | Ignore Beat Ring snap for precise placement |
 | **Backquote** | Toggle the Macro Deck |
+| **C** | Capture Past. Hold to arm Capture Next. |
+| **H** | Hold. Press twice to stop. |
+| **Z** | Dice |
+| **R** | Reseat |
+| **Q** | Panic |
+| **X** | X-Ray view |
+
+This table is the canonical key map.
 
 ### Mapping rules
 
@@ -97,7 +107,7 @@ In LSD-23 distance is rhythm, so a portrait phone and an ultrawide monitor will 
 | **Echoes** | Reflections follow the real distances: longer on large, wide screens. |
 | **Pitch range** | Tall screens can span more scale notes. Short ones span fewer, so notes stay easy to hit. |
 | **Device power** | Visual detail and effects scale with what the device can sustain. |
-| **Physical size** | Touch targets and object sizes follow real finger size, not screen percentage. |
+| **Physical size** | Touch targets follow real finger size, in CSS pixels. Objects scale with the screen. |
 
 **What stays constant:** tempo, key, Dimension, kit, the 23 operators and the relationships between objects. The Governor keeps everything on the grid, so a Cartridge can sound different on another screen but never out of time.
 
@@ -109,6 +119,15 @@ MIDI and gamepad support are confirmed as future features (Phase 4), and both pl
 
 - **MIDI:** notes strike objects or create matter; knobs map to the Big Five and Laws. Clock sync comes after that.
 - **Gamepad:** a natural fit for the theme. The two sticks act as **two fingers**, so a String or a pinch works with one controller. The triggers could drive Crunch and Heat, and the face buttons create matter.
+
+## Phone realities
+
+Details are in [20](20-system-spec.md) and [22](22-input-and-physics-spec.md).
+
+- **Speakers:** most first listens are on a tiny, often mono speaker. See speaker voicing in [23](23-music-and-audio-spec.md).
+- **Haptics:** kicks and impacts vibrate the phone, in Chrome on Android. Safari doesn't support it, so it's always a bonus.
+- **Heat and battery:** adaptive quality lowers visuals before the phone overheats. Sound and physics never change.
+- **Interruptions:** calls, tab switches and locking suspend the app, and it resumes on a downbeat.
 
 ## Android: the wrapper options
 

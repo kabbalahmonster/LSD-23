@@ -1,0 +1,229 @@
+# 21: Data Model
+
+**Normative.** The shapes of the data that cross module boundaries. These are field lists, not code: pick idiomatic names and types when implementing, but don't drop fields without recording why.
+
+## Matter
+
+Every object in the Audible World has these fields:
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique within the session |
+| `kind` | Pulse, Spark, Mass, Stream, Pulsar, String or Void |
+| `position`, `velocity` | In su and su per second |
+| `radius`, `mass` | Radius in su; mass is `radius²` |
+| `temperature` | 0 to 1. Drives brightness and volume. Cools over time. |
+| `spin` | Radians per second |
+| `units` | Which of the 23 it holds, mirrored from the Chip Report. The chip owns the truth. |
+| `flags` | Immortal, pitch-locked, muted, parked, temporary (planted by a Visitor), corrupted |
+| `patchOverride` | Optional: one of 8 scratch patch slots in Working Memory, used by abducted matter until healed |
+| `owner` | Player, Ghost or Visitor id |
+| `birthBeat` | Musical time created |
+
+Extra fields per kind:
+
+| Kind | Fields |
+|---|---|
+| **Pulse** | Origin, current radius, strength, reflections remaining, source Pulsar, `strikes` flag |
+| **Spark** | Lifetime remaining, `audible` flag (most Sparks are not) |
+| **Mass** | Anchor Pulsar id, parked distance, home position, orbit state (parent id, measured period) |
+| **Stream** | Up to 64 points, head index, width |
+| **Pulsar** | Rate (Style pattern, a division or 23 steps), rate trim, phase, `anchor` flag, `muted` flag |
+| **String** | Two endpoints, tension (0 to 1), vibration amplitude |
+| **Void** | Pull radius, core radius, rim memory (DAC page range) |
+
+## Intents
+
+**All input becomes an Intent.** Touch, mouse, keyboard, Ghosts, Visitors and later MIDI or gamepad all produce the same list.
+
+| Intent | Payload |
+|---|---|
+| `createPulse` | position, strength |
+| `createSparks` | position, velocity, count |
+| `beginMass` / `growMass` / `releaseMass` | position, radius, velocity |
+| `beginStream` / `extendStream` / `endStream` | points |
+| `createPulsar` | position, division |
+| `createString` | two endpoints |
+| `beginVoid` / `growVoid` / `endVoid` | position, radius |
+| `strikeObject` | object id, strength |
+| `moveObject` / `releaseObject` | object id, position, velocity |
+| `setObjectValue` | object id, value (Pulsar rate, Mass size, String tension) |
+| `deleteObject` | object id |
+| `beginCrunch` / `releaseCrunch` | none |
+| `hold` / `releaseHold` | none |
+| `panic` | none |
+| `reseat` | none |
+| `setMacro`, `setLaw`, `setLevel`, `setMute` | target, value. **Macros:** Leash, Crunch, Heat, Threshold, Strangeness. **Laws:** per [22](22-input-and-physics-spec.md). |
+| `abductObject`, `returnObject` | Visitor id, object id, position |
+| `installChip` | socket, chip id |
+| `loadDimension`, `setThresholdPair` | ids |
+| `roll` | scope: all, scale, kit, laws or chip |
+| `captureBars` | number of bars, or `past` for Always-On Capture |
+
+Each Intent also carries its **musical timestamp** and a **source** (player, Ghost id or Visitor id). Positions are stored in su.
+
+## World Events
+
+Emitted by the Audible World and consumed by the Governor and the renderer. **Every Event carries an exact `sampleTime`.**
+
+| Event | Fields |
+|---|---|
+| `strike` | object, Pulse, strength, position, `echo` flag |
+| `pulsarFire` | Pulsar, step, kick, snare or both |
+| `collision` | objects A and B, normalised impulse, position |
+| `edgeHit` | object, edge, normalised impulse |
+| `fuse`, `split` | objects, resulting objects |
+| `swallow` | object, Void |
+| `crunchStart`, `bang` | none |
+| `objectBorn`, `objectDied` | object |
+| `contact` | Direct touch happened: position |
+
+## Sound Socket agreement
+
+Requests the Governor sends to the installed chip:
+
+| Request | Fields |
+|---|---|
+| **Claim** | object id, tier (Thin, Medium, Full or Keeper), priority |
+| **Strike** | object id, role, pitch, strength, pan, sample time, `echo` flag |
+| **Sustain** | object id, pitch, level, harshness, pan (updates at tick rate) |
+| **Couple** | two object ids, depth, duration |
+| **Release** | object id. Tick Program jumps to its release section, then units return. |
+| **SetLevel** | role bus, level, muted |
+
+The `echo` flag asks the chip for its echo behaviour ([15](15-hardware-bay.md)). It costs a Thin claim if units are free. Otherwise, it plays at −12 dB on the object's own voice.
+
+**Roles (ten):** kick, snare, hat, tom, clang, bass, lead, pad, pluck, bell.
+
+**Chip Report,** written at each chip tick:
+
+| Field | Meaning |
+|---|---|
+| Unit ownership | 23 entries: owner object or free |
+| Aux pips | State of Noise and DAC, where a chip has them |
+| Pressure stage | 1 to 4 |
+| Per voice | Object id, amplitude (0 to 1), pitch (Hz), harshness (0 to 1), units held, sharing flag |
+| Master | Peak, loudness estimate, clipping flag, kick transient flag |
+
+## Chip descriptors
+
+### Sound chip
+
+| Field | Meaning |
+|---|---|
+| `id`, `name`, `revision` | `revision` matters for Cartridge versioning |
+| `unitName` | Such as "operator" or "time slot" |
+| `tickRate` | Hz |
+| `tiers` | Units for Thin, Medium and Full ([16](16-sound-chips.md)) |
+| `kits` | A default kit plus 2 variants, used by the Dice and Threshold |
+| `keeperUnits`, `pressureFree`, `permanentUnits` | Keeper cost, stage 1 threshold, and any always-held units |
+| `singleWire` | True if it can't render into separate role buffers |
+| `aux` | Which auxiliary pips it has |
+| `parameters` | Chip panel parameter list, with ranges and byte mapping |
+| `roleRecipes` | One recipe per role |
+| `tables` | What it installs into Working Memory |
+| `coupling`, `thinning`, `sharing`, `echo` | Which method it uses to answer the universal laws ([15](15-hardware-bay.md)) |
+| `tickBrightness` | Byte that shapes the Contact Tick |
+| `crunchMap` | What low and high Crunch mean on this chip |
+
+### Video chip
+
+| Field | Meaning |
+|---|---|
+| `id`, `name`, `revision` | |
+| `unitName` | Such as "fluid injector" |
+| `resolutionRule` | Pixels along the short side, or adaptive |
+| `tables` | What it installs into Working Memory |
+| `reportMap` | How it shows pitch, loudness, harshness, kick and over-budget |
+| `crunchMap` | What low and high Crunch mean on this chip |
+| `touchGuides` | Whether it needs faint touch guides |
+
+## Style
+
+One record per Style. Encyclopedia values are in [14](14-style-encyclopedia.md).
+
+| Group | Fields |
+|---|---|
+| **Identity** | id, name, family, law sentence |
+| **Pulse** | BPM, swing, beats per bar, grid, anchor pattern |
+| **Harmony** | Scale, progression, Tide length in bars |
+| **Rules** | Taboo list, density limit overrides (optional) |
+| **Laws** | Gravity, edges, reflections, viscosity, elasticity, time |
+| **Macros** | Default Leash, Crunch, Heat, Strangeness |
+| **Form** | Epoch type ([23](23-music-and-audio-spec.md)) |
+| **Visitors** | Likely list, with equal weights |
+| **Corruption** | Maximum stage, healing rate multiplier |
+| **Hardware** | Default sound and video chips |
+
+**Taboos are data, using the closed list defined in [14](14-style-encyclopedia.md).** Add to the list if needed, and record it.
+
+## Visitor
+
+| Field | Meaning |
+|---|---|
+| `id`, `type` | One of the nine in [12](12-visitors.md) |
+| `position`, `velocity`, `mood` | Mood is a 0 to 1 activity level |
+| `seed`, `stayBars`, `units` | |
+| `planted` | Ids of matter it created, all flagged `temporary` |
+
+A Visitor isn't a matter kind. It's an actor that holds units and creates Intents.
+
+## Dimension
+
+| Field | Meaning |
+|---|---|
+| `slot` | 1 to 23 |
+| `name` | From the catalogue in [14](14-style-encyclopedia.md) |
+| `styleId` | Its Style |
+| `overrides` | Any changed Style values |
+| `palette` | From the table in [14](14-style-encyclopedia.md) |
+| `kit` | Kit id, if not the chip's default |
+
+Dimensions have no fixed start scene in v1. Loading rules are in [22](22-input-and-physics-spec.md).
+
+## Ghost
+
+| Field | Meaning |
+|---|---|
+| `id`, `lengthBars`, `startBeat` | |
+| `intents` | List of Intents with times relative to `startBeat` |
+| `muted` | |
+| `colour` | Set by the main matter kind it contains |
+
+**Position storage:** in Ghosts, positions are normalised as `x / width` and `y / height`, so that a Ghost scales to any screen.
+
+## Flight Plan
+
+An ordered list of steps, each with a Dimension slot and a length in bars. Plays once or loops.
+
+## Cartridge
+
+A Cartridge is the **recipe for a universe**, never its audio or its damage.
+
+| Field | Meaning |
+|---|---|
+| `format` | Format version |
+| `app` | App version that wrote it |
+| `chips` | Sound (1 or 2) and video chip ids, **with revisions**, and which are pinned |
+| `split` | Daughterboard split, if used |
+| `dimension` | Slot and overrides |
+| `macros`, `laws`, `levels`, `key`, `tempo` | Current values |
+| `patchEdits` | Changes made in the Chip panel, if any |
+| `matter` | Persistent objects only: Pulsars, Masses, Strings, Voids |
+| `ghosts` | Ghost list |
+| `flightPlan` | If any |
+| `seed` | Random seed (default 23) |
+| `shape` | Aspect ratio it was made on |
+| `label` | Title text and generated catalogue number |
+
+### Rules
+
+- **Never stored:** Working Memory damage, Corruption state, audio, Safe Light settings, personal data.
+- **Versioning:** old chip revisions stay playable. A Cartridge uses the revision it records. If that's unavailable, it uses the nearest and notes it in X-Ray view.
+- **Untrusted input:** every Cartridge gets strict validation. Limits are 64 KB uncompressed, 23 Ghosts, and 4,096 Intents per Ghost. Numbers get clamped to legal ranges. Text is treated as plain text only. Anything invalid gets rejected with a `CARTRIDGE READ ERROR` screen, never a crash.
+- **Share links:** a compressed Cartridge in the URL fragment, if it's under about 8 KB. Larger ones are shared as a `.lsd23` file.
+- **Reflow:** see [22](22-input-and-physics-spec.md).
+
+## Settings
+
+Stored per device, never in Cartridges: master volume, Safe Light, reduced motion, haptics, speaker voicing, glyph size, Marrow silicon seed, keymap, pinned chips.

@@ -41,19 +41,21 @@ The 23 pips of the Operator Strip stay in place whichever chip is installed. Mat
 
 ## What the sockets guarantee
 
-For chips to be swappable, each has to honour the same agreement. These are the concepts, not an implementation.
+For chips to be swappable, each has to honour the same agreement. These are the concepts. Exact fields are in [21](21-data-model.md).
 
 **Every sound chip accepts:**
 
 | Request | Meaning |
 |---|---|
 | **Claim** | Give this object some of the 23 |
-| **Strike** | Play a role (kick, snare, hat, bass, lead, pad, pluck) at a pitch and strength |
+| **Strike** | Play one of the ten roles (kick, snare, hat, tom, clang, bass, lead, pad, pluck, bell) at a pitch and strength |
 | **Sustain** | Keep a continuous sound going with live values |
 | **Couple** | Two voices collide, so let them interfere |
 | **Release** | Return these units to the pool |
 
 **Every sound chip reports, at each tick:** pip ownership, Pressure stage and, for each voice, its amplitude, pitch and **harshness**, a neutral stand-in for FM's modulation index.
+
+**Claims ask for a tier,** not a number of units, and each chip says what its tiers cost ([16](16-sound-chips.md)).
 
 **Every video chip receives:** the world's objects and events, the sound chip's report, its palette from Working Memory, the screen's shape and the Crunch level. It returns one image, which fills the screen.
 
@@ -69,7 +71,7 @@ This table is the heart of the design. The same physical event means something d
 |---|---|---|---|---|---|---|
 | **Halcyon** | Operator | One voice FM-modulates the other | Operators pool into one complex voice | 4 to 2 to 1 operators | Fast arpeggio | Spare operators repeat the note |
 | **Sparrow** | Tone cell | Duty cycles get swapped | Stacks into a louder, wider tone | Fewer volume and duty options | Classic fast arpeggio | A quieter, delayed copy in a spare cell |
-| **Tin Whisker** | Time slot | Bit streams get XORed: raw, nasty noise | Merged into one pulse train | Slots lost, so it gets quieter | Always on: sharing is all it does | Costs time slots; gets noisier |
+| **Tin Whisker** | Time slot | Bit streams get XORed: raw, nasty noise | Merged into one pulse train | Slots lost, so it gets quieter | Always on, in a sense: sharing is all it does. Stage 3 means slots start to rotate. | Costs time slots; gets noisier |
 | **Mnemosyne** | Memory page | Two waves get spliced together | Pages join to form a longer sample | Pages get overwritten mid-sound | Read heads hop between sounds | Plays the page again at lower volume |
 | **Marrow** | Circuit unit | Ring modulation and hard sync | Oscillators lock together, detuned | Loses wave options, then filter access | Filter lurches between voices | Filter opens and rings |
 | **Psalm** | Formant resonator | Voices trade vowels | A choir on one syllable | Speech gets vaguer, then becomes buzz | Syllables cut each other off | Repeats the last syllable |
@@ -95,6 +97,8 @@ Any sound chip works with any video chip, giving 49 combinations. Eight of them 
 ### Daughterboard: two sound chips at once
 
 Real consoles often paired chips. The second sound socket **splits the same 23** between two chips. For example, Halcyon 16 + Sparrow 7 gives FM voices plus a pulse section, much like the Genesis-style combination that inspired the project. The split is visible on the Operator Strip.
+
+**Routing by kind:** the Keeper, Masses, Streams and Strings use the first chip. Pulses, other Pulsars, Sparks and Visitors use the second. Each chip's `pressureFree` scales down with its share, and a claim above what the share can hold takes the highest tier that fits.
 
 ### Crossing Threshold
 
@@ -130,17 +134,14 @@ Different chips share memory in different ways. These pairings allow a kind of c
 
 | Pairing | What crosses over |
 |---|---|
-| **Halcyon + Prism** | Patches and palettes overlap: one bad byte hits both |
+| **Halcyon + Prism** | Beyond the usual Shared Zone effect ([13](13-corruption.md)), Halcyon's patch table directly overlaps Prism's palettes: one bad byte hits both |
 | **Mnemosyne + any** | Read heads can point at video memory, so the picture becomes a sound |
 | **Any + Cathode** | Stereo audio can steer the beam directly, drawing the sound as an oscilloscope image |
 | **Psalm + Glyph** | Phoneme data appears as text, so you can read what it's saying |
 | **Tin Whisker + Copper** | The one-bit audio line flips raster colours |
 | **Dust + any** | Grains can read any memory, including the video chip's |
 
-### Other interactions
-
-- **Bus Fault:** a Corruption effect that temporarily rewires the Cross-Bus.
-- **Abduction:** the Saucer can abduct a *chip*. The socket goes empty for a bar or two and the world falls back to a bare fallback sound and picture, then the chip is returned.
+- **Bus Faults** and **chip abduction** by the Saucer are in the backlog, not v1.
 
 ## Style + chip = texture
 
@@ -152,22 +153,9 @@ With 23 Styles and 49 chip pairings, that's 1,127 combinations, so **they can't 
 
 ## Defaults for each Style
 
-These are the approved starting points. Anything can be swapped, and a chip you've pinned stays in place when you change Dimension.
+The approved defaults are in the Dimension catalogue in [14](14-style-encyclopedia.md). Anything can be swapped, and a chip you've pinned stays in place when you change Dimension.
 
-| Style | Sound | Video | | Style | Sound | Video |
-|---|---|---|---|---|---|---|
-| 01 Chiptune | Sparrow | Silt | | 13 Trap | Mnemosyne | Horizon |
-| 02 16-Bit FM | Halcyon + Sparrow | Prism | | 14 Footwork | Mnemosyne | Glyph |
-| 03 Tracker | Mnemosyne | Copper | | 15 Boom Bap | Mnemosyne | Silt |
-| 04 Synthwave | Marrow | Horizon | | 16 Gabber | Tin Whisker | Copper |
-| 05 House | Halcyon | Nebula | | 17 Punk | Tin Whisker | Silt |
-| 06 Techno | Halcyon | Cathode | | 18 Thrash | Halcyon | Prism |
-| 07 Acid | Marrow | Cathode | | 19 Glitch / IDM | Dust | Glyph |
-| 08 Trance | Halcyon | Nebula | | 20 Dub | Marrow | Nebula |
-| 09 Electro | Psalm | Cathode | | 21 Krautrock | Marrow | Horizon |
-| 10 Jungle | Mnemosyne | Prism | | 22 Minimalism | Halcyon | Cathode |
-| 11 UK Garage | Psalm | Nebula | | 23 Ambient | Dust | Nebula |
-| 12 Dubstep | Marrow | Nebula | | | | |
+**While chips are being built,** any Dimension whose default chip doesn't exist yet uses Halcyon and Nebula instead.
 
 ## Socket 24
 

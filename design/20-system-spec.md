@@ -1,0 +1,208 @@
+# 20: System Spec
+
+**Normative.** This page defines units, clocks, threads, stack and budgets. When it disagrees with a concept document (00 to 18), this page wins. See [the Agent Guide](AGENT-GUIDE.md) for the full authority order.
+
+Every default number in the specs (20 to 24) is a **starting value**. Tune by ear, eye and finger, then update the spec so it stays true. The behaviour rules around the numbers are not optional.
+
+![System architecture](images/11-architecture.svg)
+
+## 1. Units
+
+### Space
+
+| Term | Definition |
+|---|---|
+| **Short side (su)** | The world's unit of length. The screen's shorter side is always exactly **1.0 su**. |
+| **Aspect (a)** | Long side divided by short side, always 1 or greater |
+| **World size** | 1 × a su, in whichever orientation the screen has |
+| **Origin** | Screen centre. x increases to the right, y increases **upward**. |
+| **Finger distance** | Input thresholds use CSS pixels, because fingers don't scale with screens |
+
+![The same geometry on three screens](images/16-screen-geometry.svg)
+
+### Time
+
+| Term | Default | Definition |
+|---|---|---|
+| **Master clock** | Audio sample counter | The only source of time. Everything else follows it. |
+| **Sample rate** | Whatever the AudioContext provides | Usually 48 kHz. Never assume it. |
+| **Sim step** | 60 Hz, fixed | One physics step. Doesn't change with display rate. |
+| **Chip tick** | Per chip ([16](16-sound-chips.md)) | Counted in samples inside the audio thread |
+| **Beat, bar** | From the Style | BPM and meter. A bar is `beatsPerBar` beats. |
+| **Grid** | 1/16 note | The default quantize step. Styles can override. |
+
+### The speed of light
+
+**A wavefront travels 0.5 su per bar.** A Pulse born at screen centre reaches the nearest edge in exactly one bar, on any screen.
+
+- **Beat Ring spacing** is `0.5 / beatsPerBar` su (0.125 su in 4/4).
+- Raising the tempo makes the light faster in su per second and leaves ring geometry unchanged.
+- The Time law multiplies this: Half 0.5×, Normal 1×, Double 2× ([22](22-input-and-physics-spec.md)).
+
+### Pitch, register and pan
+
+| Axis | Rule |
+|---|---|
+| **Height to scale degree** | `degree = round(y / 0.1)`. Centre is the root, and each 0.1 su is one scale degree. A taller screen therefore spans more notes. |
+| **Size to octave** | Set by radius ([23](23-music-and-audio-spec.md)) |
+| **x to pan** | `pan = (2x / width) × stereoWidth`. `stereoWidth` depends on width ÷ height: it's 0.6 at 1 or below, rising linearly to 1.0 at 1.8. |
+
+## 2. Threads
+
+Four parts run independently. **None may block another, and the audio thread never waits for anything.**
+
+| Part | Runs in | Owns | Must never |
+|---|---|---|---|
+| **Input & UI** | Main thread | Pointer and key handling, gesture recognition, Svelte panels | Touch audio or physics directly, except by sending Contact Ticks |
+| **Audible World** | Sim Worker | Matter, Laws, Visitors, Governor, Ghost replay, Corruption | Depend on a rendered frame |
+| **Sound Socket** | AudioWorklet | Installed sound chip(s), master bus, limiter | Allocate memory, lock or wait while running |
+| **Video Socket** | Render Worker (OffscreenCanvas), else main thread | Installed video chip, Safe Light, GPU decoration | Send anything back to the Audible World |
+
+**Data direction rule:** the Visible World only receives. Nothing rendered can affect sound or physics.
+
+### Channels
+
+Shared memory wherever possible. All are lock-free.
+
+| Channel | From → to | Form | Carries |
+|---|---|---|---|
+| **Intent ring** | Main → Sim | Single-producer, single-consumer ring buffer | Intents ([21](21-data-model.md)) |
+| **Touch ring** | Main → Audio | Ring buffer | Contact Ticks: strength and pan only |
+| **Touch state** | Main → Render | Triple buffer, latest wins | Current finger positions, for instant glow |
+| **Note ring** | Sim → Audio | Ring buffer | Socket requests with sample-accurate timestamps |
+| **Report buffer** | Audio → Sim, Main and Render | Triple buffer, latest wins | Chip Report, per tick. Physics never reads it: the Sim only mirrors it for unit ownership. |
+| **World snapshot** | Sim → Render | Triple buffer, latest wins | Object positions and events |
+| **UI state** | Sim → Main | Triple buffer, latest wins | Operator Strip, Leash, Ghost state |
+| **Working Memory** | Shared by all | One shared byte array, with a **Clean Image** the Sim Worker keeps for healing | Tables ([13](13-corruption.md)). The Sim Worker writes. The audio thread may also write `$4000–$5FFF` (`POKE`) and `$C000–$D6FF` (capture), one byte at a time, without blocking. Races here are acceptable: they're fiction. |
+| **Poked bitmap** | Audio → Sim | Shared bitmap | Marks bytes a Tick Program has changed on purpose, so that healing leaves them until that voice ends |
+| **Commands** | Main → all | `postMessage` | Rare, non-real-time setup, such as loading a chip's module after an `installChip` Intent |
+
+**Without shared memory:** if the page isn't cross-origin isolated, the same channels must fall back to `postMessage` transport, with the audio thread keeping a local copy of Working Memory and receiving changes as they happen. This is slower, but the app has to run. Which transport is live gets reported in X-Ray view.
+
+### Timing
+
+1. The Sim Worker steps physics until `simTime ≥ audioTime + lookahead`. Default lookahead is **30 ms**, tuned in experiment D.
+2. Every sound request carries the sample number it should play at.
+3. The audio thread plays requests on that exact sample. Late requests play immediately.
+4. The renderer draws the latest two snapshots, interpolated, at display rate, then applies the audio output latency offset so that sight and sound line up.
+5. If audio is suspended, time stops, and so does physics.
+
+**Direct touch path.** The Contact Tick and first visual response bypass the Sim Worker and lookahead: the audio thread plays the tick on the next render quantum, using the Touch ring, and the renderer draws the glow from Touch state.
+
+## 3. Startup
+
+1. Load the page: a black void and one breathing point of light. No chrome and no text.
+2. Load modules, Master ROM, Style data and default chips in the background.
+3. **First touch:** create and resume the AudioContext, request fullscreen and a screen wake lock where available, play the Wake Chord, and fire a Pulse at the touch point.
+4. Continue according to startup state ([22](22-input-and-physics-spec.md)).
+
+If the first touch arrives before loading finishes, show the ripple immediately, and start audio as soon as it's ready.
+
+### Unsupported or failing browsers
+
+| Condition | Response |
+|---|---|
+| No AudioWorklet | Hardware fault message in the fiction: `FAULT 0x05: NO AUDIO BUS` |
+| No WebGL2 | Fall back to a Canvas 2D version of Glyph |
+| WebGL context lost | Restore, keep sound playing, show a short boot screen |
+| Not cross-origin isolated | Fall back to `postMessage`. No message shown. |
+
+## 4. Interruptions
+
+| Event | Response |
+|---|---|
+| Tab hidden or phone locked | Suspend audio and physics, save the session |
+| Returned to the tab | Resume audio, restart the groove at the next downbeat |
+| Phone call or audio focus lost | Same as tab hidden |
+| Headphones or Bluetooth change | Re-read output latency and update the visual offset |
+| Rotation or resize | World boundaries move and shove matter ([22](22-input-and-physics-spec.md)). Sound never stops. |
+
+## 5. Adaptive quality
+
+The renderer tracks average frame time over 2 seconds.
+
+| Level | Trigger | Change |
+|---|---|---|
+| **0: Full** | Start here on capable devices | Native resolution (up to a 2× device-pixel ratio) |
+| **1** | Over 18 ms | Render at 75% |
+| **2** | Over 18 ms again | Fluid grid halved; particles halved |
+| **3** | Over 18 ms again | Render at 50%; bloom simplified |
+| **4** | Over 18 ms again | Lowest fluid grid; decorative particles off |
+
+Wait 10 seconds between changes. Step back up after 60 seconds at under 12 ms. Audio is never reduced to help graphics. **Quality scaling must never change sound or physics.**
+
+## 6. Technology
+
+| Layer | Choice | Rule |
+|---|---|---|
+| Language | TypeScript, strict | |
+| Build | Vite | |
+| Package manager | npm | |
+| UI panels | Svelte 5 | Panels only. The void is not a Svelte component. |
+| Audio | Web Audio, one AudioWorklet | One custom engine. Don't use per-voice Web Audio nodes or Tone.js in the product. |
+| Chip language | TypeScript first | Rust and WebAssembly only if a checkpoint in [08](08-architecture-and-stack.md) is met |
+| Graphics | WebGL2, hand-written | No Three.js or scene graph. Add a WebGPU path only if requested later. |
+| Unit tests | Vitest | |
+| Browser tests | Playwright | |
+| Hosting | Cloudflare Pages | Chosen because it allows the `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` headers |
+| Packaging | PWA, then Trusted Web Activity | [11](11-platform-strategy.md) |
+| Runtime dependencies | As few as possible | Check the licence of each. This repo is MIT. Never copy from GPL sources. |
+
+**Secure context:** AudioWorklet and shared memory need HTTPS, or localhost. **Testing on a phone over the local network needs HTTPS too,** so set up a local certificate or a tunnel on day one.
+
+## 7. Repository layout
+
+Follow this unless there's a clear reason not to, and record the reason in the build log.
+
+| Path | Contains |
+|---|---|
+| `design/` | This pack |
+| `experiments/<letter>-<name>/` | Phase 0 throwaway experiments |
+| `src/app/` | Startup, lifecycle, wiring |
+| `src/input/` | Gesture recogniser, key and controller adapters |
+| `src/world/` | Audible World physics and matter |
+| `src/governor/` | Musical decisions, Keeper, Tides |
+| `src/visitors/` | One file per Visitor |
+| `src/memory/` | Master ROM, Working Memory, Corruption, Tick Program machine |
+| `src/audio/` | Worklet host, master bus, socket agreement, Halcyon-independent mixing |
+| `src/chips/sound/<chip>/` | One folder per sound chip |
+| `src/chips/video/<chip>/` | One folder per video chip, with its shaders |
+| `src/safety/` | Limiter and Safe Light. **No dependencies on chips or Working Memory.** |
+| `src/data/styles/`, `src/data/dimensions/` | Style and Dimension data |
+| `src/ui/` | Svelte panels |
+| `src/storage/` | Cartridges, settings, session |
+| `tools/crawler/` | Combo Crawler |
+| `tests/` | Tests not sitting beside their source |
+
+## 8. Budgets
+
+Measured on the **baseline device**, the owner's own mid-range Android phone in Chrome.
+
+| Measure | Budget |
+|---|---|
+| Frame rate at adaptive quality | 60 fps target, never under 30 |
+| Audio glitches in a ten-minute session | **None audible** to the owner, plus no reported dropouts where the browser exposes playout statistics |
+| Audio headroom | The chip can render at **2× real time or better** with 23 units active, measured by a stress mode |
+| First response to touch on screen | Within 1 displayed frame |
+| Touch to sound | Whatever experiment D shows is achievable. Must pass the finger-drumming feel test. |
+| Load to first touch-ready | Under 3 seconds on 4G |
+| Initial download | Under 1 MB compressed, excluding later chips |
+| Memory | Under 300 MB |
+| Sustained play | 20 minutes without thermal throttling making the app feel worse |
+
+**Measuring it:** the AudioWorklet has limited timing tools, so experiment A ships an on-screen readout with a stress mode (all 23 units on), and quantum timing averaged over 1,000 quanta. Verify which measures are available on the target Chrome. An offline benchmark in Node backs this up.
+
+## 9. Storage
+
+| Data | Where |
+|---|---|
+| Settings, including Safe Light and input preferences | `localStorage` with try/catch; defaults apply if unavailable |
+| Saved Cartridges | IndexedDB |
+| Session autosave | IndexedDB, in Cartridge format, every 23 seconds and when hidden |
+| Marrow silicon seed | `localStorage`, set once |
+
+## 10. Privacy and network
+
+- **No accounts, analytics or trackers** in the default product.
+- **No network after load,** except fetching lazily loaded chips, or service worker updates.
+- All third-party assets are bundled, which also avoids cross-origin isolation problems.

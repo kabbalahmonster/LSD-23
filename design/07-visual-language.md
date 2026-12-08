@@ -34,6 +34,24 @@ Each matter kind has a home hue, and every Dimension can re-theme it with its ow
 
 **Mixing rule:** colours add on collision, matching the voices' cross-modulation. If sounds are mixing, you can see it.
 
+**Visitors** are always mint (`#7dffcf`), and they move strangely, so that you can always tell what's yours.
+
+### Never colour alone
+
+Hue can't be the only way to tell matter kinds apart, or colour-blind players lose the design's language. Each kind has its own **shape and motion**:
+
+| Matter | Shape and motion |
+|---|---|
+| **Pulse** | An expanding ring |
+| **Spark** | A short streak |
+| **Mass** | A round body with orbiting motes |
+| **Stream** | A long flowing line |
+| **Pulsar** | A fixed core, with pulses leaving it |
+| **String** | A straight line between two points, vibrating |
+| **Void** | A black disc with a warped rim |
+
+Every video chip has to keep these distinct ([17](17-video-chips.md)).
+
 ## Background
 
 Pure black at rest. Silence looks like nothing. Light lingers on the void a little like phosphor, and how long it lingers corresponds to the current audio decay. A loud, reverberant scene looks hazy, and a dry scene looks crisp.
@@ -54,7 +72,7 @@ The **Bang** is the show-off moment and gets the biggest effect budget, includin
 
 This app, by design, wants to strobe. **That can harm people with photosensitive epilepsy, so safety is part of the core design, not a settings footnote.**
 
-- **Safe Light is on by default.** Large-area flashes stay within the WCAG 2.3.1 guideline of no more than three per second. Beyond the limit, luminance changes turn into changes in hue or into motion.
+- **Safe Light is on by default.** Large-area flashes stay within the WCAG 2.3.1 guideline of no more than three per second. Beyond the limit, flashes turn into slower fades. The exact method is in [24](24-test-plan.md).
 - **Red is treated with extra care**, because saturated red flashes carry extra risk.
 - **Time-sharing flicker** is limited to small objects. It's slowed visually, even while the audio continues at full tick rate.
 - **The Bang** is a bloom, not a white-out, under Safe Light.

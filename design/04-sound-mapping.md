@@ -2,6 +2,8 @@
 
 The Rosetta Stone. **If you learn one page, learn this one.** Mapping should feel so natural that players work it out without being told.
 
+*These tables are a menu of mappings. [23](23-music-and-audio-spec.md) lists the ones that must ship. Keep the others only if they can be perceived. "FM index" and "modulation index" here become the chip-neutral **harshness** on other chips.*
+
 ## One world, two renderings
 
 ![One world, two senses](images/03-one-world-loop.svg)
@@ -86,7 +88,7 @@ The return path is what makes this feel like one thing and not a game with a sou
 | Echo tail | Fading ghost copies of the original ring |
 | Silence | Light slowly settling into darkness |
 
-**This also goes physical:** a kick shoves the sounding matter as well as the fluid, so Sparks get pushed and hit things. Sound can start physical events, which then make sound, which closes a true feedback loop. The Leash and cooling keep it from running away.
+**This also goes physical:** a kick shoves free matter as well as the fluid, so Sparks get pushed and hit things. Sound can start physical events, which then make sound, which closes a true feedback loop. The Leash and cooling keep it from running away.
 
 ## Worked example: one collision, frame by frame
 
@@ -95,9 +97,9 @@ A small Mass, thrown fast, hits a large slow one with the Leash set to *Groove*.
 1. **Contact.** The simulation detects the impact, and its force, kinds and position go to the Governor.
 2. **Before the beat.** A tiny contact glow and tick play at once: the world feels responsive.
 3. **The Governor decides.** The next 16th is 40 ms away; the pitch snaps to the scale's nearest degree from the impact's height.
-4. **On the 16th.** The chip plays a clang: the small Mass's voice modulates the large one's for ~100 ms. The kit's snare recipe layers on top.
+4. **On the 16th.** The chip plays the snare recipe, chosen by the impact's strength, and the small Mass's voice modulates the large one's for ~100 ms.
 5. **The flash.** Brightness peaks at that exact instant, with chromatic fringe from the modulation index.
-6. **Aftermath.** Sparks are thrown off. Each one takes a time-shared operator and rattles out a short hat figure. The rings left behind have a long wavelength, since the larger Mass is low.
+6. **Aftermath.** Sparks are thrown off. They share a small group of operators, and rattle out a short hat figure. The rings left behind have a long wavelength, since the larger Mass is low.
 7. **Cooling.** Operators drift back to the pool as motes you can see, and their pips in the top strip go dim again.
 
 ## Mapping rules to protect
