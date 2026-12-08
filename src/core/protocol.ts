@@ -77,6 +77,20 @@ export const Intent = {
   uiBlip: 46,
   /** Restore non-matter Cartridge state (laws, macros, tempo, key, levels, mutes, dimension slot). Fields come via the 'restoreState' worker message; this Intent is reserved. */
   restoreState: 47,
+  /** Chip panel Stress button: 1 held (damage at stage 3's rate whatever the Strangeness), 0 released. */
+  stress: 48,
+  /** Dimensions panel Visitor cast: visitorType (0..8, order of 12-visitors.md), enabled 0/1. */
+  setVisitorEnabled: 49,
+  /** Flight Plan edit: index, slot (1..23, 0 = delete step), bars. */
+  setFlightPlanStep: 50,
+  /** Flight Plan transport: 0 stop, 1 play once, 2 play looping, 3 clear. */
+  flightPlanControl: 51,
+  /** Pin a chip across Dimension changes: socket (0/1 sound, 2 video), pinned 0/1. */
+  pinChip: 52,
+  /** Kit select for the installed sound chip: kit index 0..2. */
+  setKit: 53,
+  /** Ghost control: ghostId, op (0 mute, 1 unmute, 2 delete), value. */
+  ghostControl: 54,
 } as const;
 export type IntentCode = (typeof Intent)[keyof typeof Intent];
 
@@ -176,6 +190,18 @@ export const Evt = {
   pressureStage: 22, // a = stage
   boot: 23, // a = chip id (boot chime/screen on chip swap or reseat)
   fault: 24, // a = code (fault display)
+  /** Déjà vu: the last bar replays (sound and light) from `time` for one bar. a = bar length in samples. */
+  dejaVu: 25,
+  visitorArrive: 26, // id, a = visitor type
+  visitorLeave: 27, // id, a = visitor type
+  corruptionStage: 28, // a = stage 0..5
+  /** Corruption hit a byte: a = address, b = new byte (X-Ray glow; sampled, not every byte). */
+  damage: 29,
+  ghostEnded: 30, // a = ghost id (deleted)
+  flightStep: 31, // a = step index, b = slot
+  chipSwapped: 32, // a = socket, b = chip id (lands on a downbeat with a clunk + boot chime)
+  abduct: 33, // id visitor, a = object id
+  returned: 34, // id visitor, a = object id
 } as const;
 
 // ─────────────────────────── World snapshot (Sim → Render & Main) ───────────────────────────
@@ -246,6 +272,19 @@ export const SH = {
   video: 45,
   ghostMask: 46, // bit n = ghost n active (lower 23 bits)
   oneFingerArm: 47,
+  thresholdA: 48,
+  thresholdB: 49,
+  /** Flight Plan: current step index, or −1 when not playing. */
+  flightStep: 50,
+  ghostMuteMask: 51,
+  kit: 52,
+  /** Bit 0 sound A pinned, bit 1 sound B, bit 2 video. */
+  pinned: 53,
+  dejaVuTime: 54,
+  visitorEnabledMask: 55,
+  stress: 56,
+  /** Sample time the Fake Crash (Phase 4) or other full-screen staged event ends, else 0. */
+  stagedUntil: 57,
 } as const;
 
 /** Per-object record (16 × f64), common part. */
