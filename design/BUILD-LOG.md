@@ -267,3 +267,6 @@ H1 kit, H2 finger drum, H3 60-second test, H4 on-beat physics, H5 the look, H9 k
   - Flight Plan crossfade.
   - Slow Epoch filter drift.
   - Corruption reruns and spectrogram sheets in the crawler.
+
+### Human checkpoints, Session 2: PENDING (owner)
+H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix. Instructions are in `docs/CHECKPOINTS-SESSION-2.md`. Session 1's checkpoints are still pending.

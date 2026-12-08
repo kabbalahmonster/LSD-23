@@ -75,7 +75,19 @@ Each session, the lead writes or adjusts the contracts, then runs parallel speci
 
 Laws panel, Leash Locked↔Feral and the full Macro Deck, Inspector, Time panel, all sound↔light mappings with kick shove on the fluid, levels and mutes, One-Finger Mode, Pressure 4 polish, haptics tuning, colour-independent shapes verified, desktop keys and hover preview, PWA install with offline cache, Interference, rim memory, Beat Steering (if H4 approves). **Checkpoints:** H12, H13 (and any re-runs of S1 failures).
 
+**Session 2 result:** Phase 2 built and committed on `build/s2`. 459 unit tests and 6 browser tests pass; the 23-Style crawl is clean on Halcyon. The checkpoint pack is in `docs/CHECKPOINTS-SESSION-2.md` (H12, H13, and an H2 re-try after the latency fix).
+
 ### Session 3: The Groovebox (Phase 3)
+
+**Carry-overs:**
+- World: drop strikes that go stale after a Hold release.
+- Flight Plan one-bar crossfade.
+- Slow Epoch filter drift (needs a bus filter op).
+- Crawler: Corruption reruns and spectrogram contact sheets.
+- Cut the fixed per-pass GPU overhead on weak GPUs.
+- Verify level 0 on a strong GPU.
+- An Inspector key binding.
+
 
 Ghosts and Always-On Capture; Tides and Epochs; full Chip panel with Hack Library and Stress; Dimensions and Threshold; Dice; Flight Plan; Cartridges (save/load/share links/versioning/validation); audio export; Hardware Bay with **Sparrow** and **Glyph**; Combo Crawler; Saucer and Surveyor; Corruption stages 1–3 and Strangeness; X-Ray with the 24th pip and boundary readout; Déjà vu; Workbench layout; Trusted Web Activity test build. **Checkpoints:** H6, H7, H8, H13, H15.
 
