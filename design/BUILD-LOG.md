@@ -366,3 +366,8 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
   - The Governor installs the incoming chip's tables into Working Memory when it schedules a swap. They land up to a bar before the audio swap, so the old chip may read the new tables for that bar. Accepted for now.
   - The Sim sends `Op.dejaVu` when Corruption schedules Déjà vu.
 - **Performance check:** the crowded-scene test reads 3.3–4.8 ms per step on both `main` (Session 2) and `build/s3` under the same machine load (load average 5–7, the owner's Chrome running). So this is not a regression. The 2 ms budget and the fuzz test's 5 s timeout still need a quiet-machine run; the Session 2 measurement on a quieter machine was 0.5 ms.
+
+### End of Session 3 (lead)
+- **Unit tests:** 626/628 pass. The two failures are the load-sensitive crowded-scene budget and a fuzz timeout; `main` reads the same under the same load.
+- **Browser tests:** the fallback and offline tests pass. `app.spec` fails: after the first touch the page main thread starves under SwiftShader on a loaded machine. Unresolved; it's the top item in `STATE-REPORT.md`.
+- `design/STATE-REPORT.md` was added and linked from `AGENTS.md`. `build/s3` was merged into `main` at the owner's request.
