@@ -6,5 +6,6 @@ import type { RomInstaller } from '../memory/working-memory';
 import { installLawDefaults } from '../memory/tables';
 import { romInstallers as governorInstallers } from '../governor/rom';
 import { installHalcyon } from '../chips/sound';
+import { installPalettes } from '../chips/video/palette';
 
-export const ROM_INSTALLERS: RomInstaller[] = [installLawDefaults, ...governorInstallers(), (rom) => installHalcyon(rom, 0)];
+export const ROM_INSTALLERS: RomInstaller[] = [installLawDefaults, ...governorInstallers(), (rom) => installHalcyon(rom, 0), installPalettes];

@@ -118,3 +118,23 @@ Dated entries: decisions where the specs are silent, conflicts and how they were
   - Daughterboard socket B isn't routed.
   - In fallback mode, POKEs don't reach the Sim.
   - A 23-minute recording as float is about 265 MB, which is over budget. It needs Int16 or chunked storage (Session 3, with export).
+
+### Video (specialist report)
+- **Palette layout at $6000** (proposed by Video, accepted by lead): colour 0 is the tint, 1 the accent, 2–9 per kind (already blended 30% toward the accent), 10–25 a cycling ramp. `installPalettes` is registered. The Dimension loader copies a slot into palette 0.
+- **Safe Light tuning:**
+  - While limiting, a 0.8 s smoothing applies on top of the under-10%-per-frame rule. The 10% cap alone still let a 5 Hz strobe swing by about 0.5.
+  - It engages in about 80 ms and releases over about 0.7 s.
+  - It watches the chip's image, not its own output.
+  - Reduced motion tightens the limits to 2 flashes/s over 10% of cells.
+- **Browser check:** an 8 Hz strobe that flashes 90–99% of cells is reduced to 0% flagged frames in the worker, main-thread and 2D paths.
+- **Adaptive quality:** if a step up has to be undone within 30 s, the next wait to step up doubles, up to 8×.
+- **Look:**
+  - The Dimension tint fades in with scene light, so silence stays pure black.
+  - Motion stepping starts above Crunch 0.62. Pixels reach 96 px on the short side at Crunch 1.
+  - Phosphor keeps the brighter of old and new (an additive version whited out).
+  - The Bang is a burst with a shockwave, particles and an RGB split, not a white-out.
+- **Dev machine (Intel HD 4400, 1280×720):** level 0 runs at ~50 fps (20 ms GPU), levels 1–4 at 60 fps. Auto picks level 3.
+- **Gaps:**
+  - The no-WebGL2 fallback is a 2D Nebula, not the Canvas 2D Glyph that 20 §3 specifies.
+  - The Threshold crossfade between video chips isn't built.
+  - Level 0 is unverified on a strong GPU.
