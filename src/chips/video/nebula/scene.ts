@@ -501,7 +501,7 @@ export class NebulaScene {
           const role = d[o + EF.role] | 0;
           const big = role === Role.Kick ? 1.3 : role === Role.Snare ? 1.15 : 1;
           this.addGlow(px, py, r, g, b, 0.75 * st * big + 0.15, 0.011 + 0.017 * st, 0.24 + 0.25 * st);
-          this.splat(this.dye, px, py, 0.035 + 0.04 * st, r * st * 0.32, g * st * 0.32, b * st * 0.32);
+          this.splat(this.dye, px, py, 0.03 + 0.035 * st, r * st * 0.17, g * st * 0.17, b * st * 0.17);
           this.ringShove(px, py, 0.25 * st, 0.05);
           this.burst(px, py, 10 + 36 * st, 0.25 + 0.35 * st, r * 1.4, g * 1.4, b * 1.4, 0.7, 0.0045);
           break;
@@ -512,7 +512,7 @@ export class NebulaScene {
           break;
         case Evt.pulsarFire: {
           const k = d[o + EF.b] | 0;
-          this.addGlow(px, py, r, g, b, k ? 1.2 : 0.5, 0.03, k ? 0.32 : 0.18);
+          this.addGlow(px, py, r, g, b, k ? 0.75 : 0.35, 0.026, k ? 0.26 : 0.16);
           if (k) this.burst(px, py, k === 1 ? 40 : 26, k === 1 ? 0.5 : 0.7, r * 1.3, g * 1.3, b * 1.3, 0.8, 0.004);
           this.ringShove(px, py, k === 1 ? 0.6 : 0.3, 0.06);
           break;
@@ -765,7 +765,7 @@ export class NebulaScene {
         const echoes = rep ? Math.min(2, rep[RH.echoCount]) : 0;
         // Striking rings carry the rhythm; sound-and-light-only rings stay faint so the eye can read the bar.
         const kick = ringKind === 1 || ringKind === 3;
-        const I = Math.pow(strength, 1.6) * (strikes ? 1.05 : 0.32) * (kick ? 1.15 : 1) * (echo ? 0.6 : 1) * (dying ? 0.4 : 1);
+        const I = Math.pow(strength, 1.6) * (strikes ? 1.0 : 0.16) * (kick ? 1.15 : 1) * (echo ? 0.6 : 1) * (dying ? 0.4 : 1);
         if (I < 0.004 || rad <= 0) break;
         const thick = (kick ? 0.0034 : 0.0021) + strength * (strikes ? 0.0012 : 0.0004);
         const ghosts = echo ? 3 : echoes > 0 && strikes ? 1 : 0;
@@ -863,7 +863,7 @@ export class NebulaScene {
         const R = 0.022;
         this.quad(SHAPE.pulsar, x, y, R * 7, r, g, b, bright * (anchor ? 1.15 : 0.95), R, breath, Math.PI / 4 + (anchor ? 0 : Math.PI / 8), anchor ? 1 : 0);
         if (pours) {
-          const k = (0.1 + breath * 0.5) * dt * 0.35;
+          const k = (0.08 + breath * 0.4) * dt * 0.2;
           this.splat(this.dye, x, y, 0.02, dr * k, dg * k, db * k);
         }
         break;

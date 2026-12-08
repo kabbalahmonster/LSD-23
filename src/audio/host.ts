@@ -34,6 +34,8 @@ export interface AudioEngineOptions {
   pumpMs?: number;
   /** Called with the WAV if a recording hits the 23-minute cap and stops itself. */
   onRecordingCapped?: (wav: Blob) => void;
+  /** Use an existing (possibly still suspended) AudioContext, e.g. created early to learn the sample rate. */
+  context?: AudioContext;
 }
 
 export interface AudioEngine {
@@ -67,8 +69,8 @@ const REC_CAP_S = 23 * 60;
 
 export async function createAudioEngine(channels: Channels, mem: MemoryInit, opts: AudioEngineOptions = {}): Promise<AudioEngine> {
   const AC: typeof AudioContext | undefined = (globalThis as { AudioContext?: typeof AudioContext }).AudioContext ?? (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AC || typeof AudioWorkletNode === 'undefined') throw new AudioFault();
-  const context = new AC({ latencyHint: 'interactive' });
+  if ((!AC && !opts.context) || typeof AudioWorkletNode === 'undefined') throw new AudioFault();
+  const context = opts.context ?? new AC!({ latencyHint: 'interactive' });
   if (!context.audioWorklet) {
     void context.close();
     throw new AudioFault();

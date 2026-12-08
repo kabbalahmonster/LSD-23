@@ -138,3 +138,22 @@ Dated entries: decisions where the specs are silent, conflicts and how they were
   - The no-WebGL2 fallback is a 2D Nebula, not the Canvas 2D Glyph that 20 §3 specifies.
   - The Threshold crossfade between video chips isn't built.
   - Level 0 is unverified on a strong GPU.
+
+### Integration (lead)
+- **App wiring in `src/app/main.ts`:**
+  - The renderer starts first, so the breathing point shows at once.
+  - The AudioContext is created early (suspended), so the Sim learns the real sample rate. `createAudioEngine` gained a `context` option for this.
+  - The Sim builds Working Memory, then the engine loads.
+  - The first touch resumes audio, retried on later activations. On coarse-pointer devices only, it also requests fullscreen and a wake lock; desktop isn't forced fullscreen.
+  - Autosave runs every 23 s, on hide and on pagehide. A share link beats the autosave, which goes to the rollback slot.
+- **Bug fixed:** a page CSS rule let the UI's full-screen root swallow all pointer events.
+- **Bug fixed:** the World read setting id 1 as reduced motion, but the UI uses 2. `SettingId` moved to `src/core/types.ts`, and the Governor now forwards volume and speaker voicing to the audio thread.
+- **Postmessage fallback:** main relays between Sim, audio and renderer when the page isn't isolated. It is not yet exercised by a test.
+- **Cartridge restore:** brings back matter and macros only for now. Laws and Dimension return with Dimensions in Session 3.
+- **Look tuning:** non-striking pattern rings 0.32 → 0.16. Flash dye 0.32 → 0.17. Pulsar-fire glow 1.2 → 0.75. Pulsar pour ×0.35 → ×0.2. The anchor's rings were cluttering the screen and its fluid blew out to white.
+- **Verified in headless Chromium** (desktop 1280×800 and Pixel 7 emulation, SwiftShader GL):
+  - The page is cross-origin isolated and audio runs after the first touch.
+  - Bar 1 starts, and the heartbeat Pulsar appears. Taps, double-taps, holds and drags produce the right matter.
+  - Chip Reports flow, peak output is 0.045 (under the ceiling) and audio load is about 7%.
+  - There are no console errors.
+- **Budget:** the production bundle is about 198 KB gzipped across all threads (budget 1 MB).

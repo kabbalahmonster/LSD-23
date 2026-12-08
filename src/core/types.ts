@@ -148,3 +148,15 @@ export const HOME_HUES = [
   0x8a4dff, // Void: ultraviolet rim
   0x7dffcf, // Visitor: mint, always
 ] as const;
+
+/** Setting ids for Intent.setSetting (device settings the Sim/audio need; never stored in Cartridges). */
+export const SettingId = {
+  volume: 0,
+  safeLight: 1,
+  reducedMotion: 2,
+  haptics: 3,
+  speakerVoicing: 4,
+  glyphScale: 5,
+  highContrast: 6,
+  oneFinger: 7,
+} as const;

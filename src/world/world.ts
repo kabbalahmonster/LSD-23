@@ -20,6 +20,7 @@
  *  - holdChanged: a = 0 running, 1 hold, 2 stopped.  refused: kind = refused kind.
  */
 import type { Matter, WorldAccess, WorldEvent } from '../core/sim-contract';
+import { SettingId } from '../core/types';
 import { Kind as KindNS, Flag as FlagNS, Gravity as GravityNS, Edges as EdgesNS, LIMITS as LIMITS_NS, PulsarRate as RateNS } from '../core/types';
 import type { Kind as KindT } from '../core/types';
 import type { Transport } from '../core/transport';
@@ -780,8 +781,7 @@ export class World implements WorldAccess {
         return true;
       }
       case Intent.setSetting:
-        // 1 = reduced motion (main thread defines ids; only the ones physics needs are read here).
-        if ((f(0) | 0) === 1) this.reducedMotion = f(1) > 0;
+        if ((f(0) | 0) === SettingId.reducedMotion) this.reducedMotion = f(1) > 0;
         return false; // the Governor may want it too
     }
 

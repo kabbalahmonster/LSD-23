@@ -34,17 +34,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   visited: false,
 });
 
-/** Setting ids for Intent.setSetting (local until promoted to src/core/types.ts). */
-export const SettingId = {
-  volume: 0,
-  safeLight: 1,
-  reducedMotion: 2,
-  haptics: 3,
-  speakerVoicing: 4,
-  glyphScale: 5,
-  highContrast: 6,
-  oneFinger: 7,
-} as const;
+export { SettingId } from '../core/types';
 
 export const SETTINGS_KEY = 'lsd23.settings.v1';
 

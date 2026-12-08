@@ -7,7 +7,7 @@
  */
 import { Evt, IF, Intent, Op } from '../core/protocol';
 import type { FlashWriter, Matter, RequestWriter, WorldAccess, WorldEvent } from '../core/sim-contract';
-import { Flag, Kind, PulsarRate, Role, ROLE_COUNT, Source, Tier, Leash as LeashPoint } from '../core/types';
+import { Flag, Kind, PulsarRate, Role, ROLE_COUNT, SettingId, Source, Tier, Leash as LeashPoint } from '../core/types';
 import { dbToGain, panFromX } from '../core/units';
 import { decUnit } from '../memory/decode';
 import { STYLE_A, STYLE_B } from '../memory/map';
@@ -350,6 +350,12 @@ export class Governor {
     const p = (n: number) => rec[off + IF.p0 + n];
     const tr = this.world.transport;
     switch (code) {
+      case Intent.setSetting: {
+        const id = Math.round(p(0));
+        if (id === SettingId.volume) this.req.system(-1, Op.setVolume, -1, clamp01(p(1)));
+        else if (id === SettingId.speakerVoicing) this.req.system(-1, Op.setSpeakerVoicing, -1, p(1) > 0 ? 1 : 0);
+        return false; // others (reduced motion) are the World's
+      }
       case Intent.setLevel:
       case Intent.setMute: {
         const target = Math.round(p(0));
