@@ -176,3 +176,18 @@ H1 kit, H2 finger drum, H3 60-second test, H4 on-beat physics, H5 the look, H9 k
   - The postMessage fallback without isolation passes (audio running, world started, Chip Reports flowing, audible output).
   - The offline relaunch of the installed PWA passes.
   - They're served by `tools/serve-dist.mjs`, because Vite 8 allows only one dev or preview process per project.
+
+### World, Session 2 (specialist report)
+- **Laws demonstrate themselves:** a player change to Gravity mode or strength, or Edges, drops one audible test Spark from near the top. It doesn't fire for Ghosts, before the first touch, during Hold or Crunch, or when the value is unchanged.
+- **Rim memory:** each Void owns 6 DAC pages and each swallow writes the next 2, overwriting the oldest. The snapshot rim fill is pages held / 6, fading over 2 bars.
+- **Hold sound:** SimCore sends `Op.holdAll` on Hold and resume, and `Op.fadeAll` (one bar) on a full stop, unless the Governor sets `handlesHoldAudio`.
+- **Panic** also drops queued touches and clears a Hold.
+- **Cartridge restore:**
+  - The `restoreState` message, or `settings.state` at init, loads the Dimension at once, then writes the Cartridge's laws and macros over its defaults.
+  - The save reply now includes `state`, read from the Clean Image and the Governor (main.ts uses it, so damage is never saved).
+  - Interpretation: "queued touches fire on release" means they fire on the resume beat.
+- **Kind-group mutes** set `Flag.Muted` in the snapshot only; muted matter keeps its units.
+- **Shared Zone delta** and `HDR.corruptionStage` are written every 15 steps.
+- **Performance, all limits full (~170 objects):** a step averages 0.49–0.60 ms, p95 under 1.2 ms (budget ~2 ms).
+- **Contract change (lead):** added optional `WorldAccess.duckAt`.
+- **Tuned:** `rimLeakBars` 2, `lawDemoInset` 0.04 su, `lawDemoVx` 0.25 su/s, `lawDemoVy` 0.15 su/s, `lawDemoMinS` 0.4 s.

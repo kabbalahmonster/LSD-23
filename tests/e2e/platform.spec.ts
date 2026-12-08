@@ -31,7 +31,7 @@ test('postMessage fallback: plays without cross-origin isolation', async ({ page
 
 test('installed PWA launches offline', async ({ page, context }) => {
   await page.goto('https://localhost:5225/');
-  await page.waitForFunction(() => navigator.serviceWorker?.controller || navigator.serviceWorker?.ready.then(() => true), null, { timeout: 30000 });
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.reload();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
   await context.setOffline(true);

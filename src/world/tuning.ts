@@ -99,6 +99,13 @@ export const T = {
   firstPulseDedupeSu: 0.05,
   /** Safety: no velocity (input or integrated) exceeds this, in su/s. */
   maxSpeed: 20,
+  /** Rim memory leaks back for this many bars after the last swallow (22), then empties. */
+  rimLeakBars: 2,
+  /** Self-demonstrating Laws (06): test Spark inset from the top (su), velocity (su/s), min gap (s). */
+  lawDemoInset: 0.04,
+  lawDemoVx: 0.25,
+  lawDemoVy: 0.15,
+  lawDemoMinS: 0.4,
   /** Soft edge hit strength when a moving wall pushes matter in. */
   resizeHit: 0.1,
 } as const;

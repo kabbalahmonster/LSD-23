@@ -8,7 +8,15 @@
  *   { type: 'resize', cssW: number, cssH: number }          screen size in CSS px (or { w, h } in su)
  *   { type: 'suspend' } | { type: 'resume' }                 tab hidden / shown (20 §4)
  *   { type: 'restore', matter: CartridgeObject[], shape }    load persistent matter (reflowed)
- *   { type: 'save' }                                         → replies { type: 'saved', matter, shape }
+ *   { type: 'restoreState', state: CartridgeState }          non-matter Cartridge state; send BEFORE the first
+ *        touch (right after 'ready', or as init settings.state). CartridgeState (sim-core.ts) =
+ *        { dimension: { slot }, macros: { leash, crunch, heat, threshold, strangeness },
+ *          laws: { gravity, gravityStrength, edges, reflections, viscosity, elasticity, time, interference },
+ *          levels: number[10], mutes: number[10], key: { root, scale }, tempo: { bpm, swing } }
+ *        i.e. the same fields of a validated Cartridge. The Dimension loads at once, then the
+ *        Cartridge's laws and macros are written over its defaults (legitimate WM writes).
+ *   { type: 'save' }                                         → replies { type: 'saved', matter, shape, state }
+ *        `state` is a CartridgeState read from the Clean Image and Governor (never damage).
  *   { type: 'capture', bars?: number }                       → replies { type: 'captured', records: Float64Array[] }
  *   Fallback only (channels.shared === false):
  *   { type: 'intents', data: Float64Array }                  Intent records (16 f64 each) for the intent ring
@@ -18,7 +26,7 @@
  * ── Messages OUT (worker → main) ──
  *   { type: 'memory', init: MemoryInit }                     once, right after init (put it in ChannelInits.memory)
  *   { type: 'ready' }
- *   { type: 'saved', matter, shape } | { type: 'captured', records }
+ *   { type: 'saved', matter, shape, state } | { type: 'captured', records }
  *   { type: 'error', message: string }
  *   Fallback only:
  *   { type: 'out', notes?, eventsRender?, eventsMain?, snapRender?, snapMain? }   Float64Arrays (transferred);
@@ -33,7 +41,7 @@ import { CK } from '../core/protocol';
 import { LOOKAHEAD_S } from '../core/units';
 import type { CartridgeObject } from '../storage/cartridge';
 import { Governor } from '../governor/governor';
-import { SimCore } from './sim-core';
+import { SimCore, type CartridgeState } from './sim-core';
 
 export interface SimSettings {
   firstVisit?: boolean;
@@ -48,6 +56,8 @@ export interface SimSettings {
   reducedMotion?: boolean;
   videoChip?: number;
   restore?: { matter: CartridgeObject[]; shape: number } | null;
+  /** Non-matter Cartridge state, applied right after construction (before any touch). */
+  state?: CartridgeState | null;
 }
 
 type InMsg =
@@ -56,6 +66,7 @@ type InMsg =
   | { type: 'suspend' }
   | { type: 'resume' }
   | { type: 'restore'; matter: CartridgeObject[]; shape: number }
+  | { type: 'restoreState'; state: CartridgeState }
   | { type: 'save' }
   | { type: 'capture'; bars?: number }
   | { type: 'intents'; data: Float64Array }
@@ -162,6 +173,7 @@ export function startSimWorker(ctx: WorkerScope): void {
           });
           if (s.cssW && s.cssH) core.setScreenPx(s.cssW, s.cssH);
           if (s.reducedMotion) core.world.reducedMotion = true;
+          if (s.state) core.restoreState(s.state);
           post({ type: 'ready' });
           setTimeout(loop, LOOP_MS);
           break;
@@ -182,8 +194,11 @@ export function startSimWorker(ctx: WorkerScope): void {
         case 'restore':
           core?.fromCartridgeMatter(m.matter, m.shape);
           break;
+        case 'restoreState':
+          core?.restoreState(m.state);
+          break;
         case 'save':
-          if (core) post({ type: 'saved', ...core.toCartridgeMatter() });
+          if (core) post({ type: 'saved', ...core.toCartridgeMatter(), state: core.saveState() });
           break;
         case 'capture': {
           if (!core) break;

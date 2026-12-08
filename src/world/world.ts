@@ -139,6 +139,14 @@ export class World implements WorldAccess {
   tiltY = -1;
   /** Reduced motion: halves kick shoves. */
   reducedMotion = false;
+  /**
+   * Kind-group mutes (setMute target 200 + kind): bit k = kind k muted. Sound is the Governor's;
+   * the World only shows it: the snapshot ORs Flag.Muted into those objects' flags so the renderer
+   * can dim them. Body flags (and Cartridges) are untouched; muted matter keeps its units.
+   */
+  kindMuteMask = 0;
+  /** Sample time of the last self-demonstrating test Spark (06: a Law change shows itself). */
+  private lastDemo = -1e18;
 
   private voidSlots = [false, false, false];
   private place = newPlacement();
@@ -163,6 +171,11 @@ export class World implements WorldAccess {
     readLaws(this.mem, this.laws);
     readMacros(this.mem, this.macros);
     if (Math.abs(this.laws.lightTrim - 1) < 0.003) this.laws.lightTrim = 1;
+  }
+
+  /** Re-read Laws and Macros now (after a legitimate write mid-step, e.g. a Cartridge restore). */
+  refreshTables(): void {
+    this.readTables();
   }
 
   // ───────────────────────────── WorldAccess ─────────────────────────────
@@ -240,6 +253,37 @@ export class World implements WorldAccess {
       db = Math.min(db, -T.voidDuckDb * k);
     }
     return db;
+  }
+
+  /**
+   * Self-demonstrating Laws (06): one audible test Spark dropped from near the top of the scene so a
+   * new Gravity or Edges law shows itself at once. It drifts sideways too, so None (nothing pulls)
+   * and Edges (reflect / wrap / absorb at the side wall) are visible. At most one per
+   * T.lawDemoMinS (a strength slider being dragged doesn't spray Sparks). Returns its id or −1.
+   */
+  demoSpark(time: number): number {
+    const sr = this.transport.sampleRate;
+    if (time - this.lastDemo < T.lawDemoMinS * sr) return -1;
+    if (this.holdState !== HoldState.Running || this.crunchPhase !== CrunchPhase.None) return -1;
+    const side = this.rng.next() < 0.5 ? -1 : 1;
+    const x = -side * this.w * 0.25 * this.rng.next();
+    const y = this.h / 2 - T.lawDemoInset;
+    const before = this.bodies.length;
+    if (this.createSparks(x, y, side * T.lawDemoVx, -T.lawDemoVy, 1, time) < 1) return -1;
+    this.lastDemo = time;
+    const b = this.bodies[this.bodies.length - 1];
+    if (this.bodies.length <= before || b.kind !== Kind.Spark) return -1;
+    // Exactly the demo direction (no flick spread), so the law alone decides the path.
+    b.vx = side * T.lawDemoVx;
+    b.vy = -T.lawDemoVy;
+    return b.id;
+  }
+
+  /** Cancel a scheduled anchor Pulsar (a Dimension restored before the first touch asks again at start). */
+  cancelPendingAnchor(): boolean {
+    if (this.hbTime < 0) return false;
+    this.hbTime = -1;
+    return true;
   }
 
   /** Emit objectBorn for every live object (a restored world announcing itself at the first touch). */
@@ -1098,6 +1142,9 @@ export class World implements WorldAccess {
     }
     this.panicPulsarTime = time + this.transport.samplesPerBar;
     this.gestures.clear();
+    // Clean slate: queued touches are dropped and a Hold or full stop is released.
+    this.queuedCount = 0;
+    if (this.holdState !== HoldState.Running) this.setHold(HoldState.Running, time);
     this.hbTime = -1;
     if (this.crunchPhase !== CrunchPhase.None) {
       this.crunchPhase = CrunchPhase.None;
@@ -2097,9 +2144,29 @@ export class World implements WorldAccess {
     this.born(frag, time);
   }
 
+  /**
+   * Rim memory bookkeeping (22 §Voids). Each Void owns DAC pages [slot × 6, slot × 6 + 6). A swallow
+   * writes the next 2 pages in that ring (overwriting the oldest): the swallow event carries them
+   * (WorldEvent.a = first page, .b = page count; Evt.swallow b = first page on the flash ring).
+   * `rimPageStart` is the Void's base page and `rimPageCount` how many of its pages hold audio.
+   * Fragments leak back for up to 2 bars after the last swallow, then the rim is spent (count 0).
+   * Snapshot rim fill (OE.void.rim) = pages held / 6, fading linearly over those 2 bars.
+   */
+  private rimFill(v: Body): number {
+    if (v.rimPageCount <= 0) return 0;
+    const span = T.rimLeakBars * this.transport.samplesPerBar;
+    const age = this.t1 - v.lastSwallow;
+    return (v.rimPageCount / T.rimPages) * clamp(1 - age / span, 0, 1);
+  }
+
   private swallows(): void {
+    const span = T.rimLeakBars * this.transport.samplesPerBar;
     for (const v of this.bodies) {
       if (v.gone || v.kind !== Kind.Void) continue;
+      if (v.rimPageCount > 0 && this.t1 - v.lastSwallow >= span) {
+        v.rimPageCount = 0;
+        v.rimCursor = 0;
+      }
       for (const b of this.bodies) {
         if (b.gone || !this.isMovable(b)) continue;
         const d = hyp(b.x - v.x, b.y - v.y);
@@ -2299,7 +2366,7 @@ export class World implements WorldAccess {
       f[o + OF.vy] = b.vy;
       f[o + OF.radius] = b.radius;
       f[o + OF.temperature] = b.temperature;
-      f[o + OF.flags] = b.flags;
+      f[o + OF.flags] = (this.kindMuteMask >> b.kind) & 1 ? b.flags | Flag.Muted : b.flags;
       f[o + OF.owner] = b.owner;
       for (let e = 0; e < 6; e++) f[o + OF.e0 + e] = 0;
       switch (b.kind) {
@@ -2358,7 +2425,7 @@ export class World implements WorldAccess {
         case Kind.Void:
           f[o + OE.void.core] = b.coreRadius;
           f[o + OE.void.pull] = b.pullRadius;
-          f[o + OE.void.rim] = b.rimPageCount / T.rimPages;
+          f[o + OE.void.rim] = this.rimFill(b);
           f[o + OE.void.lastSwallow] = b.lastSwallow;
           break;
       }
