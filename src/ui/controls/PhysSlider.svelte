@@ -6,7 +6,8 @@
 -->
 <script lang="ts">
   import { Spring, onFrame, hex } from '../physics';
-  import { ui, wake } from '../state.svelte';
+  import { ui, wake, actions } from '../state.svelte';
+  import { panAt } from '../blip';
   import PixelText from '../font/PixelText.svelte';
 
   interface Stop {
@@ -26,8 +27,23 @@
     vertical?: boolean;
     /** Spoken value for screen readers. */
     format?: (v: number) => string;
+    /** Blip degree steps across the travel (controls that sound); 0 = silent. */
+    blipSteps?: number;
+    /** One-line mixer row: no head or end labels (the parent labels it). */
+    compact?: boolean;
+    /** No head row (the parent shows the label), but keep the end labels. */
+    nohead?: boolean;
   }
-  let { label, value, onchange, lo = '', hi = '', stops = [], hue = 0x9fd8ff, big = false, vertical = false, format }: Props = $props();
+  let { label, value, onchange, lo = '', hi = '', stops = [], hue = 0x9fd8ff, big = false, vertical = false, format, blipSteps = 14, compact = false, nohead = false }: Props = $props();
+
+  const blipKey = {};
+  /** Controls that sound: an in-key blip as the cap crosses each step, panned to where the cap is. */
+  function blip(x: number): void {
+    if (!blipSteps || !track) return;
+    const r = track.getBoundingClientRect();
+    const cxPx = vertical ? r.left + r.width / 2 : r.left + capW / 2 + x * usable;
+    actions.blip(blipKey, x, panAt(cxPx, innerWidth), { steps: blipSteps });
+  }
 
   let track: HTMLDivElement | undefined = $state();
   let width = $state(240);
@@ -109,6 +125,7 @@
       if (send && Math.abs(spring.x - lastSent) > 0.002) {
         lastSent = spring.x;
         onchange(Math.min(1, Math.max(0, spring.x)));
+        blip(Math.min(1, Math.max(0, spring.x)));
       }
       if (mode === 'rest') {
         if (send && lastSent !== spring.x) onchange(Math.min(1, Math.max(0, spring.x)));
@@ -188,8 +205,8 @@
   const spoken = $derived(format ? format(fill) : current ? current.label : `${Math.round(fill * 100)}%`);
 </script>
 
-<div class="slider" class:big class:vertical style="--hue:{hex(hue)};--fill:{fill}">
-  <div class="head">
+<div class="slider" class:big class:vertical class:compact style="--hue:{hex(hue)};--fill:{fill}">
+  <div class="head" class:hidden={compact || nohead}>
     <PixelText text={label.toUpperCase()} size={1} color="var(--dim)" decorative />
     {#if current}
       <PixelText text={current.label.toUpperCase()} size={1} color={hex(hue)} glow decorative />
@@ -233,7 +250,7 @@
   </div>
   {#if vertical && lo}
     <div class="end"><PixelText text={lo.toUpperCase()} size={1} color="var(--faint)" decorative /></div>
-  {:else if !vertical && (lo || hi)}
+  {:else if !vertical && !compact && (lo || hi)}
     <div class="ends">
       <PixelText text={lo.toUpperCase()} size={1} color="var(--faint)" decorative />
       <PixelText text={hi.toUpperCase()} size={1} color="var(--faint)" decorative />
@@ -261,6 +278,12 @@
     cursor: grab;
     touch-action: none;
     outline: none;
+  }
+  .hidden {
+    display: none !important;
+  }
+  .compact .track {
+    height: 26px;
   }
   .big .track {
     height: 46px;

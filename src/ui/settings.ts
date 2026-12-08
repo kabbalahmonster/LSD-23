@@ -101,3 +101,9 @@ export function effectiveReducedMotion(s: Settings): boolean {
     return false;
   }
 }
+
+/** CSS variables the UI root applies for the accessibility settings (glyph size, contrast). */
+export function styleVars(s: Settings): string {
+  const g = Math.min(2, Math.max(1, Number.isFinite(s.glyphScale) ? s.glyphScale : 1));
+  return `--glyph-scale:${g};--contrast:${s.highContrast ? 1 : 0}`;
+}

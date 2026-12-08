@@ -25,14 +25,16 @@ import {
   CKF,
   CLOCK_F64,
 } from '../core/protocol';
-import { HOME_HUES, Kind } from '../core/types';
+import { HOME_HUES, Kind, Flag } from '../core/types';
 import { worldSize } from '../core/units';
 import type { InputController } from '../input/pointer';
 import { IntentWriter } from '../input/intents';
-import { createHaptics, HEAVY_IMPULSE, type Haptics } from '../input/haptics';
+import { createHaptics, HEAVY_IMPULSE, HAPTIC, type Haptics } from '../input/haptics';
 import { ui, actions, wake, PIP_COUNT, type FaultKind, type Pip } from './state.svelte';
 import { loadSettings, saveSettings, effectiveReducedMotion, SettingId, type Settings, type StorageLike } from './settings';
 import UIRoot from './UIRoot.svelte';
+import { createBlipper } from './blip';
+import { readTarget, type InspectTarget } from './inspector';
 
 export interface UIDeps {
   channels: Channels;
@@ -114,6 +116,31 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     if (deps.input) deps.input.arm(kind);
     else send(Intent.oneFingerArm, kind);
   };
+  // Controls that sound: in-key blips, rate-limited per control (blip.ts). Silent before the first touch.
+  const blipper = createBlipper((degree, strength, pan) => send(Intent.uiBlip, degree, strength, pan));
+  actions.blip = (key, pos, pan, opts) => {
+    if (ui.started) blipper.blip(key, pos, pan, opts);
+  };
+
+  // The Inspector ring: opened by press-and-hold (recogniser → `inspect`), follows its object.
+  /** Patch slot per object id (the snapshot doesn't carry it). */
+  const patches = new Map<number, number>();
+  const openInspector = (id: number, _kind: number, xPx: number, yPx: number): void => {
+    const snap = channels.snapMain.read();
+    const t = snap[SH.seq] > 0 ? readTarget(snap, id, patches.get(id) ?? -1) : null;
+    if (!t) return;
+    ui.deckOpen = false;
+    ui.panel = null;
+    ui.inspect = { ...t, px: xPx, py: yPx };
+    wake();
+  };
+  actions.inspect = openInspector;
+  actions.closeInspector = () => {
+    const t = ui.inspect;
+    if (t) patches.set(t.id, t.patch);
+    ui.inspect = null;
+  };
+
   actions.crunchHeld = (held) => {
     if (deps.input) deps.input.setCrunchHeld(held);
     else send(held ? Intent.beginCrunch : Intent.releaseCrunch);
@@ -138,7 +165,32 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     },
     xray: () => setXRay(!ui.xray),
     hover: (i) => (ui.hover = i),
+    inspect: openInspector,
   });
+
+  // PWA install (11 "Installed PWA"): offered once, quietly, in the Service Menu only. No nagging.
+  type InstallPrompt = Event & { prompt(): Promise<void>; userChoice?: Promise<{ outcome: string }> };
+  let installEvt: InstallPrompt | null = null;
+  const onInstallable = (e: Event): void => {
+    e.preventDefault(); // no browser mini-infobar
+    installEvt = e as InstallPrompt;
+    ui.installable = true;
+  };
+  const onInstalled = (): void => {
+    installEvt = null;
+    ui.installable = false;
+  };
+  if (typeof addEventListener === 'function') {
+    addEventListener('beforeinstallprompt', onInstallable);
+    addEventListener('appinstalled', onInstalled);
+  }
+  actions.install = () => {
+    const e = installEvt;
+    if (!e) return;
+    installEvt = null;
+    ui.installable = false; // a prompt can only be used once
+    void e.prompt().catch(() => undefined);
+  };
 
   const setXRay = (on: boolean): void => {
     ui.xray = on; // the frame loop reports the change through onXRay
@@ -199,6 +251,31 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     pending.push({ time, ms });
   };
 
+  const tgt = {} as InspectTarget;
+  const followInspector = (snap: Float64Array): void => {
+    const cur = ui.inspect;
+    if (!cur) return;
+    const t = readTarget(snap, cur.id, cur.patch, tgt);
+    if (!t || (t.flags & Flag.Dying)) {
+      actions.closeInspector();
+      return;
+    }
+    // Follow the object (CSS px), and adopt live values; only touch what changed.
+    const w = innerWidth;
+    const h = innerHeight;
+    const short = Math.max(1, Math.min(w, h));
+    const px = Math.round(t.x * short + w / 2);
+    const py = Math.round(h / 2 - t.y * short);
+    if (Math.abs(px - cur.px) >= 1) cur.px = px;
+    if (Math.abs(py - cur.py) >= 1) cur.py = py;
+    if (cur.flags !== t.flags) cur.flags = t.flags;
+    if (cur.rate !== t.rate) cur.rate = t.rate;
+    if (Math.abs(cur.trim - t.trim) > 1e-6) cur.trim = t.trim;
+    if (Math.abs(cur.tension - t.tension) > 1e-4) cur.tension = t.tension;
+    if (cur.anchor !== t.anchor) cur.anchor = t.anchor;
+    if (Math.abs(cur.radius - t.radius) > 1e-4) cur.radius = t.radius;
+  };
+
   let raf = 0;
   const frame = (): void => {
     raf = requestAnimationFrame(frame);
@@ -232,14 +309,27 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       edge(SH.key, snap, (v) => (ui.time.key = v));
       edge(SH.scale, snap, (v) => (ui.time.scale = v));
       edge(SH.beatsPerBar, snap, (v) => v > 0 && (ui.time.beatsPerBar = v));
+      edge(SH.tideRoot, snap, (v) => (ui.time.tideRoot = Number.isFinite(v) ? v : 0));
+      edge(SH.capture, snap, (v) => (ui.capture = v | 0));
+      edge(SH.captureBars, snap, (v) => v > 0 && ui.capture > 0 && (ui.captureBars = v));
+      edge(SH.ghostCount, snap, (v) => (ui.ghostCount = v | 0));
+      edge(SH.soundB, snap, (v) => (ui.chipB = Number.isFinite(v) && v >= 0 ? v : -1));
+      edge(SH.video, snap, (v) => (ui.video = Number.isFinite(v) && v >= 0 ? v : 0));
+      // The grid position, in 16ths (Time panel), only while someone can see it.
+      if (ui.panel === 'time') {
+        const sixteenth = Math.floor(snap[SH.beat] * 4) / 4;
+        if (ui.time.beat !== sixteenth) ui.time.beat = sixteenth;
+      }
       edge(SH.hold, snap, (v) => (ui.hold = v));
       edge(SH.crunchPhase, snap, (v) => (ui.crunchPhase = v));
       edge(SH.dimension, snap, (v) => v > 0 && (ui.dimension = v));
+      // Pressure 4 (22 "Haptics"): 8 ms on every beat, landing with the audio like the others.
       const beat = Math.floor(snap[SH.beat]);
       if (beat !== lastBeat) {
-        if (lastBeat >= 0 && beat > lastBeat && ui.pressure >= 4 && ui.started) haptics.play('pressure');
+        if (lastBeat >= 0 && beat > lastBeat && ui.pressure >= 4) haptic(snap[SH.time], HAPTIC.pressure);
         lastBeat = beat;
       }
+      if (ui.inspect) followInspector(snap);
     }
 
     // Chip Report → Operator Strip.
@@ -255,6 +345,12 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       if (ui.kick !== kick) ui.kick = kick;
       const load = Math.round(rep[RH.load] * 100) / 100;
       if (ui.load !== load) ui.load = load;
+      const peakLoad = Math.round(rep[RH.peakLoad] * 100) / 100;
+      if (ui.peakLoad !== peakLoad) ui.peakLoad = peakLoad;
+      const free = Math.max(0, Math.min(23, rep[RH.free] | 0));
+      if (ui.freeUnits !== free) ui.freeUnits = free;
+      const voices = rep[RH.voiceCount] | 0;
+      if (ui.voiceCount !== voices) ui.voiceCount = voices;
       if (ui.chipA !== rep[RH.chipA] && rep[RH.chipA] >= 0) ui.chipA = rep[RH.chipA];
     }
 
@@ -347,6 +443,10 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       cancelAnimationFrame(raf);
       unsub?.();
       mq?.removeEventListener?.('change', onMq);
+      if (typeof removeEventListener === 'function') {
+        removeEventListener('beforeinstallprompt', onInstallable);
+        removeEventListener('appinstalled', onInstalled);
+      }
       void unmount(app);
     },
   };

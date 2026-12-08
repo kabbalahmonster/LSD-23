@@ -2,7 +2,8 @@
 <script lang="ts">
   import PixelText from '../font/PixelText.svelte';
   import { hex } from '../physics';
-  import { wake } from '../state.svelte';
+  import { wake, actions } from '../state.svelte';
+  import { panAt } from '../blip';
 
   interface Props {
     label: string;
@@ -13,9 +14,15 @@
   }
   let { label, options, value, hue = 0x9fd8ff, onchange }: Props = $props();
 
-  function pick(v: number): void {
+  const blipKey = {};
+  function pick(v: number, el?: HTMLElement | null): void {
     wake();
-    if (v !== value) onchange(v);
+    if (v === value) return;
+    onchange(v);
+    // Controls that sound: each button is a step up the scale.
+    const i = options.findIndex((o) => o.value === v);
+    const r = el?.getBoundingClientRect();
+    actions.blip(blipKey, options.length > 1 ? i / (options.length - 1) : 0.5, r ? panAt(r.left + r.width / 2, innerWidth) : 0, { steps: Math.max(2, Math.min(14, options.length - 1)), force: true });
   }
   function key(e: KeyboardEvent, i: number): void {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
@@ -25,8 +32,9 @@
     let j = i;
     do j = (j + d + options.length) % options.length;
     while (options[j].disabled && j !== i);
-    pick(options[j].value);
-    ((e.currentTarget as HTMLElement).parentElement?.children[j] as HTMLElement | undefined)?.focus();
+    const next = (e.currentTarget as HTMLElement).parentElement?.children[j] as HTMLElement | undefined;
+    pick(options[j].value, next);
+    next?.focus();
   }
 </script>
 
@@ -42,7 +50,7 @@
         tabindex={o.value === value ? 0 : -1}
         disabled={o.disabled}
         class:on={o.value === value}
-        onclick={() => pick(o.value)}
+        onclick={(e) => pick(o.value, e.currentTarget)}
         onkeydown={(e) => key(e, i)}
       >
         <PixelText text={o.label.toUpperCase()} size={1} color={o.value === value ? hex(hue) : 'var(--ink)'} glow={o.value === value} decorative />

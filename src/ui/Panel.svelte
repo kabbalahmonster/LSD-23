@@ -24,13 +24,23 @@
   let p = $state(0);
   let running = false;
   let el: HTMLElement | undefined = $state();
+  let opener: HTMLElement | null = null;
 
   $effect(() => {
     spring.target = open ? 1 : 0;
     spring.k = ui.reducedMotion ? 700 : 300;
     spring.c = ui.reducedMotion ? 55 : 25;
     // Focus the shell (not a control), so Tab enters the panel without a focus ring on touch.
-    if (open) queueMicrotask(() => el?.focus({ preventScroll: true }));
+    // On close, hand focus back to whatever opened it (keyboard users land where they were).
+    if (open) {
+      const prev = document.activeElement as HTMLElement | null;
+      if (prev && prev !== document.body && !el?.contains(prev)) opener = prev;
+      queueMicrotask(() => el?.focus({ preventScroll: true }));
+    } else if (opener) {
+      const o = opener;
+      opener = null;
+      if (el?.contains(document.activeElement) || document.activeElement === document.body) queueMicrotask(() => o.isConnected && o.focus({ preventScroll: true }));
+    }
     if (running) return;
     running = true;
     onFrame((dt) => {
@@ -94,7 +104,8 @@
   .panel {
     position: absolute;
     z-index: 22;
-    width: min(340px, calc(100vw - 24px));
+    /* Wider with the player's glyph scale, so enlarged labels still fit a row. */
+    width: min(calc(340px + (var(--glyph-scale, 1) - 1) * 150px), calc(100vw - 24px));
     max-height: min(72dvh, 620px);
     display: flex;
     flex-direction: column;
@@ -110,6 +121,10 @@
       inset 0 1px 0 rgba(150, 180, 255, 0.06);
     will-change: transform;
     outline: none;
+  }
+  :global(.contrast) .panel {
+    background: linear-gradient(160deg, rgba(10, 13, 22, 0.97), rgba(4, 5, 9, 0.96));
+    border-color: rgba(170, 205, 255, 0.5);
   }
   .tl {
     top: calc(env(safe-area-inset-top, 0px) + 58px);

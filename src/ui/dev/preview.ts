@@ -2,12 +2,14 @@
  * UI preview harness (dev only): a fake Sim and chip feed the real channels so the Strip, Deck,
  * panels and touch glow can be seen and screenshotted without the other modules.
  * Query: ?started=1&deck=1&panel=laws|time|chip|dims&settings=1&fault=audio|cartridge|video&pressure=1..4&glyphs=1
+ *        &inspect=<object id>&hover=1&scale=1.5|2&contrast=1&install=1
  */
 import { createChannels } from '../../app/channels';
 import { SH, OF, OE, SNAP_HEADER, OBJ_STRIDE, RH, REPORT_UNITS_BASE, REPORT_UNIT_FLAGS_BASE, UnitFlag, TS, IF, Intent } from '../../core/protocol';
 import { Kind, HOME_HUES } from '../../core/types';
 import { attachInput } from '../../input/pointer';
 import { mountUI } from '../bridge';
+import { actions } from '../state.svelte';
 
 const q = new URLSearchParams(location.search);
 const channels = createChannels(false);
@@ -50,6 +52,8 @@ function publish(t: number): void {
   s[SH.gravityStrength] = 1;
   s[SH.swing] = 54;
   s[SH.dimension] = 7;
+  s[SH.soundB] = -1;
+  s[SH.tideRoot] = (Math.floor(t / 4000) % 4) * 5;
   s[SH.anchorId] = 1;
   s[SH.objectCount] = objs.length;
   objs.forEach((o, i) => {
@@ -59,6 +63,12 @@ function publish(t: number): void {
     s[b + OF.x] = o.x;
     s[b + OF.y] = o.y;
     s[b + OF.radius] = o.r;
+    if (o.kind === Kind.Pulsar) {
+      s[b + OE.pulsar.rate] = 0;
+      s[b + OE.pulsar.trim] = 0.002;
+      s[b + OF.flags] = 512;
+    }
+    if (o.kind === Kind.Visitor) s[b + OE.visitor.type] = 6;
     if (o.kind === Kind.String) {
       s[b + OE.string.x2] = o.x2!;
       s[b + OE.string.y2] = o.y2!;
@@ -172,6 +182,21 @@ if (q.get('settings')) ui.state.settingsOpen = true;
 const fault = q.get('fault');
 if (fault) ui.showFault(fault as 'audio');
 if (q.get('onefinger')) ui.setSettings({ oneFinger: true });
+if (q.get('scale')) ui.setSettings({ glyphScale: Number(q.get('scale')) });
+if (q.get('contrast')) ui.setSettings({ highContrast: true });
+if (q.get('install')) ui.state.installable = true;
+const insp = Number(q.get('inspect') ?? -1);
+if (insp >= 0)
+  setTimeout(() => {
+    const o = objs.find((x) => x.id === insp);
+    if (!o) return;
+    const S = Math.min(innerWidth, innerHeight);
+    actions.inspect(o.id, o.kind, o.x * S + innerWidth / 2, innerHeight / 2 - o.y * S);
+  }, 300);
+if (q.get('hover'))
+  setTimeout(() => {
+    ui.state.hover = { xSu: 0.12, ySu: 0.21, degree: 2, beat: 1.5, bars: 0.4, pulsarId: 1, objectId: -1, objectKind: -1 };
+  }, 300);
 
 function loop(t: number): void {
   drain(t);

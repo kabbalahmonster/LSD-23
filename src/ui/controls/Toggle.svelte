@@ -2,7 +2,9 @@
 <script lang="ts">
   import PixelText from '../font/PixelText.svelte';
   import { hex } from '../physics';
-  import { wake } from '../state.svelte';
+  import { wake, actions } from '../state.svelte';
+  import { panAt } from '../blip';
+  const blipKey = {};
 
   interface Props {
     label: string;
@@ -24,9 +26,13 @@
   aria-label={label}
   {disabled}
   style="--hue:{hex(hue)}"
-  onclick={() => {
+  onclick={(e) => {
     wake();
-    onchange(!on);
+    const next = !on;
+    onchange(next);
+    // Controls that sound: up a fifth for on, back down for off.
+    const r = e.currentTarget.getBoundingClientRect();
+    actions.blip(blipKey, next ? 0.79 : 0.5, panAt(r.right - 20, innerWidth), { force: true });
   }}
 >
   <span class="lamp"></span>

@@ -1,4 +1,8 @@
-<!-- Laws (06, 22 "Laws"): gravity, edges, reflections, viscosity, elasticity, time, interference. -->
+<!--
+  Laws (06, 22 "Laws"): gravity, edges, reflections, viscosity, elasticity, time, interference.
+  Self-demonstrating: the World drops one test Spark when Gravity changes (World-owned), so the
+  panel only sends the law. Tilt needs the motion sensor (Phase 4) and is shown, but not fitted.
+-->
 <script lang="ts">
   import { ui, actions } from '../state.svelte';
   import { Intent } from '../../core/protocol';
@@ -6,15 +10,15 @@
   import Segmented from '../controls/Segmented.svelte';
   import PhysSlider from '../controls/PhysSlider.svelte';
   import Toggle from '../controls/Toggle.svelte';
+  import PixelText from '../font/PixelText.svelte';
 
   const set = (law: number, v: number): void => actions.send(Intent.setLaw, law, v);
 
   function gravity(v: number): void {
     ui.laws.gravity = v;
     set(Law.Gravity, v);
-    // Self-demonstrating: one test Spark falls through the scene under the new law.
-    actions.send(Intent.createSparks, 0, 0.42, 0, 0, 1);
   }
+  const noGravity = $derived(ui.laws.gravity === Gravity.None);
 </script>
 
 <Segmented
@@ -30,6 +34,8 @@
   ]}
   onchange={gravity}
 />
+<div class="note" aria-hidden="true"><PixelText text="TILT: SENSOR NOT FITTED" size={1} color="var(--faint)" decorative /></div>
+<div class="dimmable" class:off={noGravity}>
 <PhysSlider
   label="Strength"
   lo="0"
@@ -42,6 +48,7 @@
     set(Law.GravityStrength, v * 2);
   }}
 />
+</div>
 <Segmented
   label="Edges"
   hue={HOME_HUES[Kind.Pulse]}
@@ -111,3 +118,15 @@
     set(Law.Interference, on ? 1 : 0);
   }}
 />
+
+<style>
+  .note {
+    margin-top: -8px;
+  }
+  .dimmable {
+    transition: opacity 0.3s;
+  }
+  .dimmable.off {
+    opacity: 0.45;
+  }
+</style>

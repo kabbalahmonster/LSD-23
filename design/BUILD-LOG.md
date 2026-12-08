@@ -191,3 +191,19 @@ H1 kit, H2 finger drum, H3 60-second test, H4 on-beat physics, H5 the look, H9 k
 - **Performance, all limits full (~170 objects):** a step averages 0.49–0.60 ms, p95 under 1.2 ms (budget ~2 ms).
 - **Contract change (lead):** added optional `WorldAccess.duckAt`.
 - **Tuned:** `rimLeakBars` 2, `lawDemoInset` 0.04 su, `lawDemoVx` 0.25 su/s, `lawDemoVy` 0.15 su/s, `lawDemoMinS` 0.4 s.
+
+### Interface, Session 2 (specialist report)
+- **Added:** the Inspector ring (per-kind actions), the Time panel, the full Laws panel, Mix levels and mutes, a Dimensions slot grid, `uiBlip` from controls, desktop hover preview and keyboard navigation (focus rings, Escape returns focus), One-Finger buttons, the Pressure 4 beat haptic, glyph size/contrast scaling, and the install item in Settings. Lab D now runs on the real `createAudioEngine`.
+- **Tuned:**
+  - Blips: at most one per control every 60 ms, 14 steps, strength 0.32.
+  - Ring radius 66–124 px, petals 46 px.
+  - Opening spring k 260, c 17.
+  - Delete needs a confirming second tap within 2.6 s.
+  - Arrow keys repeat after 380 ms, then every 85 ms.
+  - Rate trim steps by 0.1%, tension by 0.05.
+- **Decisions:**
+  - Visitor names show in the Inspector only in X-Ray, so the lore stays unexplained.
+  - Patch slot labels 0–7 are proposed as BRASS, GLASS, SLAP, WARM, PLUCK, METAL, TICK, DRUM.
+- **Gaps:**
+  - The Inspector has no key binding.
+  - Visitor pin/dismiss/reseed waits for Phase 4.
