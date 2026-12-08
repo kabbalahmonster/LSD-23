@@ -34,6 +34,7 @@
  *   { type: 'memorySync', bytes: Uint8Array }                full Working Memory copy every 15 steps (≈ 4 Hz)
  */
 import { fromInits, type ChannelInits } from '../app/channels';
+import '../app/chips';
 import { ROM_INSTALLERS } from '../app/rom';
 import { WorkingMemory } from '../memory/working-memory';
 import { RingRequestWriter, RingFlashWriter } from '../core/writers';
@@ -56,6 +57,9 @@ export interface SimSettings {
   reducedMotion?: boolean;
   videoChip?: number;
   restore?: { matter: CartridgeObject[]; shape: number } | null;
+  /** First-visit Saucer persistence (12): already passed, and total seconds played so far. */
+  firstSaucerDone?: boolean;
+  playedS?: number;
   /** Non-matter Cartridge state, applied right after construction (before any touch). */
   state?: CartridgeState | null;
 }
@@ -170,6 +174,8 @@ export function startSimWorker(ctx: WorkerScope): void {
             bpm: s.bpm,
             restore: s.restore ?? null,
             videoChip: s.videoChip,
+            firstSaucerDone: s.firstSaucerDone,
+            playedS: s.playedS,
           });
           if (s.cssW && s.cssH) core.setScreenPx(s.cssW, s.cssH);
           if (s.reducedMotion) core.world.reducedMotion = true;

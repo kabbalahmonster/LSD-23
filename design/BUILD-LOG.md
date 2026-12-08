@@ -305,3 +305,36 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
   - Macros, the Time law, bpm, meter and header identity are never damaged. Damage pauses during Hold.
 - **Rule 9 bug found:** Threshold and Dice undo re-encoded Style records read from damaged live memory as legitimate writes. Sent to the Groovebox specialist. Until it's fixed, `STYLE_TABLE_DAMAGE = false` keeps the Style table out of reach.
 - **H6 material:** 16 WAVs in `tools/crawler/out/corruption/`.
+
+### Groovebox logic (specialist report)
+- **Ghosts:** Capture Past/Next and cancel; replay through the player path with source = Ghost id 1..23; local handles; references matched within 0.05 su; normalised positions; mute, delete and level; saved in Cartridges.
+- **Dimensions:** load on the downbeat with chips (pinning via `pinChip` only), and palette 0 written legitimately. The Threshold morph is live; different chips swap at 0.5, and unit-by-unit migration is Phase 4.
+- **Dice:** with one undo. **Flight Plan:** with a one-bar crossfade. Kits via `Op.setKit` (36, now in the contract).
+- **Rule 9 fixed:** every read that feeds a `writeLegit` now comes from the Clean Image. A test damages $0100–$1000 continuously through Threshold, roll/undo and the Flight Plan, and the Clean Image stays byte-identical.
+- **Tuned:**
+  - Gestures still open at loop end close 1/64 beat before it.
+  - Ghost Intents more than 1 beat stale are skipped.
+  - The Slow Epoch dips brightness by 0.2 (no bus filter op yet).
+
+### UI panels (specialist report)
+- **Chip panel:** the Hardware Bay with pins and Console names, a kit selector, the Hack Library, and the Stress button.
+- **Time panel:** Capture and a Ghost list, and the Flight Plan editor.
+- **Dimensions panel:** 23 slots, a Threshold pair, the Visitor cast, Cartridge save/list/share/file with generated label art, catalogue numbers and warranty text, and WAV export.
+- **Also:** Dice scopes with Undo for 4.2 s; boot and fault screens; the Workbench layout (≥ 1400 px landscape, on by default); `patchOf` for X-Ray; Fnord never named.
+- **Lead fix:** the Ghost list used ids 0..22, but the Sim and Governor use 1..23 (bit id − 1). Every Ghost mute, delete and level would have hit the wrong Ghost.
+
+### Visitors (specialist report)
+- **Built:** the framework, the director (Strangeness bands, Style cast, attraction rules, first-visit Saucer), the Saucer (Lévy darts, scan → abduct → return altered → heal after 8 bars) and the Surveyor (Euclidean E(k,16) temporary Pulsar). All interactions are in.
+- **Decisions:**
+  - If a Style's likely Visitors aren't built yet, the Saucer or Surveyor comes instead.
+  - The first-visit Saucer respects the per-type disable flag.
+- **Lead:** the first-visit state and played time persist in localStorage (`lsd23.visitors.v1`). `SH.firstSaucerDone` = 58.
+- **Gaps:**
+  - The abductee's change is a different patch slot, not altered bytes.
+  - The Surveyor's markers aren't drawn yet.
+  - Touching a Visitor makes no strike sound.
+
+### Lead integration
+- `src/app/chips.ts` sets the built chips (Halcyon, Sparrow, Nebula, Glyph) in both the main thread and the Sim Worker.
+- **Loading a Cartridge mid-session** saves it as the session autosave and reloads, the "insert cartridge" ritual. This reuses the tested restore path; a live hot-swap of a whole world can come later.
+- **Open (load-related, to re-run on a quiet machine):** the crowded-scene step budget (measured 3.7–9.5 ms at load average 15–19 against 2 ms) and three 5 s timeouts.

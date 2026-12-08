@@ -30,11 +30,16 @@ import { worldSize } from '../core/units';
 import type { InputController } from '../input/pointer';
 import { IntentWriter } from '../input/intents';
 import { createHaptics, HEAVY_IMPULSE, HAPTIC, type Haptics } from '../input/haptics';
-import { ui, actions, wake, PIP_COUNT, type FaultKind, type Pip } from './state.svelte';
+import { ui, actions, wake, panelOpen, PIP_COUNT, type FaultKind, type Pip } from './state.svelte';
+import { ghostsFromMasks, workbenchActive, shouldShowBoot, UndoOffer, ROLL_UNDO, UNDO_OFFER_MS } from './groove';
+import { bootText, faultText } from './bay';
+import { labelled } from './cartridges';
+import { chipAvailable as dataChipAvailable } from '../data/dimensions';
+import type { Cartridge } from '../storage/cartridge';
 import { loadSettings, saveSettings, effectiveReducedMotion, SettingId, type Settings, type StorageLike } from './settings';
 import UIRoot from './UIRoot.svelte';
 import { createBlipper } from './blip';
-import { readTarget, type InspectTarget } from './inspector';
+import { readTarget, Field, type InspectTarget } from './inspector';
 
 export interface UIDeps {
   channels: Channels;
@@ -51,6 +56,17 @@ export interface UIDeps {
   onXRay?(on: boolean): void;
   /** Delay before the corner glyphs appear on a first visit (ms, default 45 s). */
   glyphDelayMs?: number;
+  /**
+   * Save: main builds the current Cartridge (matter from the Sim's Clean Image + state), the UI
+   * stamps the title and catalogue number and stores it in IndexedDB. Return null on failure.
+   */
+  onSave?(title: string): Promise<Cartridge | null>;
+  /** Insert a (validated) Cartridge from the library, a file or a link into the running world. */
+  onLoad?(cart: Cartridge): void;
+  /** The audio engine's recorder, once it exists (WAV export). */
+  recorder?(): { startRecording(): void; stopRecording(): Promise<Blob>; readonly recording: boolean } | null;
+  /** Which chips are built (default: the data/dimensions availability hook). */
+  chipAvailable?(kind: 'sound' | 'video', id: number): boolean;
 }
 
 export interface UIHandle {
@@ -64,10 +80,15 @@ export interface UIHandle {
   toggleDeck(): void;
   setXRay(on: boolean): void;
   setSettings(s: Partial<Settings>): void;
+  /** Patch slot set on an object through the Inspector or the Chip panel (−1 = its own). For X-Ray labels. */
+  patchOf(id: number): number;
   destroy(): void;
 }
 
 const neutralHue = 0xa9c8ff;
+/** Fault display: lines visible at once, and how long each stays (ms). */
+const FAULT_LINES = 3;
+const FAULT_SHOW_MS = 2300;
 const clockTmp = new Float64Array(CLOCK_F64);
 
 export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
@@ -82,7 +103,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
   ui.settings = { ...settings };
   ui.hapticsAvailable = haptics.available;
   haptics.enabled = settings.haptics;
-  deps.input?.setOptions({ haptics: settings.haptics, oneFinger: settings.oneFinger });
+  deps.input?.setOptions({ haptics: settings.haptics, oneFinger: settings.oneFinger, captureBars: () => ui.captureBars });
 
   const send = (code: number, ...payload: number[]): void => void writer.send(code, writer.nextHandle(), ...payload);
 
@@ -141,15 +162,61 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     ui.inspect = null;
   };
 
+  // ── Session 3 ──
+  const undo = new UndoOffer();
+  actions.roll = (scope) => {
+    send(Intent.roll, scope);
+    undo.rolled(performance.now());
+    ui.undoUntil = performance.now() + UNDO_OFFER_MS;
+  };
+  actions.undoRoll = () => {
+    if (undo.take(performance.now())) send(Intent.roll, ROLL_UNDO);
+    ui.undoUntil = 0;
+  };
+  actions.chipAvailable = (kind, id) => (deps.chipAvailable ?? dataChipAvailable)(kind, id);
+  actions.saveCart = async (title) => {
+    const c = await deps.onSave?.(title);
+    return c ? labelled(c, title) : null;
+  };
+  actions.loadCart = (c) => deps.onLoad?.(c);
+  actions.record = async (on) => {
+    const rec = deps.recorder?.() ?? null;
+    if (!rec) return false;
+    if (on) {
+      rec.startRecording();
+      ui.recording = true;
+      ui.recordStart = performance.now();
+      return true;
+    }
+    ui.recording = false;
+    const blob = await rec.stopRecording();
+    const { downloadBlob, wavName } = await import('./cartridges');
+    downloadBlob(blob, wavName());
+    return true;
+  };
+  actions.showFault = (kind, detail) => showFault(kind, detail);
+  // Patch per matter kind (Chip panel): every live object of the kind now, and each new one as it's born.
+  actions.patchKind = (kind, slot) => {
+    if (kind < 0 || kind >= ui.kindPatch.length) return;
+    ui.kindPatch[kind] = slot;
+    for (const [id, k] of kindOf) {
+      if (k !== kind) continue;
+      send(Intent.setObjectValue, id, Field.patch, slot);
+      patches.set(id, slot);
+    }
+  };
+
   actions.crunchHeld = (held) => {
     if (deps.input) deps.input.setCrunchHeld(held);
     else send(held ? Intent.beginCrunch : Intent.releaseCrunch);
   };
 
   let glyphAt = Infinity;
+  let startedAt = Infinity;
   const start = (): void => {
     if (ui.started) return;
     ui.started = true;
+    startedAt = performance.now();
     wake();
     glyphAt = performance.now() + (settings.visited ? 0 : glyphDelay);
     if (!settings.visited) applySettings({ visited: true });
@@ -164,6 +231,10 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       wake();
     },
     xray: () => setXRay(!ui.xray),
+    rolled: () => {
+      undo.rolled(performance.now());
+      ui.undoUntil = performance.now() + UNDO_OFFER_MS;
+    },
     hover: (i) => (ui.hover = i),
     inspect: openInspector,
   });
@@ -211,6 +282,9 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
   const prev = new Float64Array(64).fill(NaN);
   let lastBeat = -1;
   const pending: { time: number; ms: number }[] = [];
+  const ghostMeta = new Map<number, { bars: number; born: number }>();
+  let ghostBorn = 0;
+  let faultN = 0;
   let xrayWas = false;
 
   const edge = (i: number, snap: Float64Array, apply: (v: number) => void): void => {
@@ -313,10 +387,23 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       edge(SH.capture, snap, (v) => (ui.capture = v | 0));
       edge(SH.captureBars, snap, (v) => v > 0 && ui.capture > 0 && (ui.captureBars = v));
       edge(SH.ghostCount, snap, (v) => (ui.ghostCount = v | 0));
-      edge(SH.soundB, snap, (v) => (ui.chipB = Number.isFinite(v) && v >= 0 ? v : -1));
-      edge(SH.video, snap, (v) => (ui.video = Number.isFinite(v) && v >= 0 ? v : 0));
+      edge(SH.soundB, snap, (v) => seated(1, (ui.chipB = Number.isFinite(v) && v >= 0 ? v : -1), now));
+      edge(SH.thresholdA, snap, (v) => (ui.thresholdA = v > 0 ? v | 0 : 0));
+      edge(SH.thresholdB, snap, (v) => (ui.thresholdB = v > 0 ? v | 0 : 0));
+      edge(SH.flightStep, snap, (v) => (ui.flight.current = Number.isFinite(v) && v >= 0 ? v | 0 : -1));
+      edge(SH.kit, snap, (v) => (ui.kit = Number.isFinite(v) && v >= 0 ? v | 0 : 0));
+      edge(SH.pinned, snap, (v) => (ui.pinned = Number.isFinite(v) ? v | 0 : 0));
+      edge(SH.visitorEnabledMask, snap, (v) => Number.isFinite(v) && (ui.visitorMask = v | 0));
+      edge(SH.stress, snap, (v) => (ui.stress = v > 0));
+      edge(SH.corruptionStage, snap, (v) => (ui.corruption = Number.isFinite(v) ? v | 0 : 0));
+      if (snap[SH.ghostMask] !== prev[SH.ghostMask] || snap[SH.ghostMuteMask] !== prev[SH.ghostMuteMask]) {
+        prev[SH.ghostMask] = snap[SH.ghostMask];
+        prev[SH.ghostMuteMask] = snap[SH.ghostMuteMask];
+        ui.ghosts = ghostsFromMasks(snap[SH.ghostMask], snap[SH.ghostMuteMask], ui.ghosts, ghostMeta);
+      }
+      edge(SH.video, snap, (v) => seated(2, (ui.video = Number.isFinite(v) && v >= 0 ? v : 0), now));
       // The grid position, in 16ths (Time panel), only while someone can see it.
-      if (ui.panel === 'time') {
+      if (panelOpen('time')) {
         const sixteenth = Math.floor(snap[SH.beat] * 4) / 4;
         if (ui.time.beat !== sixteenth) ui.time.beat = sixteenth;
       }
@@ -351,7 +438,8 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       if (ui.freeUnits !== free) ui.freeUnits = free;
       const voices = rep[RH.voiceCount] | 0;
       if (ui.voiceCount !== voices) ui.voiceCount = voices;
-      if (ui.chipA !== rep[RH.chipA] && rep[RH.chipA] >= 0) ui.chipA = rep[RH.chipA];
+      // Socket A follows the Chip Report: it changes when the audio thread actually seats the chip (the downbeat).
+      if (ui.chipA !== rep[RH.chipA] && rep[RH.chipA] >= 0) seated(0, (ui.chipA = rep[RH.chipA]), now);
     }
 
     // World events → haptics, refusals, faults.
@@ -385,8 +473,67 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
           writer.tick(0.5, d[off + EF.x], ws.w, ws.h, 1);
           break;
         }
-        case Evt.fault:
-          if (d[off + EF.a] === 5) showFault('audio');
+        case Evt.fault: {
+          const code = d[off + EF.a];
+          if (code === 5) showFault('audio');
+          else if (ui.started) pushFault(faultText(code));
+          break;
+        }
+        case Evt.objectBorn: {
+          const kind = d[off + EF.kind] | 0;
+          const slot = ui.kindPatch[kind] ?? -1;
+          if (slot >= 0) {
+            const id = d[off + EF.id];
+            send(Intent.setObjectValue, id, Field.patch, slot);
+            patches.set(id, slot);
+          }
+          break;
+        }
+        case Evt.ghostCaptured: {
+          const id = d[off + EF.a] | 0;
+          ghostMeta.set(id, { bars: d[off + EF.b] | 0, born: ++ghostBorn });
+          const g = ui.ghosts.find((x) => x.id === id);
+          if (g) g.bars = d[off + EF.b] | 0;
+          break;
+        }
+        case Evt.ghostEnded: {
+          const id = d[off + EF.a] | 0;
+          ghostMeta.delete(id);
+          ui.ghosts = ui.ghosts.filter((x) => x.id !== id);
+          break;
+        }
+        case Evt.flightStep:
+          ui.flight.current = d[off + EF.a] | 0;
+          break;
+        case Evt.chipSwapped: {
+          const socket = d[off + EF.a] | 0;
+          if (socket >= 0 && socket <= 2) {
+            const chip = d[off + EF.b] | 0;
+            if (ui.swapPending[socket] !== -1) ui.seatedAt[socket] = now;
+            ui.swapPending[socket] = -1;
+            if (socket === 0) ui.chipA = chip;
+            else if (socket === 1) ui.chipB = chip;
+            else ui.video = chip;
+            haptic(t, HAPTIC.heavy);
+            showBoot(socket, chip, false, now);
+          }
+          break;
+        }
+        case Evt.boot: {
+          // a = chip id, b = socket (0 sound, 2 video). A Reseat boots socket 0 with the same chip.
+          const socket = d[off + EF.b] | 0;
+          const chip = d[off + EF.a] | 0;
+          const reseat = socket === 0 && chip === ui.chipA && now - ui.seatedAt[0] > 600;
+          showBoot(socket, chip, reseat, now);
+          break;
+        }
+        case Evt.visitorArrive: {
+          const type = d[off + EF.a] | 0;
+          if (type >= 0 && type < 9) ui.visitorSeen |= 1 << type;
+          break;
+        }
+        case Evt.corruptionStage:
+          ui.corruption = d[off + EF.a] | 0;
           break;
         default:
           break;
@@ -407,6 +554,14 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     }
 
     if (ui.started && !ui.glyphsReady && now >= glyphAt) ui.glyphsReady = true;
+    const wb = workbenchActive(innerWidth, innerHeight, settings.workbench);
+    if (ui.workbench !== wb) {
+      ui.workbench = wb;
+      if (wb && ui.panel && !ui.docked.includes(ui.panel)) ui.docked = [...ui.docked, ui.panel];
+      if (!wb) ui.panel = ui.docked[ui.docked.length - 1] ?? ui.panel;
+    }
+    if (ui.undoUntil && now >= ui.undoUntil) ui.undoUntil = 0;
+    if (ui.faults.length && now - ui.faults[0].at > FAULT_SHOW_MS) ui.faults = ui.faults.filter((f) => now - f.at <= FAULT_SHOW_MS);
     const portrait = innerHeight > innerWidth && innerWidth < 760;
     if (ui.portrait !== portrait) ui.portrait = portrait;
     const short = !portrait && innerHeight < 520;
@@ -421,6 +576,33 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     }
   };
   raf = requestAnimationFrame(frame);
+
+  /** A socket now holds `chip`: a pending swap to it has landed (clunk), whichever signal came first. */
+  function seated(socket: number, chip: number, now: number): void {
+    const p = ui.swapPending[socket];
+    if (p === -1 || (p !== chip && !(p === -2 && chip < 0))) return;
+    ui.swapPending[socket] = -1;
+    ui.seatedAt[socket] = now;
+  }
+
+  let bootAt = -Infinity;
+  let bootSocket = -1;
+  function showBoot(socket: number, chip: number, reseat: boolean, now: number): void {
+    if (!shouldShowBoot(ui.started, startedAt, now)) return;
+    // A swap can arrive as both chipSwapped and boot: one screen.
+    if (socket === bootSocket && now - bootAt < 500) return;
+    bootAt = now;
+    bootSocket = socket;
+    const n = (ui.boot?.n ?? 0) + 1;
+    ui.boot = { ...bootText({ socket, chip, soundA: ui.chipA, soundB: ui.chipB, video: ui.video, reseat }), n };
+  }
+
+  function pushFault(text: string): void {
+    const at = performance.now();
+    const last = ui.faults[ui.faults.length - 1];
+    if (last && last.text === text && at - last.at < 600) return;
+    ui.faults = [...ui.faults.slice(-(FAULT_LINES - 1)), { n: ++faultN, text, at }];
+  }
 
   function showFault(kind: FaultKind, detail = ''): void {
     ui.fault = kind;
@@ -439,6 +621,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     toggleDeck: () => void (ui.deckOpen = !ui.deckOpen),
     setXRay,
     setSettings: applySettings,
+    patchOf: (id) => patches.get(id) ?? -1,
     destroy: () => {
       cancelAnimationFrame(raf);
       unsub?.();

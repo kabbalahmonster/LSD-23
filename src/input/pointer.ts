@@ -32,6 +32,8 @@ export interface InputListener {
   hover?(info: HoverInfo | null): void;
   toggleDeck?(): void;
   xray?(): void;
+  /** The Dice key rolled (the UI offers Undo). */
+  rolled?(scope: number): void;
 }
 
 export interface InputOptions extends InputListener {
@@ -56,7 +58,7 @@ export interface InputController {
   arm(kind: 0 | 1 | 2): void;
   /** Action Row Crunch button: hold/release. */
   setCrunchHeld(held: boolean): void;
-  setOptions(o: { oneFinger?: boolean; haptics?: boolean }): void;
+  setOptions(o: { oneFinger?: boolean; haptics?: boolean; captureBars?: () => number }): void;
   subscribe(l: InputListener): () => void;
   /** Latest snapshot frame, or null before the Sim has published one. */
   snapshot(): Float64Array | null;
@@ -106,13 +108,15 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     inspect: (id, kind, x, y) => call('inspect', id, kind, x, y),
   };
 
+  let captureFn: () => number = opts.captureBars ?? (() => 4);
   const rec = new Recognizer(sink, { width: cssW, height: cssH, hitTest, nextHandle: writer.nextHandle });
   const keys = new KeyController(
     sink,
-    { width: cssW, height: cssH, hitTest, snapshot, nextHandle: writer.nextHandle, captureBars: opts.captureBars },
+    { width: cssW, height: cssH, hitTest, snapshot, nextHandle: writer.nextHandle, captureBars: () => captureFn() },
     {
       toggleDeck: () => call('toggleDeck'),
       xray: () => call('xray'),
+      rolled: (sc) => call('rolled', sc),
       crunch: (h) => (rec.externalCrunch = h || buttonCrunch),
       noSnap: (h) => (rec.noSnap = h),
       hover: (i) => call('hover', i),
@@ -329,6 +333,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     },
     setOptions: (o) => {
       if (o.haptics !== undefined) haptics.enabled = o.haptics;
+      if (o.captureBars) captureFn = o.captureBars;
       if (o.oneFinger === false && rec.armed) rec.arm(0);
     },
     subscribe: (l) => {

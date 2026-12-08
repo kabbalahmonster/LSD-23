@@ -77,6 +77,10 @@ export type ChipAvailable = (kind: ChipKind, id: number) => boolean;
 const defaultAvailable: ChipAvailable = (kind, id) => (kind === 'sound' ? id === SoundChipId.Halcyon : id === VideoChipId.Nebula);
 let available: ChipAvailable = defaultAvailable;
 
+/** The chips Session 3 builds (Halcyon and Sparrow; Nebula and Glyph). The lead installs it with setChipAvailable when they land. */
+export const session3Chips: ChipAvailable = (kind, id) =>
+  kind === 'sound' ? id === SoundChipId.Halcyon || id === SoundChipId.Sparrow : id === VideoChipId.Nebula || id === VideoChipId.Glyph;
+
 export function setChipAvailable(fn: ChipAvailable | null): void {
   available = fn ?? defaultAvailable;
 }

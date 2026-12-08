@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { STYLES, styleBySlug } from './styles';
-import { DIMENSIONS, START_SLOT, dimensionBySlot, resolveChips, setChipAvailable } from './dimensions';
+import { DIMENSIONS, START_SLOT, dimensionBySlot, resolveChips, session3Chips, setChipAvailable } from './dimensions';
 import { Epoch, TABOO_NAMES, Family } from '../governor/vocab';
 import { SoundChipId, VideoChipId, Gravity, Edges } from '../core/types';
 
@@ -59,5 +59,11 @@ describe('Dimensions', () => {
     expect(resolveChips(dimensionBySlot(1).chips).soundA).toBe(SoundChipId.Halcyon);
     setChipAvailable(() => true);
     expect(resolveChips(dimensionBySlot(2).chips)).toEqual(dimensionBySlot(2).chips);
+  });
+  it('Session 3 chips: Sparrow and Glyph resolve; the rest still fall back', () => {
+    setChipAvailable(session3Chips);
+    expect(resolveChips(dimensionBySlot(1).chips)).toEqual({ soundA: SoundChipId.Sparrow, soundB: -1, video: VideoChipId.Nebula, splitA: 23 }); // Silt unbuilt
+    expect(resolveChips(dimensionBySlot(2).chips)).toEqual({ soundA: SoundChipId.Halcyon, soundB: SoundChipId.Sparrow, video: VideoChipId.Nebula, splitA: 16 });
+    expect(resolveChips(dimensionBySlot(14).chips).video).toBe(VideoChipId.Glyph); // Footwork
   });
 });

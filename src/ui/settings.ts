@@ -18,6 +18,8 @@ export interface Settings {
   glyphScale: number;
   highContrast: boolean;
   oneFinger: boolean;
+  /** Workbench layout on wide landscape screens (11): panels dock around the void and stay open. */
+  workbench: boolean;
   /** Seen the world before (skips the 45 s glyph delay). */
   visited: boolean;
 }
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   glyphScale: 1,
   highContrast: false,
   oneFinger: false,
+  workbench: true,
   visited: false,
 });
 
@@ -67,6 +70,7 @@ export function sanitize(raw: unknown): Settings {
     glyphScale: num(r.glyphScale, 1, 2, d.glyphScale),
     highContrast: bool(r.highContrast, d.highContrast),
     oneFinger: bool(r.oneFinger, d.oneFinger),
+    workbench: bool(r.workbench, d.workbench),
     visited: bool(r.visited, d.visited),
   };
 }

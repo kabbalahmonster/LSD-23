@@ -3,7 +3,7 @@
   away after a few seconds unused, and wake on any touch.
 -->
 <script lang="ts">
-  import { ui, wake, type PanelId } from './state.svelte';
+  import { ui, wake, panelOpen, type PanelId } from './state.svelte';
   import { ICON } from './font/charrom';
   import PixelText from './font/PixelText.svelte';
 
@@ -20,10 +20,17 @@
     const t = setInterval(() => (now = performance.now()), 400);
     return () => clearInterval(t);
   });
-  const awake = $derived(ui.panel !== null || now - ui.activityAt < IDLE_MS);
+  const awake = $derived(ui.panel !== null || (ui.workbench && ui.docked.length > 0) || now - ui.activityAt < IDLE_MS);
 
   function open(id: PanelId): void {
     wake();
+    if (ui.workbench) {
+      // Workbench: panels dock and stay open; each glyph toggles its own.
+      const on = panelOpen(id);
+      ui.docked = on ? ui.docked.filter((d) => d !== id) : [...ui.docked, id];
+      if (on && ui.panel === id) ui.panel = null;
+      return;
+    }
     ui.panel = ui.panel === id ? null : id;
     ui.deckOpen = false;
   }
@@ -35,14 +42,14 @@
       <button
         type="button"
         class="g {c.pos}"
-        class:on={ui.panel === c.id}
+        class:on={panelOpen(c.id)}
         aria-label={c.label}
-        aria-expanded={ui.panel === c.id}
+        aria-expanded={panelOpen(c.id)}
         onpointerdown={(e) => e.stopPropagation()}
         onclick={() => open(c.id)}
         onfocus={wake}
       >
-        <PixelText text={String.fromCharCode(c.icon)} size={1.5} color={ui.panel === c.id ? 'var(--gold)' : 'var(--ink)'} glow={ui.panel === c.id} decorative />
+        <PixelText text={String.fromCharCode(c.icon)} size={1.5} color={panelOpen(c.id) ? 'var(--gold)' : 'var(--ink)'} glow={panelOpen(c.id)} decorative />
       </button>
     {/each}
   </nav>

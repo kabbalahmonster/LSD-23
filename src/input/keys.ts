@@ -31,6 +31,7 @@ export interface KeyEnv {
 export interface KeyCallbacks {
   toggleDeck?(): void;
   xray?(): void;
+  rolled?(scope: number): void;
   /** Space held: the touch recogniser ignores new gestures meanwhile. */
   crunch?(held: boolean): void;
   /** Shift held: ignore Beat Ring snap. */
@@ -202,6 +203,7 @@ export class KeyController {
         return true;
       case 'dice':
         this.emit(Intent.roll, h, 0);
+        this.cb.rolled?.(0);
         return true;
       case 'reseat':
         this.emit(Intent.reseat, h);
@@ -253,7 +255,7 @@ export class KeyController {
         if (!this.shiftHeld()) this.cb.noSnap?.(false);
         break;
       case 'capture':
-        if (!rec.fired) this.emit(Intent.captureBars, rec.handle, 0, 0);
+        if (!rec.fired) this.emit(Intent.captureBars, rec.handle, this.env.captureBars?.() ?? 0, 0);
         break;
       default:
         break;

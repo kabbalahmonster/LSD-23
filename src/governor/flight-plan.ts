@@ -48,7 +48,7 @@ export function flightPlanAt(p: FlightPlan, bar: number): { index: number; slot:
 
 /** Steps through a plan one bar line at a time. */
 export class FlightPlanPlayer {
-  readonly plan: FlightPlan;
+  plan: FlightPlan;
   private bar = -1;
   private lastIndex = -1;
   done = false;
@@ -76,5 +76,12 @@ export class FlightPlanPlayer {
 
   get index(): number {
     return this.lastIndex;
+  }
+
+  /** Edit while playing: keeps the bar count, so the plan carries on from where it is. */
+  setPlan(plan: FlightPlan): void {
+    this.plan = validateFlightPlan(plan);
+    if (this.plan.steps.length === 0) this.done = true;
+    else if (this.lastIndex >= this.plan.steps.length) this.lastIndex = -1;
   }
 }

@@ -42,7 +42,7 @@ export const Intent = {
   strikeObject: 14, // objectId, strength
   moveObject: 15, // objectId, x, y, part (0 whole, 1 end A, 2 end B)
   releaseObject: 16, // objectId, x, y, vx, vy, noSnap(0/1)
-  setObjectValue: 17, // objectId, field, value  (field: 0 rate index, 1 rate trim, 2 mass radius, 3 tension, 4 flag set, 5 flag clear, 6 timbre/patch)
+  setObjectValue: 17, // objectId, field, value  (field: 0 rate index, 1 rate trim, 2 mass radius, 3 tension, 4 flag set, 5 flag clear, 6 timbre/patch slot 0..7, 7 Pulsar 16-step fire mask)
   deleteObject: 18, // objectId, vx, vy (fling velocity, for farewell)
   beginCrunch: 19,
   releaseCrunch: 20,
@@ -59,8 +59,8 @@ export const Intent = {
   installChip: 31, // socket (0 sound A, 1 sound B, 2 video), chipId
   loadDimension: 32, // slot (1..23)
   setThresholdPair: 33, // slotA, slotB
-  roll: 34, // scope: 0 all, 1 scale, 2 kit, 3 laws, 4 chip
-  captureBars: 35, // bars (0 = past/Always-On), armNext(0/1)
+  roll: 34, // scope: 0 all, 1 scale, 2 kit, 3 laws, 4 chip, 5 undo the last roll
+  captureBars: 35, // bars (Capture length), mode (0 past/Always-On, 1 arm next, 2 cancel)
   /** Moving a Stream provisional/visual-only: not sent; recogniser draws it locally. */
   cancelGesture: 36, // handle
   /** Direct "contact": a touch happened at (x, y) — for the `contact` event and the 24th pip. */
@@ -90,7 +90,7 @@ export const Intent = {
   /** Kit select for the installed sound chip: kit index 0..2. */
   setKit: 53,
   /** Ghost control: ghostId, op (0 mute, 1 unmute, 2 delete), value. */
-  ghostControl: 54,
+  ghostControl: 54, // ghost id 1..23, op (0 mute, 1 unmute, 2 delete, 3 level=value)
 } as const;
 export type IntentCode = (typeof Intent)[keyof typeof Intent];
 
@@ -131,6 +131,7 @@ export const Op = {
   setTempoInfo: 33, // bpm, beatsPerBar (lets tick-locked chip effects follow tempo)
   stress: 34, // 1 on (all 23 units active), 0 off — diagnostic stress mode
   setPaletteDelta: 35, // reserved for Shared Zone timbre offset refresh
+  setKit: 36, // socket (0/1), kit index 0..2
 } as const;
 export type OpCode = (typeof Op)[keyof typeof Op];
 
@@ -285,6 +286,8 @@ export const SH = {
   stress: 56,
   /** Sample time the Fake Crash (Phase 4) or other full-screen staged event ends, else 0. */
   stagedUntil: 57,
+  /** 1 once the first-visit Saucer has passed (persist in settings with the director's playedS). */
+  firstSaucerDone: 58,
 } as const;
 
 /** Per-object record (16 × f64), common part. */

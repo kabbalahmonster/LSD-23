@@ -77,6 +77,7 @@
     bind:this={el}
     class="panel {corner}"
     class:sheet
+    class:docked={ui.workbench && !sheet}
     style="transform:{transform};opacity:{Math.min(1, p * 2.2).toFixed(3)}"
     role="dialog"
     aria-modal="false"
@@ -145,6 +146,11 @@
     bottom: calc(env(safe-area-inset-bottom, 0px) + 62px);
     right: calc(env(safe-area-inset-right, 0px) + 12px);
     transform-origin: bottom right;
+  }
+  /* Workbench (11): two panels share each side of the void, so each takes half the height. */
+  .docked {
+    width: calc(360px + (var(--glyph-scale, 1) - 1) * 150px);
+    max-height: calc(50dvh - 72px);
   }
   .sheet {
     top: auto;

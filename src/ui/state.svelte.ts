@@ -5,6 +5,9 @@
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 import type { HoverInfo } from '../input/keys';
 import type { InspectTarget } from './inspector';
+import type { GhostRow, PlanStep } from './groove';
+import type { BootText } from './bay';
+import type { Cartridge } from '../storage/cartridge';
 
 export const PIP_COUNT = 23;
 
@@ -79,6 +82,40 @@ export const ui = $state({
   roleLevels: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] as number[],
   roleMutes: [false, false, false, false, false, false, false, false, false, false] as boolean[],
   captureBars: 4,
+
+  // ── Session 3: groovebox ──
+  /** Ghost list (SH.ghostMask / ghostMuteMask + ghostCaptured bars). */
+  ghosts: [] as GhostRow[],
+  /** Flight Plan as edited here (the Sim holds the real one), current step (SH.flightStep, −1 idle), transport 0 stop 1 once 2 loop. */
+  flight: { steps: [] as PlanStep[], current: -1, mode: 0 },
+  /** Threshold pair (SH.thresholdA/B; 0 = unset). */
+  thresholdA: 0,
+  thresholdB: 0,
+  kit: 0,
+  /** Patch slot per matter kind (−1 = own), applied by the Chip panel to every object of the kind. */
+  kindPatch: [-1, -1, -1, -1, -1, -1, -1, -1] as number[],
+  /** Bit 0 sound A, bit 1 sound B, bit 2 video (SH.pinned). */
+  pinned: 0,
+  stress: false,
+  /** A chip swap waiting for its downbeat, per socket (chip id, or −1). */
+  swapPending: [-1, -1, -1] as number[],
+  /** performance.now() of the last seat per socket (the clunk animation). */
+  seatedAt: [0, 0, 0] as number[],
+  visitorMask: 0x1ff,
+  /** Visitor types seen at least once (bit per type). Saucer and Surveyor exist from Session 3. */
+  visitorSeen: 0b11,
+  corruption: 0,
+  /** Boot screen on chip swap / Reseat (never on first launch). `n` retriggers. */
+  boot: null as (BootText & { n: number }) | null,
+  /** Fault display lines (newest last). */
+  faults: [] as { n: number; text: string; at: number }[],
+  /** Dice Undo on offer until this performance.now() time. */
+  undoUntil: 0,
+  recording: false,
+  recordStart: 0,
+  /** Workbench layout is active (wide landscape + setting), and which panels are docked open. */
+  workbench: false,
+  docked: [] as PanelId[],
   hover: null as HoverInfo | null,
   settings: { ...DEFAULT_SETTINGS } as Settings,
   hapticsAvailable: false,
@@ -97,7 +134,23 @@ export const actions = {
   closeInspector: (): void => {},
   /** Show the browser's install prompt (only when ui.installable). */
   install: (): void => {},
+  /** The Dice: roll a scope (0 all … 4 chip); offers Undo once, briefly. */
+  roll: (_scope: number): void => {},
+  undoRoll: (): void => {},
+  /** Cartridges (wired by main through UIDeps). */
+  saveCart: async (_title: string): Promise<Cartridge | null> => null,
+  loadCart: (_c: Cartridge): void => {},
+  /** Audio export. Resolves false when there is no audio engine yet. */
+  record: async (_on: boolean): Promise<boolean> => false,
+  patchKind: (_kind: number, _slot: number): void => {},
+  chipAvailable: (_kind: 'sound' | 'video', _id: number): boolean => _id === 0,
+  showFault: (_kind: FaultKind, _detail?: string): void => {},
 };
+
+/** Is this panel open (single corner panel, or docked on the Workbench)? */
+export function panelOpen(id: PanelId): boolean {
+  return ui.panel === id || (ui.workbench && ui.docked.includes(id));
+}
 
 export function wake(): void {
   ui.activityAt = typeof performance !== 'undefined' ? performance.now() : 0;
