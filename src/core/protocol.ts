@@ -1,0 +1,350 @@
+/**
+ * Binary record layouts for every cross-thread channel (design/20-system-spec.md §2, 21-data-model.md).
+ * All channels carry Float64 records so sample times stay exact.
+ *
+ * OWNERSHIP: cross-module contract. Append new codes/fields; never renumber.
+ */
+
+// ───────────────────────────── Intents (Main → Sim) ─────────────────────────────
+/** Intent record: 16 × f64. */
+export const INTENT_SLOT = 16;
+/** Field offsets common to every Intent. */
+export const IF = {
+  type: 0,
+  /** Sample time the Intent was made (audio clock). −1 = "as soon as possible". */
+  time: 1,
+  /** Source: 0 player, 1..23 Ghost, 100+ Visitor (see Source). */
+  source: 2,
+  /** Gesture handle: groups begin/grow/end Intents of one gesture (per source, wraps). */
+  handle: 3,
+  /** Payload starts here: p0..p11 = fields 4..15. */
+  p0: 4,
+} as const;
+
+/**
+ * Intent codes and their payload (p0.. = IF.p0 + n). Positions in su.
+ * Comments list payload fields in order.
+ */
+export const Intent = {
+  createPulse: 1, // x, y, strength
+  createSparks: 2, // x, y, vx, vy, count
+  beginMass: 3, // x, y, radius
+  growMass: 4, // x, y, radius
+  releaseMass: 5, // x, y, radius, vx, vy (su/s), parkNoSnap(0/1)
+  beginStream: 6, // x, y
+  extendStream: 7, // x, y
+  endStream: 8, // x, y
+  createPulsar: 9, // x, y, rateIndex (−1 = default)
+  createString: 10, // x1, y1, x2, y2
+  beginVoid: 11, // x, y, radius
+  growVoid: 12, // x, y, radius
+  endVoid: 13, // x, y, radius
+  strikeObject: 14, // objectId, strength
+  moveObject: 15, // objectId, x, y, part (0 whole, 1 end A, 2 end B)
+  releaseObject: 16, // objectId, x, y, vx, vy, noSnap(0/1)
+  setObjectValue: 17, // objectId, field, value  (field: 0 rate index, 1 rate trim, 2 mass radius, 3 tension, 4 flag set, 5 flag clear, 6 timbre/patch)
+  deleteObject: 18, // objectId, vx, vy (fling velocity, for farewell)
+  beginCrunch: 19,
+  releaseCrunch: 20,
+  hold: 21, // (double-press is a second hold within 400 ms → full stop)
+  releaseHold: 22,
+  panic: 23,
+  reseat: 24,
+  setMacro: 25, // macroId, value (0..1)
+  setLaw: 26, // lawId, value
+  setLevel: 27, // roleOrGhost (0..9 role, 100+n ghost n), level 0..1
+  setMute: 28, // roleOrGhost / kind group (200+kind), muted 0/1
+  abductObject: 29, // visitorId, objectId, x, y
+  returnObject: 30, // visitorId, objectId, x, y
+  installChip: 31, // socket (0 sound A, 1 sound B, 2 video), chipId
+  loadDimension: 32, // slot (1..23)
+  setThresholdPair: 33, // slotA, slotB
+  roll: 34, // scope: 0 all, 1 scale, 2 kit, 3 laws, 4 chip
+  captureBars: 35, // bars (0 = past/Always-On), armNext(0/1)
+  /** Moving a Stream provisional/visual-only: not sent; recogniser draws it locally. */
+  cancelGesture: 36, // handle
+  /** Direct "contact": a touch happened at (x, y) — for the `contact` event and the 24th pip. */
+  contact: 37, // x, y, down(1)/up(0), pointerId
+  setTempo: 38, // bpm
+  setSwing: 39, // swing %
+  setKey: 40, // key 0..11, scale index
+  undoOracle: 41,
+  setSetting: 42, // settingId, value  (non-Cartridge settings that the Sim needs, e.g. reduced motion)
+  dialPulsar: 43, // objectId, steps (+/-)
+  stopAll: 44, // full stop (double Hold)
+  oneFingerArm: 45, // 1 String, 2 Void
+} as const;
+export type IntentCode = (typeof Intent)[keyof typeof Intent];
+
+// ─────────────────────────── Socket requests (Sim → Audio) ───────────────────────────
+/** Note-ring record: 12 × f64. */
+export const REQ_SLOT = 12;
+export const RF = {
+  op: 0,
+  /** Exact sample time it should take effect. Late requests play immediately. */
+  time: 1,
+  id: 2,
+  /** Fields a..i = 3..11 */
+  a: 3,
+} as const;
+
+/** Socket agreement ops (21-data-model.md) plus socket-level system ops. */
+export const Op = {
+  claim: 1, // id, tier, priority, role, keeper(0/1), owner (0 player, 1 visitor)
+  strike: 2, // id, role, pitchHz, strength 0..1, pan −1..1, echo 0/1, decayMul, attackSoft 0..1
+  sustain: 3, // id, pitchHz, level 0..1, harshness 0..1, pan, glide (s)
+  couple: 4, // idA, idB, depth 0..1, durationS
+  release: 5, // id
+  setLevel: 6, // (id unused) roleBus, level 0..1, muted 0/1
+  // —— socket-level (not chip) ops ——
+  setCrunch: 20, // value 0..1
+  setVolume: 21, // value 0..1 (master volume from settings)
+  setSpeakerVoicing: 22, // mode 0 off, 1 on
+  duck: 23, // role (−1 = all non-kick), dB (≤ 0), timeS (ramp)
+  kickPump: 24, // (reserved: bus already pumps from kick role energy)
+  installChip: 25, // socket (0/1), chipId, splitUnits (units for socket 0 when 2 chips)
+  holdAll: 26, // 1 freeze (decays still run), 0 resume
+  fadeAll: 27, // seconds (full stop / panic)
+  captureVoid: 28, // voidId, role bus to capture, page start, page count
+  playDac: 29, // id, page start, page count, rate Hz, level
+  reset: 30, // full chip reset (Reseat)
+  wake: 31, // Wake Chord: rootHz, chord type (0 major, 1 minor), level
+  tickBrightness: 32, // value 0..255 (Contact Tick shaping supplied by chip descriptor; override)
+  setTempoInfo: 33, // bpm, beatsPerBar (lets tick-locked chip effects follow tempo)
+  stress: 34, // 1 on (all 23 units active), 0 off — diagnostic stress mode
+  setPaletteDelta: 35, // reserved for Shared Zone timbre offset refresh
+} as const;
+export type OpCode = (typeof Op)[keyof typeof Op];
+
+// ─────────────────────────── Contact Ticks (Main → Audio) ───────────────────────────
+/** Touch-ring record: 4 × f64. */
+export const TOUCH_SLOT = 4;
+export const TF = { strength: 0, pan: 1, kind: 2 /* 0 down, 1 refused (dull tick), 2 up */, reserved: 3 } as const;
+
+// ─────────────────────────── Touch state (Main → Render) ───────────────────────────
+export const TOUCH_STATE_MAX = 10;
+/** Header 4, then 8 per pointer. */
+export const TOUCH_STATE_SIZE = 4 + TOUCH_STATE_MAX * 8;
+export const TS = {
+  seq: 0,
+  count: 1,
+  perfMs: 2,
+  base: 4,
+  stride: 8,
+  // per pointer offsets:
+  id: 0,
+  x: 1, // su
+  y: 2, // su
+  downMs: 3, // performance time of press
+  state: 4, // 0 pending, 1 moving, 2 charging, 3 two-finger, 4 dragging object, 5 dial, 6 crunch
+  pressure: 5,
+  radius: 6, // provisional radius (Mass charge) in su
+  targetId: 7, // grabbed object id or −1
+} as const;
+
+// ─────────────────────────── Flash / world event ring (Sim → Render, Sim → Main) ───────────────────────────
+/** Event record: 10 × f64. */
+export const EVT_SLOT = 10;
+export const EF = { type: 0, time: 1, x: 2, y: 3, strength: 4, id: 5, role: 6, kind: 7, a: 8, b: 9 } as const;
+export const Evt = {
+  strike: 1, // id struck, strength, role; a = pulse id; b = echo
+  pulsarFire: 2, // id pulsar, a = step, b = 1 kick, 2 snare, 3 both, 0 plain ring
+  collision: 3, // id A, a = id B, strength = normalised impulse
+  edgeHit: 4, // id, a = edge (0 L,1 R,2 B,3 T), strength
+  fuse: 5, // id result, a = id absorbed
+  split: 6, // id A, a = id B
+  swallow: 7, // id swallowed, a = void id
+  crunchStart: 8,
+  bang: 9,
+  objectBorn: 10, // id, kind
+  objectDied: 11, // id, kind
+  contact: 12, // x, y
+  /** Deferred Flash: the sound of an event lands at `time`. Renderer flashes then. id, role, strength. */
+  flash: 13,
+  kickShove: 14, // x, y origin, strength (su/s)
+  moteReturn: 15, // id (object units left), a = units count
+  refused: 16, // population limit refusal: x, y, kind
+  holdChanged: 17, // a = 0 running, 1 hold, 2 stopped
+  panicSweep: 18, // x, y = centre
+  dimensionLoaded: 19, // a = slot
+  ghostCaptured: 20, // a = ghost id, b = bars
+  haptic: 21, // a = pattern ms
+  pressureStage: 22, // a = stage
+  boot: 23, // a = chip id (boot chime/screen on chip swap or reseat)
+  fault: 24, // a = code (fault display)
+} as const;
+
+// ─────────────────────────── World snapshot (Sim → Render & Main) ───────────────────────────
+export const SNAP_HEADER = 64;
+export const OBJ_STRIDE = 16;
+export const SNAP_MAX_OBJECTS = 256;
+export const SNAP_MAX_STREAM_POINTS = 8 * 64;
+export const SNAP_SIZE = SNAP_HEADER + SNAP_MAX_OBJECTS * OBJ_STRIDE + SNAP_MAX_STREAM_POINTS * 2;
+/** Offset of the stream point section (x, y pairs). */
+export const SNAP_POINTS_BASE = SNAP_HEADER + SNAP_MAX_OBJECTS * OBJ_STRIDE;
+
+export const SH = {
+  seq: 0,
+  /** Sample time this state describes. */
+  time: 1,
+  /** Absolute beat at `time`. */
+  beat: 2,
+  bpm: 3,
+  beatsPerBar: 4,
+  worldW: 5,
+  worldH: 6,
+  timeMul: 7,
+  leash: 8,
+  crunch: 9,
+  heat: 10,
+  threshold: 11,
+  strangeness: 12,
+  objectCount: 13,
+  pointCount: 14,
+  anchorId: 15,
+  /** 0 running, 1 hold, 2 stopped. */
+  hold: 16,
+  /** 0 none, 1 crunching, 2 released (falling to downbeat), 3 bang just happened. */
+  crunchPhase: 17,
+  bangTime: 18,
+  dimension: 19,
+  /** Sample time of bar 1 beat 0, or −1 before first touch. */
+  originTime: 20,
+  started: 21,
+  swing: 22,
+  key: 23,
+  scale: 24,
+  tideRoot: 25, // semitone offset of current Tide root
+  gravity: 26,
+  gravityStrength: 27,
+  edges: 28,
+  reflections: 29,
+  viscosity: 30,
+  elasticity: 31,
+  interference: 32,
+  ghostCount: 33,
+  /** Capture: 0 idle, 1 armed (waiting for downbeat), 2 recording; a = bars. */
+  capture: 34,
+  captureBars: 35,
+  firstVisit: 36,
+  /** Ring capture band width in su for the current Leash. */
+  captureBand: 37,
+  /** Ring visibility 0..1 from the Leash. */
+  ringAlpha: 38,
+  sampleRate: 39,
+  /** Sample time of the last kick (from Governor schedule), for field shove. */
+  lastKickTime: 40,
+  visitorCount: 41,
+  corruptionStage: 42,
+  /** Current sound chip ids (A, B or −1) and video chip id. */
+  soundA: 43,
+  soundB: 44,
+  video: 45,
+  ghostMask: 46, // bit n = ghost n active (lower 23 bits)
+  oneFingerArm: 47,
+} as const;
+
+/** Per-object record (16 × f64), common part. */
+export const OF = {
+  id: 0,
+  kind: 1,
+  x: 2,
+  y: 3,
+  vx: 4,
+  vy: 5,
+  radius: 6,
+  temperature: 7,
+  flags: 8,
+  /** 0 player, 1..23 ghost, 100+ visitor. */
+  owner: 9,
+  // kind-specific: e0..e5 = 10..15
+  e0: 10,
+  e1: 11,
+  e2: 12,
+  e3: 13,
+  e4: 14,
+  e5: 15,
+} as const;
+
+/**
+ * Kind-specific meanings of e0..e5 (offsets from OF.e0).
+ *  Pulse:  e0 strength, e1 source Pulsar id (−1), e2 ring kind (0 plain,1 kick,2 snare,3 both, 4 tap), e3 birth time, e4 reflections left
+ *          (x, y = origin; radius = current ring radius)
+ *  Spark:  e0 life remaining (s)
+ *  Mass:   e0 anchor Pulsar id (−1), e1 park distance, e2 spin, e3 orbit parent id (−1), e4 units held (mirror), e5 strike glow 0..1
+ *  Stream: e0 first point index in point section, e1 point count, e2 width, e3 units held
+ *  Pulsar: e0 rate index, e1 rate trim, e2 phase 0..1 within its cycle, e3 last fire time, e4 last fire step kind (1 K, 2 S, 3 X)
+ *  String: e0 x2, e1 y2, e2 tension, e3 vibration amplitude, e4 vibration phase, e5 units held
+ *  Void:   e0 core radius, e1 pull radius, e2 rim fill 0..1, e3 last swallow time
+ *  Visitor: e0 visitor type, e1 mood, e2 state, e3 target id
+ */
+export const OE = {
+  pulse: { strength: 10, source: 11, ringKind: 12, birth: 13, reflectionsLeft: 14 },
+  spark: { life: 10 },
+  mass: { anchor: 10, parkDist: 11, spin: 12, orbitParent: 13, units: 14, glow: 15 },
+  stream: { first: 10, count: 11, width: 12, units: 13 },
+  pulsar: { rate: 10, trim: 11, phase: 12, lastFire: 13, lastStep: 14 },
+  string: { x2: 10, y2: 11, tension: 12, amp: 13, phase: 14, units: 15 },
+  void: { core: 10, pull: 11, rim: 12, lastSwallow: 13 },
+  visitor: { type: 10, mood: 11, state: 12, target: 13 },
+} as const;
+
+// ─────────────────────────── Chip Report (Audio → Sim, Main, Render) ───────────────────────────
+export const REPORT_HEADER = 32;
+export const REPORT_UNITS_BASE = 32; // 23 owner ids (−1 = free)
+export const REPORT_UNIT_FLAGS_BASE = 56; // 23 flag words
+export const REPORT_VOICES_BASE = 80;
+export const REPORT_VOICE_STRIDE = 8;
+export const REPORT_MAX_VOICES = 48;
+export const REPORT_SIZE = REPORT_VOICES_BASE + REPORT_MAX_VOICES * REPORT_VOICE_STRIDE;
+export const RH = {
+  seq: 0,
+  time: 1, // sample time of this tick
+  pressure: 2, // 1..4
+  pool: 3,
+  free: 4,
+  waiting: 5,
+  peak: 6, // post-limiter peak, linear
+  loudness: 7, // short-term loudness estimate (LUFS-ish)
+  clipping: 8, // 1 if the limiter is working hard this tick
+  lastKickTime: 9, // sample time of the latest kick transient
+  noiseOwner: 10, // object id or −1
+  dacOwner: 11,
+  chipA: 12,
+  chipB: 13,
+  splitA: 14, // units on socket A
+  sampleRate: 15,
+  /** Average render time / quantum budget over the last 1,000 quanta (0..1+). */
+  load: 16,
+  voiceCount: 17,
+  /** 1 = SharedArrayBuffer transport, 0 = postMessage fallback. */
+  shared: 18,
+  gainReduction: 19, // limiter GR in dB (≥ 0)
+  peakLoad: 20, // worst quantum load in the window
+  stress: 21,
+  underruns: 22, // detected late quanta (if measurable)
+  tickRate: 23,
+  bassEnergy: 24, // 0..1, low-band energy for fluid agitation
+  kickLevel: 25, // 0..1 recent kick transient strength
+  echoCount: 26,
+} as const;
+export const UnitFlag = { Keeper: 1, Sharing: 2, Sounding: 4, Visitor: 8, ChipB: 16, Permanent: 32, Suspended: 64 } as const;
+export const VF = { id: 0, amp: 1, pitch: 2, harsh: 3, units: 4, sharing: 5, role: 6, tier: 7 } as const;
+
+// ─────────────────────────── Clock block (shared) ───────────────────────────
+/**
+ * Int32 slots (Atomics):
+ *  [0] audio frame at end of last rendered quantum (wraps after ~12 h at 48 kHz — accepted)
+ *  [1] seqlock counter for the f64 sync block
+ *  [2] audio running (1) / suspended (0)
+ *  [3] quanta rendered (diagnostic)
+ * Float64 sync block (written by Main, read by Render/Sim):
+ *  [0] performance-absolute ms (timeOrigin + now) of the sync point
+ *  [1] audible frame at that moment (what's coming out of the speaker)
+ *  [2] output latency in frames
+ *  [3] sample rate
+ */
+export const CLOCK_I32 = 8;
+export const CLOCK_F64 = 8;
+export const CK = { frame: 0, seq: 1, running: 2, quanta: 3 } as const;
+export const CKF = { perfMs: 0, audibleFrame: 1, latencyFrames: 2, sampleRate: 3 } as const;

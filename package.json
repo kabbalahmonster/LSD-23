@@ -1,0 +1,30 @@
+{
+  "name": "lsd-23",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Liminal Sonic Dimension - 23: a physics-based light and sound playground and lo-fi arcade groovebox",
+  "scripts": {
+    "dev": "vite",
+    "dev:lan": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "crawl": "vite-node tools/crawler/run.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "^26.6.11",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "5.9",
+    "vite": "^8.4.2",
+    "vite-node": "^6.0.0",
+    "vitest": "^5.1.2"
+  }
+}
