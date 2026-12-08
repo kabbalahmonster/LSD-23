@@ -4,7 +4,8 @@
  *
  * URL params: q=auto|0..4  crunch=0..1  t=<seconds to seek>  pause=1  ui=0  strobe=1  crowd=<n>
  *             prestart=1 (no world: the breathing point)  dim=1..23  worker=0  force2d=1  rm=1  safe=0
- *             bpm=<n>
+ *             bpm=<n>  solo=<kind 0..7> (one kind alone)  grey=1 (greyscale: colour-independence check)
+ *             mute=<kind bitmask>  hold=1|2  interf=1  pressure=1..4  panic=<s after start>
  */
 import { createChannels, toInits } from '../../src/app/channels';
 import { createRenderer } from '../../src/render/host';
@@ -72,10 +73,40 @@ const driver = new FakeDriver(channels, {
   strobe: qs.get('strobe') === '1',
   crowd: Number(qs.get('crowd') ?? 0),
   bpm: Number(qs.get('bpm') ?? 124),
+  solo: Number(qs.get('solo') ?? -1),
+  mutedKinds: Number(qs.get('mute') ?? 0),
+  interference: qs.get('interf') === '1',
+  pressure: Number(qs.get('pressure') ?? 0),
 });
+if (qs.get('grey') === '1') canvas.style.filter = 'grayscale(1)';
 const sr = driver.scene.o.sampleRate;
 if (qs.has('t')) driver.seek(Number(qs.get('t')) * sr);
+if (qs.has('hold')) driver.scene.setHold(Number(qs.get('hold')), driver.audible() + 0.5 * sr);
+if (qs.has('panic')) driver.scene.panic(driver.audible() + Number(qs.get('panic')) * sr);
 if (qs.get('pause') === '1') driver.setPaused(true);
+/** Silent-test proxy (H12): mean screen luminance per frame against beat phase. */
+(window as unknown as { __rhythmTest: unknown }).__rhythmTest = async (n = 240) => {
+  const t0 = driver.audible();
+  const r = await renderer.record(n);
+  const spb = driver.scene.spb;
+  const bins = new Float64Array(8);
+  const cnt = new Float64Array(8);
+  let t = t0;
+  const trace: number[] = [];
+  for (let i = 0; i < r.outLum.length; i++) {
+    t += r.dt[i] * sr;
+    let m = 0;
+    for (const v of r.outLum[i]) m += v;
+    m /= r.outLum[i].length;
+    trace.push(m);
+    const b = Math.floor(((t / spb) % 1) * 8);
+    bins[b] += m;
+    cnt[b]++;
+  }
+  const prof = Array.from(bins, (v, i) => v / Math.max(1, cnt[i]));
+  const mean = prof.reduce((a, b) => a + b, 0) / 8;
+  return { beatProfile: prof.map((v) => +(v / mean).toFixed(3)), depth: +((Math.max(...prof) - Math.min(...prof)) / mean).toFixed(3), mean: +mean.toFixed(4) };
+};
 
 // Working Memory stand-in with a palette, so the setMemory path is exercised.
 const memBuf = channels.shared ? new SharedArrayBuffer(MEM_SIZE) : new ArrayBuffer(MEM_SIZE);
@@ -169,6 +200,13 @@ const syncSettings = () => renderer.setSettings({ safeLight: safe.checked, reduc
 safe.onchange = syncSettings;
 rm.onchange = syncSettings;
 $('bang').onclick = () => driver.scene.bangSoon(driver.audible());
+$('panic').onclick = () => driver.scene.panic(driver.audible() + 0.05 * sr);
+const holdB = $('hold');
+holdB.onclick = () => {
+  const h = (driver.scene.o.hold + 1) % 3;
+  driver.scene.setHold(h, driver.audible());
+  holdB.textContent = ['hold', 'stop', 'run'][h];
+};
 const crowdB = $('crowd');
 crowdB.onclick = () => {
   const o = driver.scene.o;

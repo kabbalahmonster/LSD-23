@@ -5,7 +5,11 @@
  * SAFETY ISOLATION: imports nothing from chips or Working Memory.
  */
 import { FlashAnalyser, cellsFromFrame, type RecordedFrame } from './flash-analyser';
-import { SL_CELLS, blendWeight, limitsFor, nextEngage, relLuminance, type SafeLightSettings } from './safelight-math';
+import { SL_CELLS, blendWeight, limitsFor, limiterEngaged, nextEngage, srgbToLinear, type SafeLightSettings } from './safelight-math';
+
+/** sRGB byte → linear light (the same curve as relLuminance, tabulated for per-pixel use). */
+const LIN8 = new Float64Array(256);
+for (let i = 0; i < 256; i++) LIN8[i] = srgbToLinear(i / 255);
 
 export class SafeLightCpu {
   readonly analyser = new FlashAnalyser();
@@ -30,7 +34,7 @@ export class SafeLightCpu {
 
   analyseCells(lum: ArrayLike<number>, red: ArrayLike<number>, dt: number): number {
     const f = this.analyser.pushCells(lum, red, dt);
-    const on = this.settings.enabled && f > this.analyser.areaLimit;
+    const on = this.settings.enabled && limiterEngaged(f, this.analyser.areaLimit);
     this.engage = this.settings.enabled ? nextEngage(this.engage, on, dt) : 0;
     return this.engage;
   }
@@ -53,8 +57,8 @@ export class SafeLightCpu {
       return;
     }
     for (let i = 0; i < n; i += 4) {
-      const lp = relLuminance(prev[i] / 255, prev[i + 1] / 255, prev[i + 2] / 255);
-      const lc = relLuminance(cur[i] / 255, cur[i + 1] / 255, cur[i + 2] / 255);
+      const lp = 0.2126 * LIN8[prev[i] | 0] + 0.7152 * LIN8[prev[i + 1] | 0] + 0.0722 * LIN8[prev[i + 2] | 0];
+      const lc = 0.2126 * LIN8[cur[i] | 0] + 0.7152 * LIN8[cur[i + 1] | 0] + 0.0722 * LIN8[cur[i + 2] | 0];
       const w = blendWeight(lp, lc, dt, e);
       out[i] = step8(prev[i], cur[i], w);
       out[i + 1] = step8(prev[i + 1], cur[i + 1], w);

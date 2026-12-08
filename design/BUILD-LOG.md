@@ -207,3 +207,26 @@ H1 kit, H2 finger drum, H3 60-second test, H4 on-beat physics, H5 the look, H9 k
 - **Gaps:**
   - The Inspector has no key binding.
   - Visitor pin/dismiss/reseed waits for Phase 4.
+
+### Video, Session 2 (specialist report)
+- **Canvas 2D Glyph fallback (20 §3):**
+  - Without WebGL2, the world draws as character cells, 23 across the short side, from `CHAR_ROM`.
+  - Each cell has two colours, and overlapping objects clash.
+  - The JS Safe Light runs on the cell image.
+  - The old `fallback2d/` was removed. The rasteriser has no DOM, so the GPU Glyph chip can reuse it in Session 3.
+- **Mappings:**
+  - All 10 required sound→light mappings are tested.
+  - Amplitude brightness 1.1→1.35. Harshness fringe 0.006→0.009.
+  - Colour steps at harshness 0.25/0.5/0.75 (timbre-flip stepping).
+  - Pressure 3 sharing lights small objects in rotating groups of up to 3, at 2.5 turns/s under Safe Light.
+  - With sound off, mean brightness swings 20% with the beat on Nebula and 12% on Glyph. That's only a proxy for H12.
+- **Also new:** greyscale shape distinctness checked on both chips. Muted matter dims to 30% and greys. Hold freezes the fluid. There's a Panic sweep ring, interference nodes, Void rim pages, and the Pressure 4 chunky look.
+- **Quality:**
+  - Level 0 is now high-end: fluid 256, dye 1080, 7 bloom levels, 32k particles.
+  - A fast climb (under 6.5 ms for 20 s) lifts a GPU the probe under-rated.
+  - HD 4400 GPU ms by level 0–4: 20.5 / 11.0 / 11.5 / 9.7 / 9.1. There's about 6 ms of fixed per-pass overhead.
+- **Safety change:** Safe Light engages at 80% of the 25% area limit (a Glyph strobe was letting the odd frame through at 0.253). After it, no output frames are flagged on any path. With Safe Light on, the Bang's biggest one-frame brightness jump is 0.046 (0.60 with it off).
+- **Gaps:**
+  - Level 0 is unverified on a strong GPU.
+  - The fixed per-pass overhead on weak GPUs isn't optimised.
+  - The GPU Glyph chip comes in Session 3.
