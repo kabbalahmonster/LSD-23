@@ -270,3 +270,38 @@ H1 kit, H2 finger drum, H3 60-second test, H4 on-beat physics, H5 the look, H9 k
 
 ### Human checkpoints, Session 2: PENDING (owner)
 H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix. Instructions are in `docs/CHECKPOINTS-SESSION-2.md`. Session 1's checkpoints are still pending.
+
+## 2026-12-08: Session 3
+
+### Owner instructions
+- Session 2 merged into `main` locally. Session 3 is on `build/s3`. "Don't sacrifice quality but be fast; use as many parallels as you can; tight deadline." Seven specialists ran at once.
+
+### X-Ray (specialist report)
+- `src/ui/xray/` provides `mountXRay`, wired in main.ts to the X key and the Chip panel toggle. It shows:
+  - full Beat Rings and ownership lines;
+  - flash labels;
+  - daemon process names (Fnord never listed);
+  - the transport and chips;
+  - a 64 KB memory map with damage glow (only changed rows upload);
+  - the 24th pip (lit only while a finger is down, pale for Ghosts);
+  - the boundary readout;
+  - Socket 24 with a trace off the edge.
+- **Cost:** in software GL it drops headless Chromium from about 60 fps to 30–40. It paints at half rate when frames run long.
+- **Gaps:**
+  - The clean reference for the map is taken from the first frame, not the Clean Image.
+  - There's no exact quantize offset on flash records.
+  - There's no Attract Mode flag yet (heuristic: idle 90 s with a Visitor present).
+
+### Corruption (specialist report)
+- **Engine:** `src/memory/corruption.ts`, stages 1–3 with all eight effects, contained by the Leash and capped by the Style's max.
+  - Stage is set by the Strangeness band, plus a temporary +1 at Pressure 4, at max Heat + Crunch, or near a Parasite.
+  - Stress forces stage 3's rate. Healing applies the Style's multiplier. Reseat restores everything on the next downbeat with `Evt.boot`.
+  - Fault codes start at 0x10, so they can never fake the real 0x05 fault. Déjà vu is in place.
+  - It's hooked into sim-core in seven marked lines.
+- **Safety tests:** all pass. Fuzzed memory at stages 0–5 and the Stress button keep audio finite and under the ceiling. Touch works at every stage. Reseat leaves the Clean Image exact. A save made during damage is clean.
+- **Decisions:**
+  - Stuck-bit pins last 4 bars. Déjà vu chance per bar is 1/23 at stage 2 and 1/12 at stage 3. At most 16 damage events per second.
+  - The Keeper's programs are protected below Drift.
+  - Macros, the Time law, bpm, meter and header identity are never damaged. Damage pauses during Hold.
+- **Rule 9 bug found:** Threshold and Dice undo re-encoded Style records read from damaged live memory as legitimate writes. Sent to the Groovebox specialist. Until it's fixed, `STYLE_TABLE_DAMAGE = false` keeps the Style table out of reach.
+- **H6 material:** 16 WAVs in `tools/crawler/out/corruption/`.

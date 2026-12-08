@@ -11,6 +11,7 @@ import { createRenderer, type Renderer } from '../render/host';
 import { createAudioEngine, AudioFault, type AudioEngine } from '../audio/host';
 import { attachInput } from '../input/pointer';
 import { mountUI, type UIHandle } from '../ui/bridge';
+import { mountXRay } from '../ui/xray';
 import { loadSettings, saveSettings, effectiveReducedMotion } from '../ui/settings';
 import type { MemoryInit } from '../memory/working-memory';
 import { CK, SH } from '../core/protocol';
@@ -162,11 +163,20 @@ async function boot(): Promise<void> {
     input,
     settings,
     glyphDelayMs: firstVisit ? 45_000 : 0,
+    onXRay: (on) => xray.setOn(on),
     onSettings: (s, changed) => {
       if ('safeLight' in changed || 'reducedMotion' in changed) renderer.setSettings({ safeLight: s.safeLight, reducedMotion: effectiveReducedMotion(s) });
     },
   });
   if (cartError) ui.showFault('cartridge');
+
+  // X-Ray (06 Modes of view): toggled by X or the Chip panel.
+  let memView: Uint8Array | null = null;
+  const xray = mountXRay(uiRoot, {
+    channels,
+    memory: () => (memView ??= memoryInit ? new Uint8Array(memoryInit.mem) : null),
+    reducedMotion: () => effectiveReducedMotion(settings),
+  });
 
 
   // ── 6. Fallback transport pumps (no cross-origin isolation) ──
