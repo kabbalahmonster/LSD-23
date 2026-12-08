@@ -39,6 +39,16 @@ export interface FakeSceneOptions {
   interference: boolean;
   /** Report this Pressure stage (1..4). 3 = the crowd time-shares; 4 = Crush (clipping too). */
   pressure: number;
+  /** SH.video: the installed video chip. */
+  video: number;
+  /** A Threshold pair is set (SH.thresholdA/B = 1, 2); the chips come from the Style slots in memory. */
+  thresholdPair: boolean;
+  /** SH.threshold 0..1. A negative value sweeps 0 → 1 → 0 over 16 bars. */
+  threshold: number;
+  /** SH.corruptionStage 0..5. */
+  corruptionStage: number;
+  /** Déjà vu every N bars (on the downbeat; 0 = never). */
+  dejaVuEvery: number;
 }
 
 export const FAKE_DEFAULTS: FakeSceneOptions = {
@@ -58,6 +68,11 @@ export const FAKE_DEFAULTS: FakeSceneOptions = {
   hold: 0,
   interference: false,
   pressure: 0,
+  video: 0,
+  thresholdPair: false,
+  threshold: 0,
+  corruptionStage: 0,
+  dejaVuEvery: 0,
 };
 
 type Emit = (type: number, time: number, x: number, y: number, strength: number, id: number, role: number, kind: number, a: number, b: number) => void;
@@ -148,6 +163,20 @@ export class FakeScene {
       }
     }
     return 0;
+  }
+
+  thresholdAt(t: number): number {
+    if (this.o.threshold >= 0) return this.o.threshold;
+    const u = (t / (16 * this.spBar)) % 1;
+    return u < 0.5 ? u * 2 : 2 - u * 2;
+  }
+
+  /** Start of the latest Déjà vu ≤ t (0 = none). */
+  dejaVuAt(t: number): number {
+    const n = this.o.dejaVuEvery;
+    if (!(n > 0)) return 0;
+    const k = Math.floor(t / (n * this.spBar));
+    return k >= 1 ? k * n * this.spBar : 0;
   }
 
   /** Time of the latest Bang ≤ t, or −1. */
@@ -241,7 +270,14 @@ export class FakeScene {
     s[SH.sampleRate] = o.sampleRate;
     s[SH.elasticity] = o.elasticity;
     s[SH.viscosity] = o.viscosity;
-    s[SH.video] = 0;
+    s[SH.video] = o.video;
+    s[SH.corruptionStage] = o.corruptionStage;
+    if (o.thresholdPair) {
+      s[SH.thresholdA] = 1;
+      s[SH.thresholdB] = 2;
+      s[SH.threshold] = this.thresholdAt(tAudible);
+    }
+    s[SH.dejaVuTime] = this.dejaVuAt(tAudible);
     s[SH.soundA] = 0;
     s[SH.soundB] = -1;
     const pull = this.crunchPull(t);
@@ -561,6 +597,8 @@ export class FakeScene {
             if (kind === o.solo || (kind < 0 && o.solo === Kind.Pulse)) emitAll(type, time, x, y, strength, id, role, kind, a, b);
           };
     for (const tp of this.panics) if (tp > t0 && tp <= t1) emit(Evt.panicSweep, tp, 0, 0, 1, -1, -1, -1, 0, 0);
+    const dv = this.dejaVuAt(t1);
+    if (dv > t0 && dv <= t1) emit(Evt.dejaVu, dv, 0, 0, 1, -1, -1, -1, this.spBar, 0);
     if (o.hold > 0) return;
     const A = this.anchorPos([0, 0]);
     // Anchor fires: flash on the Pulsar (kick / snare voice lands then).

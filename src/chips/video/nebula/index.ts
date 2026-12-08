@@ -77,7 +77,6 @@ export class NebulaChip implements VideoChip {
   private dye!: DoubleTarget;
   private pressure!: DoubleTarget;
   private div!: Target;
-  private curl!: Target;
   private x0!: Target;
   private phos!: DoubleTarget;
   private light!: Target;
@@ -101,7 +100,6 @@ export class NebulaChip implements VideoChip {
     this.p = {
       advect: P(S.ADVECT_FS, 'advect'),
       divergence: P(S.DIVERGENCE_FS, 'divergence'),
-      curl: P(S.CURL_FS, 'curl'),
       vorticity: P(S.VORTICITY_FS, 'vorticity'),
       diffuse: P(S.DIFFUSE_FS, 'diffuse'),
       pressure: P(S.PRESSURE_FS, 'pressure'),
@@ -185,7 +183,6 @@ export class NebulaChip implements VideoChip {
     this.dye = new DoubleTarget(gl, 4, 4, 'rgba16f', f);
     this.pressure = new DoubleTarget(gl, 4, 4, 'r16f', f);
     this.div = new Target(gl, 4, 4, 'r16f', f);
-    this.curl = new Target(gl, 4, 4, 'r16f', f);
     this.x0 = new Target(gl, 4, 4, 'rg16f', f);
     this.phos = new DoubleTarget(gl, 4, 4, 'rgba16f', f);
     this.light = new Target(gl, 4, 4, 'rgba16f', f);
@@ -241,7 +238,6 @@ export class NebulaChip implements VideoChip {
     this.vel.resize(Math.round(fs * this.worldW), Math.round(fs * this.worldH));
     this.pressure.resize(this.vel.width, this.vel.height);
     this.div.resize(this.vel.width, this.vel.height);
-    this.curl.resize(this.vel.width, this.vel.height);
     this.x0.resize(this.vel.width, this.vel.height);
     const ds = Math.min(q.dyeShort, short);
     this.dye.resize(Math.round(ds * this.worldW), Math.round(ds * this.worldH));
@@ -354,7 +350,9 @@ export class NebulaChip implements VideoChip {
         .f4('uBang', g.bang[0], g.bang[1], g.bang[2], g.bangForce)
         .f1('uGather', g.gather)
         .f4('uPanic', g.panic[0], g.panic[1], g.panic[2], g.panic[3])
-        .f1('uDamp', Math.pow(g.velocityKeep, 1 / steps));
+        .f1('uDamp', Math.pow(g.velocityKeep, 1 / steps))
+        .tex('uDye', 1, this.dye.read.tex)
+        .f1('uGlitch', this.glitch);
       gl.uniform4fv(pf.u('uVoids'), g.voids);
       gl.uniform1i(pf.u('uVoidN'), g.voidCount);
       this.fs(this.vel.write);
@@ -367,13 +365,10 @@ export class NebulaChip implements VideoChip {
         gl.bindVertexArray(this.emptyVao);
       }
 
-      // Vorticity confinement: the swirl.
-      this.p.curl.use().tex('uVel', 0, this.vel.read.tex).f2('uTexel', tx, ty).f1('uH', H);
-      this.fs(this.curl);
+      // Vorticity confinement: the swirl (curl computed inline: one pass, not two).
       this.p.vorticity
         .use()
         .tex('uVel', 0, this.vel.read.tex)
-        .tex('uCurl', 1, this.curl.tex)
         .f2('uTexel', tx, ty)
         .f1('uH', H)
         .f1('uCurlK', g.curl)
@@ -396,12 +391,10 @@ export class NebulaChip implements VideoChip {
       // Projection.
       this.p.divergence.use().tex('uVel', 0, this.vel.read.tex).f2('uTexel', tx, ty).f1('uH', H);
       this.fs(this.div);
-      this.p.scale.use().tex('uSrc', 0, this.pressure.read.tex).f1('uK', 0.8);
-      this.fs(this.pressure.write);
-      this.pressure.swap();
+      // Jacobi iterations; the first one carries the 0.8 warm-start scale (no separate pass).
       const pp = this.p.pressure;
       for (let i = 0; i < q.pressureIters; i++) {
-        pp.use().tex('uP', 0, this.pressure.read.tex).tex('uDiv', 1, this.div.tex).f2('uTexel', tx, ty).f1('uH', H);
+        pp.use().tex('uP', 0, this.pressure.read.tex).tex('uDiv', 1, this.div.tex).f2('uTexel', tx, ty).f1('uH', H).f1('uK', i === 0 ? 0.8 : 1);
         this.fs(this.pressure.write);
         this.pressure.swap();
       }
@@ -614,7 +607,7 @@ export class NebulaChip implements VideoChip {
     const gl = this.gl;
     for (const k in this.p) this.p[k].dispose();
     for (const t of [this.vel, this.dye, this.pressure, this.phos]) t.dispose();
-    for (const t of [this.div, this.curl, this.x0, this.sceneT, this.light, this.held, ...this.bloomDown, ...this.bloomUp]) t.dispose();
+    for (const t of [this.div, this.x0, this.sceneT, this.light, this.held, ...this.bloomDown, ...this.bloomUp]) t.dispose();
     for (const b of [this.quadInst, this.annInst, this.splatInst, this.partBuf]) gl.deleteBuffer(b);
     for (const v of [this.emptyVao, this.quadVao, this.annVao, this.splatVao, this.partVao]) gl.deleteVertexArray(v);
     this.ready = false;

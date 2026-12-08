@@ -6,6 +6,11 @@
  *             prestart=1 (no world: the breathing point)  dim=1..23  worker=0  force2d=1  rm=1  safe=0
  *             bpm=<n>  solo=<kind 0..7> (one kind alone)  grey=1 (greyscale: colour-independence check)
  *             mute=<kind bitmask>  hold=1|2  interf=1  pressure=1..4  panic=<s after start>
+ *             chip=nebula|glyph|<id>  thr=<0..1, or -1 to sweep over 16 bars>  thrA=<chip>  thrB=<chip>
+ *             corrupt=<stage 0..5> (also damages the Glyph ROM and palette in the stand-in memory)
+ *             glitch=<0..255> (HDR.videoGlitch)  dejavu=<every N bars>
+ *             swap=<chip>  swapAt=<s> (SH.video changes then: the hot swap and its boot screen)
+ *             bang=0 (no automatic Crunch/Bang every 8 bars: a stable scene for the crawler)
  */
 import { createChannels, toInits } from '../../src/app/channels';
 import { createRenderer } from '../../src/render/host';
@@ -15,6 +20,16 @@ import { pxToSu, worldSize } from '../../src/core/units';
 import { STYLE_PALETTES, writePalette } from '../../src/chips/video/palette';
 import { MEM_SIZE } from '../../src/memory/map';
 import { FlashAnalyser } from '../../src/safety/flash-analyser';
+import { HDR, STYLE_A, STYLE_B } from '../../src/memory/map';
+import { VIDEO_CHIP_KEYS } from '../../src/core/types';
+import { installGlyphRom, GLYPH_ROM_BASE, GLYPH_ROM_BYTES } from '../../src/chips/video/glyph/rom';
+import { STYLE_VIDEO_OFFSET } from '../../src/render/chip-plan';
+
+const chipParam = (v: string | null, dflt: number): number => {
+  if (v === null) return dflt;
+  const k = (VIDEO_CHIP_KEYS as readonly string[]).indexOf(v.toLowerCase());
+  return k >= 0 ? k : Number.isFinite(Number(v)) ? Number(v) : dflt;
+};
 
 const qs = new URLSearchParams(location.search);
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -23,6 +38,7 @@ const channels = createChannels();
 const inits = toInits(channels);
 
 const qParam = qs.get('q') ?? 'auto';
+const chipId = chipParam(qs.get('chip'), 0);
 const renderer = createRenderer(canvas, inits, {
   cssW: innerWidth,
   cssH: innerHeight,
@@ -30,6 +46,7 @@ const renderer = createRenderer(canvas, inits, {
   quality: qParam === 'auto' ? 'auto' : Number(qParam),
   worker: qs.get('worker') === '0' ? false : 'auto',
   force2d: qs.get('force2d') === '1',
+  chip: chipId,
   settings: { safeLight: qs.get('safe') !== '0', reducedMotion: qs.get('rm') === '1' },
   onStats: (s) => {
     (window as unknown as { __stats: unknown }).__stats = s;
@@ -77,13 +94,21 @@ const driver = new FakeDriver(channels, {
   mutedKinds: Number(qs.get('mute') ?? 0),
   interference: qs.get('interf') === '1',
   pressure: Number(qs.get('pressure') ?? 0),
+  video: chipId,
+  thresholdPair: qs.has('thr'),
+  threshold: Number(qs.get('thr') ?? 0),
+  corruptionStage: Number(qs.get('corrupt') ?? 0),
+  dejaVuEvery: Number(qs.get('dejavu') ?? 0),
+  autoBang: qs.get('bang') !== '0',
 });
 if (qs.get('grey') === '1') canvas.style.filter = 'grayscale(1)';
+(window as unknown as { __driver: unknown }).__driver = driver;
 const sr = driver.scene.o.sampleRate;
 if (qs.has('t')) driver.seek(Number(qs.get('t')) * sr);
 if (qs.has('hold')) driver.scene.setHold(Number(qs.get('hold')), driver.audible() + 0.5 * sr);
 if (qs.has('panic')) driver.scene.panic(driver.audible() + Number(qs.get('panic')) * sr);
 if (qs.get('pause') === '1') driver.setPaused(true);
+if (qs.has('swap')) setTimeout(() => (driver.scene.o.video = chipParam(qs.get('swap'), 3)), Number(qs.get('swapAt') ?? 1) * 1000);
 /** Silent-test proxy (H12): mean screen luminance per frame against beat phase. */
 (window as unknown as { __rhythmTest: unknown }).__rhythmTest = async (n = 240) => {
   const t0 = driver.audible();
@@ -115,9 +140,15 @@ const mem = new Uint8Array(memBuf);
 const dimSel = $<HTMLSelectElement>('dim');
 const names = ['Chiptune', '16-Bit FM', 'Tracker', 'Synthwave', 'House', 'Techno', 'Acid', 'Trance', 'Electro', 'Jungle', 'UK Garage', 'Dubstep', 'Trap', 'Footwork', 'Boom Bap', 'Gabber', 'Punk', 'Thrash', 'Glitch / IDM', 'Dub', 'Krautrock', 'Minimalism', 'Ambient'];
 names.forEach((n, i) => dimSel.add(new Option(`${String(i + 1).padStart(2, '0')} ${n}`, String(i + 1))));
+installGlyphRom(mem);
+mem[STYLE_A + STYLE_VIDEO_OFFSET] = chipParam(qs.get('thrA'), chipId);
+mem[STYLE_B + STYLE_VIDEO_OFFSET] = chipParam(qs.get('thrB'), 3);
+mem[HDR.videoGlitch] = Number(qs.get('glitch') ?? 0);
+const clean = new Uint8Array(MEM_SIZE);
 const setDim = (n: number) => {
   const [tint, accent] = STYLE_PALETTES[(n - 1 + 23) % 23];
   writePalette(mem, 0, tint, accent);
+  clean.set(mem);
   renderer.setMemory({ mem: channels.shared ? memBuf : memBuf.slice(0), poked: pokedBuf, shared: channels.shared });
 };
 dimSel.value = qs.get('dim') ?? '5';
@@ -234,11 +265,43 @@ addEventListener('keydown', (e: KeyboardEvent) => {
 });
 if (qs.get('ui') === '0') panel.style.display = 'none';
 
+/**
+ * Corruption stand-in (the Sim's job in the app): at stage s, bits flip in the Glyph ROM and the live
+ * palette at the stage's rate (concentrated here, so it shows), and healing walks them back.
+ */
+const DAMAGE_RATE = [0, 0.5, 4, 23, 230, 230];
+let healAt = 0;
+let lastCorrupt = performance.now();
+function corrupt(): void {
+  const stage = driver.scene.o.corruptionStage | 0;
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - lastCorrupt) / 1000);
+  lastCorrupt = now;
+  if (stage <= 0) return;
+  let n = DAMAGE_RATE[stage] * dt;
+  while (n > 0) {
+    if (Math.random() < n) {
+      const pal = Math.random() < 0.12;
+      const a = pal ? 0x6000 + ((Math.random() * 96) | 0) : GLYPH_ROM_BASE + ((Math.random() * GLYPH_ROM_BYTES) | 0);
+      mem[a] ^= 1 << ((Math.random() * 8) | 0);
+    }
+    n -= 1;
+  }
+  // Heal 40 bytes/s through the ROM and palette.
+  for (let k = 0; k < Math.ceil(40 * dt); k++) {
+    healAt = (healAt + 97) % (GLYPH_ROM_BYTES + 96);
+    const a = healAt < GLYPH_ROM_BYTES ? GLYPH_ROM_BASE + healAt : 0x6000 + healAt - GLYPH_ROM_BYTES;
+    mem[a] = clean[a];
+  }
+  if (!channels.shared && (now | 0) % 4 === 0) renderer.setMemory({ mem: memBuf.slice(0), poked: pokedBuf, shared: false });
+}
+
 // Pump the fake world (Sim + audio + Main's clock sync) every frame.
 const readout = $('readout');
 let lastReadout = 0;
 function loop(): void {
   if (touchedOnce) driver.pump();
+  corrupt();
   if (!channels.shared) {
     // postMessage transport: ship what the producers wrote.
     for (const name of ['snapRender', 'reportRender', 'touchState'] as const) {

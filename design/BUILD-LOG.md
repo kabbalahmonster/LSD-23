@@ -338,3 +338,18 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - `src/app/chips.ts` sets the built chips (Halcyon, Sparrow, Nebula, Glyph) in both the main thread and the Sim Worker.
 - **Loading a Cartridge mid-session** saves it as the session autosave and reloads, the "insert cartridge" ritual. This reuses the tested restore path; a live hot-swap of a whole world can come later.
 - **Open (load-related, to re-run on a quiet machine):** the crowded-scene step budget (measured 3.7–9.5 ms at load average 15–19 against 2 ms) and three 5 s timeouts.
+
+### Glyph & video bay (specialist report)
+- **GPU Glyph chip:** one fullscreen pass. Its character ROM lives at $7000 (`installGlyphRom`, registered) and is read every frame, so damage decays the symbols and healing restores them.
+  - Words under Corruption: one every 40 s at stage 1, rising to one every 4 s at stage 5. "FNORD" appears for about 0.4 s, 1 in 60 words, from stage 2 up.
+  - Attribute blink every 2 beats.
+- **Video hot-swap:** a boot screen in each chip's style. Threshold dissolves in a dithered band, or cuts on a bar line at quality ≥ 3.
+- **Déjà vu light:** replays the last bar from a 128-slot snapshot ring.
+- **Nebula Corruption:** colour and velocity leaks, capped so the picture can't white out.
+- **Cost:** two fewer passes per fluid step. Glyph costs about 0.8 ms CPU per frame.
+- **Video crawl** (`tests/e2e/video-crawl.spec.ts`): 13/13 pass. Strobe input to Nebula went from 37 flagged frames to 0 output.
+- **Gaps:**
+  - No real-GPU measurement.
+  - The 2D path has no Déjà vu or dissolve.
+  - Corruption doesn't drive `HDR.videoGlitch` yet.
+  - The renderer reads the Threshold pair's chips from the Style slots. An explicit snapshot field would be safer.

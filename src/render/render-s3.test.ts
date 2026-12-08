@@ -1,0 +1,140 @@
+/** Session 3 host logic: the Threshold chip plan and the Déjà vu ring. */
+import { describe, it, expect } from 'vitest';
+import { SH, SNAP_SIZE, SNAP_HEADER, OBJ_STRIDE, OF, EVT_SLOT, EF, Evt } from '../core/protocol';
+import { VideoChipId } from '../core/types';
+import { MEM_SIZE, STYLE_A, STYLE_B } from '../memory/map';
+import { ChipPlan, STYLE_VIDEO_OFFSET, pairChips } from './chip-plan';
+import { DejaVuRing } from './dejavu';
+import { FakeScene } from './fake-scene';
+
+const has = (id: number) => id === VideoChipId.Nebula || id === VideoChipId.Glyph;
+
+function snapAt(beat: number, t: number, pair: boolean): Float64Array {
+  const s = new Float64Array(SNAP_SIZE);
+  s[SH.bpm] = 120;
+  s[SH.beatsPerBar] = 4;
+  s[SH.sampleRate] = 48000;
+  s[SH.beat] = beat;
+  s[SH.threshold] = t;
+  s[SH.video] = VideoChipId.Nebula;
+  if (pair) {
+    s[SH.thresholdA] = 3;
+    s[SH.thresholdB] = 9;
+  }
+  return s;
+}
+
+function mem(a: number, b: number): Uint8Array {
+  const m = new Uint8Array(MEM_SIZE);
+  m[STYLE_A + STYLE_VIDEO_OFFSET] = a;
+  m[STYLE_B + STYLE_VIDEO_OFFSET] = b;
+  return m;
+}
+
+describe('Threshold between Dimensions with different video chips', () => {
+  it('reads the pair chips from the Style slots, only while a pair is set', () => {
+    expect(pairChips(snapAt(0, 0.5, true), mem(0, 3))).toEqual([0, 3]);
+    expect(pairChips(snapAt(0, 0.5, false), mem(0, 3))).toEqual([-1, -1]);
+    expect(pairChips(snapAt(0, 0.5, true), mem(7, 10))).toEqual([0, 3]); // decoded b % 7
+  });
+
+  it('dissolves on a capable device: both chips, band at the Threshold position', () => {
+    const p = new ChipPlan(0);
+    const m = mem(VideoChipId.Nebula, VideoChipId.Glyph);
+    let o = p.update(snapAt(0, 0, true), true, m, 0, false, has);
+    expect(o.primary).toBe(0);
+    expect(o.secondary).toBe(-1);
+    o = p.update(snapAt(0, 0.4, true), true, m, 0, false, has);
+    expect(o.primary).toBe(VideoChipId.Nebula);
+    expect(o.secondary).toBe(VideoChipId.Glyph);
+    expect(o.mix).toBeCloseTo(0.4);
+    o = p.update(snapAt(0, 1, true), true, m, 0, false, has);
+    expect(o.primary).toBe(VideoChipId.Glyph);
+    expect(o.secondary).toBe(-1);
+    expect(o.thresholdCut).toBe(true); // no boot screen for a crossing
+  });
+
+  it('cuts on a bar line on a weak device', () => {
+    const p = new ChipPlan(0);
+    const m = mem(VideoChipId.Nebula, VideoChipId.Glyph);
+    let o = p.update(snapAt(1, 0.2, true), true, m, 0, true, has);
+    expect(o.primary).toBe(0);
+    expect(o.secondary).toBe(-1);
+    // Past the middle mid-bar: still A until the next bar line.
+    o = p.update(snapAt(1.5, 0.7, true), true, m, 0, true, has);
+    expect(o.primary).toBe(0);
+    o = p.update(snapAt(3.9, 0.7, true), true, m, 0, true, has);
+    expect(o.primary).toBe(0);
+    o = p.update(snapAt(4.01, 0.7, true), true, m, 0, true, has);
+    expect(o.primary).toBe(VideoChipId.Glyph);
+    expect(o.thresholdCut).toBe(true);
+  });
+
+  it('follows the installed chip (SH.video) without a pair, and ignores unbuilt chips', () => {
+    const p = new ChipPlan(0);
+    expect(p.update(snapAt(0, 0, false), true, null, VideoChipId.Glyph, false, has).primary).toBe(VideoChipId.Glyph);
+    expect(p.update(snapAt(0, 0, false), true, null, VideoChipId.Prism, false, has).primary).toBe(VideoChipId.Glyph);
+    // Same chip on both sides: no dissolve.
+    const o = p.update(snapAt(0, 0.5, true), true, mem(3, 3), 3, false, has);
+    expect(o.secondary).toBe(-1);
+  });
+});
+
+describe('Déjà vu: the last bar of light', () => {
+  it('keeps the last bar in a preallocated ring and replays it one bar late', () => {
+    const r = new DejaVuRing();
+    const sc = new FakeScene();
+    const s = new Float64Array(SNAP_SIZE);
+    const sr = 48000;
+    const bar = sc.spBar;
+    let t = 10 * sr;
+    for (let i = 0; i < 60 * 4; i++) {
+      sc.writeSnapshot(t, s);
+      r.record(s, t);
+      t += sr / 60;
+    }
+    const [a, b] = r.span();
+    expect(b - a).toBeGreaterThan(bar);
+    r.trigger(t, bar);
+    expect(r.strength(t)).toBe(0);
+    expect(r.strength(t + bar * 0.5)).toBe(1);
+    const out = new Float64Array(SNAP_SIZE);
+    expect(r.ghostAt(t + bar * 0.25, out)).toBe(true);
+    // The ghost shows the world one bar earlier: compare with the scene written at that time.
+    const ref = new Float64Array(SNAP_SIZE);
+    sc.writeSnapshot(t + bar * 0.25 - bar, ref);
+    expect(out[SH.time]).toBeCloseTo(t + bar * 0.25 - bar, 0);
+    const n = ref[SH.objectCount] | 0;
+    let maxErr = 0;
+    for (let i = 0; i < n; i++) {
+      const o = SNAP_HEADER + i * OBJ_STRIDE;
+      if (out[o + OF.id] !== ref[o + OF.id]) continue;
+      maxErr = Math.max(maxErr, Math.abs(out[o + OF.x] - ref[o + OF.x]));
+    }
+    expect(maxErr).toBeLessThan(0.02);
+    // After the bar it's over.
+    expect(r.strength(t + bar * 1.01)).toBe(0);
+  });
+
+  it('replays the events of the bar before to the ghost', () => {
+    const r = new DejaVuRing();
+    const s = new Float64Array(SNAP_SIZE);
+    s[SH.bpm] = 120;
+    s[SH.beatsPerBar] = 4;
+    s[SH.sampleRate] = 48000;
+    const bar = 96000;
+    for (let t = 0; t <= bar * 1.2; t += 800) r.record(s, t);
+    const ev = new Float64Array(EVT_SLOT);
+    ev[EF.type] = Evt.flash;
+    ev[EF.time] = 0.5 * bar;
+    r.recordEvents(ev, 1);
+    r.trigger(bar, bar);
+    const out = new Float64Array(SNAP_SIZE);
+    let got = 0;
+    for (let t = bar; t < 2 * bar; t += 800) {
+      r.ghostAt(t, out);
+      got += r.fired.count;
+    }
+    expect(got).toBe(1);
+  });
+});

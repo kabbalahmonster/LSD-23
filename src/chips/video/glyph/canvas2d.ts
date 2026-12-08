@@ -11,12 +11,12 @@
  * Cheap by construction: a few thousand cells and ~60 k pixels per frame, no getImageData readback.
  */
 import { SafeLightCpu } from '../../../safety/safelight-cpu';
-import { SL_COLS, SL_ROWS, SL_CELLS, relLuminance } from '../../../safety/safelight-math';
-import { RH } from '../../../core/protocol';
+import { SL_COLS, SL_ROWS, SL_CELLS } from '../../../safety/safelight-math';
 import type { QualityProfile } from '../../../render/quality';
 import type { VideoFrame, VideoChipStats } from '../types';
-import { CHAR_ROM } from '../../../ui/font/charrom';
+import { Kind } from '../../../core/types';
 import { GlyphRaster, GLYPH_PX, GP, CH, inkLevel } from './raster';
+import { GlyphCells } from './cells';
 
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -35,28 +35,16 @@ for (let i = 0; i < 256; i++) {
   LIN[i] = s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
 }
 
-/** Glyphs replaced by a block of similar weight when the palette collapses (Pressure 4: light gets chunky). */
-function chunky(code: number): number {
-  if (code === CH.space) return code;
-  let bits = 0;
-  for (let r = 0; r < 8; r++) {
-    let b = CHAR_ROM[code * 8 + r];
-    while (b) {
-      bits += b & 1;
-      b >>= 1;
-    }
-  }
-  return bits > 30 ? CH.block : bits > 18 ? CH.shade75 : bits > 9 ? CH.shade50 : CH.shade25;
-}
-const CHUNKY = new Uint8Array(256);
-for (let c = 0; c < 256; c++) CHUNKY[c] = chunky(c);
-
 /**
  * The DOM-free half: rasterise, paint the cells into an RGBA buffer, run Safe Light on it. Testable in
  * Node, and reusable by the GPU Glyph (which can upload `out` or paint the same cells in a shader).
  */
 export class GlyphPixels {
-  readonly raster = new GlyphRaster();
+  /** Raster + live ROM + Crush/glitch/words (shared with the GPU chip). */
+  readonly gc = new GlyphCells();
+  get raster(): GlyphRaster {
+    return this.gc.raster;
+  }
   /** Chip image (what the rasteriser drew) and the protected output (what is shown), RGBA bytes. */
   cur = new Uint8ClampedArray(4);
   out = new Uint8ClampedArray(4);
@@ -145,18 +133,8 @@ export class GlyphPixels {
    */
   frame(f: VideoFrame): boolean {
     // High Crunch: cells update at the chip's tick rate, then half of it (07 Motion row).
-    const c = Math.max(0, Math.min(1, f.crunch));
-    const tr = f.report ? f.report[RH.tickRate] : 0;
-    const tick = tr > 0 ? Math.min(30, Math.max(12, tr)) : 30;
-    const stepHz = c > 0.85 ? tick / 2 : c > 0.62 ? tick : 0;
-    let fr = f;
-    if (stepHz > 0 && this.bw > 0) {
-      const since = f.wall - this.lastStep;
-      if (since >= 0 && since < 1 / stepHz && f.fired.count === 0) return false;
-      fr = { ...f, dt: Math.min(0.1, this.lastStep < 0 ? f.dt : since) };
-      this.lastStep = f.wall;
-    }
-    this.raster.build(fr);
+    if (!this.gc.update(f)) return false;
+    const fr = this.gc.lastFrame ?? f;
     this.resized = this.ensureBuffer();
     this.paint();
     // Safe Light: analyse the chip image (with the glow it will carry), then blend per pixel.
@@ -176,32 +154,38 @@ export class GlyphPixels {
     const pal = R.pal;
     const cols = R.cols;
     const rows = R.rows;
-    const collapse = g.collapse;
+    const C = this.gc;
+    const rom = C.rom;
+    const blinkHue = g.blink ? GP.kind + Kind.Visitor : -1;
     // Empty paper: the Dimension's tint while the world is lit (silence → black).
     const paperTint = g.black ? 0 : g.presence * 0.05;
     for (let r = 0; r < rows; r++) {
       const shift = Math.round(R.rowShift[r]);
       for (let c = 0; c < cols; c++) {
         const i = r * cols + c;
-        let code = R.code[i];
-        const inkI = R.inkI[i];
+        const code = C.code[i];
+        const inkI = C.inkI[i];
         // Ink colour (the BRIGHT attribute: four steps), white-hot above full.
-        const lv = inkLevel(Math.min(1, inkI));
-        let ih = R.ink[i];
-        let ph = R.paper[i];
-        if (collapse > 0.5) {
-          ih = collapseHue(pal, ih);
-          ph = collapseHue(pal, ph);
-          code = CHUNKY[code];
-        }
+        let lv = inkLevel(Math.min(1, inkI));
+        const ih = C.ink[i];
+        let ph = C.paper[i];
         const hot = Math.max(0, Math.min(1, inkI - 1)) * 0.7;
-        const ir = (pal[ih * 3] * (1 - hot) + hot) * lv;
-        const ig = (pal[ih * 3 + 1] * (1 - hot) + hot * 0.96) * lv;
-        const ib = (pal[ih * 3 + 2] * (1 - hot) + hot * 0.9) * lv;
+        let ir = (pal[ih * 3] * (1 - hot) + hot) * lv;
+        let ig = (pal[ih * 3 + 1] * (1 - hot) + hot * 0.96) * lv;
+        let ib = (pal[ih * 3 + 2] * (1 - hot) + hot * 0.9) * lv;
         // Paper: the second colour of the cell (clash, glow, the Bang's flood), else the faint tint.
         let pI = R.paperI[i];
         let pr: number, pg: number, pb: number;
-        if (pI > 0.02) {
+        if (ih === blinkHue && lv > 0) {
+          // The slow attribute blink (Visitors): inverse video, ink and paper trade places.
+          pr = ir * 0.6;
+          pg = ig * 0.6;
+          pb = ib * 0.6;
+          ir = ig = ib = 0;
+          lv = 1;
+          ph = ih;
+          pI = 0;
+        } else if (pI > 0.02) {
           pI = Math.min(0.5, pI);
           pr = pal[ph * 3] * pI;
           pg = pal[ph * 3 + 1] * pI;
@@ -220,7 +204,7 @@ export class GlyphPixels {
         const gb = code * 8;
         const showInk = lv > 0 && code !== CH.space;
         for (let y = 0; y < GLYPH_PX; y++) {
-          const bits = showInk ? CHAR_ROM[gb + y] : 0;
+          const bits = showInk ? rom[gb + y] : 0;
           const row = (r * GLYPH_PX + y) * bw;
           for (let x = 0; x < GLYPH_PX; x++) {
             const px = c * GLYPH_PX + x + shift;
@@ -348,11 +332,4 @@ export class Glyph2D {
       o.globalCompositeOperation = 'source-over';
     }
   }
-}
-
-/** Pressure 4: every colour falls onto the 4-step ramp by its brightness. */
-function collapseHue(pal: Float32Array, hue: number): number {
-  if (hue === GP.black) return hue;
-  const L = relLuminance(pal[hue * 3], pal[hue * 3 + 1], pal[hue * 3 + 2]);
-  return GP.ramp + (L > 0.6 ? 3 : L > 0.3 ? 2 : L > 0.12 ? 1 : 0);
 }
