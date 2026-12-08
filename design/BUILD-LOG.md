@@ -85,3 +85,36 @@ Dated entries: decisions where the specs are silent, conflicts and how they were
   - Controls don't play chip blips yet.
   - There's no Ghost, Tide or Threshold panel content yet.
   - Lab D uses its own worklet until it's switched to `createAudioEngine`.
+
+### Audio (specialist report)
+- **Speed:** stress mode renders at 13–22× real time on the dev machine with 23 units active (budget 2×). The worklet bundle is 65 KB.
+- **Decisions:**
+  - Program byte 1 is the hold offset; code starts at byte 2.
+  - Each voice keeps its own tick phase from its strike, so recipes don't jitter. Pressure runs on the global tick.
+  - Operators drop in the order 4, 3, 2.
+  - There are 64 voice slots, so Crush is reachable. Stress voices are pinned.
+  - Recording taps after the limiter and before master volume.
+  - Load is timed with `performance.now()`, falling back to `Date.now()`.
+  - `UnitPool` lives in `src/audio/`.
+- **Socket rules the Governor must follow:**
+  - A held voice needs a Sustain at or before its first Strike, otherwise it's treated as a one-shot.
+  - Sustain `level` is the final amplitude.
+  - Negative voice ids in the Chip Report are chip-internal.
+- **Tuned:**
+  - Strike decays: bass 1.2 s, lead 3 s, pad 6 s, pluck 1.6 s.
+  - Bass trim 0.5.
+  - Loudness trim starts at −2 dB, clamped to −14…+10 dB, gated below −45 LUFS.
+  - Snare tone holds at 39% after the flip.
+  - Kick: 2-tick hold, fade −24 per tick, a noise click, drive 2.4.
+  - Bit depth 12 / 9 / 4.5 bits at Crunch 0 / 0.3 / 1. Lo-fi filter 15 kHz → 3.2 kHz.
+  - Sample-rate reduction up to 6× above Crunch 0.5. Hard panning above Crunch 0.62.
+  - Echo 0.25. One-shot auto-release after 40 ticks.
+  - Limiter: 2 ms lookahead, 120 ms release.
+  - Hat high-pass 450 Hz. Pad dip at 1.1 kHz, about −4 dB.
+  - Crush cover noise −16 dB.
+- **Gaps:**
+  - The Shared Zone timbre offset isn't done.
+  - The Keeper can't yet be preempted at Drift under Pressure 4.
+  - Daughterboard socket B isn't routed.
+  - In fallback mode, POKEs don't reach the Sim.
+  - A 23-minute recording as float is about 265 MB, which is over budget. It needs Int16 or chunked storage (Session 3, with export).
