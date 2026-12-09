@@ -571,6 +571,27 @@ describe('Psalm: what makes it itself', () => {
     expect(rateAt(1)).toBeLessThan(3500);
   });
 
+  it("the Keeper's kick is heard when it lands on the anchor's running snare with no resonator spare", () => {
+    const { chip, run } = makeChip();
+    chip.claim(1, Tier.Keeper, 1, Role.Kick, true, false);
+    for (let i = 2; i < 12 && chip.pool.countFree() > 0; i++) chip.claim(i, Tier.Full, 0, Role.Pad, false, false);
+    expect(chip.pool.countFree()).toBe(0);
+    chip.strike(1, Role.Snare, 190, 1, 0, false, 1, 0);
+    run(quantaFor(0.03));
+    chip.strike(1, Role.Kick, 55, 1, 0, false, 1, 0);
+    expect(run(quantaFor(0.06)).peak[Role.Kick]).toBeGreaterThan(0.01);
+  });
+
+  it('a snare landing on the Keeper\'s running kick with no resonator spare leaves the kick sounding', () => {
+    const { chip, run } = makeChip();
+    chip.claim(1, Tier.Keeper, 1, Role.Kick, true, false);
+    for (let i = 2; i < 12 && chip.pool.countFree() > 0; i++) chip.claim(i, Tier.Full, 0, Role.Pad, false, false);
+    chip.strike(1, Role.Kick, 55, 1, 0, false, 1, 0);
+    run(quantaFor(0.03));
+    chip.strike(1, Role.Snare, 190, 1, 0, false, 1, 0);
+    expect(run(quantaFor(0.06)).peak[Role.Kick]).toBeGreaterThan(0.01);
+  });
+
   it('the kick survives full Crunch: still a low thump, through the chip\'s own output stage', () => {
     const { chip, bufs, frame } = makeChip(1);
     chip.claim(1, Tier.Keeper, 1, Role.Kick, true, false);
