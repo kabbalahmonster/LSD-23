@@ -87,6 +87,8 @@ const STOLEN_FADE = 48;
 const PAN_K = 1.06;
 /** The chip's level starts following grain count above this many sounding. */
 const NORM_GRAINS = 6;
+/** How much of what's left of the duck a crowd of twice that many takes. */
+const CROWD_DUCK = 0.35;
 const DAC_GRAIN_S = 0.024;
 
 export const DUST_DESC: SoundChipDescriptor = {
@@ -1034,7 +1036,11 @@ export class Dust implements SoundChip {
     this.normG += (normT - this.normG) * 0.15;
     if (this.duckLeft > 0) {
       this.duckLeft -= seg;
-      this.duckG += (1 - decUnit(this.hdr(DHH.duckDepth)) - this.duckG) * 0.5;
+      // A dense crowd masks a kick where a sparse one doesn't, so clouds get further out of its way the more of them sound.
+      const d = decUnit(this.hdr(DHH.duckDepth));
+      const crowd = sounding > NORM_GRAINS ? (sounding - NORM_GRAINS) / NORM_GRAINS : 0;
+      const depth = d + (1 - d) * CROWD_DUCK * (crowd < 1 ? crowd : 1);
+      this.duckG += (1 - depth - this.duckG) * 0.5;
     } else this.duckG += (1 - this.duckG) * 0.04;
 
     // Generators.
@@ -1285,7 +1291,12 @@ export class Dust implements SoundChip {
       // A live voice re-claimed higher (a fusion, or a Mass grown past Full): the clouds merge.
       if (this.vInPool[v] && !keeper && tier === Tier.Full && this.pool.want[v] < Tier.Full) {
         this.vFused[v] = 1;
-        if (this.lastRelSrc >= 0 && this.lastRelTicks <= 2) this.vMerge[v] = this.lastRelSrc;
+        // A fusion is a release and a re-claim on the same tick (the Governor sends both at the event's time); anything
+        // else is a coincidence. One release merges into one voice. This only ever chooses a source, never a unit.
+        if (this.lastRelSrc >= 0 && this.lastRelTicks === 0) {
+          this.vMerge[v] = this.lastRelSrc;
+          this.lastRelSrc = -1;
+        }
       }
       if (this.vInPool[v]) this.pool.setKeeper(v, keeper, tier, priority);
       this.vHome[v] = rl;
@@ -1503,8 +1514,14 @@ export class Dust implements SoundChip {
     this.osXL = this.osXR = this.osYL = this.osYR = 0;
   }
 
+  /** A page number from the ring, in range whatever it holds. */
+  private pageIn(page: number): number {
+    const p = Math.floor(page);
+    return Number.isFinite(p) ? ((p % DAC_PAGES) + DAC_PAGES) % DAC_PAGES : 0;
+  }
+
   captureInto(pageStart: number, pageCount: number, role: Role): void {
-    const p = ((pageStart % DAC_PAGES) + DAC_PAGES) % DAC_PAGES;
+    const p = this.pageIn(pageStart);
     this.capAddr = DAC_BASE + p * DAC_PAGE;
     this.capLen = Math.max(1, Math.min(DAC_PAGES, pageCount | 0)) * DAC_PAGE;
     this.capPos = 0;
@@ -1527,7 +1544,7 @@ export class Dust implements SoundChip {
       this.pool.claim(s, Tier.Medium, 0, false, false);
       this.dacOwn = true;
     }
-    const p = ((pageStart % DAC_PAGES) + DAC_PAGES) % DAC_PAGES;
+    const p = this.pageIn(pageStart);
     this.dacVoice = s;
     this.dacAddr = DAC_BASE + p * DAC_PAGE;
     this.dacLen = Math.max(1, Math.min(DAC_PAGES - p, pageCount | 0)) * DAC_PAGE;

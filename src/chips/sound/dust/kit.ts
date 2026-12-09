@@ -39,7 +39,7 @@ const P = (o: Partial<DustPatch> & Pick<DustPatch, 'src' | 'lenMs' | 'density'>)
 /** Default kit, "Silica". Index = Role. */
 export const KIT_DEFAULT: DustPatch[] = [
   // Kick: a dense burst of low sine grains on one phase. Keeper's beat: nothing here is left to chance.
-  P({ src: Src.Sine, src2: Src.Rasp, lenMs: 24, density: 150, lenSpeed: 0, winLo: TAPERED, winHi: HARD, winAt: 0.9, densSpeed: 0, densHeat: 0, overlap: 3, trim: 0.95, fixedHz: 55, crunchClick: 0.22, burst: 2, burstMs: 3, strikeDecay: 0.7 }),
+  P({ src: Src.Sine, src2: Src.Rasp, lenMs: 24, density: 150, lenSpeed: 0, winLo: TAPERED, winHi: HARD, winAt: 0.9, densSpeed: 0, densHeat: 0, overlap: 3, trim: 1, fixedHz: 55, crunchClick: 0.22, burst: 2, burstMs: 3, strikeDecay: 0.7 }),
   // Snare: a rasp blip, then a noisy burst of gravel grains scattered wide.
   P({ src: Src.Rasp, src2: Src.Gravel, fallback: 2, lenMs: 15, density: 230, overlap: 4, scatter: 520, panSpread: 0.25, sync: 0, trim: 0.8, fixedHz: 190, hpHz: 170, burst: 2, burstMs: 2, winLo: TAPERED, winHi: STRUCK, crunchClick: 0.7 }),
   // Hat: one short grain per hit: mostly gravel, sometimes the patch tables, so no two Sparks quite match.
@@ -239,7 +239,7 @@ export function installDust(rom: Uint8Array, half: 0 | 1 = 0): void {
   rom[h + DHH.swapDepth] = encUnit(0.12);
   rom[h + DHH.blipLevel] = encUnit(0.6);
   rom[h + DHH.duckDepth] = encUnit(0.72);
-  rom[h + DHH.duckMs] = encExp(110, 10, 300);
+  rom[h + DHH.duckMs] = encExp(150, 10, 300);
   rom[h + DHH.histFresh] = encUnit(0.3);
   for (let r = 0; r < 10; r++) rom[base + D_ROLEMAP + r] = r;
   for (let s = 0; s < SOURCES_DEFAULT.length; s++) for (let k = 0; k < D_SOURCE_BYTES; k++) rom[base + D_SOURCES + s * D_SOURCE_BYTES + k] = SOURCES_DEFAULT[s][k];
