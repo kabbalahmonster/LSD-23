@@ -1021,6 +1021,24 @@ export class Governor {
     this.lastThreshold = NaN;
   }
 
+  /**
+   * A saved pair coming back (before the first touch, after the Cartridge's own state): nothing re-applies, so
+   * what the player left stays until Threshold next moves, and then morphs as it would have. Style A came back
+   * with the overrides; Style B isn't saved, and only a pair's own load ever writes it. `encodeA` is for a
+   * Cartridge with no Style A overrides whose pair doesn't start at its Dimension. Reads are Clean Image (rule 9).
+   */
+  restoreThresholdPair(a: number, b: number, encodeA: boolean): void {
+    if (!(a >= 1 && a <= 23 && b >= 1 && b <= 23)) return;
+    this.pairA = a;
+    this.pairB = b;
+    if (encodeA) encodeStyle({ ...STYLES[dimensionBySlot(a).styleId], kit: dimensionBySlot(a).kit }, STYLE_A, this.legit);
+    encodeStyle({ ...STYLES[dimensionBySlot(b).styleId], kit: dimensionBySlot(b).kit }, STYLE_B, this.legit);
+    const t = decUnit(this.cleanMem[L.threshold]);
+    this.side = thresholdSide(t);
+    this.lastThreshold = t;
+    this.blendPalette(a, b, t); // palette 0 isn't saved: it's only ever the pair's blend
+  }
+
   /** Numbers follow Threshold continuously (tempo still waits for the bar line). */
   private updateThresholdNumbers(): void {
     if (!(this.pairA > 0 && this.pairB > 0)) return;
@@ -1058,7 +1076,8 @@ export class Governor {
       this.soundSwapAt = t;
       // The incoming chip's tables go into ROM and the Clean Image here; once the world is running, the host
       // writes them into live Working Memory on the swap's own sample, so the outgoing chip never reads them.
-      if (r.soundA !== cur.soundA) (this.started ? installSoundChipClean : installSoundChipTables)(this.wm, r.soundA, 0);
+      // Without shared memory the host's copy is overwritten by the Sim's on every sync, so the Sim's must change too.
+      if (r.soundA !== cur.soundA) (this.started && this.wm.shared ? installSoundChipClean : installSoundChipTables)(this.wm, r.soundA, 0);
       if (r.soundB >= 0 && r.soundB !== cur.soundB) installSoundChipTables(this.wm, r.soundB, 1);
       this.req.system(t, Op.installChip, -1, 0, r.soundA, r.soundB < 0 ? 23 : r.splitA);
       if (r.soundB >= 0) this.req.system(t, Op.installChip, -1, 1, r.soundB, r.splitA);

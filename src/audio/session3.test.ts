@@ -2,11 +2,11 @@
  * Session 3 socket host: hot-swap (claim table, voices moving across, clunk and boot chime), kits
  * (SocketOp.setKit) and Déjà vu (SocketOp.dejaVu).
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { OfflineRenderer, scan } from './offline';
 import { installLawDefaults } from '../memory/tables';
 import { installHalcyon } from '../chips/sound/halcyon/kit';
-import { installSoundChipTables, soundChipRanges, isSoundChipBuilt } from '../chips/sound';
+import { installSoundChipTables, soundChipRanges, isSoundChipBuilt, SOUND_CHIP_INSTALLERS } from '../chips/sound';
 import { Halcyon } from '../chips/sound/halcyon/halcyon';
 import { Sparrow } from '../chips/sound/sparrow/sparrow';
 import { Op, RH } from '../core/protocol';
@@ -118,6 +118,42 @@ describe('hot-swap', () => {
     r.host.applyNow(Op.installChip, -1, 0, SoundChipId.Dust, 23);
     expect(r.host.chipId).toBe(SoundChipId.Halcyon);
     expect(r.host.swaps).toBe(0);
+  });
+});
+
+describe('the swap on the audio thread (rule 4)', () => {
+  it('writes the incoming tables through views made at start-up', () => {
+    const r = halcyonRenderer();
+    r.render(0.1);
+    const views = vi.spyOn(Uint8Array.prototype, 'subarray');
+    r.host.applyNow(Op.installChip, -1, 0, SoundChipId.Sparrow, 23);
+    r.host.applyNow(Op.installChip, -1, 0, SoundChipId.Halcyon, 23);
+    const made = views.mock.calls.length;
+    views.mockRestore();
+    expect(made).toBe(0);
+    const clean = new Uint8Array(0x10000);
+    const halcyon = SOUND_CHIP_INSTALLERS[SoundChipId.Halcyon]!;
+    halcyon(clean, 0);
+    for (const [a, b] of soundChipRanges(0)) expect(r.wm.mem.slice(a, b).join()).toBe(clean.slice(a, b).join());
+  });
+});
+
+describe('Hold across a swap', () => {
+  const held = (c: unknown) => (c as { hold: boolean }).hold;
+  it('goes with the socket: the incoming chip takes it, the outgoing chip is let go', () => {
+    const r = halcyonRenderer();
+    const halcyon = r.host.chip;
+    r.host.applyNow(Op.holdAll, -1, 1);
+    r.host.applyNow(Op.installChip, -1, 0, SoundChipId.Sparrow, 23);
+    const sparrow = r.host.chip;
+    expect(sparrow).not.toBe(halcyon);
+    expect(held(sparrow)).toBe(true);
+    expect(held(halcyon)).toBe(false);
+    r.host.applyNow(Op.holdAll, -1, 0);
+    expect(held(sparrow)).toBe(false);
+    r.host.applyNow(Op.installChip, -1, 0, SoundChipId.Halcyon, 23);
+    expect(r.host.chip).toBe(halcyon);
+    expect(held(halcyon)).toBe(false);
   });
 });
 

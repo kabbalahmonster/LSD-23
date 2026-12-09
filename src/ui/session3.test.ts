@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ghostsFromMasks, addStep, editStep, removeStep, nextBars, UndoOffer, UNDO_OFFER_MS, workbenchActive, shouldShowBoot, BOOT_GRACE_MS, clock, FLIGHT_STEPS_MAX } from './groove';
+import { ghostsFromMasks, addStep, editStep, removeStep, nextBars, UndoOffer, UNDO_OFFER_MS, workbenchActive, shouldShowBoot, BOOT_GRACE_MS, clock, FLIGHT_STEPS_MAX, dimensionLanded, landingWaitMs } from './groove';
 import { consoleName, bootText, faultText, hackLibrary, kitNames, SOUND_CHIPS, VIDEO_CHIPS, chipInfo } from './bay';
 import { labelPlan, warrantyLine, cartHash, catalogueOf } from './label';
 import { cleanTitle, labelled, listLibrary, saveToLibrary, shareCartridge, reachOf, readCartridgeFile, fileName, type CartStore } from './cartridges';
@@ -289,5 +289,30 @@ describe('Cartridge size', () => {
   });
   it('says so when it does not fit, rather than throwing at the caller', () => {
     expect(cartridgeFits(big(4000))).toBe(false);
+  });
+});
+
+describe('Save right after tapping a Dimension', () => {
+  it('waits for the Sim to have it, follows a later tap, and gives up at the timeout', async () => {
+    let loaded = 5;
+    let wanted = 7;
+    const p = dimensionLanded(() => loaded, () => wanted, 1000, 1);
+    let done = false;
+    void p.then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 15));
+    expect(done).toBe(false);
+    wanted = 9;
+    loaded = 7;
+    await new Promise((r) => setTimeout(r, 15));
+    expect(done).toBe(false);
+    loaded = 9;
+    expect(await p).toBe(true);
+    expect(await dimensionLanded(() => 5, () => 7, 10, 1)).toBe(false);
+    expect(await dimensionLanded(() => 5, () => 5, 10, 1)).toBe(true);
+  });
+  it('allows a whole bar at a slow tempo', () => {
+    expect(landingWaitMs(120, 4)).toBe(3000);
+    expect(landingWaitMs(40, 4)).toBe(6500);
+    expect(landingWaitMs(NaN, 4)).toBe(3000);
   });
 });

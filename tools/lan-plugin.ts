@@ -75,7 +75,7 @@ function answerPlainHttp(socket: Socket, port: number): void {
     socket.off('data', onData);
     const [method, target = '/'] = head.split('\r\n', 1)[0].split(' ');
     const safePath = target.startsWith('/') ? target.replace(/[\r\n]/g, '') : '/';
-    const host = /^host:\s*([^\s:]+)/im.exec(head)?.[1] ?? 'localhost';
+    const host = hostOf(head);
     if (method === 'GET' && safePath === '/ca.pem') {
       const pem = rootCaPem();
       if (pem) {
@@ -92,6 +92,11 @@ function answerPlainHttp(socket: Socket, port: number): void {
   };
   socket.on('data', onData);
   socket.on('error', () => {});
+}
+
+/** The Host header's name without its port; an IPv6 address keeps its brackets. */
+export function hostOf(head: string): string {
+  return /^host:\s*(\[[^\]\s]+\]|[^\s:]+)/im.exec(head)?.[1] ?? 'localhost';
 }
 
 const clean = (ip: string | undefined): string => (ip ?? '?').replace(/^::ffff:/, '');

@@ -87,6 +87,8 @@ export type CartridgeState = Pick<Cartridge, 'macros' | 'laws' | 'levels' | 'mut
   chips?: Cartridge['chips'];
   /** Chip panel edits (a Cartridge's `patchEdits`). */
   patchEdits?: Cartridge['patchEdits'];
+  /** Threshold pair (slots, 0 = none). */
+  threshold?: Cartridge['threshold'];
 };
 
 /** Optional Governor extras SimCore uses when present (see governor-like.ts). */
@@ -100,6 +102,7 @@ interface GovernorExtras {
   // ── Groovebox (Session 3): snapshot fields and Cartridge state ──
   readonly thresholdA?: number;
   readonly thresholdB?: number;
+  restoreThresholdPair?: (a: number, b: number, encodeA: boolean) => void;
   readonly thresholdVideoA?: number;
   readonly thresholdVideoB?: number;
   readonly flightStep?: number;
@@ -589,6 +592,15 @@ export class SimCore {
         this.writeLegit,
       );
     }
+    // After the macros: the pair takes its side from the restored Threshold.
+    if (s.threshold && s.threshold.b > 0 && !this.started && g.restoreThresholdPair) {
+      const a = s.threshold.a || slot;
+      const saved = Object.keys(s.dimension?.overrides ?? {}).some((k) => {
+        const addr = Number(k.slice(1));
+        return addr >= STYLE_A && addr < STYLE_A + STYLE_RECORD_BYTES;
+      });
+      g.restoreThresholdPair(a, s.threshold.b, a !== slot && !saved);
+    }
     if (s.tempo) {
       this.sendGov(Intent.setTempo, t, s.tempo.bpm);
       this.sendGov(Intent.setSwing, t, s.tempo.swing);
@@ -627,6 +639,7 @@ export class SimCore {
       patchEdits: this.chipEdits.toCartridge(),
       ghosts: this.ghosts.toCartridge(),
       flightPlan: (this.governor as GovernorExtras).flightPlanState ?? null,
+      threshold: { a: Math.max(0, (this.governor as GovernorExtras).thresholdA ?? 0), b: Math.max(0, (this.governor as GovernorExtras).thresholdB ?? 0) },
       ...this.chipsState(),
     };
   }

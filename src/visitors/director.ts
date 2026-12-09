@@ -423,7 +423,8 @@ export class VisitorDirector implements VisitorHost {
         const v = this.visitors.find((x) => x.body.id === id);
         if (v && !v.leaving) {
           if ((f(1) | 0) === 1) v.rng.reseed(Math.floor(this.rng.next() * 0x100000000));
-          else v.body.flags ^= Flag.Immortal;
+          // The first-visit Saucer is only passing through: its stay check is the only way it leaves.
+          else if (!(v instanceof Saucer && v.passThrough)) v.body.flags ^= Flag.Immortal;
         }
         return true;
       }
