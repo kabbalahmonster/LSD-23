@@ -96,7 +96,7 @@ function answerPlainHttp(socket: Socket, port: number): void {
 const clean = (ip: string | undefined): string => (ip ?? '?').replace(/^::ffff:/, '');
 
 function isLoopback(ip: string | undefined): boolean {
-  return !ip || ip === '::1' || ip.startsWith('127.') || ip.startsWith('::ffff:127.');
+  return ip === '::1' || !!ip?.startsWith('127.') || !!ip?.startsWith('::ffff:127.');
 }
 
 function attach(server: Server | null | undefined, port: number, log: (msg: string) => void): void {
@@ -104,6 +104,7 @@ function attach(server: Server | null | undefined, port: number, log: (msg: stri
   const tlsListeners = server.listeners('connection') as ((s: Socket) => void)[];
   server.removeAllListeners('connection');
   const seen = new Set<string>();
+  let lastTlsIp: string | undefined; // The socket has lost its address by the time a handshake error fires.
   const route = (socket: Socket): void => {
     const first = socket.read(1) as Buffer | null;
     if (first === null) {
@@ -113,6 +114,7 @@ function attach(server: Server | null | undefined, port: number, log: (msg: stri
     socket.unshift(first);
     const ip = socket.remoteAddress;
     if (first[0] === 0x16) {
+      lastTlsIp = ip;
       if (ip && !isLoopback(ip) && !seen.has(ip)) {
         seen.add(ip);
         log(`[lan] ${clean(ip)} connected`);
@@ -128,12 +130,13 @@ function attach(server: Server | null | undefined, port: number, log: (msg: stri
     route(socket);
   });
   server.on('tlsClientError', (err: Error, socket: Socket) => {
-    if (isLoopback(socket.remoteAddress)) return;
+    const from = socket.remoteAddress ?? lastTlsIp;
+    if (isLoopback(from)) return;
     const rejected = /alert (unknown ca|certificate unknown|bad certificate)|alert number (42|46|48)/i.test(err.message);
     log(
       rejected
-        ? `[lan] ${clean(socket.remoteAddress)} doesn't trust the certificate. Install the CA from http://<this-machine>:${port}/ca.pem (docs/PHONE-TESTING.md).`
-        : `[lan] TLS handshake with ${clean(socket.remoteAddress)} failed: ${err.message}`,
+        ? `[lan] ${clean(from)} doesn't trust the certificate. Install the CA from http://<this-machine>:${port}/ca.pem (docs/PHONE-TESTING.md).`
+        : `[lan] TLS handshake with ${clean(from)} failed: ${err.message}`,
     );
   });
 }
