@@ -468,3 +468,11 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Doc-versus-code conflicts for the next pass:** Heat affects only cooling (06 says more; the Hack Library text mentions feedback); DISMISS sends away a whole type (12 reads as one Visitor); the Surveyor's marker is set by dropping the Surveyor (12 says drag markers); parking stops at Leash 0.95; Panic on the Strip and SERVICE MENU aren't in 02 or 06.
 - **Not verified:** the guide hasn't been walked on a device, and sound and look descriptions weren't heard or seen. Section 3 states that Safe Light hasn't been through an independent analyser, which is true today.
 
+
+## Session 4 integration leftovers
+
+- **Dust numbers changed:** master trim 1 → 1.8, kick trim 0.95 → 1, duck 110 → 150 ms, and a crowd now deepens the duck (`CROWD_DUCK` 0.35). Dust's reported voice amp leaves out the master trim. All are starting values for H15; none has been heard.
+- **Crawler:** a row now fails if its standard run is over 3 LU from the −16 target. Daughterboard samples don't have this check yet.
+- **Decision:** the Cross-Bus text ring at $FE00 holds phoneme numbers, not character codes, so any byte in it can only show a phoneme's letters. A fragment is four consonants or three vowels, never mixed.
+- **Decision:** `ownsDacPages` on a chip's descriptor sends Void capture and rim playback to that chip, in either socket.
+- **Harness:** it now uses the app's video chip list, so slots 14 and 19 seat Glyph as they do in the app.
