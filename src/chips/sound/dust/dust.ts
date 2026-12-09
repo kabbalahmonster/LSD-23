@@ -57,6 +57,8 @@ import { DUST_PATCH_TABLE } from './panel';
 export const MAXV = 64;
 /** Grain spawns are checked this often (samples): well under a millisecond. */
 const BLOCK = 32;
+/** Stress mode: A dorian. */
+const STRESS_NOTES = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
 /** History ring: a power of two, about 2.7 s at 48 kHz. */
 const RING = 1 << 17;
 const RING_MASK = RING - 1;
@@ -1437,7 +1439,7 @@ export class Dust implements SoundChip {
 
   /** Stress mode: held Full clouds on every generator, with no patch's overlap cap: all 23 sound. */
   private stressFill(): void {
-    const notes = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
+    const notes = STRESS_NOTES;
     const lvl = decUnit(this.hdr(DHH.stressLevel));
     for (let v = 0; v < MAXV && this.pool.countFree() > 0; v++) {
       if (this.vOn[v] && this.vKind[v] === K_STRESS && this.pool.units[v] < 4) this.pool.borrowAny(v, 4 - this.pool.units[v]);

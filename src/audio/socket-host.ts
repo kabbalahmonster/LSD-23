@@ -84,6 +84,9 @@ export interface SocketHostOptions {
 }
 
 const WAKE_IDS = [-5001, -5002, -5003, -5004] as const;
+/** Wake Chord: semitones above the root, minor and major. */
+const WAKE_MINOR = [0, 7, 15, 19];
+const WAKE_MAJOR = [0, 7, 16, 19];
 /** Requests waiting for their sample (the ring is FIFO; the Sim writes future-timed Strikes, so the host re-orders). */
 const PEND_MAX = 2048;
 const FIELD_MAX = 9;
@@ -938,7 +941,7 @@ export class SocketHost {
     while (root < 130) root *= 2;
     while (root > 262) root /= 2;
     // Open voicing: root, fifth, tenth, twelfth.
-    const iv = type === 1 ? [0, 7, 15, 19] : [0, 7, 16, 19];
+    const iv = type === 1 ? WAKE_MINOR : WAKE_MAJOR;
     const lvl = level > 0 ? (level < 1 ? level : 1) : 0.6;
     const chip = this.lead();
     this.wakeChip = chip;

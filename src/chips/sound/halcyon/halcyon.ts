@@ -28,6 +28,8 @@ import { H_HEADER, H_ROLEMAP, H_TIMBRE, H_PATCHES, PATCH_BYTES, HH, PF, OPF, OP_
 import { HALCYON_PATCH_TABLE } from './panel';
 
 const TB = 4096;
+/** Stress mode: A dorian. */
+const STRESS_NOTES = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
 const TMASK = TB - 1;
 const SINE = new Float32Array(TB);
 for (let i = 0; i < TB; i++) SINE[i] = Math.sin((2 * Math.PI * i) / TB);
@@ -1157,7 +1159,7 @@ export class Halcyon implements SoundChip {
 
   /** Stress mode: held A-dorian leads and pads claim every free unit (topped up each chip tick). */
   private stressFill(): void {
-    const notes = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
+    const notes = STRESS_NOTES;
     const lvl = decUnit(this.hdr(HH.stressLevel));
     // Top up existing stress voices first, then add new ones.
     for (let v = 0; v < MAXV && this.pool.countFree() > 0; v++) {

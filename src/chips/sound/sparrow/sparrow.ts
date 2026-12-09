@@ -44,6 +44,8 @@ const NOISE_SLOT = MAXV;
 /** Chip-internal id reported for Noise cells before any voice has played them. */
 export const NOISE_ID = -8_000_000;
 const NOISE_CELLS = 5;
+/** Stress mode: A dorian. */
+const STRESS_NOTES = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
 
 const K_NORMAL = 0;
 const K_ECHO = 1;
@@ -1146,7 +1148,7 @@ export class Sparrow implements SoundChip {
 
   /** Stress mode: the Noise channel plus held Full leads and pads on every other cell. */
   private stressFill(): void {
-    const notes = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
+    const notes = STRESS_NOTES;
     const lvl = decUnit(this.hdr(SHH.stressLevel));
     for (let v = 0; v < MAXV && this.pool.countFree() > 0; v++) {
       if (this.vOn[v] && this.vKind[v] === K_STRESS && this.pool.units[v] < 6) this.pool.borrowAny(v, 6 - this.pool.units[v]);

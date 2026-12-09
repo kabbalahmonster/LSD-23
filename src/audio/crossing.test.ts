@@ -24,7 +24,7 @@ function scene() {
   b.intent(2, Intent.setThresholdPair, [5, 1]);
   return { h, b };
 }
-const threshold = (x: Harness, v: number) => x.core.intent(Intent.setMacro, -1, [Macro.Threshold, v]);
+const threshold = (x: Harness, v: number): void => void x.core.intent(Intent.setMacro, -1, [Macro.Threshold, v]);
 const swapVideo = (x: Harness, id: number) => x.core.intent(Intent.installChip, -1, [2, id]);
 const otherVideo = (h: Harness) => (h.gov.soundChips.video === VideoChipId.Glyph ? VideoChipId.Nebula : VideoChipId.Glyph);
 

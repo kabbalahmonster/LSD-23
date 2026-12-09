@@ -59,6 +59,8 @@ export const FILTER_MIN_SHARE = FILTER_UNITS + 3;
 export const SILICON_FACTORY = 0x23172317;
 
 const K_NORMAL = 0;
+/** Stress mode: A dorian. */
+const STRESS_NOTES = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
 const K_SUB = 2;
 const K_STRESS = 3;
 const K_DAC = 4;
@@ -1403,7 +1405,7 @@ export class Marrow implements SoundChip {
 
   /** Stress mode: held Full leads and pads on every unit, all through the filter. */
   private stressFill(): void {
-    const notes = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
+    const notes = STRESS_NOTES;
     const lvl = decUnit(this.hdr(MHH.stressLevel));
     for (let v = 0; v < MAXV && this.pool.countFree() > 0; v++) {
       if (this.vOn[v] && this.vKind[v] === K_STRESS && this.pool.units[v] < 5) this.pool.borrowAny(v, 5 - this.pool.units[v]);
