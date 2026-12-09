@@ -657,6 +657,8 @@ export class SocketHost {
     }
     const c = this.banks[socket].get(cid);
     if (!c) return;
+    // Back during its own tail (with B empty, nothing else would end it): the same object can't be both.
+    if (this.tails[socket] === c) this.endTail(socket);
     if (c === old && !(socket === 0 && !this.chipB)) {
       this.setSplit(split);
       return;
