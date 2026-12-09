@@ -208,7 +208,8 @@ A Cartridge is the **recipe for a universe**, never its audio or its damage.
 | `split` | Daughterboard split, if used |
 | `dimension` | Slot and overrides |
 | `macros`, `laws`, `levels`, `key`, `tempo` | Current values |
-| `patchEdits` | Changes made in the Chip panel, if any |
+| `patchEdits` | Changes made in the Chip panel on the seated chips, if any, as [address, byte] |
+| `benchEdits` | Changes on chips that aren't seated, as [chip id, half-relative key, byte]. Added within format 1: an older Cartridge has none, and an older reader ignores them |
 | `matter` | Persistent objects only: Pulsars, Masses, Strings, Voids |
 | `ghosts` | Ghost list |
 | `flightPlan` | If any |

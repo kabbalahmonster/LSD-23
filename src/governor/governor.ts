@@ -11,13 +11,13 @@ import type { FlashWriter, Matter, RequestWriter, WorldAccess, WorldEvent } from
 import { Flag, Kind, PulsarRate, Role, ROLE_COUNT, SettingId, Source, Tier, Leash as LeashPoint } from '../core/types';
 import { dbToGain, panFromX } from '../core/units';
 import { decUnit } from '../memory/decode';
-import { PALETTE_BASE, PALETTE_BYTES, STYLE_A, STYLE_B } from '../memory/map';
+import { HDR, PALETTE_BASE, PALETTE_BYTES, STYLE_A, STYLE_B } from '../memory/map';
 import { L, encodeLaws, encodeMacros, LAWS_BASE, newLaws, readLaws, type LawsView } from '../memory/tables';
 import type { WorkingMemory } from '../memory/working-memory';
 import { STYLES } from '../data/styles';
 import { DIMENSIONS, START_SLOT, chipAvailable, dimensionBySlot, resolveChips, type ChipAvailable } from '../data/dimensions';
 import type { StyleChips } from '../data/styles';
-import { claimFor, collisionRole, tierUnits, VISITOR_UNIT_CAP, isTapPulse, type ClaimSpec } from './classify';
+import { claimFor, collisionRole, socketForKind, tierUnits, VISITOR_UNIT_CAP, isTapPulse, type ClaimSpec } from './classify';
 import { DiceScope, rollDice, type DiceRoll } from './dice';
 import { FlightPlanPlayer, FLIGHT_MAX_STEPS, validateFlightPlan, type FlightPlan } from './flight-plan';
 import { applyLoadPlan, noPins, planDimensionLoad, type Pins } from './load';
@@ -55,10 +55,12 @@ import {
   readMusic,
   readStep,
 } from './tables';
-import { blendLaws, blendMusic, thresholdSide } from './threshold';
+import { blendLaws, blendMusic, crossingSeats, thresholdSide } from './threshold';
 import { Epoch, Taboo } from './vocab';
 import { Rng, hash01 } from './rng';
-import { UI_BLIP_ID, UI_BLIP_IDS } from '../audio/ids';
+import { SocketOp, UI_BLIP_ID, UI_BLIP_IDS } from '../audio/ids';
+import { chimeForConsole, consoleFor } from '../data/consoles';
+import { crossBusFor } from '../data/cross-bus';
 import { abducteeGain, visitorGlide, visitorLevel, visitorPitchMul } from './visitors'; // Visitors routing
 
 /**
@@ -142,6 +144,8 @@ export const TUNING = {
   parkOffAt: 0.95,
   wakeOctave: 3,
   wakeLevel: 0.5,
+  /** Threshold migration: at most one pip crosses per this long, however far Threshold has jumped (23 pips ≈ 0.9 s). */
+  crossingPipS: 0.04,
   /** Sustain resend thresholds. */
   sustainPitchEps: 0.001,
   sustainLevelEps: 0.002,
@@ -287,6 +291,8 @@ export class Governor {
   private plan: FlightPlan = { steps: [], loop: false };
   /** Chip changes waiting for the next downbeat (hot-swap, 15 §Hot-swap). */
   private pendingChips: StyleChips | null = null;
+  /** The pending chips name their own split; otherwise it's whatever is live when they land. */
+  private pendingSplit = false;
   private pendingKit = -1;
   private pendingKitAt = Infinity;
   /** Crossfade of numbers after a Flight Plan load: from → to over [t0, t1). */
@@ -297,6 +303,12 @@ export class Governor {
   private pairB = -1;
   private side: -1 | 0 | 1 = -1;
   private lastThreshold = NaN;
+  /** Threshold has moved (or the pair is new) since the seats last followed it: re-seat on the next downbeat if they must change. */
+  private crossDirty = false;
+  /** The seats are a crossing's, which only makes sense while its pair is set. */
+  private crossing = false;
+  /** When the next pip may cross (Threshold can jump; the pips go one at a time). */
+  private crossNext = 0;
 
   // Hardware
   private chips: StyleChips;
@@ -474,6 +486,7 @@ export class Governor {
     this.syncReflections();
     this.scanVoids();
     this.updateThresholdNumbers();
+    this.stepCrossing(time);
     if (this.pendingKit >= 0 && time >= this.pendingKitAt) {
       this.legit(this.activeStyleBase() + SR.kit, this.pendingKit);
       this.sendKit(this.pendingKitAt);
@@ -541,8 +554,17 @@ export class Governor {
         const c = this.pendingChips ?? { ...this.chips };
         if (socket === 2) c.video = id;
         else if (socket === 1) {
-          if (c.soundB < 0 && id >= 0) c.splitA = 16;
+          if (c.soundB < 0 && id >= 0) {
+            c.splitA = 16;
+            this.pendingSplit = true;
+          }
           c.soundB = id;
+          // Optional third value: the split itself, from the Hardware Bay (units on socket A).
+          const split = Math.round(p(2));
+          if (id >= 0 && split >= 1 && split <= 22) {
+            c.splitA = split;
+            this.pendingSplit = true;
+          }
         } else c.soundA = id;
         this.pendingChips = c;
         return true;
@@ -751,6 +773,9 @@ export class Governor {
     if (this.pendingChips) {
       const c = this.pendingChips;
       this.pendingChips = null;
+      // A swap that didn't ask for a split takes the live one: a crossing's pips may have walked since it was asked for.
+      if (!this.pendingSplit) c.splitA = this.chips.splitA;
+      this.pendingSplit = false;
       this.installChips(c, t);
     }
     if (this.pairA > 0 && this.pairB > 0) {
@@ -758,11 +783,10 @@ export class Governor {
       if (side !== this.side) {
         this.side = side;
         this.applyThreshold(true);
-        // Different chips: v1 swaps them at the flip (full unit-by-unit migration is Phase 4).
-        const d = dimensionBySlot(side === 1 ? this.pairB : this.pairA);
-        if (!this.pins.chips) this.installChips(this.mergePinned(resolveChips(d.chips, this.avail)), t);
+        this.crossDirty = true; // the video chip follows the dominant side
         this.sendKit(t);
       }
+      if (this.crossDirty) this.seatCrossing(t);
     }
     this.syncTempo(t);
     // Tides: root moves every tideBars bars, on a downbeat.
@@ -950,7 +974,8 @@ export class Governor {
   }
 
   private sendKit(t: number): void {
-    this.req.system(t, OP_SET_KIT, -1, 0, this.kit); // socket A, kit (src/audio/ids.ts)
+    this.req.system(t, OP_SET_KIT, -1, 0, this.kit); // socket, kit (src/audio/ids.ts)
+    if (this.chips.soundB >= 0) this.req.system(t, OP_SET_KIT, -1, 1, this.kit);
   }
 
   /** Chip pins: a pinned socket keeps its chip whatever the target says. */
@@ -1010,11 +1035,18 @@ export class Governor {
 
   private setThresholdPair(a: number, b: number): void {
     if (!(a >= 1 && a <= 23 && b >= 1 && b <= 23)) {
+      // A crossing can't be left half done: the dominant side's chips, on the next downbeat.
+      if (this.crossing && this.pairA > 0 && !this.pins.chips) {
+        this.pendingChips = this.mergePinned(resolveChips(dimensionBySlot(this.side === 1 ? this.pairB : this.pairA).chips, this.avail));
+        this.pendingSplit = true;
+      }
+      this.crossing = false;
       this.pairA = this.pairB = -1;
       return;
     }
     this.pairA = a;
     this.pairB = b;
+    this.crossDirty = true;
     encodeStyle({ ...STYLES[dimensionBySlot(a).styleId], kit: dimensionBySlot(a).kit }, STYLE_A, this.legit);
     encodeStyle({ ...STYLES[dimensionBySlot(b).styleId], kit: dimensionBySlot(b).kit }, STYLE_B, this.legit);
     this.side = -1; // choices apply on the next bar
@@ -1037,6 +1069,48 @@ export class Governor {
     this.side = thresholdSide(t);
     this.lastThreshold = t;
     this.blendPalette(a, b, t); // palette 0 isn't saved: it's only ever the pair's blend
+    // A Cartridge can't hold a split of 0 or 23 and may have been saved between pips: if it's seated for this crossing, the split comes from Threshold.
+    if (!this.pins.chips) {
+      const want = this.crossingTarget(t);
+      const c = this.chips;
+      if (want.soundB >= 0 && want.soundA === c.soundA && want.soundB === c.soundB) {
+        this.crossing = true;
+        this.installChips({ ...c, splitA: want.splitA }, this.soundSwapAt, true);
+      }
+    }
+  }
+
+  /** What the sockets should hold at Threshold `t` for this pair; pins hold their socket. The video chip is the dominant side's. */
+  private crossingTarget(t: number): StyleChips {
+    const from = this.mergePinned(resolveChips(dimensionBySlot(this.pairA).chips, this.avail));
+    const to = this.mergePinned(resolveChips(dimensionBySlot(this.pairB).chips, this.avail));
+    return { ...crossingSeats(from, to, t, this.chips, (this.pinned & PIN.soundB) !== 0), video: (thresholdSide(t) === 1 ? to : from).video };
+  }
+
+  /** On a downbeat, after Threshold has moved: seat the chips the crossing needs. The split then walks from where it is. */
+  private seatCrossing(t: number): void {
+    this.crossDirty = false;
+    if (this.pins.chips) return;
+    const want = this.crossingTarget(decUnit(this.cleanMem[L.threshold]));
+    this.crossing = want.soundB >= 0;
+    const c = this.chips;
+    if (want.soundA === c.soundA && want.soundB === c.soundB && want.video === c.video) return;
+    // A chip that stays seated keeps its pips, and they walk from there. Only with both sockets changing does the split jump.
+    const stays = want.soundA === c.soundA || want.soundB === c.soundB;
+    this.installChips(stays ? { ...want, splitA: c.splitA } : want, t, true);
+  }
+
+  /** Pips cross one at a time, as Threshold moves (15 "Crossing Threshold"). Reads the Clean Image (rule 9). */
+  private stepCrossing(time: number): void {
+    if (!this.crossing || !(this.pairA > 0 && this.pairB > 0) || this.pins.chips || time < this.crossNext) return;
+    const want = this.crossingTarget(decUnit(this.cleanMem[L.threshold]));
+    const c = this.chips;
+    if (want.soundA !== c.soundA || want.soundB !== c.soundB || want.splitA === c.splitA) return;
+    const split = c.splitA + (want.splitA > c.splitA ? 1 : -1);
+    this.chips = { ...c, splitA: split };
+    this.legit(HDR.splitA, split);
+    this.req.system(time, SocketOp.setSplit, -1, split);
+    this.crossNext = time + TUNING.crossingPipS * this.world.transport.sampleRate;
   }
 
   /** Numbers follow Threshold continuously (tempo still waits for the bar line). */
@@ -1045,6 +1119,7 @@ export class Governor {
     const t = decUnit(this.cleanMem[L.threshold]);
     if (Math.abs(t - this.lastThreshold) < EPS) return;
     this.lastThreshold = t;
+    this.crossDirty = true;
     this.applyThreshold(false);
   }
 
@@ -1068,36 +1143,69 @@ export class Governor {
     this.blendPalette(this.pairA, this.pairB, t);
   }
 
-  private installChips(c: StyleChips, t: number): void {
+  /** `crossing`: a Threshold crossing's seats, whose split can be 0 or 23 (every pip on one side). */
+  private installChips(c: StyleChips, t: number, crossing = false): void {
     const r = resolveChips(c, this.avail);
     const cur = this.chips;
-    const soundChanged = r.soundA !== cur.soundA || r.soundB !== cur.soundB || (r.soundB >= 0 && r.splitA !== cur.splitA);
-    if (soundChanged) {
+    // A video swap or a Bay change that leaves the seats alone doesn't end a crossing: its pips keep walking, and it can still sit at an end.
+    const walking = crossing || (this.crossing && this.pairA > 0 && this.pairB > 0 && r.soundA === cur.soundA && r.soundB === cur.soundB);
+    if (walking && r.soundB >= 0) r.splitA = Math.max(0, Math.min(23, c.splitA));
+    if (!walking) this.crossing = false;
+    const changedA = r.soundA !== cur.soundA;
+    const changedB = r.soundB !== cur.soundB;
+    const seatsChanged = changedA || changedB;
+    if (seatsChanged) {
       this.soundSwapAt = t;
       // The incoming chip's tables go into ROM and the Clean Image here; once the world is running, the host
       // writes them into live Working Memory on the swap's own sample, so the outgoing chip never reads them.
       // Without shared memory the host's copy is overwritten by the Sim's on every sync, so the Sim's must change too.
-      if (r.soundA !== cur.soundA) (this.started && this.wm.shared ? installSoundChipClean : installSoundChipTables)(this.wm, r.soundA, 0);
-      if (r.soundB >= 0 && r.soundB !== cur.soundB) installSoundChipTables(this.wm, r.soundB, 1);
-      this.req.system(t, Op.installChip, -1, 0, r.soundA, r.soundB < 0 ? 23 : r.splitA);
-      if (r.soundB >= 0) this.req.system(t, Op.installChip, -1, 1, r.soundB, r.splitA);
-      else if (cur.soundB >= 0) this.req.system(t, Op.installChip, -1, 1, -1, 23);
-      if (r.soundA !== cur.soundA) this.fx.event(Evt.chipSwapped, t, 0, 0, 0, -1, 0, r.soundA);
-      if (r.soundB !== cur.soundB) this.fx.event(Evt.chipSwapped, t, 0, 0, 0, -1, 1, r.soundB);
-    }
+      const install = this.started && this.wm.shared ? installSoundChipClean : installSoundChipTables;
+      if (changedA) install(this.wm, r.soundA, 0);
+      if (changedB && r.soundB >= 0) install(this.wm, r.soundB, 1);
+      this.legit(HDR.chipCount, r.soundB >= 0 ? 2 : 1);
+      // The chime is the Console's; a second chip seated with the first plays none of its own.
+      const chime = chimeForConsole(r.soundA, r.video);
+      if (changedA) this.req.system(t, Op.installChip, -1, 0, r.soundA, r.soundB < 0 ? 23 : r.splitA, 0, chime);
+      if (changedB) {
+        if (r.soundB >= 0) this.req.system(t, Op.installChip, -1, 1, r.soundB, r.splitA, 0, changedA ? -1 : chime);
+        else this.req.system(t, Op.installChip, -1, 1, -1, 23);
+      }
+      if (changedA) this.fx.event(Evt.chipSwapped, t, 0, 0, 0, -1, 0, r.soundA);
+      if (changedB) this.fx.event(Evt.chipSwapped, t, 0, 0, 0, -1, 1, r.soundB);
+    } else if (r.soundB >= 0 && r.splitA !== cur.splitA) this.req.system(t, SocketOp.setSplit, -1, r.splitA);
+    if (r.splitA !== cur.splitA || seatsChanged) this.legit(HDR.splitA, r.splitA);
     if (r.video !== cur.video) {
       this.fx.event(Evt.boot, t, 0, 0, 0, -1, r.video, 2);
       this.fx.event(Evt.chipSwapped, t, 0, 0, 0, -1, 2, r.video);
+      // A video swap that makes a Console announces it. (Not a crossing's: nobody chose that pairing.)
+      const con = consoleFor(r.soundA, r.video);
+      if (con && !seatsChanged && !crossing) this.req.system(t, SocketOp.chime, -1, con.chime + 1);
     }
     this.chips = r;
-    if (soundChanged) this.reclaimAll(t);
+    if (seatsChanged || r.video !== cur.video) this.sendCrossBus(t);
+    if (seatsChanged) {
+      if (changedB && r.soundB >= 0) this.req.system(t, OP_SET_KIT, -1, 1, this.kit);
+      this.reclaimAll(t);
+    }
+  }
+
+  /** The Cross-Bus follows what's seated (15): a table lookup, so a new pairing is a new row in src/data/cross-bus.ts. */
+  private sendCrossBus(t: number): void {
+    const { soundA, soundB, video } = this.chips;
+    for (let socket = 0; socket < 2; socket++) {
+      const id = socket === 0 ? soundA : soundB;
+      if (id < 0) continue;
+      const link = crossBusFor(id, video);
+      if (link) this.req.system(t, SocketOp.crossBus, -1, socket, link.start, link.end, link.amount);
+      else this.req.system(t, SocketOp.crossBus, -1, socket, -1, 0, 0);
+    }
   }
 
   /** After a chip reset or swap every voice is gone: claim them all again. */
   private reclaimAll(t: number): void {
     for (let i = 0; i < this.list.length; i++) {
       const v = this.list[i];
-      this.req.claim(t, v.id, v.tier, v.visitor ? TUNING.visitorPriority : TUNING.defaultPriority, v.role, false, v.visitor);
+      this.req.claim(t, v.id, v.tier, v.visitor ? TUNING.visitorPriority : TUNING.defaultPriority, v.role, false, v.visitor, socketForKind(v.kind));
       v.level = -1;
       v.patch = -1;
       if (v.sustained) this.sustainNow(v, t);
@@ -1126,22 +1234,27 @@ export class Governor {
     v.since = t;
     v.patch = -1;
     v.lastStrike = -Infinity;
-    v.units = visitor ? tierUnits(this.chips.soundA, tier) : 0;
+    v.units = visitor ? tierUnits(this.visitorChip, tier) : 0;
     v.index = this.list.length;
     this.list.push(v);
     this.voices.set(id, v);
     if (visitor) this.visitorUnits += v.units;
-    this.req.claim(t, id, tier, visitor ? TUNING.visitorPriority : TUNING.defaultPriority, role, false, visitor);
+    this.req.claim(t, id, tier, visitor ? TUNING.visitorPriority : TUNING.defaultPriority, role, false, visitor, socketForKind(kind));
     // Socket rule: a held voice needs its Sustain at or before its first Strike (else the chip plays a one-shot).
     if (sustained) this.sustainNow(v, t);
     return v;
+  }
+
+  /** The chip Visitors are on (they're routed to the second, when there is one). */
+  private get visitorChip(): number {
+    return this.chips.soundB >= 0 ? this.chips.soundB : this.chips.soundA;
   }
 
   /** Inspector timbre (setObjectValue field 6): a re-claim carrying the patch slot in field 5. */
   private sendPatch(v: Voice, slot: number, t: number): void {
     const s = slot >= 0 && slot < 8 ? slot | 0 : -1;
     v.patch = s;
-    this.req.system(t, Op.claim, v.id, v.tier, v.visitor ? TUNING.visitorPriority : TUNING.defaultPriority, v.role, 0, v.visitor ? 1 : 0, s >= 0 ? s + 1 : -1);
+    this.req.system(t, Op.claim, v.id, v.tier, v.visitor ? TUNING.visitorPriority : TUNING.defaultPriority, v.role, 0, v.visitor ? 1 : 0, s >= 0 ? s + 1 : -1, socketForKind(v.kind));
   }
 
   /** Send a held voice's Sustain now (claim time), so it's in the ring ahead of any Strike. */
@@ -1205,7 +1318,7 @@ export class Governor {
 
   /** Visitor tier, thinned to fit the 7-unit cap. */
   private visitorTier(tier: Tier): Tier {
-    if (this.visitorUnits + tierUnits(this.chips.soundA, tier) <= VISITOR_UNIT_CAP) return tier;
+    if (this.visitorUnits + tierUnits(this.visitorChip, tier) <= VISITOR_UNIT_CAP) return tier;
     return Tier.Thin;
   }
 

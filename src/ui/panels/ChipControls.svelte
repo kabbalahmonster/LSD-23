@@ -114,7 +114,7 @@
     </div>
   {/key}
 
-  <button type="button" class="sec fold" aria-expanded={benchOpen} onclick={() => (benchOpen = !benchOpen)}>
+  <button type="button" class="sec fold" aria-label="Bench Work, voids warranty" aria-expanded={benchOpen} onclick={() => (benchOpen = !benchOpen)}>
     <PixelText text="BENCH WORK" size={1} color="var(--gold)" decorative />
     <PixelText text="VOIDS WARRANTY {benchOpen ? '-' : '+'}" size={1} color="var(--faint)" decorative />
   </button>

@@ -468,3 +468,70 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Doc-versus-code conflicts for the next pass:** Heat affects only cooling (06 says more; the Hack Library text mentions feedback); DISMISS sends away a whole type (12 reads as one Visitor); the Surveyor's marker is set by dropping the Surveyor (12 says drag markers); parking stops at Leash 0.95; Panic on the Strip and SERVICE MENU aren't in 02 or 06.
 - **Not verified:** the guide hasn't been walked on a device, and sound and look descriptions weren't heard or seen. Section 3 states that Safe Light hasn't been through an independent analyser, which is true today.
 
+
+## 2026-12-09: Session 4 (Phase 4a)
+
+### Owner instructions
+- Approved starting Phase 4a, with a team. Checkpoints stay pending; the owner chose to proceed.
+- Keep `OPERATOR 24 ... NO RESPONSE` on the boot screen (an earlier session added it; it wasn't in the pack). **Embed easter eggs where the opportunity presents itself** (D53, [18](18-lore.md)).
+
+### Tin Whisker (specialist report)
+- `src/chips/sound/tinwhisker/`. A repeating scan of 23 turns on one wire; a voice's loudness is its share of the scan, level is pulse width. Slots scattered by a stride coprime with their length. 70% of idle slots lent. Drums take the wire for `pause` ticks (kick outranks snare and tom); two at once split 2:1; a drum with no slot stops nothing. `couple` XORs the streams. Stage 3 rotates slots, Keeper's excepted.
+- **Decisions:** each sample goes to the role buffer of the voice driving the wire. Mono. Non-sub bass goes up octaves below 120 Hz.
+- **Numbers:** swing 0.6 (the crawl found Punk starting near −11 LUFS), cone 5.5–11 kHz, capacitor 18 Hz. Kits' LUFS −15.6 to −15.8, about 4–8% energy above 6 kHz; Sparrow is −15.8 and 3.9%. 0% of samples pinned at the ceiling.
+- **Contract:** `SoundChip.setRoleLevel?`; role levels apply at source on single-wire chips.
+
+### Mnemosyne (specialist report)
+- `src/chips/sound/mnemosyne/`. 8 permanent kit pages, 15 pool. Unit u is DAC page u in socket A, 22−u in B. Four heads: Keeper, then just struck, then loudest; a voice without one is silent but moves, and counts as Waiting (`UnitPool.extraWaiting`). Kits rendered by the chip at 8–11 kHz, about 20 ms cold here, 6 KB.
+- **Decisions:** kit voices hold no pages, so a drum sounds alike at every tier. Keeper's 2 pages hold a private copy of its kick's top. At shares of 8 or fewer, wave roles share one page. A fifth held sound thins everything. A chip cursor heals DAC bytes, 16 per tick; captures aren't restored.
+
+### Marrow (specialist report)
+- `src/chips/sound/marrow/`. Filter 8 permanent, full 5. One cutoff, weighted by loudness × `grip` (kick strongest). State runs per role bus with shared coefficients, equivalent below the soft limit. Bounded by a soft limit, a hard ±4 and a non-finite reset. Damped after 15 ticks with nobody through it (rule 1).
+- **Decisions:** below a share of 11 the filter is pulled. A Thin voice uses the filter during its Share turn, as Share is defined by it. Keeper's reservation scales: 5, 3 or 1.
+- **Silicon:** per device in `lsd23.marrow.silicon`, never in Working Memory or a Cartridge; fixed factory value offline. Same Cartridge sounds slightly different elsewhere, by design (16: "the silicon lottery"). `UnitPool.setBudget`, `ChipContext.silicon?`.
+
+### Psalm (specialist report)
+- `src/chips/sound/psalm/`. Source through 1–5 series resonators at about 8 kHz, 40 Hz frames, 23 phonemes in Working Memory. Measured vowel gap at F2 32/27/2 dB at 5/3/1 resonators. No L, R, W or Y in the ROM; tests enforce row rules.
+- **Bugs fixed:** formants above the rate's ceiling collapsed level at raised Crunch (Keeper's kick nearly vanished); frame steps spiked peaks 13×; Keeper's kick decayed twice.
+- **Decision for the owner:** the one utterance from 16 is a data row gated by a compare on the `rows` byte, one value in 256. Tested by forcing it; rate under real Corruption unknown.
+- **Risk:** babble over threshold 18–21% of the time on slots 5 and 9, 51% on slot 11.
+
+### Dust (specialist report)
+- `src/chips/sound/dust/`. Pool unit u is generator u; a Hat strike fires one grain. Sources: a 16-entry table (seed waves, 2^17-sample history, DAC, any region masked to 64 KB; flat regions fall back to a seed). Freezing reads `L.viscosity` directly at `freezeAt` 0.98; Hold also freezes. Kick is low Sine grains on one phase, exempt from the level follower; clouds duck 72% for 110 ms.
+- **Known at report:** Ambient at −21.1 LUFS (see integration). Kick test changed after failing, and several test titles overstated.
+
+### Bay (specialist report)
+- **Daughterboard:** every chip built twice at start-up, about 93 ms, 4.4 MB. `UnitPool.setUnits` moves a share at run time (borrowed, Visitors, quietest, Keeper last). Claim carries a socket via `SOCKET_BY_KIND`. Host state per socket. `UnitFlag.ChipB` on all of B's pips. Split-only change lands as `SocketOp.setSplit` with no reset.
+- **Stress under load:** Halcyon alone 9.6×; Halcyon 16 + Sparrow 7 11.3×; two Halcyons 4.3× (budget 2×).
+- **Migration:** `crossingSeats`, `stepCrossing`, one pip per `crossingPipS` 0.04 s. Replaces the swap at 0.5. Reads Threshold from Clean Image.
+- **Also:** `src/data/consoles.ts` (chimes), `src/data/cross-bus.ts`, `src/storage/chip-versions.ts` with X-Ray NOTE rows.
+- **Decisions:** far chip stays seated with 0 units at rest. Three chips in a pair: each side's own chips at its end, the two first chips between. Void routes to the first chip. Couple across chips is dropped. Chime tables are host-side constants, like the clunk, so Corruption can't reach them.
+- **Deferred:** worklet `postMessage` while recording. Prism, Cathode and Copper Cross-Bus pairings wait for Session 5.
+
+### Interface (specialist report)
+- **Rough edges fixed:** Threshold with no B, Ghost capture messages, tempo 40–190, patch names per chip with `SoundChipDescriptor.patchNames`, `benchEdits` for unseated chips, IMMORTAL off Pulsars, BIG CRUNCH key.
+- **Built:** SplitControl, Strip split marks, Console boot screens as data, seven-chip tray, per-chip Hack Library.
+- **Decision:** VISITOR CAST names the Saucer and Surveyor from a first run, so that one can be kept out before it arrives (12).
+
+### Lead
+- Chips ran in parallel, not one at a time as 09 suggests, at the owner's request for a team. H15 can still cut any.
+- `session4Chips` in `src/data/dimensions`, explicit ids so that worker bundles don't import chip code.
+- **Budget caveat:** phone start-up and two-chip load are unmeasured.
+- **Eggs (D53, recorded so nobody "fixes" them):** in the guide, ticket #0552 is 23 × 24, footnote [16] mentions 0x18, and the first letters of the seven closed-ticket lines in Section 17 spell LEAVE IT.
+## Session 4 integration leftovers
+
+- **Dust numbers changed:** master trim 1 → 1.8, kick trim 0.95 → 1, duck 110 → 150 ms, and a crowd now deepens the duck (`CROWD_DUCK` 0.35). Dust's reported voice amp leaves out the master trim. All are starting values for H15; none has been heard.
+- **Crawler:** a row now fails if its standard run is over 3 LU from the −16 target. Daughterboard samples don't have this check yet.
+- **Decision:** the Cross-Bus text ring at $FE00 holds phoneme numbers, not character codes, so any byte in it can only show a phoneme's letters. A fragment is four consonants or three vowels, never mixed.
+- **Decision:** `ownsDacPages` on a chip's descriptor sends Void capture and rim playback to that chip, in either socket.
+- **Harness:** it now uses the app's video chip list, so slots 14 and 19 seat Glyph as they do in the app.
+
+### Guide fact-check, Session 4 (lead's calls)
+- **Limit 1:** Lines implying someone is being asked and failing to answer ("something was asked", "Awaiting response", "rude", "I can't think of anything") came too close to the secret when read together. Removed, and #0552 stays an unexplained fault. Section 1's "OPERATORS STANDING BY! Just touch the screen!" separated.
+- **Open:** an Inspector PATCH on the anchor Pulsar does nothing (the anchor has no Voice). Ticket #0322 in the guide; to fix, or to remove the item from its ring.
+- **Player-facing rough edges for the next pass:** the Kit row always shows Sound A's kit names; Dice CHIP empties Sound B unless pinned; moving a chip between sockets takes several steps.
+
+### End of Session 4 (lead)
+- **Results:** unit 1,195/1,195; svelte-check 0 errors; browser 56 passed, 18 skipped by design, on desktop and phone profiles; crawl 161/161 (Dust and a sample re-run on the final code, Psalm slot 17 re-run after its last fix; the other single-chip rows predate the final fixes); 21 Daughterboard samples pass; H6 WAVs regenerated. Bundle about 415 KB gzipped.
+- **Psalm's lost kick:** a kick on a voice just struck by a snare, with no units free, went to a sub-voice with no resonators, in silence. It now takes the anchor's own voice. Regression tests added.
+- **Not verified:** nothing was heard, or run on a real phone. All checkpoints are PENDING. `build/s4` merged into `main` at the owner's request. Not pushed.

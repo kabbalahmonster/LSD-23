@@ -13,6 +13,7 @@
   import { panAt } from './blip';
   import PixelText from './font/PixelText.svelte';
   import { ICON } from './font/charrom';
+  import { chipForObject, patchNamesOf } from './chip-controls';
   import { ringItems, toggleIntent, stepIntent, actionIntent, applyLocal, stepPosition, targetName, type ItemId, type IntentCall } from './inspector';
 
   const PETAL = 46;
@@ -26,7 +27,7 @@
   let h = $state(typeof innerHeight === 'number' ? innerHeight : 600);
 
   const t = $derived(ui.inspect);
-  const items = $derived(t ? ringItems(t, armed) : []);
+  const items = $derived(t ? ringItems(t, armed, patchNamesOf(chipForObject(t.kind, t.anchor, ui.chipA, ui.chipB))) : []);
   const steppers = $derived(items.filter((i) => i.type === 'step'));
   const current = $derived(steppers.find((i) => i.id === active) ?? null);
   const hue = $derived(t ? HOME_HUES[t.kind] ?? 0x9fd8ff : 0x9fd8ff);

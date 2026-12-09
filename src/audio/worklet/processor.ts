@@ -2,7 +2,7 @@
  * The 'lsd-socket' AudioWorkletProcessor: runs the SocketHost on the audio thread.
  *
  * Construction (not real-time) receives `processorOptions`:
- *   { channels: ChannelInits, memory: MemoryInit, seed?, phoneMode?, volume? }
+ *   { channels: ChannelInits, memory: MemoryInit, seed?, silicon?, phoneMode?, volume? }
  * With shared memory, every channel and Working Memory are the main thread's SharedArrayBuffers.
  * Without it (postMessage fallback), the processor keeps local rings and a local copy of Working
  * Memory and ingests what the other threads post:
@@ -35,6 +35,7 @@ interface ProcessorOptions {
   channels: ChannelInits;
   memory: MemoryInit;
   seed?: number;
+  silicon?: number;
   phoneMode?: boolean;
   volume?: number;
 }
@@ -84,6 +85,7 @@ class LsdSocketProcessor extends AudioWorkletProcessor {
       poked,
       now,
       seed: po.seed ?? 23,
+      silicon: po.silicon,
       phoneMode: po.phoneMode ?? false,
       volume: po.volume ?? 0.7,
     });

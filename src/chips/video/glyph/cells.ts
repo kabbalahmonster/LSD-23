@@ -17,7 +17,7 @@ import { relLuminance } from '../../../safety/safelight-math';
 import type { VideoFrame } from '../types';
 import { GlyphRaster, GP, CH } from './raster';
 import { readGlyphRom, glyphCoverage, GLYPH_ROM_BYTES } from './rom';
-import { GlyphWords, rng32 } from './words';
+import { GlyphWords, PsalmMutter, rng32 } from './words';
 
 /** Pressure 4: every colour falls onto the 4-step ramp by its brightness. */
 export function collapseHue(pal: Float32Array, hue: number): number {
@@ -41,6 +41,8 @@ export class GlyphCells {
   /** Set when `rom` changed this frame (the GPU chip re-uploads it). */
   romChanged = true;
   readonly words = new GlyphWords();
+  /** Psalm's phonemes, when it's seated and this copy of memory sees them. */
+  readonly mutter = new PsalmMutter();
   /** Final per-cell symbol, ink, paper and ink intensity (paper intensity is raster.paperI). */
   code = new Uint8Array(1);
   ink = new Uint8Array(1);
@@ -129,6 +131,10 @@ export class GlyphCells {
         if (r < p) this.code[i] = (this.code[i] + 1 + ((this.rand() * 4) | 0)) & 0xff;
         else if (r < p * 1.6 && i + 1 < n) this.paper[i] = this.ink[i + 1];
       }
+    }
+    if (mem && f.touched) {
+      const mutter = this.mutter.read(mem, f.wall);
+      if (mutter) this.words.spawn(this, f.wall, mutter);
     }
     this.words.apply(this, f);
   }

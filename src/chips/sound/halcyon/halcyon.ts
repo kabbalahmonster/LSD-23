@@ -28,6 +28,8 @@ import { H_HEADER, H_ROLEMAP, H_TIMBRE, H_PATCHES, PATCH_BYTES, HH, PF, OPF, OP_
 import { HALCYON_PATCH_TABLE } from './panel';
 
 const TB = 4096;
+/** Stress mode: A dorian. */
+const STRESS_NOTES = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
 const TMASK = TB - 1;
 const SINE = new Float32Array(TB);
 for (let i = 0; i < TB; i++) SINE[i] = Math.sin((2 * Math.PI * i) / TB);
@@ -76,6 +78,7 @@ export const HALCYON_DESC: SoundChipDescriptor = {
   singleWire: false,
   aux: ['noise', 'dac'],
   kits: ['Model 23', 'Glasshouse', 'Furnace'],
+  patchNames: ['BRASS', 'GLASS', 'SLAP', 'WARM', 'PLUCK', 'METAL', 'TICK', 'DRUM'],
   parameters: [
     { id: 'kit', label: 'Kit', addr: PATCH_A + H_HEADER + HH.kit, min: 0, max: 2, decode: 'enum', options: ['Model 23', 'Glasshouse', 'Furnace'] },
     { id: 'tick', label: 'Tick', addr: PATCH_A + H_HEADER + HH.tickMode, min: 0, max: 1, decode: 'enum', options: ['60 Hz', '50 Hz'], bytes: [0, 128] },
@@ -1156,7 +1159,7 @@ export class Halcyon implements SoundChip {
 
   /** Stress mode: held A-dorian leads and pads claim every free unit (topped up each chip tick). */
   private stressFill(): void {
-    const notes = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
+    const notes = STRESS_NOTES;
     const lvl = decUnit(this.hdr(HH.stressLevel));
     // Top up existing stress voices first, then add new ones.
     for (let v = 0; v < MAXV && this.pool.countFree() > 0; v++) {
@@ -1295,7 +1298,7 @@ export class Halcyon implements SoundChip {
 
   /** Units held by voices (diagnostic). */
   unitsInUse(): number {
-    return this.units - this.pool.countFree();
+    return this.pool.n - this.pool.countFree();
   }
 
   /** Is the voice for `id` alive (diagnostic/tests). */

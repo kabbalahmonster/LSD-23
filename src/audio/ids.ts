@@ -28,8 +28,12 @@ export const PATCH_SLOT_LABELS = ['BRASS', 'GLASS', 'SLAP', 'WARM', 'PLUCK', 'ME
  *  chipByte 60 address, byte — a Chip panel edit into live Working Memory, on its sample, for a chip whose
  *              factory tables the host has just written there (it follows the swap in the ring). Only a
  *              sound chip's own tables: anything else is ignored.
+ *  setSplit 61 units on socket A (0..23) — the split moves with no swap, no reset and no clunk: the Daughterboard control
+ *              and Threshold migration. Voices stay where they are unless a socket's share reaches 0 or leaves it.
+ *  chime 62    chime row (src/data/consoles.ts) + 1, root Hz (optional) — a boot chime with no swap: a video swap that makes a Console.
+ *  crossBus 63 socket, start, end, amount — open a chip's Cross-Bus window (src/data/cross-bus.ts); start < 0 closes it.
  */
-export const SocketOp = { setKit: 36, dejaVu: 37, chipByte: 60 } as const;
+export const SocketOp = { setKit: 36, dejaVu: 37, chipByte: 60, setSplit: 61, chime: 62, crossBus: 63 } as const;
 
-/** Host-internal voice ids: Wake Chord −5001…−5004 (socket-host), boot chime −5101…−5104. */
-export const BOOT_IDS = [-5101, -5102, -5103, -5104] as const;
+/** Host-internal voice ids: Wake Chord −5001…−5004 (socket-host), boot chime −5101…−5106. */
+export const BOOT_IDS = [-5101, -5102, -5103, -5104, -5105, -5106] as const;

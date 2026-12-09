@@ -38,6 +38,7 @@ import type { SpscRing } from '../../core/channels';
 import { Kind, Flag, HOME_HUES, ROLE_NAMES, SOUND_CHIP_KEYS, VIDEO_CHIP_KEYS } from '../../core/types';
 import { REGIONS } from '../../memory/map';
 import { LINE_HEIGHT } from '../font/charrom';
+import { chipForObject, patchNamesOf } from '../chip-controls';
 import { TextCache } from './text';
 import { MemMap, MAP_SIDE } from './memmap';
 import { Boundary } from './boundary';
@@ -58,6 +59,8 @@ export interface XRayDeps {
   reducedMotion?: () => boolean;
   /** Chip revision to show next to its name (default 1). */
   chipRevision?: (socket: 'sound' | 'video', id: number) => number;
+  /** What the loaded Cartridge asked for and didn't get (21 "Versioning"): one line each. */
+  chipNotes?: () => readonly string[];
   /** Where fingers are counted for the 24th pip (default: window). */
   touchTarget?: EventTarget;
 }
@@ -77,7 +80,6 @@ const PALE = '#a9c8ff';
 const FAINT = 'rgba(169,200,255,0.55)';
 const HOT = '#ff6ad5';
 const ROLE_HUES = [0xff7a2a, 0xffb22e, 0xffe9a8, 0xff9a5a, 0xb18cff, 0xff3fd2, 0x3ff2ff, 0x8a4dff, 0x9dff3a, 0xa9c8ff];
-const PATCH_NAMES = ['OWN', 'BRASS', 'GLASS', 'SLAP', 'WARM', 'PLUCK', 'METAL', 'TICK', 'DRUM'];
 const RATE_NAMES = ['PAT', '1/1', '1/2', '1/4', '1/8', '1/16', '1/8T', '23'];
 const PRESSURE_NAMES = ['', 'ABUNDANT', 'THIN', 'SHARE', 'CRUSH'];
 const CORRUPTION_NAMES = ['CLEAN', 'FLICKER', 'SLIP', 'ROT', 'MUTINY', 'CRASH'];
@@ -514,7 +516,10 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
         const patch = deps.patchOf?.(id) ?? -2;
         let what: string;
         if (kind === Kind.Pulsar) what = RATE_NAMES[snap[o + OE.pulsar.rate] | 0] ?? '';
-        else if (patch >= -1) what = PATCH_NAMES[patch + 1] ?? 'OWN';
+        else if (patch >= -1) {
+          const rep = deps.channels.reportMain.read();
+          what = patchNamesOf(chipForObject(kind, false, rep[RH.chipA], rep[RH.chipB]))[patch + 1] ?? 'OWN';
+        }
         else {
           const role = lastRole.get(id);
           what = role !== undefined ? (ROLE_NAMES[role] ?? '').toUpperCase() : '';
@@ -612,6 +617,7 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
     row('SND B', Number.isFinite(b) && b >= 0 ? `${(SOUND_CHIP_KEYS[b] ?? '?').toUpperCase()} R${rev('sound', b)}` : '----', Number.isFinite(b) && b >= 0 ? PALE : FAINT);
     const v = snap[SH.video] >= 0 ? snap[SH.video] | 0 : 0;
     row('VIDEO', `${(VIDEO_CHIP_KEYS[v] ?? '?').toUpperCase()} R${rev('video', v)}`);
+    for (const note of deps.chipNotes?.() ?? []) row('NOTE', note, FAINT);
     const pr = rep && rep[RH.seq] > 0 ? Math.min(4, Math.max(1, rep[RH.pressure] | 0 || 1)) : 1;
     row('PRESS', `${pr} ${PRESSURE_NAMES[pr]}`, pr >= 4 ? HOT : pr >= 3 ? '#ffb22e' : PALE);
     const cs = Math.max(corruption, snap[SH.corruptionStage] | 0);

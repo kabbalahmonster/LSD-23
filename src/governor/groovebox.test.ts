@@ -138,17 +138,17 @@ describe('Threshold', () => {
     expect(at(0.58)).toBe(0);
     expect(at(0.62)).not.toBe(0);
   });
-  it('different chips swap at the flip, on the next bar (full migration is Phase 4)', () => {
+  it('different chips: the far one is seated on the next bar with no units, and the pips cross as Threshold moves', () => {
     const { core, gov, tr, snap } = setup(allChips);
     core.intent(Intent.setThresholdPair, -1, [5, 1]); // Halcyon ↔ Sparrow
     core.runUntil(tr.sampleAtBeat(4.2));
     expect([snap()[SH.thresholdA], snap()[SH.thresholdB]]).toEqual([5, 1]);
-    expect(gov.soundChips.soundA).toBe(SoundChipId.Halcyon);
+    expect(gov.soundChips).toMatchObject({ soundA: SoundChipId.Halcyon, soundB: SoundChipId.Sparrow, splitA: 23 });
     core.intent(Intent.setMacro, -1, [Macro.Threshold, 0.7]);
-    core.runUntil(tr.sampleAtBeat(7.9));
-    expect(gov.soundChips.soundA).toBe(SoundChipId.Halcyon);
     core.runUntil(tr.sampleAtBeat(8.2));
-    expect(gov.soundChips.soundA).toBe(SoundChipId.Sparrow);
+    // No swap at the flip: the same two chips, seven tenths of the pips across.
+    expect(gov.soundChips).toMatchObject({ soundA: SoundChipId.Halcyon, soundB: SoundChipId.Sparrow });
+    expect(gov.soundChips.splitA).toBe(7);
   });
 });
 

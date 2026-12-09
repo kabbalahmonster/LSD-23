@@ -32,7 +32,7 @@ import { IntentWriter } from '../input/intents';
 import { createHaptics, HEAVY_IMPULSE, HAPTIC, type Haptics } from '../input/haptics';
 import { ui, actions, wake, panelOpen, PIP_COUNT, type FaultKind, type Pip } from './state.svelte';
 import { ghostsFromMasks, workbenchActive, shouldShowBoot, UndoOffer, ROLL_UNDO, UNDO_OFFER_MS, dimensionLanded, landingWaitMs } from './groove';
-import { bootText, faultText } from './bay';
+import { bootText, faultText, CAPTURE_EMPTY, CAPTURE_FULL } from './bay';
 import { labelled } from './cartridges';
 import { loadPanelEdits } from './chip-controls-state.svelte';
 import { cartHash } from './label';
@@ -320,7 +320,8 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     ui.flight.steps = (deps.restored.flightPlan?.steps ?? []).map(([slot, bars]) => ({ slot, bars }));
     ui.kindPatch = deps.restored.kindPatch.slice();
     if (deps.restored.kit >= 0) ui.kit = deps.restored.kit;
-    loadPanelEdits(deps.restored.patchEdits, deps.restored.chips.sound);
+    loadPanelEdits(deps.restored.patchEdits, deps.restored.chips.sound, deps.restored.benchEdits);
+    ui.splitA = deps.restored.chips.sound.length > 1 ? deps.restored.chips.split : 23;
     ui.thresholdA = deps.restored.threshold.a;
     ui.thresholdB = deps.restored.threshold.b;
   }
@@ -481,6 +482,8 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       if (ui.freeUnits !== free) ui.freeUnits = free;
       const voices = rep[RH.voiceCount] | 0;
       if (ui.voiceCount !== voices) ui.voiceCount = voices;
+      const split = rep[RH.splitA] | 0;
+      if (split >= 0 && split <= 23 && ui.splitA !== split) ui.splitA = split; // 0 or 23: mid-crossing, all on one chip
       // Socket A follows the Chip Report: it changes when the audio thread actually seats the chip (the downbeat).
       if (ui.chipA !== rep[RH.chipA] && rep[RH.chipA] >= 0) seated(0, (ui.chipA = rep[RH.chipA]), now);
     }
@@ -534,6 +537,10 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
         }
         case Evt.ghostCaptured: {
           const id = d[off + EF.a] | 0;
+          if (id <= 0) {
+            if (ui.started) pushFault(id < 0 ? CAPTURE_FULL : CAPTURE_EMPTY);
+            break;
+          }
           ghostMeta.set(id, { bars: d[off + EF.b] | 0, born: ++ghostBorn });
           const g = ui.ghosts.find((x) => x.id === id);
           if (g) g.bars = d[off + EF.b] | 0;
@@ -637,7 +644,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     bootAt = now;
     bootSocket = socket;
     const n = (ui.boot?.n ?? 0) + 1;
-    ui.boot = { ...bootText({ socket, chip, soundA: ui.chipA, soundB: ui.chipB, video: ui.video, reseat }), n };
+    ui.boot = { ...bootText({ socket, chip, soundA: ui.chipA, soundB: ui.chipB, video: ui.video, reseat, splitA: ui.splitA }), n };
   }
 
   function pushFault(text: string): void {

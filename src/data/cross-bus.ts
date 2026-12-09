@@ -1,0 +1,89 @@
+/**
+ * The Cross-Bus (15 "The Cross-Bus", 13's memory map): chips that share memory, even before anything is corrupted.
+ * Pure data. The Governor looks up the links for what's seated and sends SocketOp.crossBus; the host hands the range
+ * to the chip through `setCrossBus`. Every read goes through the same safe decoders as any other byte, stays in Working
+ * Memory, and heals like it (rule 9). Nothing here is a code path for one pairing: a new row is all a new link needs.
+ *
+ * Waiting for Session 5, when these chips exist (add a row and a VIDEO_MEMORY entry):
+ *   Halcyon + Prism     patch table overlaps Prism's palettes (a layout decision, in Prism's tables)
+ *   any + Cathode       stereo audio steers the beam (the video chip reads the Chip Report; no memory range)
+ *   Tin Whisker + Copper  the one-bit line flips raster colours (`write` to Copper's list, on the kind below)
+ */
+import { SoundChipId, VideoChipId } from '../core/types';
+import { PALETTE_BASE, PALETTE_BYTES, PALETTE_COLOURS, R } from '../memory/map';
+
+/** Any chip of that kind. */
+export const ANY = -1;
+
+/**
+ * `read`: the sound chip's voices may also read `VIDEO_MEMORY[video]`: the picture becomes a sound.
+ * `write`: the sound chip writes into `range` for the video chip to read. Only the sound chip's end is in this table.
+ */
+export type CrossBusKind = 'read' | 'write';
+
+export interface CrossBusRow {
+  sound: number;
+  video: number;
+  kind: CrossBusKind;
+  /** How far it reaches, 0..1: the chip's own measure (a chance per grain, per head). */
+  amount: number;
+  /** For `write`: the range. For `read`, the video chip's memory (VIDEO_MEMORY). */
+  range?: readonly [number, number];
+}
+
+/**
+ * Psalm's phoneme text (Psalm + Glyph): a small ring in scratch (13: live, exempt from healing). Byte 0 is the next write
+ * position (1..255), the rest are phoneme numbers + 1 (0 = nothing yet). Psalm writes one when a phoneme starts; Glyph
+ * reads them. Numbers, not characters: whatever lands in this ring, Corruption included, can only show a phoneme's letters.
+ */
+export const CROSS_TEXT_BASE = 0xfe00;
+export const CROSS_TEXT_BYTES = 256;
+
+/** Each of Psalm's 23 phonemes as its letters, in its ROM's order (its layout's `Ph`). Vowels come first. */
+export const PHONEME_TEXT = ['OO', 'OH', 'AW', 'AH', 'UH', 'ER', 'AE', 'EH', 'IH', 'EE', 'MM', 'NN', 'F', 'SH', 'S', 'HH', 'ZZ', 'B', 'D', 'G', 'P', 'T', 'K'] as const;
+export const PHONEME_VOWELS = 10;
+/**
+ * A muttered fragment holds one kind of sound, and enough of it: four consonants, or three vowels. So it is never a word,
+ * however the phonemes fall: words need both kinds, and the letters come from the table above, with no way to spell anything else.
+ */
+export const MUTTER_CONSONANTS = 4;
+export const MUTTER_VOWELS = 3;
+export const phonemeFragment = (phonemes: readonly number[]): string => phonemes.map((p) => PHONEME_TEXT[p]).join('.');
+
+export const CROSS_BUS: readonly CrossBusRow[] = [
+  { sound: SoundChipId.Mnemosyne, video: ANY, kind: 'read', amount: 0.5 },
+  { sound: SoundChipId.Dust, video: ANY, kind: 'read', amount: 0.12 },
+  { sound: SoundChipId.Psalm, video: VideoChipId.Glyph, kind: 'write', amount: 1, range: [CROSS_TEXT_BASE, CROSS_TEXT_BASE + CROSS_TEXT_BYTES] },
+];
+
+/**
+ * Where each video chip's picture lives in Working Memory. Nebula's fluid is on the GPU and holds no tables (rule 5), so
+ * what a sound chip can read of it is its palettes. Add a row per video chip as it's built; until then the whole region.
+ */
+export const VIDEO_MEMORY: Partial<Record<number, readonly [number, number]>> = {
+  [VideoChipId.Nebula]: [PALETTE_BASE, PALETTE_BASE + PALETTE_COLOURS * PALETTE_BYTES],
+  [VideoChipId.Glyph]: [0x7000, 0x7800],
+};
+
+export interface CrossBusLink {
+  start: number;
+  end: number;
+  amount: number;
+  kind: CrossBusKind;
+}
+
+/** The link a sound chip has with this video chip, or null. The most specific row wins: a named video chip over ANY. */
+export function crossBusFor(sound: number, video: number): CrossBusLink | null {
+  let row: CrossBusRow | null = null;
+  for (const r of CROSS_BUS) {
+    if (r.sound !== sound && r.sound !== ANY) continue;
+    if (r.video === video) {
+      row = r;
+      break;
+    }
+    if (r.video === ANY && !row) row = r;
+  }
+  if (!row) return null;
+  const range = row.range ?? VIDEO_MEMORY[video] ?? ([R.video.start, R.video.end] as const);
+  return { start: range[0], end: range[1], amount: row.amount, kind: row.kind };
+}

@@ -47,6 +47,16 @@ export function addrOf(half: 0 | 1, key: number): number {
   return (half ? PATCH_B : PATCH_A) + key;
 }
 
+/** Is this a half-relative key an edit can have? Cartridges are untrusted: a key must land on socket A's half of the editable tables. */
+export function isChipKey(key: number): boolean {
+  if (!Number.isInteger(key) || key < 0) return false;
+  const addr = addrOf(0, key);
+  return isChipEditable(addr) && halfOf(addr) === 0;
+}
+
+/** A chip's edit that travels without a socket: [chip id, half-relative key, byte]. A Cartridge's `benchEdits`. */
+export type BenchEdit = [number, number, number];
+
 /** Write a byte to live Working Memory from the audio side, on sample `time` (SocketOp.chipByte). */
 export type LiveByteWriter = (time: number, addr: number, byte: number) => void;
 
@@ -118,11 +128,22 @@ export class ChipEdits {
     return out.sort((a, b) => a[0] - b[0]);
   }
 
+  /** `benchEdits` for a Cartridge: edits on every chip that isn't seated, which `patchEdits` has no way to name. */
+  benchToCartridge(): BenchEdit[] {
+    const out: BenchEdit[] = [];
+    for (const [chip, edits] of this.byChip) {
+      if (chip === this.seated[0] || chip === this.seated[1]) continue;
+      for (const [key, byte] of edits) out.push([chip, key, byte]);
+    }
+    return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  }
+
   /**
-   * A Cartridge's `patchEdits` replace all edits. They belong to the chips the Cartridge names: a chip
-   * that isn't seated (or isn't built) gets them only if it's seated later, never some other chip.
+   * A Cartridge's `patchEdits` and `benchEdits` replace all edits. `patchEdits` belong to the chips the
+   * Cartridge names: a chip that isn't seated (or isn't built) gets them only if it's seated later, never
+   * some other chip. `benchEdits` name their own chip, and wait for it the same way.
    */
-  restore(edits: ReadonlyArray<readonly [number, number]>, chips: readonly [number, number], swapAt = 0): void {
+  restore(edits: ReadonlyArray<readonly [number, number]>, chips: readonly [number, number], swapAt = 0, bench: ReadonlyArray<readonly [number, number, number]> = []): void {
     const rom = this.wm.rom;
     for (const half of [0, 1] as const) {
       const cur = this.seated[half] >= 0 ? this.byChip.get(this.seated[half]) : undefined;
@@ -130,6 +151,9 @@ export class ChipEdits {
     }
     this.byChip.clear();
     this.count = 0;
+    for (const [chip, key, byte] of bench) {
+      if (Number.isInteger(chip) && chip >= 0 && isChipKey(key) && Number.isInteger(byte) && byte >= 0 && byte <= 255) this.remember(chip, key, byte, -1);
+    }
     for (const [addr, byte] of edits) {
       if (!isChipEditable(addr) || !Number.isInteger(byte) || byte < 0 || byte > 255) continue;
       const half = halfOf(addr);

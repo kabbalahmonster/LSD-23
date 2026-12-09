@@ -515,7 +515,10 @@ export class GhostBank {
       return;
     }
     const id = this.add(bars, built.intents, built.colour);
-    if (id < 0) return;
+    if (id < 0) {
+      this.host.event(Evt.ghostCaptured, time, 0, 0, 0, -1, -1, bars); // all 23 are taken
+      return;
+    }
     const g = this.ghosts[id]!;
     // Replay starts on the next downbeat: the window's own end when it closed just now, else the next bar line.
     const bpb = this.host.transport.beatsPerBar;

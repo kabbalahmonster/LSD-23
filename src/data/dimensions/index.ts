@@ -81,6 +81,9 @@ let available: ChipAvailable = defaultAvailable;
 export const session3Chips: ChipAvailable = (kind, id) =>
   kind === 'sound' ? id === SoundChipId.Halcyon || id === SoundChipId.Sparrow : id === VideoChipId.Nebula || id === VideoChipId.Glyph;
 
+/** The chips Session 4 adds: all seven sound chips. Video stays Nebula and Glyph until Session 5. */
+export const session4Chips: ChipAvailable = (kind, id) => (kind === 'sound' ? id >= SoundChipId.Halcyon && id <= SoundChipId.Dust : session3Chips(kind, id));
+
 export function setChipAvailable(fn: ChipAvailable | null): void {
   available = fn ?? defaultAvailable;
 }

@@ -3,7 +3,7 @@
  * rules end to end, Pressure 4 with the Keeper's kick, the Bang, rim memory, and a 23-Style smoke run.
  */
 import { describe, it, expect } from 'vitest';
-import { Harness, ScriptBuilder, standardScript, crowdedScript, runCombo, runCorrupted, keeperVerdict, CEILING, type HarnessResult, type KickCheck } from './harness';
+import { Harness, ScriptBuilder, standardScript, crowdedScript, runCombo, runCorrupted, keeperVerdict, loudnessInSpec, CEILING, type HarnessResult, type KickCheck } from './harness';
 import { Evt, Op, RF } from '../../src/core/protocol';
 import { Kind, Role, ROLE_COUNT, ROLE_NAMES, SoundChipId } from '../../src/core/types';
 import { DAC_BASE, DAC_PAGE } from '../../src/memory/map';
@@ -181,6 +181,17 @@ describe('Corruption rerun (real CorruptionEngine)', () => {
       expect(c.tailLufs).toBeGreaterThan(-50);
     }, 300000);
   }
+});
+
+describe('the loudness check (24: within 3 LU of target)', () => {
+  it('passes at the edges and fails just past them, either way', () => {
+    expect(loudnessInSpec(-16)).toBe(true);
+    expect(loudnessInSpec(-19)).toBe(true);
+    expect(loudnessInSpec(-13)).toBe(true);
+    expect(loudnessInSpec(-19.1)).toBe(false);
+    expect(loudnessInSpec(-12.9)).toBe(false);
+    expect(loudnessInSpec(-120)).toBe(false);
+  });
 });
 
 describe('the Keeper verdict (24 Not silent; 13: "the Keeper can be shaken" at Drift)', () => {

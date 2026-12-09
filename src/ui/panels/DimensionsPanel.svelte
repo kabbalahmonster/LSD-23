@@ -31,6 +31,16 @@
   const pairA = $derived(ui.thresholdA || ui.dimension);
   const pairB = $derived(ui.thresholdB);
 
+  // The Deck's Threshold has no B to go to, and sent the player here to choose one.
+  let slotsEl: HTMLElement | undefined = $state();
+  $effect(() => {
+    if (!ui.pickThresholdB) return;
+    ui.pickThresholdB = false;
+    picking = 'b';
+    const body = slotsEl?.closest('.body');
+    if (body) body.scrollTop = 0; // The slots, and the bar saying what to do with them. The panel may still be sliding in.
+  });
+
   function load(slot: number, el: HTMLElement): void {
     const r = el.getBoundingClientRect();
     const pan = ((r.left + r.width / 2) / innerWidth) * 2 - 1;
@@ -202,7 +212,7 @@
   </div>
 {/if}
 
-<div class="slots" class:picking role="group" aria-label="Dimension slots">
+<div class="slots" class:picking bind:this={slotsEl} role="group" aria-label="Dimension slots">
   {#each DIMENSIONS as d (d.slot)}
     {@const on = ui.dimension === d.slot}
     <button
@@ -241,7 +251,7 @@
 </div>
 <div class="pairnames">
   <PixelText text={dimensionBySlot(pairA).name.toUpperCase()} size={1} color="var(--faint)" decorative />
-  <PixelText text={pairB ? dimensionBySlot(pairB).name.toUpperCase() : 'MOVE THRESHOLD TO CROSS'} size={1} color="var(--faint)" decorative />
+  <PixelText text={pairB ? dimensionBySlot(pairB).name.toUpperCase() : 'NOTHING TO CROSS TO. CHOOSE A B'} size={1} color={pairB ? 'var(--faint)' : 'var(--dim)'} decorative />
 </div>
 
 <div class="sec"><PixelText text="VISITOR CAST" size={1} color="var(--gold)" /></div>
@@ -483,8 +493,17 @@
       0 0 0 1px rgba(138, 77, 255, 0.5);
   }
   .end.unset {
-    box-shadow: 0 0 0 1px rgba(150, 180, 255, 0.16);
-    border: 1px dashed transparent;
+    box-shadow: none;
+    outline: 1px dashed rgba(177, 140, 255, 0.6);
+    outline-offset: -1px;
+  }
+  @media (pointer: coarse) {
+    .end {
+      display: grid;
+      place-items: center;
+      min-height: 30px;
+      min-width: 44px;
+    }
   }
   .end.pick {
     animation: pick 0.9s steps(2, jump-none) infinite;

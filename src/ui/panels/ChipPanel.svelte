@@ -15,8 +15,9 @@
   import ChipControls from './ChipControls.svelte';
   import { ICON } from '../font/charrom';
   import { hex } from '../physics';
-  import { SOUND_CHIPS, VIDEO_CHIPS, chipInfo, consoleName, hackLibrary, kitNames, type ChipInfo } from '../bay';
-  import { PATCH_NAMES } from '../inspector';
+  import SplitControl from './SplitControl.svelte';
+  import { SOUND_CHIPS, VIDEO_CHIPS, chipAbbr as abbr, chipInfo, consoleName, hackLibrary, kitNames, type ChipInfo } from '../bay';
+  import { chipDesc, chipForObject, patchNamesOf } from '../chip-controls';
 
   const STAGES = ['', 'Abundant', 'Thin', 'Share', 'Crush'];
   /** One hue per role bus: drums warm, tones cool. */
@@ -33,7 +34,6 @@
     { kind: Kind.Pulsar, label: 'Pulsar' },
   ];
   const SWAP_GIVE_UP_MS = 9000;
-  const abbr = (c: ChipInfo): string => c.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
 
   let sel = $state(0);
   let hackOpen = $state(false);
@@ -65,18 +65,19 @@
   const loadPct = $derived(Math.round(Math.min(1.5, ui.load) * 100));
   const peakPct = $derived(Math.round(Math.min(1.5, ui.peakLoad) * 100));
   const held = $derived(23 - ui.freeUnits);
-  const kits = $derived(kitNames(ui.chipA));
-  const hacks = $derived(hackLibrary(ui.chipA));
-
-  /** Socket B has no Daughterboard behind it yet (Phase 4): the socket is there, nothing seats in it. */
-  const DAUGHTERBOARD = false;
-  const seats = (socket: number): boolean => socket !== 1 || DAUGHTERBOARD;
+  const kits = $derived(chipDesc(ui.chipA)?.kits ?? kitNames(ui.chipA));
+  /** The Hack Library is the selected sound socket's chip. */
+  const hacks = $derived(hackLibrary(sel === 1 && ui.chipB >= 0 ? ui.chipB : ui.chipA));
+  const infoA = $derived(chipInfo('sound', ui.chipA));
+  const infoB = $derived(ui.chipB >= 0 ? chipInfo('sound', ui.chipB) : null);
+  /** One chip can't be in both sound sockets: it's already in the other one. */
+  const inOther = (c: ChipInfo): boolean => c.kind === 'sound' && ((sel === 1 && c.id === ui.chipA) || (sel === 0 && c.id === ui.chipB));
+  const canSeat = (c: ChipInfo): boolean => actions.chipAvailable(c.kind, c.id) && !inOther(c);
 
   function install(c: ChipInfo, el: HTMLElement): void {
-    if (!actions.chipAvailable(c.kind, c.id) || !seats(sel)) return;
+    if (!canSeat(c)) return;
     const socket = sel;
     if (installed(socket) === c.id && ui.swapPending[socket] < 0) return;
-    if (socket === 1 && c.id === ui.chipA) return;
     ui.swapPending[socket] = c.id;
     now = performance.now();
     // A swap lands on the next downbeat; if nothing confirms it (Sim refused), stop waiting.
@@ -90,6 +91,7 @@
     ui.swapPending[1] = -2;
     setTimeout(() => ui.swapPending[1] === -2 && (ui.swapPending[1] = -1), SWAP_GIVE_UP_MS);
     actions.send(Intent.installChip, 1, -1);
+    if (pinned(1)) actions.send(Intent.pinChip, 1, 0); // A pin holds a chip across Dimensions: nothing left to hold.
   }
 </script>
 
@@ -123,7 +125,7 @@
 
 <div class="tray" role="group" aria-label="{cur.label} chips">
   {#each list as c (c.id)}
-    {@const built = seats(sel) && actions.chipAvailable(c.kind, c.id)}
+    {@const built = canSeat(c)}
     {@const isIn = installed(sel) === c.id}
     <button
       type="button"
@@ -134,7 +136,7 @@
       style="--hue:{hex(cur.hue)}"
       aria-disabled={!built}
       aria-pressed={isIn}
-      aria-label="{c.name}{built ? '' : ': not fabricated'}{isIn ? ', seated' : ''}"
+      aria-label="{c.name}{inOther(c) ? ': in the other socket' : built ? '' : ': not fabricated'}{isIn ? ', seated' : ''}"
       onclick={(e) => install(c, e.currentTarget)}
       onpointerenter={() => (focusChip = c.id)}
       onpointerleave={() => (focusChip = null)}
@@ -152,16 +154,16 @@
       <PixelText text="{shown.name.toUpperCase()}  {shown.part}" size={1} color="var(--ink)" glow />
       <PixelText text="23 {shown.units.toUpperCase()}" size={1} color="var(--dim)" />
       <PixelText
-        text={!seats(sel) || !actions.chipAvailable(shown.kind, shown.id) ? 'NOT FABRICATED' : pending === shown.id ? 'SEATING ON THE DOWNBEAT' : shown.note.toUpperCase()}
+        text={!actions.chipAvailable(shown.kind, shown.id) ? 'NOT FABRICATED' : inOther(shown) ? 'IN THE OTHER SOCKET' : pending === shown.id ? 'SEATING ON THE DOWNBEAT' : shown.note.toUpperCase()}
         size={1}
         color={pending === shown.id ? hex(cur.hue) : 'var(--faint)'}
       />
     </div>
   {:else}
-    <div class="dl"><PixelText text="SOCKET EMPTY" size={1} color="var(--faint)" /><PixelText text="DAUGHTERBOARD NOT FABRICATED" size={1} color="var(--faint)" /></div>
+    <div class="dl"><PixelText text="SOCKET EMPTY" size={1} color="var(--dim)" /><PixelText text="SEAT A SECOND CHIP. THEY SHARE THE 23." size={1} color="var(--faint)" /></div>
   {/if}
   <div class="dr">
-    {#if seats(sel)}
+    {#if sel !== 1 || ui.chipB >= 0}
       <PadButton
         label="Pin"
         aria="Pin {cur.label} across Dimensions"
@@ -176,6 +178,10 @@
     {/if}
   </div>
 </div>
+
+{#if infoA && infoB}
+  <SplitControl a={abbr(infoA)} b={abbr(infoB)} aName={infoA.name} bName={infoB.name} hueA={SOCKETS[0].hue} hueB={SOCKETS[1].hue} />
+{/if}
 
 <div class="console" role="note" aria-label={machine ? `Console: ${machine}` : 'No console name for this pairing'}>
   <PixelText text="CONSOLE" size={1} color="var(--faint)" decorative />
@@ -265,6 +271,7 @@
 <div class="patches" role="group" aria-label="Patch per matter kind">
   {#each PATCH_KINDS as pk (pk.kind)}
     {@const v = ui.kindPatch[pk.kind]}
+    {@const names = patchNamesOf(chipForObject(pk.kind, false, ui.chipA, ui.chipB))}
     <div class="prow">
       <span class="kdot" style="--k:{hex(HOME_HUES[pk.kind])}"></span>
       <PixelText text={pk.label.toUpperCase()} size={1} color="var(--dim)" decorative />
@@ -273,7 +280,7 @@
           actions.patchKind(pk.kind, v <= -1 ? 7 : v - 1);
           actions.blip(e.currentTarget, (ui.kindPatch[pk.kind] + 1) / 8, 0, { steps: 8, force: true });
         }}><PixelText text={String.fromCharCode(ICON.left)} size={1} color="var(--dim)" decorative /></button>
-        <span class="pname" aria-live="polite"><PixelText text={PATCH_NAMES[v + 1] ?? 'OWN'} size={1} color={v >= 0 ? hex(HOME_HUES[pk.kind]) : 'var(--faint)'} glow={v >= 0} /></span>
+        <span class="pname" aria-live="polite"><PixelText text={names[v + 1] ?? 'OWN'} size={1} color={v >= 0 ? hex(HOME_HUES[pk.kind]) : 'var(--faint)'} glow={v >= 0} /></span>
         <button type="button" aria-label="{pk.label} patch: next" onclick={(e) => {
           actions.patchKind(pk.kind, v >= 7 ? -1 : v + 1);
           actions.blip(e.currentTarget, (ui.kindPatch[pk.kind] + 1) / 8, 0, { steps: 8, force: true });
@@ -307,7 +314,7 @@
   />
 </div>
 
-<button type="button" class="sec fold" aria-expanded={hackOpen} onclick={() => (hackOpen = !hackOpen)}>
+<button type="button" class="sec fold" aria-label="Hack Library" aria-expanded={hackOpen} onclick={() => (hackOpen = !hackOpen)}>
   <PixelText text="HACK LIBRARY" size={1} color="var(--gold)" decorative />
   <PixelText text="{hacks.length} TRICKS {hackOpen ? '-' : '+'}" size={1} color="var(--faint)" decorative />
 </button>
@@ -417,7 +424,7 @@
   }
   .tray {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 4px;
   }
   .chip {
@@ -678,11 +685,20 @@
     .patches {
       grid-template-columns: 1fr;
     }
-    .chip,
     .mute,
     .pstep button {
       min-width: 44px;
       height: 44px;
+    }
+    /* Seven chips across a landscape panel: 44 px each, with whatever gap is left over. */
+    .chip {
+      height: 44px;
+    }
+    .tray {
+      gap: clamp(0px, calc((100% - 308px) / 6), 4px);
+    }
+    .mix {
+      grid-template-columns: 46px 1fr 44px;
     }
     .service,
     .fold {

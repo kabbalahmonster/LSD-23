@@ -2,8 +2,8 @@
 
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
-DOC NO.     LSD-OG-0023               REV   23 (of 1)
-MATCHES     build 0.1.0, f7e7edb      (Phase 3, finished)
+DOC NO.     LSD-OG-0023               REV   23 (of 2)
+MATCHES     build 0.1.0, 13cf216     (Phase 4, part way)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
 DISTRIBUTION  Licensee. Also the kitchen noticeboard.
@@ -37,7 +37,7 @@ The whole thing runs on twenty-three operators. It was supposed to have more. I'
 
 **DOES YOUR VOID JUST SIT THERE?**
 
-Introducing the **LSD-23**, the only universe with **TWENTY-THREE OPERATORS STANDING BY!** Just touch the screen! No menus! No tutorial! No purchase necessary! No purchase possible!
+Introducing the **LSD-23**, the only universe with **TWENTY-THREE OPERATORS STANDING BY!** No menus! No tutorial! No purchase necessary! No purchase possible! To begin, just touch the screen!
 
 | Do this | Get this | And it... |
 |---|---|---|
@@ -232,10 +232,10 @@ Masses have gravity, so **throw a small Mass past a bigger one** and it may go r
 
 ### Big Crunch and Bang
 
-- **To start: hold three fingers down, or hold the Crunch key in the Action Row, or hold Space.** Everything, parked things too, falls toward the centre. New touches are ignored until it's over.
+- **To start: hold three fingers down, or hold the Big Crunch key in the Action Row, or hold Space.** Everything, parked things too, falls toward the centre. New touches are ignored until it's over.
 - **To release: lift a finger, or let go of the key.** Matter keeps falling until **the next downbeat** (at least a beat after you began), and then the Bang: free matter flies out and parked objects go home over one bar.
 
-Sparks and Pulses don't come back. Some phones claim three-finger gestures for themselves, which is why the Crunch key exists.
+Sparks and Pulses don't come back. Some phones claim three-finger gestures for themselves, which is why the Big Crunch key exists.
 
 ### Hold
 
@@ -285,7 +285,7 @@ The row of tiny lights at the top: **23 pips, with a round Noise pip at the left
 - **Tap a dim pip:** opens or closes the Deck.
 - **Press and hold for 0.8 s:** Panic.
 
-Small marks: a pale line under a pip means the Keeper has it. A slow flicker means it's being shared.
+Small marks: a pale line under a pip means the Keeper has it. A slow flicker means it's being shared. With two sound chips, Sound B's pips sit past a gap, with a rail along them, so you can read the split without the colours.
 
 **Twenty-three is what we have.** You can watch it being spent.
 
@@ -317,16 +317,16 @@ The sliders have mass. They overshoot slightly, and you can fling them. **Everyt
 | **Leash** | Locked, Groove, Drift, Feral | How strictly the Governor keeps things in time and in key (Section 8) | The big one. Loosen it for chaos, tighten it for a beat. |
 | **Crunch** | Studio to Blown Cartridge | Lowers audio and picture fidelity together. Also strengthens the pull of a Big Crunch and the Bang. | Grit |
 | **Heat** | Cold to Molten | How fast matter cools. Heat at maximum halves half-lives, and at minimum doubles them. | Molten for frantic and fleeting, Cold for things that linger |
-| **Threshold** | A to B | Morphs between two Dimensions (Section 7). **Choose a B first, or it does nothing.** | Live transitions |
+| **Threshold** | A to B | Morphs between two Dimensions (Section 7). **With no B, it's drawn dim and does nothing. Tap Choose B at its far end.** | Live transitions |
 | **Strangeness** | Alone to Invaded | How many Visitors come, and how much Corruption they bring (Section 10) | Company |
 
 > **TICKET #0092. There are two things called Crunch.**
-> There's the Crunch slider (grit). There's the Crunch key in the Action Row (hold for the Big Crunch). They do different things. They've met.
-> **Status:** Open. Marketing says it's "brand consistency".
+> There's the Crunch slider (grit). The key in the Action Row now reads **Big Crunch**. They do different things, and now they say so.
+> **Status:** Closed. Marketing wants "brand consistency" back.
 
 > **TICKET #0115. Threshold.**
-> With no B chosen, the panel says MOVE THRESHOLD TO CROSS. I moved it. I didn't cross. Choose a B, then move it.
-> **Status:** Open.
+> With no B chosen, it used to tell me to move it. I moved it. I didn't cross. Now the panel says NOTHING TO CROSS TO. CHOOSE A B, and the slider has a button that takes you there.
+> **Status:** Closed. A label told me the truth about my situation. I've kept the screenshot.
 
 ### The Action Row
 
@@ -337,7 +337,7 @@ Under the sliders.
 | **Capture** | Turn your last few bars into a Ghost | Arm Capture Next | **C** (hold for Next) |
 | **Hold** | Freeze, then resume. Twice quickly: full stop. | | **H** |
 | **Dice** | Roll everything | Choose what to roll: ALL, SCALE, KIT, LAWS, CHIP | **Z** |
-| **Crunch** | | Big Crunch, then the Bang when you let go | **Space** |
+| **Big Crunch** | | Big Crunch, then the Bang when you let go | **Space** |
 | **Reseat** | Clear all Corruption on the next downbeat | | **R** |
 | **Panic** | Clear the world | | **Q** |
 
@@ -354,10 +354,10 @@ Nothing here is required. No object needs configuring.
 | **RATE** | Pulsar | Its rate, as listed in Section 4 |
 | **TRIM** | Pulsar | Nudges the rate by up to ±1%, in 0.1% steps. **Put two Pulsars slightly apart and they drift in and out of phase.** |
 | **TENSION** | String | 0 to 100, in 5s. Tightens the pitch. |
-| **PATCH** | All but Void and Visitors | Its timbre: OWN, then BRASS, GLASS, SLAP, WARM, PLUCK, METAL, TICK, DRUM |
+| **PATCH** | All but Void and Visitors | Its timbre: OWN, then eight names from the chip voicing it (Section 9). With two chips, routing decides which chip that is (Section 7). On the anchor, it does nothing (ticket #0322). |
 | **LOCK** | All but Void and Visitors | Pitch lock: it ignores its height |
 | **MUTE** | All but Void and Visitors | Silences it. On the anchor, it passes the job to the next oldest Pulsar. |
-| **IMMORTAL** | All but Visitors | Never cools |
+| **IMMORTAL** | All but Pulsars and Visitors | Never cools. Pulsars don't cool anyway, so they don't get one. |
 | **DELETE** | All but Visitors | **Tap twice.** It reads SURE? for about 2.6 s. |
 | **PIN** | Visitor | Stays until dismissed, or until Strangeness drops to Alone |
 | **SEED** | Visitor | Rerolls its chance, so it makes different choices |
@@ -379,7 +379,7 @@ Nothing here is required. No object needs configuring.
 
 | Control | What it does | Worth knowing |
 |---|---|---|
-| **SPEED OF LIGHT** | Tempo, 60 to 180 BPM on the slider | Changes land on the next bar line. Wave speed is tied to it, which is why it's called that. |
+| **SPEED OF LIGHT** | Tempo, 40 to 190 BPM on the slider | Changes land on the next bar line. Wave speed is tied to it, which is why it's called that. |
 | **Swing** | Straight to Heavy (50 to 70%) | Pushes every second 16th later |
 | **GRID** | A readout of the bar | Shows where you are, and the swing |
 | **Key, Scale** | 12 keys. MAJOR, MINOR, DORIAN, PHRYGIAN, MIXOLYDIAN, LYDIAN, MAJ PENT, MIN PENT, CHROMATIC. | CHROMATIC is the only one that's easy to get wrong |
@@ -387,7 +387,7 @@ Nothing here is required. No object needs configuring.
 
 **CAPTURE and GHOSTS.** **Choose a length (1, 2, 4 or 8 bars). Press Past** to turn the bars you just played into a Ghost, or **hold Next** to record that many bars from the next downbeat (it reads Armed, then Recording). The row of 23 lights counts your Ghosts. Each one in the list has a level slider, **M** to mute it and **×** to delete (tap twice).
 
-If there's nothing in those bars, nothing happens and there's no message. At 23 Ghosts, a new capture is dropped, also without a message. **If nothing appears in the list, that's why.** It's ticket #0230, and I've asked it to speak up.
+If there's nothing in those bars, you get no Ghost, and the bottom of the screen says NOTHING ON THE TAPE. PLAY SOMETHING. At 23 Ghosts, you get ALL 23 GHOSTS TAKEN. DELETE ONE FIRST. **Do what it says.** I asked it to speak up (ticket #0230), and it's taken that as a licence.
 
 **FLIGHT PLAN** is a chain of Dimensions that plays by itself.
 
@@ -401,33 +401,45 @@ It reads IN FLIGHT STEP n as it goes, or NO PLAN FILED if there isn't one. Swing
 
 Brace yourself. This is my favourite one.
 
-**The Hardware Bay.** Three sockets: **SOUND A, SOUND B, VIDEO.** **Tap a socket, then tap a chip in the tray below.** It seats on the next downbeat (SEATING ON THE DOWNBEAT), with a clunk and a boot screen, and play carries on. The tray lists every chip by three letters. Only **HAL, SPA, NEB** and **GLY** are in stock. The others read **NOT FABRICATED**. They're backordered, along with the supplier.
+**The Hardware Bay.** Three sockets: **SOUND A, SOUND B, VIDEO.** **Tap a socket, then tap a chip in the tray below.** It seats on the next downbeat (SEATING ON THE DOWNBEAT), with a clunk and a boot screen, and play carries on. The tray lists every chip by three letters. All seven sound chips are in stock: **HAL, SPA, TIN, MNE, MAR, PSA, DST.** On video, **NEB** and **GLY** are in stock, and the other five read **NOT FABRICATED**. They're backordered, along with the supplier. A chip can't sit in both sound sockets, so the one that's already in the other reads IN THE OTHER SOCKET.
 
-**Sound B** reads DAUGHTERBOARD NOT FABRICATED, so nothing seats in it yet.
+**Sound B** is the Daughterboard. It starts out reading SOCKET EMPTY. SEAT A SECOND CHIP. THEY SHARE THE 23. **Tap SOUND B, then tap a chip.** **Press Eject** to take it out again. Two chips don't get you more of anything. They get you the same 23, cut in two.
 
-- **Pin** keeps that socket's chip when you change Dimension, so you can **play every Dimension on Sparrow** if you like.
-- **CONSOLE** shows the machine's name if the pairing has one. Halcyon on Nebula is MODEL 23. Everything else reads NO NAME ON THE CASE.
+**SPLIT** appears once two chips are seated: one row of 23 pips, reading something like HAL 16 + SPA 7. **Drag or tap the row, or use the arrows at each end, to move the join.** It reads LANDS ON THE DOWNBEAT until it does. A second chip starts at 16 + 7, and each chip always keeps at least 1. Moving the split makes no clunk and drops no voices. Each chip's output colour applies in proportion to its share, so a small share colours the mix a little. The boot screen prints the split as well, `DAUGHTERBOARD ... 16 + 7`, which is twenty-three. I checked. Then it prints the next line, which is ticket #0552.
+
+**Routing.** With two chips, what plays where is decided by what it is:
+
+| Sound A plays | Sound B plays |
+|---|---|
+| The anchor and its Keeper, Masses, Streams, Strings, Voids | Pulses, other Pulsars, Sparks, Visitors |
+
+**So put your bass and melody chip in A, and your hits and glitter chip in B.** Keep 16 + 7 for a big A with a small B on top, or push the split towards the chip you're asking the most of.
+
+- **Pin** keeps that socket's chip when you change Dimension, so you can **play every Dimension on Sparrow** if you like. An empty Sound B has nothing to pin.
+- **CONSOLE** shows the machine's name if Sound A and VIDEO make one. A named Console has its own boot chime and boot screen. Three can be seated today: **MODEL 23** (HAL, NEB), **TERMINAL** (TIN, GLY) and **OBSERVATORY** (DST, NEB). Another five are backordered with their video chips. A chip in Sound B adds WITH A DAUGHTERBOARD. Everything else reads NO NAME ON THE CASE.
 - **UNITS, LOAD and PRESSURE** are live readings: how many of the 23 are held, how hard the audio is working, and the Pressure stage.
-- **Kit** chooses a drum and voice set for the seated chip, landing on the beat: Model 23, Glasshouse or Furnace on Halcyon; Playground, Arcade or Rumble on Sparrow.
+- **Kit** chooses a drum and voice set, landing on the beat. Section 9 has each chip's three. The row shows Sound A's names, and a chip in Sound B moves to the same position in its own three.
 
-**ADJUSTMENTS.** The heading carries the chip's part number (LSD-FM23 ADJUSTMENTS, LSD-PN23 ADJUSTMENTS). They're the seated chip's own controls. Section 9 has what each one does.
+**ADJUSTMENTS.** The heading carries the chip's part number (LSD-FM23 ADJUSTMENTS, LSD-PN23 ADJUSTMENTS). They're that chip's own controls, and Section 9 has what each one does. **To reach the second chip's, and its Bench Work, tap SOUND B.**
 
 **BENCH WORK** is folded, and marked VOIDS WARRANTY. It does. It's also the best thing in the building. **Tap to open, choose a Voice** (kick, snare, hat, tom, clang, bass, lead, pad, pluck, bell), then:
 
 - **TICK MACRO:** the small program that plays that voice, one instruction per row. **Tap an instruction's name to change it. Use its arrows to change its value.** Instructions: Wait, Pitch, Slide, Level, Fade, Timbre, Harsh, Noise, Pan, Jump, Loop, Rand, Peek, Poke, Trig, End.
-- **PATCH:** the voice's settings. On Halcyon: Algorithm, Feedback, Drive, Strike decay, LFO depth, and Ratio, Level and envelope per operator. On Sparrow: Duty, Duty pushed, Octave, Strike decay, Vibrato, Sweep, Sweep ticks, Noise, Noise clock, Noise bed.
+- **PATCH:** the voice's settings. On Halcyon: Algorithm, Feedback, Drive, Strike decay, LFO depth, and Ratio, Level and envelope per operator. On Sparrow: Duty, Duty pushed, Octave, Strike decay, Vibrato, Sweep, Sweep ticks, Noise, Noise clock, Noise bed. Section 9 has the other five.
 
-Any change lights up **FACTORY SETTINGS**, which shows how many bytes you are "off the sheet". **Tap it to put that chip back.** Edits stay with the chip across swaps and save into Cartridges, as long as that chip is seated when you save (ticket #0299).
+Any change lights up **FACTORY SETTINGS**, which shows how many bytes you are "off the sheet". **Tap it to put that chip back.** Edits stay with the chip across swaps and save into Cartridges, seated or not.
 
 **MIX.** Every role has a level slider and an **M**. Mutes land on the next grid point.
 
-**PATCH BY KIND.** Sets the patch for every Mass, Stream, String or Pulsar at once, using the arrows.
+**PATCH BY KIND.** Sets the patch for every Mass, Stream, String or Pulsar at once, using the arrows. The names belong to whichever chip plays that kind. The anchor ignores it (ticket #0322).
 
 **MACHINE.** **Speaker voicing** (keeps the bass audible on small speakers), **X-Ray**, **Bare**, and:
 
 - **Stress: press and hold.** It damages memory at stage 3's rate whatever the Strangeness, and stops when you let go. It's the fastest way to hear Corruption, within what the Leash allows.
 
-**HACK LIBRARY** is a folded, read-only list of old chip tricks and where this machine uses them.
+**HACK LIBRARY** is a folded, read-only list of old chip tricks and where this machine uses them. It's a different list per chip, and it follows the selected sound socket.
+
+**The Cross-Bus** has no control. It's what happens when chips share memory. Mnemosyne's read heads now and then wander into the video chip's memory and play it as a wave, and a share of Dust's grains do the same, never a kick's. **To hear it: seat one of those two, then change the VIDEO socket and listen for what changes.** **To see the other one: seat Psalm in either sound socket and Glyph in VIDEO.** As it plays, dotted fragments of phoneme letters appear in the Glyph grid, like `D.T.K.P` or `OO.OH.AW`, at most one every 0.7 s. Nebula doesn't get them. It can't spell a word: a fragment is all consonants or all vowels. The links for Prism, Cathode and Copper are backordered with those chips.
 
 **SERVICE MENU** is at the very bottom, and it's where the settings live.
 
@@ -454,7 +466,13 @@ I've read this several times. I've put it on the fridge.
 
 **Slots.** The 23 Dimensions, named by Style. **Tap one to load it on the next downbeat.** Your matter stays. Macros and Laws go to that Dimension's defaults. So do chips, unless pinned. The world opens in slot 05, Nursery.
 
-**THRESHOLD.** **Tap the B end, then tap a slot.** (Tap A to change that end too; it starts as the current Dimension.) It reads PICK A SLOT FOR B while you choose. Now the Threshold slider morphs between them. Numbers like tempo and swing blend smoothly. Choices like key, pattern, kit and chips flip at the halfway point, on the next bar. Rules are off for a moment in the middle. Palette blends. **Loading a Dimension clears the pair.**
+**THRESHOLD.** With no B, it reads NOTHING TO CROSS TO. CHOOSE A B. **Tap the B end, then tap a slot, or tap Choose B on the slider in the Deck, which brings you here.** (Tap A to change that end too; it starts as the current Dimension.) It reads PICK A SLOT FOR B while you choose. Now the Threshold slider morphs between them. If you'd left the slider partway up, the crossing starts from there. Numbers like tempo and swing blend smoothly. Choices like key, pattern, kit and the video chip flip at the halfway point, on the next bar. Rules are off for a moment in the middle. Palette blends. **Loading a Dimension clears the pair.**
+
+**Sound chips don't flip. They cross by pips.** If A and B want different chips, both go in the Bay, on the next downbeat after you move the slider. Then pips walk from one to the other, one at a time, as you move: all 23 take about 0.9 s at the fastest, and at the middle each chip is on half a budget. Each chip's output colour blends across gradually with its pips. At each end, the far chip stays seated with 0 units, so going back and forth is only ever pips moving. The Bay only holds two, so if the pair names three or more chips, each end gets its own chips, and the middle makes do with two of them. Pinned sockets stay put.
+
+**Pin Sound B and it stays through the crossing, pips and all.** If the pair wants a new chip in Sound A, that changes at the halfway point with a clunk, because a socket can't hold two chips.
+
+**Changing the Bay mid-crossing:** a new SPLIT lands, then pips walk back to where Threshold says. An unpinned video chip you swap is undone by the next downbeat after Threshold moves. **Pin the video to keep it.**
 
 **VISITOR CAST.** A switch each for the Saucer and the Surveyor. **Tap to invite or keep one out.** Keeping one out sends it away. The rest read NOT YET SEEN.
 
@@ -470,7 +488,7 @@ There isn't a panel. It's in the Action Row, and it deserves its own heading bec
 - **Hold Dice for half a second:** choose **ALL, SCALE, KIT, LAWS** or **CHIP.**
 - **UNDO ROLL** appears for about 4 seconds, once. **Tap it** if you liked what you had.
 
-The Dice never touch the Leash, your safety settings or your saved Cartridges. Chromatic isn't on the Dice. Neither is Sound B.
+**ALL** also seats the chips of whichever Style it took as a base, which can mean two sound chips. **CHIP** picks a new Sound A and a new video chip, and empties Sound B. **Pin a socket to keep it out of this.** The Dice never touch the Leash, your safety settings or your saved Cartridges. Chromatic isn't on the Dice.
 
 ### SERVICE MENU
 
@@ -499,7 +517,7 @@ Everything vanishes but the world, and touches still play it. **Press B, or use 
 
 ### X-Ray view (X)
 
-**Press X, or use the X-Ray switch in the Chip panel.** It reads X-RAY at the bottom while it's on. It's an overlay of the machine itself: Beat Rings at full strength, lines from each pip to what's holding it, the Governor's decisions, patch labels, a map of Working Memory with damage glowing, Visitor process names, chip and transport details, and some things around the edge of the screen I haven't got a ticket for yet.
+**Press X, or use the X-Ray switch in the Chip panel.** It reads X-RAY at the bottom while it's on. It's an overlay of the machine itself: Beat Rings at full strength, lines from each pip to what's holding it, the Governor's decisions, patch labels, a map of Working Memory with damage glowing, Visitor process names, chip and transport details, a NOTE row if a Cartridge asked for a chip or revision this build hasn't got (SOUND A: DUST R1 NOT FITTED. USING HALCYON R1), and some things around the edge of the screen I haven't got a ticket for yet.
 
 I'm not explaining X-Ray further. Nobody explained it to me. It's the best day of my internship every time.
 
@@ -556,7 +574,7 @@ It's continuous, so anywhere between those is fine. It sticks gently to the four
 
 ### The Keeper
 
-**Reserves operators for the anchor,** so the downbeat survives even total overload. It costs 3 operators on Halcyon and 6 cells on Sparrow. A Style with an empty pattern reserves nothing. It's why chaos on top of a steady kick is still a track. **To make it stop: go to Feral, or mute the anchor** (which passes the job along). See ticket #0046.
+**Reserves operators for the anchor,** so the downbeat survives even total overload. It costs 2 units on Mnemosyne, 3 on Halcyon, Tin Whisker and Dust, 5 on Marrow and Psalm, and 6 on Sparrow, or fewer if a split leaves that chip too small a share. With two chips, it's on Sound A. A Style with an empty pattern reserves nothing. It's why chaos on top of a steady kick is still a track. **To make it stop: go to Feral, or mute the anchor** (which passes the job along). See ticket #0046.
 
 ### Pressure
 
@@ -589,33 +607,33 @@ What happens when you ask for more than twenty-three. Nothing fails. It degrades
 
 A **Style** is a genre rewritten as physics: tempo, scale, pattern, Laws and a list of **Taboos** (things the Governor blocks while the Leash is tight). A **Dimension** is a slot holding a Style with a palette and a kit. There's a one-to-one mapping of 23 to 23, which I've checked, because I check.
 
-Every Style names chips it would prefer. Most of those are backordered, so most Dimensions currently run on **Halcyon and Nebula**. The exceptions are **Coin Slot** (Sparrow), and **Battle Circle** and **Bad Sector** (Glyph). Slot tempos of 40 and 190 sit outside the slider's range. The readout is right, the slider just stops at the end (ticket #0253).
+Every Style names the chips it wants, and a Dimension opens on them if they're in stock. **Every sound chip is, so each one opens on its own.** The table names any that aren't Halcyon. Most of the video chips they want are backordered, so they open on **Nebula**. **Battle Circle** and **Bad Sector** get the **Glyph** they asked for.
 
 | # | Dimension | Style | BPM | What it does | Intern's note |
 |---|---|---|---|---|---|
 | 01 | Coin Slot | Chiptune | 150 | C major, bouncy, no gravity. At most 4 sounding voices. No echo tails. **On Sparrow.** | Every note has two jobs. So do I. |
-| 02 | Arcade Cathedral | 16-Bit FM | 132 | E minor, gentle Well, syncopated kick, some swing | Metal out of math. Wants a Daughterboard that's backordered. |
-| 03 | Row Zero | Tracker | 125 | A minor pentatonic, gravity down, **edges wrap**. Timing stays strictly on grid. | Things fall off the bottom and land on your head again. |
-| 04 | Neon Tomorrow | Synthwave | 100 | A minor, thick Viscosity, swing forbidden | Nostalgia for a future we also failed to maintain. |
+| 02 | Arcade Cathedral | 16-Bit FM | 132 | E minor, gentle Well, syncopated kick, some swing. **On Halcyon and Sparrow, split 16 + 7.** | Metal out of math, with a Sparrow in the other socket. Its paperwork said so all along. |
+| 03 | Row Zero | Tracker | 125 | A minor pentatonic, gravity down, **edges wrap**. Timing stays strictly on grid. **On Mnemosyne.** | Things fall off the bottom and land on your head again. |
+| 04 | Neon Tomorrow | Synthwave | 100 | A minor, thick Viscosity, swing forbidden. **On Marrow.** | Nostalgia for a future we also failed to maintain. |
 | 05 | **Nursery** | House | 124 | A Dorian, swing, gentle Well, kick protected. Visitors stay away until you raise Strangeness. **The world opens here.** | Everyone's welcome. It says so on the rota. |
 | 06 | Accretion | Techno | 132 | F minor pentatonic, four on the floor, one chord, melody locked to root and fifth, strong Well | Change one thing, slowly. I changed a lightbulb. |
-| 07 | Squelch Orbit | Acid | 128 | A minor pentatonic. One lead at a time, no chords, no Tides. | One line and one knob. Try Bench Work. |
+| 07 | Squelch Orbit | Acid | 128 | A minor pentatonic. One lead at a time, no chords, no Tides. **On Marrow.** | One line and one knob, on a chip with one filter. Try Bench Work. |
 | 08 | Event Horizon | Trance | 138 | F minor, no swing, 3 reflections, Drop Epochs | Everything serves the moment after the breakdown. I've had that week. |
-| 09 | Chrome Signal | Electro | 120 | D Phrygian, no gravity, bouncy, syncopated | The robot has funk. It's in my job description. |
-| 10 | Bounce Cellar | Jungle | 170 | G minor, strong Down, very bouncy, hot and crunchy | Throw things and let the floor write the breakbeat. |
-| 11 | Skip Protocol | UK Garage | 134 | C Dorian, heavy swing is compulsory | The groove is what's been left out. Like my contract. |
-| 12 | Deep Pressure | Dubstep | 140 | F Phrygian, strong Well, thick, sparse. Density halved. | The sub, and the silence round it. Bring a big Mass. |
-| 13 | Slow Collapse | Trap | 140 | F Phrygian, light Down, thick. Density halved. | Slow bass, fast hats. Try flicking. |
-| 14 | Battle Circle | Footwork | 160 | D minor pentatonic, no gravity, **edges absorb**, no tails. **On Glyph.** | Rhythm for feet. Whatever leaves the screen is gone. |
-| 15 | Dust Crate | Boom Bap | 80 | D Dorian, heavy swing, crunchy, loose Leash | It feels human because it's wrong. I felt seen. |
-| 16 | Cartridge Burn | Gabber | 180 | A minor pentatonic, strong Well, near-molten, near-blown. Visitors expected. Kick protected. | The kick is everything, including the threat. |
-| 17 | No Permission | Punk | 170 | E Mixolydian, I IV V, strong Down, hot, loud, loose | If it falls apart, keep going. I've laminated this. |
+| 09 | Chrome Signal | Electro | 120 | D Phrygian, no gravity, bouncy, syncopated. **On Psalm.** | The robot has funk. It's in my job description. |
+| 10 | Bounce Cellar | Jungle | 170 | G minor, strong Down, very bouncy, hot and crunchy. **On Mnemosyne.** | Throw things and let the floor write the breakbeat. |
+| 11 | Skip Protocol | UK Garage | 134 | C Dorian, heavy swing is compulsory. **On Psalm.** | The groove is what's been left out. Like my contract. |
+| 12 | Deep Pressure | Dubstep | 140 | F Phrygian, strong Well, thick, sparse. Density halved. **On Marrow.** | The sub, and the silence round it. Bring a big Mass. |
+| 13 | Slow Collapse | Trap | 140 | F Phrygian, light Down, thick. Density halved. **On Mnemosyne.** | Slow bass, fast hats. Try flicking. |
+| 14 | Battle Circle | Footwork | 160 | D minor pentatonic, no gravity, **edges absorb**, no tails. **On Mnemosyne and Glyph.** | Rhythm for feet. Whatever leaves the screen is gone. |
+| 15 | Dust Crate | Boom Bap | 80 | D Dorian, heavy swing, crunchy, loose Leash. **On Mnemosyne.** | It feels human because it's wrong. I felt seen. |
+| 16 | Cartridge Burn | Gabber | 180 | A minor pentatonic, strong Well, near-molten, near-blown. Visitors expected. Kick protected. **On Tin Whisker.** | The kick is everything, including the threat. By default it also stops everything else. |
+| 17 | No Permission | Punk | 170 | E Mixolydian, I IV V, strong Down, hot, loud, loose. **On Tin Whisker.** | If it falls apart, keep going. I've laminated this. |
 | 18 | Iron Gallop | Thrash | 190 | E Phrygian, tight Leash, strictly on grid, strong Well | The chaos is under control. Whose, it doesn't say. |
-| 19 | Bad Sector | Glitch / IDM | 110 | Chromatic, edges wrap, loose Leash, **Corruption on by default, healing at a quarter speed. On Glyph.** | The error is the composition. It's also the department. |
-| 20 | Echo Chamber | Dub | 85 | G minor pentatonic, 6 reflections, swing, almost no pattern. Density halved. | Taking things away is the performance. **Use the Mix mutes.** |
-| 21 | Endless Road | Krautrock | 125 | E Mixolydian, **Wind**, edges wrap, no breaks or fills | A steady beat is a road that goes on. I've seen the road. |
+| 19 | Bad Sector | Glitch / IDM | 110 | Chromatic, edges wrap, loose Leash, **Corruption on by default, healing at a quarter speed. On Dust and Glyph.** | The error is the composition. It's also the department. |
+| 20 | Echo Chamber | Dub | 85 | G minor pentatonic, 6 reflections, swing, almost no pattern. Density halved. **On Marrow.** | Taking things away is the performance. **Use the Mix mutes.** |
+| 21 | Endless Road | Krautrock | 125 | E Mixolydian, **Wind**, edges wrap, no breaks or fills. **On Marrow.** | A steady beat is a road that goes on. I've seen the road. |
 | 22 | Slow Phase | Minimalism | 120 | C major pentatonic, no gravity, edges absorb, no interruptions | Set it going. **Try TRIM on two Pulsars.** |
-| 23 | Deep Field | Ambient | 40 | C major pentatonic, edges wrap, very thick, nearly Feral. **No drum pattern, no anchor.** Healing at a tenth speed. | It doesn't ask for your attention. It brings no drums of its own. |
+| 23 | Deep Field | Ambient | 40 | C major pentatonic, edges wrap, very thick, nearly Feral. **No drum pattern, no anchor.** Healing at a tenth speed. **On Dust, which makes it an Observatory.** | It doesn't ask for your attention. It brings no drums of its own. |
 
 I'd also point out that that's twenty-three.
 
@@ -640,7 +658,7 @@ I'd also point out that that's twenty-three.
 
 Four-operator FM. **Its 23 are operators.** A full voice costs 4 and a Thin one costs 1. That's where the odd leftover pip comes from.
 
-**How to play it:** it's at its best when things hit each other. Throw big Masses for slap and clang. Pile on and listen to it thin out while each voice stays recognisable.
+**How to play it:** make things hit each other. **Throw big Masses** for its slap and clang patches. **Pile on,** and listen to what each voice keeps as it thins.
 
 | Adjustment | What it does |
 |---|---|
@@ -649,11 +667,11 @@ Four-operator FM. **Its 23 are operators.** A full voice costs 4 and a Thin one 
 | **Echo level** | Its echo. Reverb borrows operators here. |
 | **LFO rate** | One wobble speed, shared by all voices |
 
-**In Bench Work:** Algorithm (how the operators are wired) and Feedback change the most, per voice. Kits: **Model 23, Glasshouse, Furnace.**
+**In Bench Work:** Algorithm (how the operators are wired) and Feedback change the most, per voice. Patches: BRASS, GLASS, SLAP, WARM, PLUCK, METAL, TICK, DRUM. Kits: **Model 23, Glasshouse, Furnace.**
 
 ### Sparrow (LSD-PN23): sound. *"Bright, bouncy, plain."*
 
-Pulse and noise. **Its 23 are tone cells.** A full voice costs 6 and the Keeper takes 6, so it crowds up far sooner than Halcyon, and it sounds cheerful about it. **Try it with few objects and fast Pulsar rates.** Arpeggios fake the chords.
+Pulse and noise. **Its 23 are tone cells.** A full voice costs 6 and the Keeper takes 6, so it crowds up far sooner than Halcyon. **Try it with few objects and fast Pulsar rates.** Arpeggios fake the chords.
 
 | Adjustment | What it does |
 |---|---|
@@ -662,7 +680,113 @@ Pulse and noise. **Its 23 are tone cells.** A full voice costs 6 and the Keeper 
 | **Echo level** | A quieter, later copy in a spare cell |
 | **Drift** | Pitch wander, more noticeable at high Crunch |
 
-**In Bench Work:** Duty (pulse width) and Sweep. Kits: **Playground, Arcade, Rumble.**
+**In Bench Work:** Duty (pulse width) and Sweep. Patches: LEAD, BELL, BASS, PAD, PLUCK, CLANG, HAT, TOM. Kits: **Playground, Arcade, Rumble.**
+
+The next five came in unmarked boxes, on the kitchen counter, over one fortnight. Nobody delivers here. We don't have post. Each box had one chip in it and a strip of masking tape, and the fourth had a Daughterboard under the foam, which is how Sound B stopped being a rumour. I asked who was signing for all this. There was a word on the fifth box next morning, in pencil. *sign.* So I signed. Goods In turned out to be me already.
+
+Nobody has heard these on your device, including me. What follows is what they do. What you make of it is yours.
+
+### Tin Whisker (LSD-1B23): sound. *"Filthy, desperate, loud."*
+
+One speaker line, on or off. **Its 23 are time slots on that one wire,** in a repeating scan. A full voice holds 4, then 2, then 1, and the Keeper holds 3. A voice's loudness is its share of the scan, so **every voice you add makes the others quieter.** Idle slots get lent out, so a sparse scene isn't quiet. It's mono.
+
+**How to play it:** by default, **a drum hit stops the music.** Everything else freezes for those few ticks, and carries on where it was, so the gaps are part of the rhythm. **Give it a steady Pulsar and let the cuts land.** **Pile on Masses** to hear the shares shrink. **Bring two held Masses together:** while they collide, their bits are XORed on the wire. **To stop the stopping: mute the drum in MIX** (a muted drum stops nothing), **or set Drum mode to Takes turns.** A MIX level doesn't turn a role down here, because a bit has no volume. It thins the pulse.
+
+| Adjustment | What it does |
+|---|---|
+| **Tick** | 60 Hz or 50 Hz |
+| **Slot length** | 1 to 8. Longer slots slow the scan, which lowers its whine. |
+| **Mixing** | **Interleaved** takes turns. **XOR** latches each voice onto a running XOR, so losing slots costs a voice detail rather than level, and voices held together combine. |
+| **Drum mode** | **Stops the music** or **Takes turns** |
+| **Output** | **Speaker cone** (one filter) or **Bare wire** (none) |
+| **Cone** | The speaker cone's frequency |
+| **Idle slots lent** | How much of the unused scan goes to whoever's sounding |
+| **Slot jitter** | How unsteady the slots get as Crunch rises |
+| **Filth** | How many bits flip as Crunch rises |
+
+**In Bench Work:** Stops the music (per voice: Never, or a number of ticks), On the wire, Pulse width, Width pushed and Width swing are the ones this chip is about. Also Octave, Strike decay, Vibrato, Sweep, Sweep ticks, Noise, Noise clock, Noise bed. Patches: THIN, NEEDLE, WIDE, SWING, SNAP, XOR, SPIT, STOP. Kits: **Bare Wire, Needles, Blown Fuse.** **Switch between Needles and Blown Fuse** to compare them on the same scene. Corruption lands in its patches, so widths and the length of each stop go wrong. It opens Cartridge Burn and No Permission. Seat it with Glyph for a Terminal.
+
+### Mnemosyne (LSD-WT23): sound. *"Crunchy, chopped, human."*
+
+Wavetables and samples, with two separate limits. **Its 23 are memory pages,** and 8 of those are permanently the kit, which leaves 15. A pitched voice holds 4, 2 or 1 and the Keeper 2, and more pages mean more frames of its wave. **It also has four read heads, so four sounds at a time.** Drums ride the kit and need no pages, but they still need a head. There's no sample library. The chip renders its own kit when it starts.
+
+**How to play it:** **keep it to four things.** A fifth is where it changes: everything thins, and heads hop between sounds. **Throw one Mass at another** to splice their waves. **Let two fuse** to join their pages into one long sample. **Feed a Void:** what it captures goes into a page, so it's now in the chip's memory, and the oldest silent page is the one that goes. With Mnemosyne in either socket, Void captures, and whatever leaks back from a Void's rim, play through Mnemosyne. A voice that's thinned gets its pages overwritten while it's still reading them, so it tears. Crunch lowers the rate and the bits. As the 7 in a 16 + 7 split, its wave roles share one timbre.
+
+| Adjustment | What it does |
+|---|---|
+| **Tick** | 50 Hz or 60 Hz |
+| **Smoothing** | Off or On, between samples |
+| **Bits** | 4 to 8 |
+| **Head rate** | The rate the heads read at, before Crunch lowers it |
+| **Write speed** | How fast a page gets overwritten, and so how long a tear lasts |
+| **Echo level** | The page again, quieter, on a spare head. No spare head, no echo. |
+
+**In Bench Work:** Source (Kit page or Wave page), Wave and Wave pushed come first. Octave and Vibrato go with them. For a sample: First page, Pages, Loop, Loop point, Rate. Also Strike decay and Sweep. Patches: WAVE, GLASS, SUB, HOLLOW, PLUCK, CLANG, TICK, THUD. Kits: **Tracker, Break, Crate.** Under Corruption, sample bytes change and heads jump. It heals its own memory in seconds, apart from captures, which just get overwritten. It opens Row Zero, Bounce Cellar, Slow Collapse, Battle Circle and Dust Crate.
+
+### Marrow (LSD-SB23): sound. *"Warm, unstable, liquid."*
+
+Digital oscillators into a filter. **Its 23 are circuit units, and the filter costs 8, permanently.** A full voice costs 5, then 3 (one plain wave), then 1 (a square that bypasses the filter). The Keeper costs 5. Three full voices and the filter is the whole budget.
+
+**How to play it:** **there's one filter, and every voice shares it.** Each voice pulls it towards what it wants, and louder pulls harder, so the kick drags everything. **Hold a pad under a kick and listen to it pump.** **Throw things together:** full voices ring-modulate and sync when they collide. **Let two fuse** for a second, detuned oscillator, if there are units spare. Echo doesn't copy anything here. The filter opens and rings. **Push Crunch into its top tenth:** the filter drifts, then starts to sing by itself.
+
+**In a split, give Marrow at least 11,** or it has no filter at all, and every voice plays raw. Sometimes that's what you came for.
+
+| Adjustment | What it does |
+|---|---|
+| **Cutoff** | Moves the whole filter up or down |
+| **Resonance** | How hard it rings |
+| **Sweep** | How far each strike throws the filter |
+| **Drift** | How far it wanders as Crunch rises |
+| **Echo ring** | How much echo opens and rings it |
+
+**In Bench Work:** Through (Past it, Low, Band, High), Asks for, Resonance, Grip (how hard this voice pulls), Throw, Fall and Ping are the filter. Then Wave, Wave pushed, Pulse width, Width wobble, Octave, Detune, Strike decay. Patches: PULSE, BELL, ACID, WARM, PLUCK, CLANG, HISS, PING. Kits: **Liquid, Squelch, Cellar.** Its tick is fixed at 50 Hz. Corruption sends the filter wild, the same way Crunch does, harder, and it heals. It opens Neon Tomorrow, Squelch Orbit, Deep Pressure, Echo Chamber and Endless Road.
+
+**Your filter is your own.** Every browser on every device gets its own filter curve, once, with no control for it. It's never in a Cartridge, so the same Cartridge won't quite match on someone else's Marrow. That isn't a fault, and there's nothing to set.
+
+> **Tape on the Marrow box, signed FT5:** *No two alike. Don't try to match them. I tried.*
+
+### Psalm (LSD-FR23): sound. *"It almost speaks."*
+
+A buzz and a hiss through a chain of formant resonators, in steps you're meant to hear. **Its 23 are formant resonators.** A clear voice costs 5, a vaguer one 3, and with 1 it's buzz through a single formant. The Keeper costs 5. It has 23 phonemes. It doesn't speak real words.
+
+**How to play it:** **drag a Stream up and down:** height changes its vowel as well as its pitch. **Stack up Masses and hear the speech go vague as resonators run out.** **Collide things:** the two voices trade vowels, and each collision raises the room's babble until everything allowed to is muttering. When a voice loses its resonators it stops dead, and comes back on a new consonant, so syllables cut each other off. High Crunch lowers rate and bits, and every vowel slides towards one mumble. On the Beatbox kit, the kick, snare and hat are plosives and hisses.
+
+| Adjustment | What it does |
+|---|---|
+| **Frame rate** | 40, 32 or 25 Hz. How often the mouth changes shape. |
+| **Output rate** | How fine the output is |
+| **Mouth** | The size of the mouth: formants up or down |
+| **Sing range** | How many octaves of height it sings across |
+| **Babble** | How readily the room starts muttering |
+| **Mutter speed** | How fast it mutters |
+| **Echo level** | Repeats the last syllable in spare resonators. None spare, no echo. |
+
+**In Bench Work:** Phoneme, Onset and Tail build the syllable, and Height sings and Mutter (Never, Collisions, Always) decide what it does with it. Also Bandwidth, Breath, Formant follows note, Octave, Strike decay, Vibrato. Patches: SING, CHIME, HUM, CHOIR, SPIT, KLANG, HISS, THUD. Kits: **Beatbox, Choir, Tongues.** Corruption scrambles the phonemes themselves, so a name on the panel may stop being the sound you get. It opens Chrome Signal and Skip Protocol. Seat it with Glyph to read its phonemes (the Cross-Bus, Section 7).
+
+> **Tape on the Psalm box, signed FT5:** *It isn't saying anything. Stop checking.*
+
+I've checked. It isn't. I'm going to stop checking.
+
+### Dust (LSD-GR23): sound. *"Clouds of small things."*
+
+Everything's made of grains, short fragments of 5 to 100 ms. **Its 23 are grain generators, and they really are 23.** A voice's generators are how many grains it can stack: 4 is a cloud, 2 a thin one, 1 separate clicks, and the Keeper's 3 are a burst for the kick. **A Spark really is a grain.**
+
+**How to play it:** **flick,** because here that's the instrument. **Drag a Stream** for a cloud. **Press Hold, or set Viscosity to its maximum:** its sources freeze where they are. **Collide things** to swap their grain sources. High Crunch shortens grains into hard clicks. Clouds drop under each kick, sharply when many grains are sounding. **To hear the machine's own memory: raise Memory, then choose what it Reads.** Those aren't a recording. It's playing the live bytes of the machine, and under Corruption it's playing the damage. It only reads, so nothing you do here breaks anything.
+
+| Adjustment | What it does |
+|---|---|
+| **Density** | How many grains |
+| **Grain length** | How long each one lasts |
+| **Scatter** | How far their pitch and pan spread |
+| **Memory** | The share of grains, never a kick's, that read the region below |
+| **Reads** | That region: Sine, Glass, Rasp, Gravel, History, DAC, Programs, Style, Laws, Patches, Palette, Glyphs, Video, DAC 2, Scratch, Header |
+| **Echo level** | Older grains replay fainter in a spare generator. None spare, no echo. |
+
+**In Bench Work:** Source, Second source and Second share choose what it reads. Grain length, Window and Window pushed (Smooth, Tapered, Struck, Hard) are the grain. Density, Overlap, Pitch scatter, Pan scatter and Scan are the cloud. Patches: PLUME, GLASS, LOAM, HAZE, FLECK, SHARD, MOTE, CLOD. Kits: **Silica, Insides, Frost.** It opens Bad Sector and Deep Field. Seat it with Nebula for an Observatory.
+
+**[14]** *Compliance asked whether Dust can read Operator 24. It reads sixteen regions. I went through all sixteen on Reads. None of them is called that. — Intern*
+
+**[15]** *Compliance wishes it minuted that Compliance only asked. — Compliance*
 
 ### Nebula (LSD-FX23): video. *"A fluid that should not exist."*
 
@@ -672,7 +796,15 @@ Liquid light. **Its 23 are fluid injectors:** points where matter pours light in
 
 The world as characters. **Its 23 are cells across the short side.** Each cell has one symbol and two colours, so when objects overlap they fight over colour. That's called attribute clash, and here it's a law. It costs very little to run, which makes it **the first thing to try on a hot phone.** Under Corruption the character set itself decays. Keep an eye on it. It may say things. I don't know why, and it isn't a bug, and I'm not filing it.
 
-The other chips in the tray are backordered. Marketing has prepared a very exciting announcement, for when they exist, and it's written on the back of my hand.
+The other five video chips in the tray are backordered: Prism, Cathode, Copper, Horizon and Silt. Marketing has prepared a very exciting announcement, for when they exist, and it's written on the back of my hand. I've checked the counter. No boxes.
+
+> **TICKET #0552. OPERATOR 24 ... NO RESPONSE.**
+> **Reporter:** Not recorded. **Assignee:** Blank. I assign it to myself on Mondays. By Tuesday it's blank.
+> I went to fix the boot screen and found this already open. It's the last line of every boot: every sound chip, both video chips, every Reseat. It says Operator on Tin Whisker, which has no operators. It says it on Dust, which has no operators. It says 24, straight after counting to 23. There's no entry for it in the self-test table. The parts list stops at 23 on every chip we've got.
+> **The Queue:** Won't let me close it. Won't let me merge it with anything. Issued this number ahead of the ones around it, and doesn't keep a date.
+> **Compliance:** Requests that the line be removed, on the grounds that it isn't anything. Compliance has also done the division on the ticket number, and has moved its desk again.
+> **F.:** *leave it.*
+> **Status:** Open.
 
 *Site Rule 13: Do not blow on the contacts.*
 
@@ -698,6 +830,8 @@ Stages 4 and 5 are backordered. **Under 0.1 (Alone) there's no Corruption from a
 **The Leash contains it.** At Locked, only timbre and colour can go wrong, and rhythm and key stay perfect. Groove adds drum programs and short disruptions. Drift lets tables and Laws be hit. At Feral, the Governor's own memory would be next, but that needs a stage that's backordered. **To enjoy it safely: raise Strangeness with the Leash tight.**
 
 **Fault lines** appear at the bottom of the screen, such as `STAGE 2 SLIP` and `FAULT 0x17: CHECK THE WIRING`. They block nothing, and they fade by themselves. Some of them refer you to appendices. I've looked for the appendices.
+
+**[16]** *0x17 is twenty-three, in hexadecimal. Compliance has looked up 0x18, and isn't discussing it. — Compliance*
 
 ### Reseat, and healing
 
@@ -770,7 +904,7 @@ The other Visitors are backordered. Six lights in the cast list read NOT YET SEE
 
 ## 11. Saving
 
-A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masses, Strings and Voids, your Ghosts, Laws, macros, key, tempo, kit, the Threshold pair, patches by kind, chip edits and a seed. It doesn't hold Sparks, Pulses or Streams (they don't last), Corruption, or your settings. Each one gets its own label art, catalogue number and a line of warranty text, which I didn't write, and which I think about a lot.
+A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masses, Strings and Voids, your Ghosts, Laws, macros, key, tempo, chips and split, kit, the Threshold pair, patches by kind, chip edits and a seed. It doesn't hold Sparks, Pulses or Streams (they don't last), Corruption, your settings, or your Marrow's filter curve. Each one gets its own label art, catalogue number and a line of warranty text, which I didn't write, and which I think about a lot.
 
 ### How to save
 
@@ -787,9 +921,9 @@ A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masse
 
 **Your session saves itself every 23 seconds, and when you leave the tab.** Your last world comes back at the next first touch. You don't need to do anything. Twenty-three seconds is the only thing around here that's on time.
 
-**[14]** *No service level should be inferred. — Compliance*
+**[17]** *No service level should be inferred. — Compliance*
 
-**[15]** *it's on time. — F.*
+**[18]** *it's on time. — F.*
 
 ### Share links: same network, for now
 
@@ -818,6 +952,12 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **CARTRIDGE READ ERROR** | A bad link or file. **NO DATA WAS CHANGED.** | **Press CONTINUE.** Your session carries on. Clean the contacts if it helps you. |
 | **FAULT 0x05: NO AUDIO BUS** | This browser can't run the sound engine | **Open the unit in a current browser** |
 | **VIDEO BUS RESET** | The graphics context was lost and reloaded | Nothing. It clears itself, and the sound keeps going. |
+| **NOTHING ON THE TAPE. PLAY SOMETHING.** | Capture found nothing in those bars | **Play something, then capture again** |
+| **ALL 23 GHOSTS TAKEN. DELETE ONE FIRST.** | The Ghost list is full | **Delete a Ghost** in the Time panel |
+| **NOTHING TO CROSS TO. CHOOSE A B** | Threshold has no B | **Tap the B end, then a slot** |
+| **IN THE OTHER SOCKET** | That chip's already in the other sound socket | **Choose another chip,** or change the other socket first |
+| **SOUND A: DUST R1 NOT FITTED. USING HALCYON R1** (X-Ray, NOTE row; names vary) | A Cartridge asked for a chip or revision this build hasn't got | Nothing. It played on what's here. |
+| **OPERATOR 24 ... NO RESPONSE** | Last line of every boot screen. See #0552. | Nothing. It doesn't affect anything I can measure. |
 
 *Site Rule 17: What's on the shelf is clean. What's in the tab is anybody's guess.*
 
@@ -860,7 +1000,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **Trackpad pinch** | Void |
 | **Hover** | Note, beat and bars out, under the cursor |
 
-**On a slider with keyboard focus:** arrow keys move it, Shift moves it further, Page Up and Page Down jump, Home and End go to the ends. **Tab** moves through panel controls. In the Inspector, arrow keys change the selected value, and Shift makes it five steps.
+**On a slider with keyboard focus:** arrow keys move it, Shift moves it further, Page Up and Page Down jump, Home and End go to the ends. On the SPLIT row, arrow keys move the join one unit. **Tab** moves through panel controls. In the Inspector, arrow keys change the selected value, and Shift makes it five steps.
 
 *Site Rule 19: [Removed for servicing.]*
 
@@ -870,7 +1010,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 
 Compliance asked me to stop keeping this. So far, the things that are twenty-three:
 
-Operators. Tone cells. Fluid injectors. Cells across Glyph. Dimensions. Styles. Ghosts. Flight Plan steps. Minutes of WAV. Seconds between autosaves. Bars in an Epoch. Bytes per tick of healing. Masses. The default random seed. Ticks round the Inspector ring, which I counted with a ruler. Bytes per second at stage 3. The name of the product.
+Operators. Tone cells. Time slots on one wire. Memory pages. Circuit units. Formant resonators. Grain generators. Fluid injectors. Cells across Glyph. Psalm's phonemes. Three full voices and a filter on Marrow. Four full voices and a vaguer one on Psalm. Pips on the SPLIT row, and both sides of any split, added up. Fault 0x17, in hexadecimal. Dimensions. Styles. Ghosts. Flight Plan steps. Minutes of WAV. Seconds between autosaves. Bars in an Epoch. Bytes per tick of healing. Masses. The default random seed. Ticks round the Inspector ring, which I counted with a ruler. Bytes per second at stage 3. The name of the product.
 
 I've also been here twenty-three weeks. I don't think that's anything.
 
@@ -880,8 +1020,8 @@ I've also been here twenty-three weeks. I don't think that's anything.
 
 I'm a bit less funny here too, because these matter and they ought to be easy to find.
 
-- **One-Finger Mode: SERVICE MENU, One-Finger Mode.** **String** and **Void** keys appear in the Action Row. **For a String:** tap the key, then touch twice, once for each end. **For a Void:** tap the key, then press and hold. It reaches full size in 1.2 s, and you can move it as it grows. Each key disarms after one use, or tap it again to cancel. For the Big Crunch, hold the **Crunch** key, which needs one finger.
-- **Colour is never the only signal.** Each kind of matter has its own shape and motion: Pulse is an expanding ring, Spark a short streak, Mass a round body with orbiting motes, Stream a long flowing line, Pulsar a fixed core with pulses leaving it, String a straight vibrating line, Void a black disc with a warped rim. On the Strip, a muted pip is striped, a pip held by the Keeper has a line under it, and Noise is round where the DAC is square.
+- **One-Finger Mode: SERVICE MENU, One-Finger Mode.** **String** and **Void** keys appear in the Action Row. **For a String:** tap the key, then touch twice, once for each end. **For a Void:** tap the key, then press and hold. It reaches full size in 1.2 s, and you can move it as it grows. Each key disarms after one use, or tap it again to cancel. For the Big Crunch, hold the **Big Crunch** key, which needs one finger.
+- **Colour is never the only signal.** Each kind of matter has its own shape and motion: Pulse is an expanding ring, Spark a short streak, Mass a round body with orbiting motes, Stream a long flowing line, Pulsar a fixed core with pulses leaving it, String a straight vibrating line, Void a black disc with a warped rim. On the Strip, a muted pip is striped, a pip held by the Keeper has a line under it, Sound B's pips sit past a gap with a rail along them, and Noise is round where the DAC is square.
 - **Reduced motion: SERVICE MENU.** It follows your system setting by default, or set it to On or Off. It calms screen and control movement and fast flicker, and it tightens Safe Light.
 - **Glyph size** (1x, 1.5x, 2x) and **High contrast:** SERVICE MENU.
 - **Keyboard and screen readers.** Panels can be tabbed through, and controls have text names. The Strip has hidden buttons that appear on keyboard focus: **Macro Deck**, and a **Mute** for each kind in use. Safety warnings use plain readable type, not pixel font.
@@ -920,11 +1060,25 @@ The picture adapts by itself: when frames run slow it lowers quality in steps, a
 1. **Seat Glyph** in the VIDEO socket. It's the lighter of the two by design.
 2. **Clear some matter,** especially long Streams and lots of Sparks. **Panic** if you're fed up.
 3. **Check LOAD** in the Chip panel. If it's high, the audio's working hard: **remove objects or Ghosts.**
-4. **Close other tabs.** They're somebody else's ticket.
+4. **Still high? Press Eject on Sound B, or swap Sound A, and compare LOAD.** Nobody's measured which sound chip costs the most. Two chips running together, and big Dust clouds, are where I'd look first, and LOAD will tell you whether I'm right.
+5. **Close other tabs.** They're somebody else's ticket.
 
 ### It's getting hot
 
-Nebula is the most demanding thing on the unit. **Seat Glyph, and Pin it** so that Dimensions don't swap it back. **Take the phone out of the sun.** Nobody has yet measured this on your particular phone, including me.
+Nebula is the most demanding thing on the unit. **Seat Glyph, and Pin it** so that Dimensions don't swap it back. **Check LOAD as well,** and try a single sound chip if it's high. **Take the phone out of the sun.** Nobody has yet measured this on your particular phone, including me.
+
+### The music keeps stopping, or going quiet
+
+Your chip may be doing what it does.
+
+1. **Is Tin Whisker seated?** Drum hits stop the music by default. **Set Drum mode to Takes turns.** It also gets quieter per voice as you add voices. **Remove some.**
+2. **Is Mnemosyne seated?** Four read heads, so four sounds. **Remove some, or use the Mix mutes.**
+3. **Is a pad pumping on Marrow?** That's the one filter. **Lower the kick's Grip in Bench Work, or mute the kick.**
+4. **Is the second chip barely there?** **Check SPLIT.** It may be holding very few units.
+
+### It doesn't match on another device
+
+**On Marrow, it won't quite.** Every browser has its own filter curve, and it doesn't travel in a Cartridge. **Other differences: check X-Ray for a NOTE row,** which means a chip it asked for isn't here.
 
 ---
 
@@ -932,26 +1086,30 @@ Nebula is the most demanding thing on the unit. **Seat Glyph, and Pin it** so th
 
 | Word | Meaning |
 |---|---|
-| **Action Row** | Capture, Hold, Dice, Crunch, Reseat and Panic, in the Macro Deck |
+| **Action Row** | Capture, Hold, Dice, Big Crunch, Reseat and Panic, in the Macro Deck |
 | **Anchor** | The oldest Pulsar. Plays the Style's pattern. Guarded by the Keeper. |
 | **Beat Rings** | Circles around a Pulsar showing where each beat falls |
 | **Bench Work** | Folded Chip panel section. Voids the warranty. |
 | **Big Crunch, Bang** | Everything falls to the centre, then flies out on a downbeat |
 | **Cartridge** | A saved universe: the recipe, not the audio |
-| **Console** | A named pairing of chips |
+| **Console** | A named pairing of Sound A and VIDEO chips |
 | **Corruption** | Temporary damage to the machine's live data |
-| **Crunch** | (1) Fidelity macro. (2) The key for the Big Crunch. See #0092. |
+| **Cross-Bus** | Sound and video chips sharing memory |
+| **Crunch** | The fidelity macro. Not the Big Crunch key. See #0092. |
 | **DAC** | The square pip. A lo-fi sample channel. |
-| **Dimension** | One of 23 slots: a Style, palette and kit |
+| **Daughterboard** | What Sound B is. Two chips, one 23. |
+| **Dimension** | One of 23 slots: a Style, palette, kit and chips |
 | **Epoch** | Slow change on a 23-bar arc |
 | **Facilities** | A person. I've asked. |
 | **Flight Plan** | A chain of Dimensions that plays itself |
 | **FM** | One oscillator bending another's pitch. Halcyon's whole deal. |
+| **Formant** | A resonance that makes a vowel a vowel. Psalm has 23 resonators to make them with. |
 | **FT5** | Field Technician 5. A legend. Writes on tape. |
 | **Generated Experience Engine** | The product. Legal prefers the full name. Legal is me. |
 | **Ghost** | A loop of gestures, replayed live |
 | **Glyph** | (1) A video chip. (2) A small corner icon. See Marketing. |
 | **Governor** | The invisible thing that makes physics musical |
+| **Grain** | A fragment of sound, 5 to 100 ms. Dust's whole deal. A Spark is one, there. |
 | **Heat** | How fast matter cools |
 | **Inspector** | Ring of options on a held object |
 | **Keeper** | Guards the anchor's operators |
@@ -959,15 +1117,21 @@ Nebula is the most demanding thing on the unit. **Seat Glyph, and Pin it** so th
 | **Leash** | Strict to free. The main control. |
 | **Macro Deck** | The big sliders under the Strip |
 | **Operator** | One of the 23 on Halcyon. The budget. |
+| **Operator 24** | I can't define this. See #0552. |
 | **Operator Strip** | The row of pips at the top |
 | **Panic** | Clears the world. No undo. |
 | **Parked, free** | Parked stays on its beat, ignoring gravity. Free obeys every Law. |
 | **Patch** | A set of timbre settings |
+| **Phoneme** | One of Psalm's 23 sounds of speech |
 | **Pressure** | How overloaded the pool is: Abundant, Thin, Share, Crush |
 | **Queue, the** | Our ticketing system. Only issues multiples of 23. I've asked. That was #0529. |
+| **Read head** | Mnemosyne's right to be heard. It has four. |
 | **Reseat** | Clears all Corruption on the next downbeat |
+| **Routing** | Which of two sound chips plays which kind of matter |
 | **Safe Light** | The flash limiter. See Section 3. |
 | **SERVICE MENU** | The settings. Bottom of the Chip panel. |
+| **Silicon** | Marrow's filter curve: one per browser, on each device |
+| **Split** | How the 23 divide between two sound chips. Each keeps at least 1. |
 | **Strangeness** | How many Visitors, and how much Corruption |
 | **su** | The short side of your screen is 1 su |
 | **Style** | A genre rewritten as physics |
@@ -975,6 +1139,7 @@ Nebula is the most demanding thing on the unit. **Seat Glyph, and Pin it** so th
 | **Threshold** | Morphs between two Dimensions |
 | **Tick** | The chip's heartbeat: 60 or 50 times a second |
 | **Tide** | Slow chord movement |
+| **Time slot** | A turn on Tin Whisker's one wire |
 | **Unit** | A chip's word for one of its 23 |
 | **Visitor** | An autonomous thing in your void |
 | **Void** | (1) The black playfield. (2) A black hole you make. (3) What Bench Work does to the warranty. |
@@ -992,21 +1157,33 @@ Nebula is the most demanding thing on the unit. **Seat Glyph, and Pin it** so th
 
 I went through the Queue this week, since I've been told the contract's up for renewal. Nobody told me who by. It was on a sticky note.
 
+After the boxes came, the Queue let me close seven in a single sitting. Here's what I wrote in the resolution field, which nobody has ever read:
+
+- **#0092.** Labelled it. The key says Big Crunch and the slider says Crunch. I've stopped introducing them at parties.
+- **#0115.** Every word of the old label has gone. It says NOTHING TO CROSS TO. CHOOSE A B, and there's a button.
+- **#0161.** Arcade Cathedral's paperwork was right, and it's Halcyon and Sparrow, 16 + 7. I've apologised to the paperwork.
+- **#0230.** Voice found. NOTHING ON THE TAPE. PLAY SOMETHING. I did ask.
+- **#0253.** Extended to 40 and 190. Deep Field and Iron Gallop can now be reached by hand, and I've told them.
+- **#0276.** It reads each chip's own names now. I'd told you, in print, that a Sparrow had BRASS. It has never had BRASS.
+- **#0299.** The edits stay, seated or not. Your bench work is safe in a socket it isn't in.
+
 | Ticket | Subject | Status |
 |---|---|---|
 | **#0023** | Extra pip | Open. Leave it. |
 | **#0046** | Keeper won't let go of the kick | Closed: Keeper is right |
 | **#0069** | My mug | Open |
-| **#0092** | Two things called Crunch | Open |
-| **#0115** | Threshold says cross when there's no B | Open |
+| **#0092** | Two things called Crunch | Closed |
+| **#0115** | Threshold says cross when there's no B | Closed |
 | **#0138** | Blank row | Open. Leave it. |
-| **#0161** | Sound B reads NOT FABRICATED, but Arcade Cathedral's paperwork lists a Sparrow in it. It seems to play on Halcyon alone. | Open |
+| **#0161** | Sound B and Arcade Cathedral | Closed |
 | **#0184** | Rollback slot has no handle | Open |
 | **#0207** | Shake to Reseat | Backordered |
-| **#0230** | Ghost capture says nothing when it can't | Open |
-| **#0253** | Tempo slider stops at 60 and 180, and two Dimensions don't | Open |
-| **#0276** | PATCH names are Halcyon's, and show on Sparrow too | Open |
-| **#0299** | Edits on a chip that isn't seated when you save are lost | Open |
+| **#0230** | Ghost capture says nothing when it can't | Closed |
+| **#0253** | Tempo slider stops at 60 and 180, and two Dimensions don't | Closed |
+| **#0276** | PATCH names are Halcyon's, and show on Sparrow too | Closed |
+| **#0299** | Edits on a chip that isn't seated when you save are lost | Closed |
+| **#0322** | PATCH on the anchor does nothing. The ring takes the name, and the kick ignores it. | Open |
+| **#0552** | OPERATOR 24 ... NO RESPONSE | Open. Leave it. |
 | **#2323** | The void is the wrong black | See below |
 
 > **TICKET #2323, final entry.**
@@ -1079,5 +1256,6 @@ It's enough for a kick.
 | Rev | Build | What changed |
 |---|---|---|
 | 23 (of 1) | 0.1.0, f7e7edb | First printing. Everything. |
+| 23 (of 2) | 0.1.0, 13cf216 | Added Tin Whisker, Mnemosyne, Marrow, Psalm and Dust (Section 9). Bay rewritten for Sound B, SPLIT, routing, Consoles, per-chip Hack Library and the Cross-Bus (Section 7). Threshold now has a Choose B button and crosses sound chips by pips. Action Row key renamed Big Crunch. Tempo slider now 40 to 190. PATCH names follow the chip. IMMORTAL removed from Pulsars. Ghost capture now gives messages. Unseated chip edits now save. Dimension table, Keeper costs, Dice, messages, running count, glossary and troubleshooting updated. Tickets #0092, #0115, #0161, #0230, #0253, #0276 and #0299 closed; #0322 and #0552 added. Also: Psalm and Glyph's phoneme fragments, Void captures going to Mnemosyne, Dust clouds dropping under kicks, output colour following a chip's share, and what pins and Bay changes do during a crossing. |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*

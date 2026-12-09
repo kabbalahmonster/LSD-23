@@ -33,8 +33,13 @@ export const FREE = -1;
 export const PERMANENT = -2;
 
 export class UnitPool {
-  readonly n: number;
+  /** Units this pool currently has: its share of the 23. Everything below reads this; `owner` is sized for the most it can ever have. */
+  n: number;
   readonly cfg: Required<PoolConfig>;
+  /** The chip's own figures at the capacity it was built with; setUnits scales from these. */
+  private readonly capacity: number;
+  private readonly basePressureFree: number;
+  private readonly baseKeeper: number;
   /** Unit → owner voice slot, FREE or PERMANENT. */
   readonly owner: Int16Array;
   readonly active: Uint8Array;
@@ -62,6 +67,8 @@ export class UnitPool {
   pool = 0;
   free = 0;
   waiting = 0;
+  /** Waiting that isn't for units (Mnemosyne: voices with no read head). Set by the chip, counted in `waiting`. */
+  extraWaiting = 0;
   smFree = 0;
   smWaiting = 0;
   tickCount = 0;
@@ -73,6 +80,9 @@ export class UnitPool {
   constructor(cfg: PoolConfig) {
     this.cfg = { visitorCap: 7, suspendTicks: Math.round(cfg.tickHz), ...cfg };
     this.n = cfg.units;
+    this.capacity = cfg.units;
+    this.basePressureFree = cfg.pressureFree;
+    this.baseKeeper = cfg.keeperUnits;
     this.owner = new Int16Array(cfg.units).fill(FREE);
     const perm = Math.min(cfg.permanentUnits, cfg.units);
     for (let u = 0; u < perm; u++) this.owner[u] = PERMANENT;
@@ -469,7 +479,7 @@ export class UnitPool {
     this.free = this.countFree();
     let w = 0;
     for (let v = 0; v < this.active.length; v++) if (this.isWaiting(v)) w += this.cfg.tiers.thin;
-    this.waiting = w;
+    this.waiting = w + this.extraWaiting;
   }
 
   /** One chip tick of Pressure. */
@@ -512,7 +522,7 @@ export class UnitPool {
     for (let v = 0; v < this.active.length; v++) this.sharing[v] = sharingNow && this.active[v] && !this.keeper[v] && !this.pinned[v] ? 1 : 0;
 
     // Recovery: loudest thinned voice regains one tier, at most once per tick.
-    if (sF >= this.cfg.pressureFree - 1e-6) this.recoverOne();
+    if (sF >= this.cfg.pressureFree - 1e-6 && this.extraWaiting === 0) this.recoverOne();
     this.measure();
   }
 
@@ -584,6 +594,109 @@ export class UnitPool {
     const c = Math.min(next, this.cost(this.want[best]));
     const need = c - own;
     if (need > 0 && need <= this.countFree() && need <= this.visitorRoom(best)) this.take(best, need);
+  }
+
+  /**
+   * Daughterboard and Threshold migration (15, rule 7): this chip's share of the 23 becomes `k`. Allocation-free.
+   * pressureFree and the Keeper's reservation scale with the share. Shrinking takes the units back the way Pressure
+   * would (borrowed, then Visitors, then the quietest thinned a tier, then a whole voice, which then waits) and never
+   * from the Keeper while it can keep what the share holds. A claim above what the share holds has the highest tier that fits.
+   */
+  setUnits(units: number): void {
+    const k = Math.max(0, Math.min(this.capacity, Math.round(units) || 0));
+    if (k === this.n) return;
+    const cfg = this.cfg;
+    cfg.keeperUnits = Math.min(this.baseKeeper, k);
+    cfg.pressureFree = Math.max(1, Math.round((this.basePressureFree * k) / this.capacity));
+    if (k > this.n) {
+      const perm = Math.min(cfg.permanentUnits, this.capacity);
+      for (let u = this.n; u < k; u++) this.owner[u] = u < perm ? PERMANENT : FREE;
+      this.n = k;
+      this.measure();
+      return;
+    }
+    // How many units must come back before the rest fit below k (a permanent unit past k simply goes with the share).
+    let held = 0;
+    for (let u = 0; u < this.n; u++) if (this.owner[u] !== FREE && !(this.owner[u] === PERMANENT && u >= k)) held++;
+    let guard = this.active.length * 4;
+    while (held > k && guard-- > 0) {
+      const before = this.countFree();
+      const t = this.pickThinVictim();
+      if (t < 0 || !this.thinOne(t)) {
+        const q = this.pickQuietest(true);
+        if (q >= 0) this.give(q, this.units[q]);
+        else {
+          // Only Keepers are left, on a share smaller than their reservation: they keep what fits.
+          let v = -1;
+          for (let i = 0; i < this.active.length && v < 0; i++) if (this.active[i] && this.units[i] > 0) v = i;
+          if (v < 0) break;
+          this.give(v, 1);
+        }
+      }
+      held -= this.countFree() - before;
+    }
+    // Everything still held moves below k; the free units left above k go with the share.
+    let low = 0;
+    for (let u = k; u < this.n; u++) {
+      const o = this.owner[u];
+      if (o !== FREE && o !== PERMANENT) {
+        while (low < k && this.owner[low] !== FREE) low++;
+        if (low < k) this.owner[low] = o;
+        else if (o >= 0) this.units[o]--; // can't happen once held ≤ k; kept so the books always balance
+      }
+      this.owner[u] = FREE;
+    }
+    this.n = k;
+    this.measure();
+    if (this.smFree > this.free) this.smFree = this.free;
+  }
+
+  /**
+   * For a chip whose fixed cost depends on its share (Marrow's filter is fitted only if the share holds it): set what
+   * is permanent, the Keeper's reservation and pressureFree. Call after setUnits, which scales the last two its generic
+   * way. Allocation-free. Units for a new permanent part come back the way Pressure takes them.
+   */
+  setBudget(permanent: number, keeperUnits: number, pressureFree: number): void {
+    const cfg = this.cfg;
+    const p = Math.max(0, Math.min(this.n, permanent));
+    cfg.keeperUnits = keeperUnits;
+    cfg.pressureFree = pressureFree;
+    cfg.permanentUnits = p;
+    for (let u = 0; u < this.n; u++) if (this.owner[u] === PERMANENT && u >= p) this.owner[u] = FREE;
+    // A Keeper holding more than its new reservation gives the rest back.
+    for (let v = 0; v < this.active.length; v++) {
+      if (!this.active[v] || !this.keeper[v]) continue;
+      const own = this.units[v] - this.borrowed[v];
+      if (own > keeperUnits) this.give(v, own - keeperUnits);
+    }
+    // The permanent part sits on the lowest units: whoever is there moves up, once enough have been freed.
+    let need = 0;
+    for (let u = 0; u < p; u++) if (this.owner[u] !== PERMANENT) need++;
+    let guard = this.active.length * 4;
+    while (this.countFree() < need && guard-- > 0) {
+      const t = this.pickThinVictim();
+      if (t >= 0 && this.thinOne(t)) continue;
+      const q = this.pickQuietest(true);
+      if (q >= 0) this.give(q, this.units[q]);
+      else {
+        let v = -1;
+        for (let i = 0; i < this.active.length && v < 0; i++) if (this.active[i] && this.units[i] > 0) v = i;
+        if (v < 0) break;
+        this.give(v, 1);
+      }
+    }
+    let high = p;
+    for (let u = 0; u < p; u++) {
+      const o = this.owner[u];
+      if (o === PERMANENT) continue;
+      if (o !== FREE) {
+        while (high < this.n && this.owner[high] !== FREE) high++;
+        if (high < this.n) this.owner[high] = o;
+      }
+      this.owner[u] = PERMANENT;
+    }
+    this.measure();
+    if (this.smFree > this.free) this.smFree = this.free;
   }
 
   /** Return everything (reset). Permanent units stay permanent. */

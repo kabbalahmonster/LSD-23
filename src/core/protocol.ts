@@ -56,7 +56,7 @@ export const Intent = {
   setMute: 28, // roleOrGhost / kind group (200+kind), muted 0/1
   abductObject: 29, // visitorId, objectId, x, y
   returnObject: 30, // visitorId, objectId, x, y
-  installChip: 31, // socket (0 sound A, 1 sound B, 2 video), chipId
+  installChip: 31, // socket (0 sound A, 1 sound B, 2 video), chipId, socket 1 only: optional split (units on socket A, 1..22)
   loadDimension: 32, // slot (1..23)
   setThresholdPair: 33, // slotA, slotB
   roll: 34, // scope: 0 all, 1 scale, 2 kit, 3 laws, 4 chip, 5 undo the last roll
@@ -192,7 +192,7 @@ export const Evt = {
   holdChanged: 17, // a = 0 running, 1 hold, 2 stopped
   panicSweep: 18, // x, y = centre
   dimensionLoaded: 19, // a = slot
-  ghostCaptured: 20, // a = ghost id, b = bars
+  ghostCaptured: 20, // a = ghost id (0 nothing in the window, −1 all 23 taken), b = bars
   haptic: 21, // a = pattern ms
   pressureStage: 22, // a = stage
   boot: 23, // a = chip id (boot chime/screen on chip swap or reseat)

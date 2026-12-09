@@ -59,6 +59,8 @@ The guide draws on doc 18 and obeys it. It doesn't replace the Service Manual, a
 8. **The joke never hides the instruction.** Every how-to is in plain imperative form with the action in bold, so that someone skimming for "how do I make a Void" gets it in five seconds. Comedy goes around and between instructions.
 9. **No claims about feel.** The guide says what happens, never that it sounds good, feels instant or runs well on a phone. Those belong to the owner's checkpoints ([24](24-test-plan.md)). Obvious ad-copy hype about something absurd is fine. A believable claim of quality isn't.
 
+**Easter eggs (D53):** the guide may hide its own, and may have a ticket on something odd without explaining it. It never lists the app's eggs ([18](18-lore.md)).
+
 ## The voice
 
 ### Narrator
@@ -80,7 +82,7 @@ Four ingredients. Use them as seasoning, not as recipes.
 
 | Don't | Do |
 |---|---|
-| "Ah yes, the Crunch key, let's just say it's a real blast!" | "**To start: hold the Crunch key.** There's also a Crunch slider. They've met." |
+| "Ah yes, the Crunch key, let's just say it's a real blast!" | "**To start: hold the Big Crunch key.** There's also a Crunch slider. They've met." |
 | Burying the action: "Should you feel the urge to perhaps pinch..." | "**Two fingers, pinch in.** Void at the midpoint." |
 | A generic joke that fits any app: "Warning: may cause fun!" | A joke only this machine can make: "A kick is still a kick, by decree." |
 | Ending every paragraph on a quip | Letting a plain paragraph be plain, so the next joke lands |
@@ -111,6 +113,9 @@ Keep these consistent. Add to this list when you add to them.
 | **Backordered** | The word for anything unbuilt |
 | **Déjà vu** | Its paragraph is printed twice. Warranty clause 2 lists it twice. Don't fix this. |
 | **Running count** | Section 13 lists things that are 23. Add new ones. Only true ones. |
+| **The boxes** | New chips turn up in unmarked boxes on the kitchen counter, with FT5's tape inside. Nobody delivers here. The intern signs, as Goods In, because F. wrote *sign.* on the box. The intern is still the only one here. Use this for the video chips too. |
+| **Operator 24** | Ticket #0552, kept open forever, plus short unexplained mentions: footnotes [14] and [16], the Bay's DAUGHTERBOARD line, the messages table, the glossary. Nobody can account for it. Never connect it to touch, a finger, the screen, the reader or the outside, and never answer it. Don't connect it to the pip's lighting. |
+| **Hidden in the guide (don't fix, don't list for players)** | #0552 is 23 × 24, unstated. Footnote [16]'s 0x18 is 24. The first letters of the seven closed-ticket lines in Section 17 spell LEAVE IT: keep the order, and keep those opening words. |
 | **The ending** | The handover memo to the next intern, in Section 18, followed by the warranty's end. **It stays last.** Nothing goes after it but the changelog. The final line of the memo is "It's enough for a kick." |
 
 **Tickets as of this build.** Each maps to something real. When the real thing changes, close the ticket in voice and fix the instruction. Keep to multiples of 23.
@@ -120,16 +125,18 @@ Keep these consistent. Add to this list when you add to them.
 | #0023 | Extra pip | The 24th pip in X-Ray. **Stays open forever.** |
 | #0046 | Keeper won't let go of the kick | The Keeper. Closed: Keeper is right. |
 | #0069 | Mug | Story. Closes in the handover memo. |
-| #0092 | Two things called Crunch | The macro and the Action Row key |
-| #0115 | Threshold says cross with no B | `DimensionsPanel.svelte` label; moves do nothing without a B (`governor.ts`, `updateThresholdNumbers`) |
+| #0092 | Two things called Crunch | Closed: the key reads Big Crunch. |
+| #0115 | Threshold says cross with no B | Closed: the panel and the slider say to choose a B. |
 | #0138 | Blank row | The Visitor table's blank row. **Stays open forever.** |
-| #0161 | Sound B and Arcade Cathedral | Slot 02 names Sparrow in socket B; socket B isn't routed (`socket-host.ts`) |
+| #0161 | Sound B and Arcade Cathedral | Closed: Sound B is real, and slot 02 plays Halcyon and Sparrow. |
 | #0184 | Rollback slot has no handle | `stashAutosaveForRollback` has no UI |
 | #0207 | Shake to Reseat | Unbuilt, though [13](13-corruption.md) describes it |
-| #0230 | Ghost capture says nothing | Empty or 23-full capture gives no message (`ghosts.ts`) |
-| #0253 | Tempo slider range | Slider 60 to 180; Ambient is 40, Thrash is 190 |
-| #0276 | PATCH names on Sparrow | `PATCH_NAMES` in `inspector.ts` is Halcyon's list |
-| #0299 | Edits on an unseated chip | Lost on save; see the State Report |
+| #0230 | Ghost capture says nothing | Closed: `CAPTURE_EMPTY`, `CAPTURE_FULL` in `bay.ts`. |
+| #0253 | Tempo slider range | Closed: slider 40 to 190. |
+| #0276 | PATCH names on Sparrow | Closed: `patchNamesOf`, `chipForObject` in `chip-controls.ts`. |
+| #0299 | Edits on an unseated chip | Closed: `unseated` edits save in the Cartridge. |
+| #0322 | PATCH on the anchor does nothing | `sendPatch` only reaches voices in `Governor.list`, and `updateAnchor` drops the anchor's. Inspector and PATCH BY KIND both set it. |
+| #0552 | OPERATOR 24 ... NO RESPONSE | `bootText` in `bay.ts`. **Stays open forever.** 552 is 23 × 24. |
 | #2323 | Wrong black | Closed. Every Dimension has its own void tint. 2323 is 23 × 101. |
 
 **After the ending.** The story has finished, and the guide keeps growing. Body text stays in the same voice, as though the intern's notes are being kept up from the van. A later writer may add short dated field notes to Section 17, ahead of the ticket table. Don't undo the ending, don't bring Facilities back to speak, and don't resolve #0023 or #0138.
@@ -235,27 +242,37 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Touch gestures and thresholds | 1, 5 | `src/input/recognizer.ts`, `src/input/params.ts`, `src/input/hittest.ts` | f7e7edb |
 | Fuse, split | 5 | `src/world/world.ts`, `src/world/tuning.ts` | f7e7edb |
 | Orbit tuning, beat steering | 5 | `src/world/world.ts`, `src/governor/governor.ts` | f7e7edb |
-| Big Crunch, Bang, Hold | 5 | `src/world/world.ts`, `src/ui/MacroDeck.svelte`, `src/input/keys.ts` | f7e7edb |
-| Operator Strip | 6 | `src/ui/OperatorStrip.svelte` | f7e7edb |
+| Big Crunch, Bang, Hold | 5 | `src/world/world.ts`, `src/ui/MacroDeck.svelte`, `src/input/keys.ts` | 13cf216 |
+| Operator Strip | 6 | `src/ui/OperatorStrip.svelte` | 13cf216 |
 | Corner glyphs, Workbench | 6 | `src/ui/CornerGlyphs.svelte`, `src/ui/Panel.svelte`, `src/ui/groove.ts` | f7e7edb |
-| Macro Deck, macros, Action Row | 6 | `src/ui/MacroDeck.svelte`, `src/ui/controls/ActionKey.svelte`, `src/ui/controls/PhysSlider.svelte` | f7e7edb |
-| Inspector, all items | 6, 10 | `src/ui/inspector.ts`, `src/ui/Inspector.svelte` | f7e7edb |
-| Time panel, Capture, Ghost list, Flight Plan | 7 | `src/ui/panels/TimePanel.svelte`, `src/ui/groove.ts`, `src/world/ghosts.ts` | f7e7edb |
-| Chip panel, Hardware Bay, kits, Mix, Stress, Hack Library | 7 | `src/ui/panels/ChipPanel.svelte`, `src/ui/bay.ts` | f7e7edb |
-| ADJUSTMENTS, BENCH WORK, FACTORY SETTINGS | 7, 9 | `src/ui/panels/ChipControls.svelte`, `src/ui/chip-controls.ts`, `src/chips/sound/*/panel.ts` | f7e7edb |
+| Macro Deck, macros, Action Row | 6 | `src/ui/MacroDeck.svelte`, `src/ui/controls/ActionKey.svelte`, `src/ui/controls/PhysSlider.svelte` | 13cf216 |
+| Inspector, all items | 6, 10 | `src/ui/inspector.ts`, `src/ui/Inspector.svelte`, `src/governor/governor.ts` (`sendPatch`) | 13cf216 |
+| Time panel, Capture, Ghost list, Flight Plan | 7 | `src/ui/panels/TimePanel.svelte`, `src/ui/groove.ts`, `src/world/ghosts.ts` | 13cf216 |
+| Chip panel, Hardware Bay, kits, Mix, Stress, Hack Library | 7 | `src/ui/panels/ChipPanel.svelte`, `src/ui/bay.ts` | 13cf216 |
+| ADJUSTMENTS, BENCH WORK, FACTORY SETTINGS | 7, 9 | `src/ui/panels/ChipControls.svelte`, `src/ui/chip-controls.ts`, `src/chips/sound/*/panel.ts` | 13cf216 |
 | Laws panel | 7 | `src/ui/panels/LawsPanel.svelte` | f7e7edb |
-| Dimensions panel, Threshold pair, cast, To file, WAV | 7, 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/governor/threshold.ts`, `src/governor/governor.ts` | f7e7edb |
-| Dice | 6, 7 | `src/governor/dice.ts`, `src/ui/MacroDeck.svelte`, `src/ui/groove.ts` | f7e7edb |
+| Dimensions panel, Threshold pair, cast, To file, WAV | 7, 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/governor/threshold.ts`, `src/governor/governor.ts` | 13cf216 |
+| Dice | 6, 7 | `src/governor/dice.ts`, `src/ui/MacroDeck.svelte`, `src/ui/groove.ts` | 13cf216 |
 | SERVICE MENU | 7, 14 | `src/ui/SettingsSheet.svelte`, `src/ui/settings.ts` | f7e7edb |
 | Bare view | 7 | `src/ui/UIRoot.svelte`, `src/ui/bridge.ts` | f7e7edb |
-| X-Ray view, 24th pip | 6, 7 | `src/ui/xray/index.ts`. **Hard limit 1 applies.** | f7e7edb |
+| X-Ray view, 24th pip | 6, 7 | `src/ui/xray/index.ts`. **Hard limit 1 applies.** | 13cf216 |
 | Leash values | 8 | `src/core/types.ts`, `src/governor/governor.ts`, [23](23-music-and-audio-spec.md) | f7e7edb |
-| Keeper | 8 | `src/governor/governor.ts`, `src/chips/sound/*/*.ts` (`keeperUnits`) | f7e7edb |
+| Keeper | 8 | `src/governor/governor.ts`, `src/chips/sound/*/*.ts` (`keeperUnits`) | 13cf216 |
 | Pressure | 8 | `src/audio/pool.ts`, [23](23-music-and-audio-spec.md) | f7e7edb |
 | Tides, Epochs | 8 | `src/governor/governor.ts`, `src/data/styles/index.ts` | f7e7edb |
-| Styles and Dimensions table | 8 | `src/data/styles/index.ts`, `src/data/dimensions/index.ts`, `src/app/chips.ts` | f7e7edb |
-| Halcyon | 9 | `src/chips/sound/halcyon/`, `src/ui/bay.ts`, `src/governor/classify.ts` | f7e7edb |
-| Sparrow | 9 | `src/chips/sound/sparrow/`, `src/ui/bay.ts`, `src/governor/classify.ts` | f7e7edb |
+| Styles and Dimensions table | 8 | `src/data/styles/index.ts`, `src/data/dimensions/index.ts`, `src/app/chips.ts` | 13cf216 |
+| Halcyon | 9 | `src/chips/sound/halcyon/`, `src/ui/bay.ts`, `src/governor/classify.ts` | 13cf216 |
+| Sparrow | 9 | `src/chips/sound/sparrow/`, `src/ui/bay.ts`, `src/governor/classify.ts` | 13cf216 |
+| Tin Whisker | 9 | `src/chips/sound/tinwhisker/`, `src/ui/bay.ts` | 13cf216 |
+| Mnemosyne, Void capture routing | 9 | `src/chips/sound/mnemosyne/`, `src/ui/bay.ts`, `src/audio/socket-host.ts` (`dacChip`) | 13cf216 |
+| Marrow, filter curve | 9, 15 | `src/chips/sound/marrow/`, `src/ui/bay.ts` | 13cf216 |
+| Psalm | 9 | `src/chips/sound/psalm/`, `src/ui/bay.ts` | 13cf216 |
+| Dust | 9 | `src/chips/sound/dust/`, `src/ui/bay.ts` | 13cf216 |
+| Sound B, SPLIT, routing | 6, 7, 12 | `src/ui/panels/ChipPanel.svelte`, `src/ui/panels/SplitControl.svelte`, `src/ui/chip-controls.ts` (`chipForObject`), `src/audio/bus.ts` (output colour by share) | 13cf216 |
+| Threshold crossing by pips, pinned B, Bay changes mid-crossing | 7 | `src/governor/threshold.ts` (`crossingSeats`), `src/governor/governor.ts` (`seatCrossing`, `stepCrossing`) | 13cf216 |
+| Consoles | 7 | `src/data/consoles.ts`, `src/ui/bay.ts` | 13cf216 |
+| Cross-Bus, Psalm + Glyph fragments | 7, 9 | `src/data/cross-bus.ts`, `src/chips/video/glyph/words.ts` | 13cf216 |
+| X-Ray NOTE row | 7, 11, 15 | `src/storage/chip-versions.ts`, `src/ui/xray/index.ts` | 13cf216 |
 | Nebula | 9 | `src/chips/video/nebula/`, `src/ui/bay.ts`, [17](17-video-chips.md) | f7e7edb |
 | Glyph | 9 | `src/chips/video/glyph/`, `src/ui/bay.ts`, [17](17-video-chips.md) | f7e7edb |
 | Corruption stages, Leash limits | 10 | `src/memory/corruption.ts`, `src/ui/bay.ts`, `src/ui/FaultStrip.svelte` | f7e7edb |
@@ -264,15 +281,15 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Visitor bands, touches | 10 | `src/visitors/types.ts`, `src/visitors/director.ts`, `src/visitors/base.ts` | f7e7edb |
 | The Saucer | 10 | `src/visitors/saucer.ts`, `src/visitors/director.ts` | f7e7edb |
 | The Surveyor | 10 | `src/visitors/surveyor.ts` | f7e7edb |
-| Cartridges, share links, files | 11 | `src/ui/cartridges.ts`, `src/storage/cartridge.ts`, `src/storage/db.ts` | f7e7edb |
+| Cartridges, share links, files | 11 | `src/ui/cartridges.ts`, `src/storage/cartridge.ts`, `src/storage/db.ts` | 13cf216 |
 | Autosave | 11 | `src/app/main.ts`, `src/storage/db.ts` | f7e7edb |
-| Messages and fault screens | 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/ui/FaultScreen.svelte`, `src/app/main.ts` | f7e7edb |
-| Desktop keys, hover, wheel | 4, 12 | `src/input/keys.ts`, `src/input/pointer.ts`, `src/ui/UIRoot.svelte` | f7e7edb |
-| One-Finger Mode | 14 | `src/input/recognizer.ts`, `src/ui/MacroDeck.svelte` | f7e7edb |
-| Colour-independent shapes | 14 | `design/07-visual-language.md`, `src/ui/OperatorStrip.svelte` | Partly: shapes on the doc, pips in code |
+| Messages and fault screens | 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/ui/FaultScreen.svelte`, `src/app/main.ts` | 13cf216 |
+| Desktop keys, hover, wheel | 4, 12 | `src/input/keys.ts`, `src/input/pointer.ts`, `src/ui/UIRoot.svelte` | 13cf216 |
+| One-Finger Mode | 14 | `src/input/recognizer.ts`, `src/ui/MacroDeck.svelte` | 13cf216 |
+| Colour-independent shapes | 14 | `design/07-visual-language.md`, `src/ui/OperatorStrip.svelte` | 13cf216 |
 | Reduced motion, contrast, glyph size | 14 | `src/ui/settings.ts`, `src/safety/safelight-math.ts` | f7e7edb |
 | Phone troubleshooting | 15 | `docs/PHONE-TESTING.md` | f7e7edb |
-| Adaptive quality | 15 | `src/render/quality.ts` | f7e7edb |
+| Adaptive quality | 15 | `src/render/quality.ts` | 13cf216 |
 
 ## Checking accuracy before a release
 
@@ -282,7 +299,7 @@ The release checklist in [09](09-roadmap-and-experiments.md) requires this.
 2. **Labels and keys.** Search the UI source for each quoted label, and read `KEY_MAP` in `src/input/keys.ts` against Section 12. Every label in the guide must appear on screen in the same spelling.
 3. **Numbers.** Read `src/input/params.ts`, `src/world/tuning.ts` and `src/visitors/types.ts` against every stated threshold. Check the 23 Dimension rows against `src/data/`.
 4. **Messages.** Search the source for every `say(`, `notice(` and fault text. Each one a player can see has a row.
-5. **Limits pass.** Search the guide for "24" (only the pip's ticket, the boot line and the real 24 px pinch threshold may use it), the names of unbuilt Visitors, real trademark names, and anything borrowed from an influence. Read Section 3 aloud and ask whether anything in it is unclear.
+5. **Limits pass.** Search the guide for "24" (it may appear as an unexplained technical reference, D53, or the real 24 px pinch threshold, but never connected to touch, the screen or the reader), the names of unbuilt Visitors, real trademark names, and anything borrowed from an influence. Read Section 3 aloud and ask whether anything in it is unclear.
 6. **Walk it on a real device.** With the guide in hand, on a phone and on a desktop, follow every bold instruction. If an instruction doesn't produce what it says, either the guide or the build is wrong.
 7. **No claims about feel.** Remove any claim that something sounds good, feels fast or runs well, unless the owner has said so in a checkpoint ([24](24-test-plan.md)). Agents can't verify these.
 8. **Report it.** Record the check and any differences found in the build log. Never mark a human checkpoint passed on the strength of this.

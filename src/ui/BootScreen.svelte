@@ -6,6 +6,7 @@
 <script lang="ts">
   import { ui } from './state.svelte';
   import PixelText from './font/PixelText.svelte';
+  import { hex } from './physics';
 
   /** Tuned: line interval and how long the finished screen holds before it fades. */
   const LINE_MS = 85;
@@ -44,7 +45,8 @@
 
 {#if visible && ui.boot}
   <div class="boot" class:fading role="status" aria-live="polite">
-    <PixelText text={ui.boot.title} size={2} color="var(--cyan)" glow />
+    <PixelText text={ui.boot.title} size={2} color={ui.boot.hue === undefined ? 'var(--cyan)' : hex(ui.boot.hue)} glow />
+    {#if ui.boot.sub}<PixelText text={ui.boot.sub} size={1} color="var(--faint)" />{/if}
     <span class="rule"></span>
     {#each ui.boot.lines as line, i (i)}
       <span class="ln" class:on={i < shown}><PixelText text={line} size={1} color={i === ui.boot.lines.length - 1 ? 'var(--faint)' : 'var(--ink)'} /></span>

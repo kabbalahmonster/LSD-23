@@ -1,4 +1,6 @@
 /** The panel's data: built from descriptors alone, and every control's byte means what the chip reads. */
+import { chipForObject, patchNamesOf } from './chip-controls';
+import { Kind } from '../core/types';
 import { describe, it, expect } from 'vitest';
 import { SOUND_CHIP_DESCS, SOUND_CHIP_INSTALLERS, soundChipRanges } from '../chips/sound';
 import { SoundChipId } from '../core/types';
@@ -96,7 +98,27 @@ describe.each(CHIPS)('chip %i', (id) => {
 
 describe('a chip with no descriptor', () => {
   it('has no tables to show', () => {
-    expect(SOUND_CHIP_DESCS[SoundChipId.Dust]).toBeUndefined();
-    expect(factoryByte(SoundChipId.Dust, 0)).toBe(0);
+    expect(SOUND_CHIP_DESCS[99]).toBeUndefined();
+    expect(factoryByte(99, 0)).toBe(0);
+  });
+});
+
+describe('patch names follow the chip', () => {
+  it('each of the seven gives its own eight, short enough for the label; an unknown chip gets generic names', () => {
+    for (const id of Object.values(SoundChipId)) {
+      const names = patchNamesOf(id);
+      expect(names.length, String(id)).toBe(9);
+      expect(names[0]).toBe('OWN');
+      for (const n of names) expect(n.length, n).toBeLessThanOrEqual(7);
+    }
+    expect(patchNamesOf(SoundChipId.Sparrow)).not.toEqual(patchNamesOf(SoundChipId.Halcyon));
+    expect(patchNamesOf(99)[1]).toBe('PATCH 1');
+  });
+  it('with two chips, objects route as 15 says: the Keeper, Masses, Streams and Strings on A; the rest on B', () => {
+    expect(chipForObject(Kind.Mass, false, 0, 1)).toBe(0);
+    expect(chipForObject(Kind.String, false, 0, 1)).toBe(0);
+    expect(chipForObject(Kind.Pulsar, true, 0, 1)).toBe(0);
+    expect(chipForObject(Kind.Pulsar, false, 0, 1)).toBe(1);
+    expect(chipForObject(Kind.Pulsar, false, 0, -1)).toBe(0);
   });
 });

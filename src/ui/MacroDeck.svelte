@@ -68,6 +68,14 @@
 
   const visible = $derived(p > 0.003);
 
+  /** Threshold needs a pair: straight to the Dimensions panel, choosing B. */
+  function chooseB(): void {
+    ui.deckOpen = false;
+    if (ui.workbench && !ui.docked.includes('dims')) ui.docked = [...ui.docked, 'dims'];
+    ui.panel = 'dims';
+    ui.pickThresholdB = true;
+  }
+
   function holdTap(): void {
     const now = performance.now();
     if (lastWasHold && now - lastHoldTap <= 400) {
@@ -130,12 +138,16 @@
   >
     <div class="macros" class:faders={!ui.portrait}>
       {#each MACROS as m (m.id)}
+        {@const noB = m.id === Macro.Threshold && !ui.thresholdB}
         <PhysSlider
           big
           vertical={!ui.portrait}
           label={m.label}
           lo={m.lo}
-          hi={m.hi}
+          hi={noB ? 'Choose B' : m.hi}
+          hiTap={noB ? chooseB : undefined}
+          idle={noB}
+          format={noB ? () => 'Nothing to cross to: no Dimension B chosen' : undefined}
           stops={m.stops}
           hue={m.hue}
           value={ui.macros[m.id]}
@@ -164,7 +176,7 @@
         ontap={() => (diceOpen ? (diceOpen = false) : actions.roll(0))}
         onhold={() => (diceOpen = true)}
       />
-      <ActionKey icon={ICON.crunch} label="Crunch" hue={0xff7a2a} onpress={() => actions.crunchHeld(true)} onrelease={() => actions.crunchHeld(false)} />
+      <ActionKey icon={ICON.crunch} label="Big Crunch" hue={0xff7a2a} onpress={() => actions.crunchHeld(true)} onrelease={() => actions.crunchHeld(false)} />
       <ActionKey icon={ICON.reseat} label="Reseat" hue={0x9dff3a} ontap={() => actions.send(Intent.reseat)} />
       <ActionKey icon={ICON.panic} label="Panic" hue={0xffb22e} ontap={() => actions.send(Intent.panic)} />
       {#if ui.settings.oneFinger}
@@ -232,6 +244,22 @@
       0 18px 40px rgba(0, 0, 0, 0.7),
       inset 0 -1px 0 rgba(150, 180, 255, 0.08);
     will-change: transform;
+  }
+  /* A shorter phone in portrait: the Action Row stays on screen, sliders keep their 44 px. */
+  @media (orientation: portrait) and (max-height: 820px) {
+    .deck.portrait {
+      padding: 10px 14px 6px;
+      gap: 8px;
+    }
+    .deck.portrait .macros {
+      gap: 10px;
+    }
+    .deck.portrait .macros :global(.track) {
+      height: 44px;
+    }
+    .deck.portrait .macros :global(.slider) {
+      gap: 2px;
+    }
   }
   .macros {
     display: flex;
