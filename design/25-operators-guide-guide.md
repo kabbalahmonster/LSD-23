@@ -59,6 +59,8 @@ The guide draws on doc 18 and obeys it. It doesn't replace the Service Manual, a
 8. **The joke never hides the instruction.** Every how-to is in plain imperative form with the action in bold, so that someone skimming for "how do I make a Void" gets it in five seconds. Comedy goes around and between instructions.
 9. **No claims about feel.** The guide says what happens, never that it sounds good, feels instant or runs well on a phone. Those belong to the owner's checkpoints ([24](24-test-plan.md)). Obvious ad-copy hype about something absurd is fine. A believable claim of quality isn't.
 
+**Easter eggs (D53):** the guide may hide its own, and may have a ticket on something odd without explaining it. It never lists the app's eggs ([18](18-lore.md)).
+
 ## The voice
 
 ### Narrator

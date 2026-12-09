@@ -170,6 +170,15 @@ This voice is for the Service Manual and the other lore channels. The [Operator'
 
 **Keep it a joke you're in on.** A "reality is fake" theme can be unsettling, especially for anyone already struggling with feeling unreal. The lore never addresses the player as though it's sincerely claiming their life isn't real. The Service Manual is always plainly a piece of fiction, and it's always possible to ignore it.
 
+## Easter eggs
+
+**Embed easter eggs where the opportunity presents itself.** The owner loves them. They're never required, so don't build a feature for one: when you're already writing a boot line, fault code, label, process name or footnote, ask whether it could hide something.
+
+- **The best ones read as ordinary technical text,** and make someone stop and think "hmm, what's Operator 4?" They're never pointed out or explained, in the app or in the guide.
+- **`OPERATOR 24 ... NO RESPONSE`** on the boot screen is the model, and stays. Other technical lines about other units keep it from standing alone, which protects the secret as well as adding to it.
+- **Limits.** No text before the first touch. Nothing interrupts play. Sound and physics don't change. Safety text stays plain. Never reveal the player is the 24th operator. Keep it a joke you're in on. Eggs are data, like everything else, and can be read by a screen reader without confusing anyone about what a control does.
+- **Note each one in the [build log](BUILD-LOG.md),** so that later work doesn't "fix" it, and don't list them anywhere a player would see.
+
 ## New design hooks
 
 These are the places where the lore suggests something real to build. All six are approved and in the [roadmap](09-roadmap-and-experiments.md).

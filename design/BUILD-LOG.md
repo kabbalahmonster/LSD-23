@@ -468,3 +468,9 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Doc-versus-code conflicts for the next pass:** Heat affects only cooling (06 says more; the Hack Library text mentions feedback); DISMISS sends away a whole type (12 reads as one Visitor); the Surveyor's marker is set by dropping the Surveyor (12 says drag markers); parking stops at Leash 0.95; Panic on the Strip and SERVICE MENU aren't in 02 or 06.
 - **Not verified:** the guide hasn't been walked on a device, and sound and look descriptions weren't heard or seen. Section 3 states that Safe Light hasn't been through an independent analyser, which is true today.
 
+
+## 2026-12-09: Session 4 (Phase 4a)
+
+### Owner instructions
+- Approved starting Phase 4a, with a team. Checkpoints stay pending; the owner chose to proceed.
+- Keep `OPERATOR 24 ... NO RESPONSE` on the boot screen (an earlier session added it; it wasn't in the pack). **Embed easter eggs where the opportunity presents itself** (D53, [18](18-lore.md)).
