@@ -31,7 +31,7 @@ Set Strangeness around 0.4 and wait.
 - Drop the Surveyor on its ring. A crossbar or `x` should appear. Does the rhythm work around it?
 - **Tap a Visitor.** Does the strike sound right? Does it startle only once?
 - **Saucer:** can you see the beam while you hear the rising sweep? Does the returned Mass sound different for 8 bars, then go back? Try Reseat during that time. Other voices sharing that patch change too: does this bother you?
-- **Hold a Visitor:** pin, dismiss or change its seed.
+- **Hold a Visitor:** pin, dismiss or change its seed. (The first-visit Saucer always passes through, so pinning it does nothing.)
 
 ## H8 and H15: Second chip. Do you play differently on Sparrow and Glyph?
 

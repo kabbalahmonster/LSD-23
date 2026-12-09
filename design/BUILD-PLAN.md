@@ -91,6 +91,8 @@ Laws panel, Leash Locked↔Feral and the full Macro Deck, Inspector, Time panel,
 
 Ghosts and Always-On Capture; Tides and Epochs; full Chip panel with Hack Library and Stress; Dimensions and Threshold; Dice; Flight Plan; Cartridges (save/load/share links/versioning/validation); audio export; Hardware Bay with **Sparrow** and **Glyph**; Combo Crawler; Saucer and Surveyor; Corruption stages 1–3 and Strangeness; X-Ray with the 24th pip and boundary readout; Déjà vu; Workbench layout; Trusted Web Activity test build. **Checkpoints:** H6, H7, H8, H13, H15.
 
+**Session 3 result:** Phase 3 built and merged, with its known bugs closed on `build/s3-finish` (2026-12-09): 750 unit tests, 50 browser tests on desktop and phone profiles, and 46/46 crawl combinations pass. The checkpoint pack is in `docs/CHECKPOINTS-SESSION-3.md`. The Android test build is prepared but not built; it needs a public deployment. Checkpoints and the gate's human half are **PENDING** with the owner.
+
 ### Session 4: Sound chips and the Bay (Phase 4a)
 
 Tin Whisker, Mnemosyne, Marrow, Psalm, Dust, one at a time with their kits; Consoles and boot chimes; Daughterboard; Cross-Bus; live unit migration across Threshold. **Checkpoint:** H15 per chip (cut any that don't earn their place, with owner approval).

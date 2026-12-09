@@ -8,7 +8,7 @@ A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md
 - **Phase 4 hasn't started.**
 - **Built chips:** sound Halcyon and Sparrow; video Nebula and Glyph (plus a Canvas 2D Glyph fallback).
 - **Built Visitors:** the Saucer and the Surveyor. **Corruption:** stages 1–3.
-- **Tests:** `npm test` (unit), `npm run test:e2e` (browser), `npm run crawl` (Combo Crawler, about 32 min alone; `-- --resume` continues). See the end of [BUILD-LOG](BUILD-LOG.md) for the latest results.
+- **Tests at merge:** `npm test` 750/750; `npm run test:e2e` 50 passed, 18 skipped by design (desktop and phone profiles); `npm run crawl` 46/46 (about 32 min alone; `-- --resume` continues, and a filtered run without it re-renders those rows). The full crawl predates the review fixes; 8 representative rows were re-run after them.
 - **Not yet measured:** the owner's phone, and a strong GPU.
 
 ## Owner's standing instructions

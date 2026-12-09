@@ -434,3 +434,9 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Parked session:** the autosave slot now stores its write time, and a parked copy stores when it was taken; the newer wins. A parked copy is removed only after the commit. Database writes now report success on commit, not on the request.
 - **First-visit Saucer (decision):** PIN does nothing on it, and it never shows as pinned. Spec 12 says Hold offers pin; this one passes through regardless.
 - **Without shared memory:** a swap writes new tables and edits to the Sim's live memory at once, so the host's copy can get them up to one memory sync before the swap's sample.
+
+### End of finishing Phase 3 (lead)
+- **Results on the merged code:** unit 750/750; svelte-check 0 errors; browser 50 passed, 18 skipped by design (run once, on desktop), through the repo's config, desktop and phone profiles. Nebula strobe under Corruption at the new margin: 25/25, worst output 0.10 against 0.25 (these runs happened to strobe hard, so quiet-machine marginal cases are less tested).
+- **Crawl:** 46/46 before the review fixes; 8 representative rows (House, Techno, Glitch/IDM, Ambient on both chips) re-run after them, all pass. H6 WAVs regenerated with Style table damage on.
+- **Not verified:** anything on a real phone, by ear, or on a strong GPU. All checkpoints are PENDING.
+- **Owner:** network access stays explicit, through `dev:lan` and `phone`. `build/s3-finish` merged into `main` at the owner's request. Not pushed.
