@@ -28,6 +28,7 @@ import type { UnitPool } from '../../src/audio/pool';
 import type { SoundChip } from '../../src/audio/socket';
 import type { RomInstaller } from '../../src/memory/working-memory';
 import { LIMITER_CEILING } from '../../src/safety/limiter';
+import { LOUDNESS_TARGET } from '../../src/audio/bus';
 import { chipAvailable, dimensionBySlot } from '../../src/data/dimensions';
 import { STYLES } from '../../src/data/styles';
 import { G, decBpm, patternHasSteps, readStep } from '../../src/governor/tables';
@@ -758,6 +759,9 @@ export function runCorrupted(slot: number, chip: number, stage: number, bars = 8
 }
 
 export const CEILING = LIMITER_CEILING;
+/** 24: "Loudness: within 3 LU of target across a session". The target is the bus's own (23 §Loudness target). */
+export const LOUDNESS_TOLERANCE_LU = 3;
+export const loudnessInSpec = (lufs: number): boolean => Math.abs(lufs - LOUDNESS_TARGET) <= LOUDNESS_TOLERANCE_LU;
 
 // ───────────────────────────── Daughterboard samples (24 "plus Daughterboard samples") ─────────────────────────────
 

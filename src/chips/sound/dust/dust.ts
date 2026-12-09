@@ -628,7 +628,8 @@ export class Dust implements SoundChip {
     if (held) this.vEnv[v] *= Math.exp(-6.907755 / (decExp(mem[pb + DPF.strikeDecay], 0.03, 8) * tickHz * dm));
     const env = held ? (this.vEnv[v] > this.vSus[v] ? this.vEnv[v] : this.vSus[v]) : this.vEnv[v];
     const prog = tm.level[v] / 255;
-    const lvl = prog * env * decRange(mem[pb + DPF.trim], 0, 2) * decRange(this.hdr(DHH.trim), 0, 2) * this.vGainMul[v];
+    const voiced = prog * env * decRange(mem[pb + DPF.trim], 0, 2) * this.vGainMul[v];
+    const lvl = voiced * decRange(this.hdr(DHH.trim), 0, 2);
 
     // Source: the patch's, unless a program's TIMBRE says otherwise; NOISE reaches for the second one.
     this.vSrc[v] = srcOv < 16 ? srcOv : decEnum(mem[pb + DPF.src], 16);
@@ -734,7 +735,8 @@ export class Dust implements SoundChip {
       else if (pool.borrowed[v] > 0 && pool.stage !== 1) pool.returnBorrowed(v);
     } else if (inPool && this.pool.borrowed[v] > 0 && kind === K_NORMAL) this.pool.returnBorrowed(v);
 
-    this.vAmp[v] = lvl > 1 ? 1 : lvl;
+    // What the voice reports leaves out the chip's master trim: that's make-up gain, not more voices for the bus to thin.
+    this.vAmp[v] = voiced > 1 ? 1 : voiced;
     if (inPool) this.pool.loud[v] = this.vAmp[v];
   }
 

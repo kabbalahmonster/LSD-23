@@ -13,6 +13,8 @@
  *    end, and the chip's level follows how many grains are sounding.
  *  - History grains are never transposed by the note (`histOct` is octaves only): what's in the ring is already in key.
  *  - Memory grains play one span as one cycle of the note, so the machine's insides come out pitched.
+ *  - The master trim is make-up gain. Windows, per-grain overlap gain and the level-follower all take level away, and
+ *    on a sparse Style the bus's loudness trim is already at its +10 dB limit, so nothing downstream gives it back.
  */
 import { Role } from '../../../core/types';
 import { programAddr, programSlotFor, PATCH_A, PATCH_B } from '../../../memory/map';
@@ -228,7 +230,7 @@ export function installDust(rom: Uint8Array, half: 0 | 1 = 0): void {
   rom[h + DHH.reads] = Src.Programs;
   rom[h + DHH.memory] = 0;
   rom[h + DHH.freezeAt] = encUnit(0.98);
-  rom[h + DHH.trim] = encRange(1, 0, 2);
+  rom[h + DHH.trim] = encRange(1.8, 0, 2);
   rom[h + DHH.bitsClean] = encRange(16, 4, 16);
   rom[h + DHH.bitsCrushed] = encRange(7, 4, 16);
   rom[h + DHH.dcHz] = encExp(16, 5, 200);
