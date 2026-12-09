@@ -30,10 +30,10 @@ class RecFlash implements FlashWriter {
   }
 }
 
-function make(o: { seed?: number; strangeness?: number; playedS?: number; masses?: number } = {}) {
+function make(o: { seed?: number; strangeness?: number; playedS?: number; masses?: number; firstSaucerDone?: boolean } = {}) {
   const wm = WorkingMemory.create(ROM_INSTALLERS, false, 23);
   const flash = new RecFlash();
-  const core = new SimCore({ sampleRate: SR, wm, firstVisit: false, seed: o.seed ?? 23, governor: (g) => new Governor(g), flash, w: 1.6, h: 1, playedS: o.playedS });
+  const core = new SimCore({ sampleRate: SR, wm, firstVisit: false, seed: o.seed ?? 23, governor: (g) => new Governor(g), flash, w: 1.6, h: 1, playedS: o.playedS, firstSaucerDone: o.firstSaucerDone });
   core.intent(Intent.contact, 0, [0, 0, 1, 0]);
   core.runUntil(SR * 0.1);
   core.intent(Intent.setMacro, -1, [Macro.Strangeness, o.strangeness ?? 0]);
@@ -501,7 +501,7 @@ describe('Session 3 finish: Surveyor markers, strikes on touch, altered bytes', 
 
 describe('Inspector controls (12: pin, dismiss, change seed)', () => {
   function withVisitor() {
-    const m = make({ strangeness: 0.5, playedS: 600, masses: 3 });
+    const m = make({ strangeness: 0.5, playedS: 600, masses: 3, firstSaucerDone: true });
     for (let i = 0; i < 400 && bodies(m.core, Kind.Visitor).length === 0; i++) m.core.runUntil(m.core.simTime + SR * 0.5);
     const v = bodies(m.core, Kind.Visitor)[0];
     expect(v).toBeDefined();
@@ -519,6 +519,18 @@ describe('Inspector controls (12: pin, dismiss, change seed)', () => {
     core.intent(Intent.visitorControl, -1, [v.id, 0]);
     for (let i = 0; i < 240 && here(); i++) core.runUntil(core.simTime + SR * 0.5);
     expect(here()).toBe(false);
+  });
+
+  it('the first-visit Saucer is only passing through: it can\'t be pinned, shows no pin, and goes at Strangeness Alone', () => {
+    const { core } = make({ strangeness: 0 });
+    const director = (core as unknown as { visitors: { spawn(t: number, at: number, through: boolean): Saucer } }).visitors;
+    const s = director.spawn(Visitor.Saucer, core.simTime, true);
+    core.intent(Intent.visitorControl, -1, [s.body.id, 0]);
+    core.runUntil(core.simTime + SR * 0.05);
+    expect(s.stays).toBe(false);
+    expect(s.body.flags & Flag.Immortal).toBe(0);
+    for (let i = 0; i < 480 && bodies(core, Kind.Visitor).length; i++) core.runUntil(core.simTime + SR * 0.5);
+    expect(bodies(core, Kind.Visitor).length).toBe(0);
   });
 
   it('a new seed changes what comes next, and an unknown id does nothing', () => {
