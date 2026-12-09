@@ -194,6 +194,8 @@ export class SocketHost {
   /** Each chip's tables, one view per range of `tailRanges`: made here, so the swap doesn't allocate (rule 4). */
   private readonly images = new Map<number, Uint8Array[]>();
   private readonly tailRanges: [number, number][];
+  /** Op.holdAll in force on socket A. */
+  private held = false;
 
   // boot chime
   private bootStep = -1;
@@ -336,7 +338,8 @@ export class SocketHost {
         // Daughterboard (socket B) arrives in a later session.
         return;
       case Op.holdAll:
-        chip.setHold(d[a] === 1);
+        this.held = d[a] === 1;
+        chip.setHold(this.held);
         return;
       case Op.fadeAll: {
         if (d[a] < 0) {
@@ -521,6 +524,7 @@ export class SocketHost {
     if (!c) return;
     const old = this.chip;
     this.endTail();
+    old.setHold(false); // Hold belongs to the socket: it goes with whichever chip is seated
     if (c === old || this.stress || !old.setTables) old.reset();
     else {
       // The outgoing chip keeps its own tables from here on, and lets go of its voices.
@@ -538,6 +542,7 @@ export class SocketHost {
     }
     this.chip = c;
     this.chipId = cid;
+    c.setHold(this.held);
     this.bus.singleWire = c.desc.singleWire;
     this.contact.setBrightness(c.desc.tickBrightness);
     const ck = c as ChipWithKit;

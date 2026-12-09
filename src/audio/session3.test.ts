@@ -138,6 +138,25 @@ describe('the swap on the audio thread (rule 4)', () => {
   });
 });
 
+describe('Hold across a swap', () => {
+  const held = (c: unknown) => (c as { hold: boolean }).hold;
+  it('goes with the socket: the incoming chip takes it, the outgoing chip is let go', () => {
+    const r = halcyonRenderer();
+    const halcyon = r.host.chip;
+    r.host.applyNow(Op.holdAll, -1, 1);
+    r.host.applyNow(Op.installChip, -1, 0, SoundChipId.Sparrow, 23);
+    const sparrow = r.host.chip;
+    expect(sparrow).not.toBe(halcyon);
+    expect(held(sparrow)).toBe(true);
+    expect(held(halcyon)).toBe(false);
+    r.host.applyNow(Op.holdAll, -1, 0);
+    expect(held(sparrow)).toBe(false);
+    r.host.applyNow(Op.installChip, -1, 0, SoundChipId.Halcyon, 23);
+    expect(r.host.chip).toBe(halcyon);
+    expect(held(halcyon)).toBe(false);
+  });
+});
+
 describe('kits', () => {
   it('setKit changes the installed chip\'s kit, and the kit survives a swap', () => {
     const play = (kit: number) => {
