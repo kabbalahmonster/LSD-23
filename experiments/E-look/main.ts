@@ -87,6 +87,7 @@ const driver = new FakeDriver(channels, {
   worldW: ws().w,
   worldH: ws().h,
   crunch: Number(qs.get('crunch') ?? 0.3),
+  visitorShow: qs.get('visitors') === '1',
   strobe: qs.get('strobe') === '1',
   crowd: Number(qs.get('crowd') ?? 0),
   bpm: Number(qs.get('bpm') ?? 124),

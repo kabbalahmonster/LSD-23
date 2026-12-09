@@ -6,6 +6,7 @@
  * The 23 fluid injectors: each visibly active object holds one. Beyond 23, objects share the nearest
  * injector and their light merges and goes muddy (17: "Over budget: injectors merge, colour goes muddy").
  */
+import { VState, Visitor } from '../../../visitors/types';
 import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE } from '../../../core/protocol';
 import { Kind, Flag, Role } from '../../../core/types';
 import { ringSpacing } from '../../../core/units';
@@ -1031,6 +1032,41 @@ export class NebulaScene {
         g = 1;
         b = 0xcf / 255;
         this.quad(SHAPE.visitor, x + jx, y + jy, size * 3.4, r, g, b, bright, size, t * 0.9 + Math.sin(t * 3.1) * 0.6, t);
+        // The Surveyor's markers (type 1; e3 Pulsar, e4 step mask, e5 player-placed): a radial tick per onset, longer and
+        // brighter on its step; a placed marker adds a crossbar. Ring radius = VT.markerSu, step 0 at the top, clockwise.
+        const mp = s[o + OE.visitor.type] === 1 ? this.idIndex.get(s[o + OE.visitor.target]) : undefined;
+        if (mp !== undefined) {
+          const po = SNAP_HEADER + mp * OBJ_STRIDE;
+          const bars = s[SH.beat] / (s[SH.beatsPerBar] || 4);
+          const u = (bars - Math.floor(bars)) * 16;
+          for (let st = 0; st < 16; st++) {
+            if (!((s[o + OF.e4] >> st) & 1)) continue;
+            const a = Math.PI / 2 - (st / 16) * Math.PI * 2;
+            const ca = Math.cos(a), sa = Math.sin(a);
+            const lit = Math.floor(u) === st ? 1 - (u - st) : 0;
+            const mx = s[po + OF.x] + ca * 0.085, my = s[po + OF.y] + sa * 0.085, h = 0.014 + lit * 0.008, w = 0.0028, mb = bright * (0.9 + lit);
+            this.quad(SHAPE.seg, mx - ca * h, my - sa * h, h + 0.004, r, g, b, mb, mx + ca * h, my + sa * h, w, 0.5);
+            if ((s[o + OF.e5] >> st) & 1) this.quad(SHAPE.seg, mx + sa * 0.012, my - ca * 0.012, 0.016, r, g, b, mb, mx - sa * 0.012, my + ca * 0.012, w, 0.5);
+          }
+        }
+        // The Saucer's beam while it scans (audible as the rising sweep, rule 1): a cone from the Saucer onto its target,
+        // and a bar climbing the cone from the target to the Saucer as the sweep rises (e4 = 0..1).
+        const bp = s[o + OE.visitor.type] === Visitor.Saucer && s[o + OE.visitor.state] === VState.Scanning ? this.idIndex.get(s[o + OE.visitor.target]) : undefined;
+        if (bp !== undefined) {
+          const to = SNAP_HEADER + bp * OBJ_STRIDE;
+          const ax = x + jx, ay = y + jy, bx = s[to + OF.x], by = s[to + OF.y];
+          const len = Math.hypot(bx - ax, by - ay);
+          if (len > 1e-4) {
+            const sw = Math.max(0, Math.min(1, s[o + OF.e4]));
+            const nx = -(by - ay) / len, ny = (bx - ax) / len;
+            const half = 0.022 + Math.max(0, s[to + OF.radius]);
+            const edge = bright * (0.6 + 0.6 * sw);
+            this.quad(SHAPE.seg, ax, ay, 0.01, r, g, b, edge, bx + nx * half, by + ny * half, 0.0024, 0.5);
+            this.quad(SHAPE.seg, ax, ay, 0.01, r, g, b, edge, bx - nx * half, by - ny * half, 0.0024, 0.5);
+            const cx = bx + (ax - bx) * sw, cy = by + (ay - by) * sw, w = half * (1 - sw);
+            this.quad(SHAPE.seg, cx + nx * w, cy + ny * w, 0.012, r, g, b, bright * 1.4, cx - nx * w, cy - ny * w, 0.003, 0.5);
+          }
+        }
         if (pours) {
           const k = dt * 0.4;
           this.splat(this.dye, x + jx, y + jy, 0.016, r * k, g * k, b * k);

@@ -25,6 +25,7 @@
  *   Void    true-black cells ringed by shade blocks; filled rim memory shows as solid blocks
  *   Visitor a mint diamond that jitters
  */
+import { VState, Visitor } from '../../../visitors/types';
 import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE } from '../../../core/protocol';
 import { Kind, Flag, Role } from '../../../core/types';
 import type { VideoFrame } from '../types';
@@ -818,6 +819,46 @@ export class GlyphRaster {
         this.put(vc, vr, CH.diamond, GP.kind + Kind.Visitor, I);
         const a = t * 3.7;
         this.put(this.colOf(x + jx + Math.cos(a) * this.cell * 1.6), this.rowOf(y + jy + Math.sin(a * 1.3) * this.cell * 1.6), CH.dot, GP.kind + Kind.Visitor, I * 0.8);
+        // The Surveyor's markers (type 1; e3 Pulsar, e4 step mask, e5 player-placed): o per onset, O on its step, x if the
+        // player placed it. Step 0 at the top, clockwise; 3 cells out, because a Pulsar's arms cover the first 2.
+        const mp = s[o + OE.visitor.type] === 1 ? this.idIndex.get(s[o + OE.visitor.target]) : undefined;
+        if (mp !== undefined) {
+          const po = SNAP_HEADER + mp * OBJ_STRIDE;
+          const bars = s[SH.beat] / (s[SH.beatsPerBar] || 4);
+          const cur = Math.floor((bars - Math.floor(bars)) * 16);
+          for (let st = 0; st < 16; st++) {
+            if (!((s[o + OF.e4] >> st) & 1)) continue;
+            const ma = Math.PI / 2 - (st / 16) * Math.PI * 2;
+            const placed = (s[o + OF.e5] >> st) & 1;
+            this.put(this.colOf(s[po + OF.x] + Math.cos(ma) * this.cell * 3), this.rowOf(s[po + OF.y] + Math.sin(ma) * this.cell * 3), placed ? CH.x : cur === st ? CH.O : CH.o, GP.kind + Kind.Visitor, cur === st ? I * 1.2 : I * 0.55);
+          }
+        }
+        // The Saucer's beam while it scans (audible as the rising sweep, rule 1): / : \\ cells widening from the Saucer down
+        // to its target, and a row of = climbing back up as the sweep rises (e4 = 0..1).
+        const bp = s[o + OE.visitor.type] === Visitor.Saucer && s[o + OE.visitor.state] === VState.Scanning ? this.idIndex.get(s[o + OE.visitor.target]) : undefined;
+        if (bp !== undefined) {
+          const to = SNAP_HEADER + bp * OBJ_STRIDE;
+          const ax = x + jx, ay = y + jy, bx = s[to + OF.x], by = s[to + OF.y];
+          const steps = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / this.cell));
+          const sw = Math.max(0, Math.min(1, s[o + OF.e4]));
+          const hue = GP.kind + Kind.Visitor;
+          const rung = Math.max(1, Math.min(steps, Math.round((1 - sw) * steps)));
+          for (let k = 1; k <= steps; k++) {
+            const u = k / steps;
+            const bc = this.colOf(ax + (bx - ax) * u);
+            const br = this.rowOf(ay + (by - ay) * u);
+            const lit = k === rung;
+            const bi = I * (lit ? 0.9 : 0.5);
+            // Not decoration: on the target it must still show, and clashing with what it scans is this chip's way.
+            this.put(bc, br, lit ? CH.eq : CH.colon, hue, bi);
+            this.put(bc - k, br, CH.slash, hue, bi);
+            this.put(bc + k, br, CH.back, hue, bi);
+            if (lit) for (let w = 1; w < k; w++) {
+              this.put(bc - w, br, CH.eq, hue, bi);
+              this.put(bc + w, br, CH.eq, hue, bi);
+            }
+          }
+        }
         break;
       }
       default:

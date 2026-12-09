@@ -81,13 +81,15 @@ for (const chip of CHIPS) {
     });
   }
 
-  test(`${chip.key}: Safe Light holds an 8 Hz strobe`, async ({ browser }, info) => {
+  // Rule 10: the same strobe with Corruption at its worst (the stage 4 videoGlitch byte, damaged ROM and palette).
+  for (const [label, extra] of [['an 8 Hz strobe', ''], ['an 8 Hz strobe under Corruption', '&glitch=160&corrupt=4']] as const)
+  test(`${chip.key}: Safe Light holds ${label}`, async ({ browser }, info) => {
     test.skip(info.project.name !== 'desktop', 'runs once');
     test.setTimeout(240_000);
     const frames = chip.key === 'nebula' ? 48 : 90;
     const ctx = await browser.newContext({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1, ignoreHTTPSErrors: true });
     const page = await ctx.newPage();
-    await page.goto(`${BASE}/experiments/E-look/index.html?${chip.q}&${SCENE}&strobe=1`);
+    await page.goto(`${BASE}/experiments/E-look/index.html?${chip.q}&${SCENE}&strobe=1${extra}`);
     await page.waitForFunction(() => (globalThis as { __stats?: unknown }).__stats !== undefined, null, { timeout: 30_000 });
     await page.waitForTimeout(1500);
     const r = (await page.evaluate((n) => (globalThis as unknown as { __flashTest: (n: number) => Promise<unknown> }).__flashTest(n), frames)) as {
@@ -95,7 +97,7 @@ for (const chip of CHIPS) {
       input: { flaggedFrames: number; maxFraction: number };
       output: { flaggedFrames: number; maxFraction: number; maxMeanLumStep: number };
     };
-    console.log(`${chip.key} flash`, JSON.stringify(r));
+    console.log(`${chip.key} flash${extra}`, JSON.stringify(r));
     expect(r.frames).toBe(frames);
     expect(r.output.flaggedFrames, 'no output frame over the flash limit').toBe(0);
     await ctx.close();
@@ -106,6 +108,7 @@ for (const chip of CHIPS) {
 for (const [name, q] of [
   ['threshold-0.5', 'chip=nebula&thrA=nebula&thrB=glyph&thr=0.5&t=6.2&q=2'], // q 2: a capable device dissolves (q ≥ 3 cuts on a bar line),
   ['dejavu-glyph', 'chip=glyph&dejavu=1&t=3&q=3'],
+  ['dejavu-glyph2d', 'chip=glyph&force2d=1&dejavu=1&t=3&q=3'],
 ] as const) {
   test(`two images at once: ${name}`, async ({ browser }, info) => {
     test.skip(info.project.name !== 'desktop', 'runs once');

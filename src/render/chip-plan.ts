@@ -9,8 +9,10 @@
  *  - The same on a weak device (quality level ≥ WEAK_LEVEL): one chip, the dominant side's, and the
  *    cut waits for the next bar line.
  *
- * The pair's chips are read from the two Style slots in Working Memory (A at $0100, B at $0880, byte
- * +$41, decoded b % 7), the same bytes the Governor installs from. Pure state machine; no GL.
+ * The pair's chips come from the snapshot (SH.thresholdChipA/B, published from the clean records, so
+ * damage to a Style record can't flip the picture to another chip). If the Sim hasn't published them,
+ * they're read from the two live Style slots (A at $0100, B at $0880, byte +$41, decoded b % 7).
+ * Pure state machine; no GL.
  */
 import { SH } from '../core/protocol';
 import { STYLE_A, STYLE_B } from '../memory/map';
@@ -34,8 +36,11 @@ export interface ChipPlanOut {
 }
 
 export function pairChips(snap: Float64Array, mem: Uint8Array | null): [number, number] {
-  if (!mem || mem.length < STYLE_B + 0x80) return [-1, -1];
   if (!(snap[SH.thresholdA] > 0 && snap[SH.thresholdB] > 0)) return [-1, -1];
+  const ca = snap[SH.thresholdChipA];
+  const cb = snap[SH.thresholdChipB];
+  if (ca > 0 && cb > 0) return [ca - 1, cb - 1];
+  if (!mem || mem.length < STYLE_B + 0x80) return [-1, -1];
   return [mem[STYLE_A + STYLE_VIDEO_OFFSET] % 7, mem[STYLE_B + STYLE_VIDEO_OFFSET] % 7];
 }
 

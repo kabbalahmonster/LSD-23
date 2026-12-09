@@ -4,6 +4,8 @@ import { SH, SNAP_SIZE, SNAP_HEADER, OBJ_STRIDE, OF, EVT_SLOT, EF, Evt } from '.
 import { VideoChipId } from '../core/types';
 import { MEM_SIZE, STYLE_A, STYLE_B } from '../memory/map';
 import { ChipPlan, STYLE_VIDEO_OFFSET, pairChips } from './chip-plan';
+import { GpuPacer, PACER_WATCHDOG_S, maxInFlight } from './pacer';
+import { AdaptiveQuality } from './quality';
 import { DejaVuRing } from './dejavu';
 import { FakeScene } from './fake-scene';
 
@@ -136,5 +138,117 @@ describe('Déjà vu: the last bar of light', () => {
       got += r.fired.count;
     }
     expect(got).toBe(1);
+  });
+});
+
+describe('the Threshold pair from the snapshot', () => {
+  it('prefers the published chips (id + 1) over the live Style bytes, so damage cannot flip the picture', () => {
+    const s = snapAt(0, 0.5, true);
+    s[SH.thresholdChipA] = VideoChipId.Glyph + 1;
+    s[SH.thresholdChipB] = VideoChipId.Nebula + 1;
+    expect(pairChips(s, mem(5, 6))).toEqual([VideoChipId.Glyph, VideoChipId.Nebula]);
+    expect(pairChips(s, null)).toEqual([VideoChipId.Glyph, VideoChipId.Nebula]);
+    s[SH.thresholdA] = -1;
+    expect(pairChips(s, mem(5, 6))).toEqual([-1, -1]);
+  });
+});
+
+/** A fake GL: fences signal when the test says so. */
+class FakeFences {
+  readonly SYNC_GPU_COMMANDS_COMPLETE = 1;
+  readonly SYNC_STATUS = 2;
+  readonly SIGNALED = 3;
+  live: { done: boolean }[] = [];
+  fenceSync() {
+    const s = { done: false };
+    this.live.push(s);
+    return s as unknown as WebGLSync;
+  }
+  getSyncParameter(s: WebGLSync) {
+    return (s as unknown as { done: boolean }).done ? this.SIGNALED : 0;
+  }
+  deleteSync(s: WebGLSync | null) {
+    this.live = this.live.filter((x) => x !== (s as unknown));
+  }
+  flush() {}
+}
+
+describe('GPU back-pressure (rule 2: a slow GPU must not starve input)', () => {
+  it('never skips on a healthy GPU, even when fences read a couple of ticks late', () => {
+    const gl = new FakeFences();
+    const p = new GpuPacer();
+    let t = 0;
+    for (let i = 0; i < 600; i++, t += 1 / 60) {
+      if (gl.live.length > 2) gl.live[0].done = true; // status comes back 2 ticks late
+      expect(p.behind(gl, t)).toBe(false);
+      p.mark(gl, t);
+    }
+    expect(gl.live.length).toBeLessThanOrEqual(3);
+  });
+
+  it('holds submissions when the GPU drains slower than rAF, so the queue stays bounded', () => {
+    const gl = new FakeFences();
+    const p = new GpuPacer();
+    let drawn = 0;
+    const FRAME_S = 0.3; // the GPU finishes one frame per 300 ms; rAF ticks at 60 Hz for 30 s
+    let nextDone = FRAME_S;
+    let worst = 0;
+    for (let i = 0, t = 0; i < 1800; i++, t = i / 60) {
+      if (t >= nextDone && gl.live.length) {
+        gl.live[0].done = true;
+        nextDone = t + FRAME_S;
+      }
+      if (!p.behind(gl, t)) {
+        p.mark(gl, t);
+        drawn++;
+      }
+      worst = Math.max(worst, gl.live.length);
+    }
+    expect(worst).toBeLessThanOrEqual(3);
+    expect(drawn).toBeLessThan(30 / FRAME_S + 5); // never more frames than the GPU can finish
+    expect(drawn).toBeGreaterThan(20); // and the picture keeps moving, with some rest
+    expect(p.fenceMs).toBeGreaterThan(150);
+    expect(gl.live.length).toBeLessThanOrEqual(maxInFlight(p.fenceMs));
+  });
+
+  it('a stuck fence never freezes the picture; fences that never signal switch the pacer off', () => {
+    const gl = new FakeFences();
+    const p = new GpuPacer();
+    let t = 0;
+    for (let i = 0; i < 3; i++, t += 1 / 60) p.mark(gl, t);
+    expect(p.behind(gl, t)).toBe(true);
+    expect(p.behind(gl, PACER_WATCHDOG_S + 1)).toBe(false);
+    expect(p.disabled).toBe(true);
+    expect(gl.live.length).toBe(0);
+  });
+});
+
+describe('adaptive quality on very slow frames', () => {
+  it('seconds per frame: straight to the lowest level within one window', () => {
+    const q = new AdaptiveQuality(1);
+    q.set(1, 0);
+    let t = 0;
+    while (t < 4) q.sample(1900, (t += 1.9));
+    expect(q.level).toBe(4);
+  });
+
+  it('20 fps steps down one level per window, without waiting out the 10 s gap', () => {
+    const q = new AdaptiveQuality(0);
+    q.set(0, 0);
+    let t = 0;
+    for (; t < 2.2; t += 0.06) q.sample(60, t);
+    expect(q.level).toBe(1);
+    for (; t < 4.4; t += 0.06) q.sample(60, t);
+    expect(q.level).toBe(2);
+  });
+
+  it('a compile hitch inside a healthy window does not step down', () => {
+    const q = new AdaptiveQuality(0);
+    q.set(0, 0);
+    let t = 0;
+    for (; t < 1; t += 1 / 60) q.sample(10, t);
+    q.sample(500, t);
+    for (; t < 5; t += 1 / 60) q.sample(10, t);
+    expect(q.level).toBe(0);
   });
 });

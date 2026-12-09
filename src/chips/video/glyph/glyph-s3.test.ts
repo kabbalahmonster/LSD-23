@@ -251,3 +251,62 @@ describe('Glyph registration', () => {
     void SH;
   });
 });
+
+describe('Déjà vu on the Canvas 2D path', () => {
+  const lit = (b: Uint8ClampedArray) => {
+    let s = 0;
+    for (let i = 0; i < b.length; i += 4) s += b[i] + b[i + 1] + b[i + 2];
+    return s;
+  };
+
+  it('lays the bar before over the live picture, before Safe Light, and only while it is on', () => {
+    const live = new Rig();
+    const ghost = new Rig();
+    const P = new GlyphPixels();
+    P.setSettings({ safeLight: true, reducedMotion: false });
+    // The ghost's world is busy; the live one is the same scene a moment later.
+    for (let i = 0; i < 90; i++) ghost.next();
+    let f = live.next();
+    for (let i = 0; i < 90; i++) f = live.next();
+    P.frame(f);
+    const before = lit(P.cur);
+    P.setGhost(ghost.next(), 1);
+    P.frame(live.next());
+    const withGhost = lit(P.cur);
+    expect(withGhost).toBeGreaterThan(before);
+    // The ghost is single use: nothing set, nothing added (and nothing stale).
+    P.frame(live.next());
+    expect(lit(P.cur)).toBeLessThan(withGhost);
+  });
+});
+
+describe('Corruption reaches the picture through HDR.videoGlitch', () => {
+  it('every stage from 2 up holds the byte within the Leash; Locked and stage 1 leave it clean', async () => {
+    const { VIDEO_GLITCH } = await import('../../../memory/corruption');
+    expect(VIDEO_GLITCH[0]).toBe(0);
+    expect(VIDEO_GLITCH[1]).toBe(0);
+    for (let s = 2; s < 6; s++) expect(VIDEO_GLITCH[s]).toBeGreaterThan(VIDEO_GLITCH[s - 1] - 1);
+    for (let s = 0; s < 6; s++) expect(VIDEO_GLITCH[s]).toBeLessThanOrEqual(255);
+  });
+
+  it('the byte each stage holds makes Glyph show wrong symbols, more at higher stages', async () => {
+    const { VIDEO_GLITCH } = await import('../../../memory/corruption');
+    const wrongAt = (byte: number) => {
+      const rig = new Rig();
+      const m = memWithRom();
+      m[HDR.videoGlitch] = byte;
+      const C = new GlyphCells();
+      let wrong = 0;
+      for (let k = 0; k < 120; k++) {
+        C.update(rig.next({ memory: m }));
+        for (let i = 0; i < C.code.length; i++) if (C.code[i] !== C.raster.code[i]) wrong++;
+      }
+      return wrong;
+    };
+    expect(wrongAt(VIDEO_GLITCH[1])).toBe(0);
+    const s2 = wrongAt(VIDEO_GLITCH[2]);
+    const s4 = wrongAt(VIDEO_GLITCH[4]);
+    expect(s2).toBeGreaterThan(0);
+    expect(s4).toBeGreaterThan(s2);
+  });
+});

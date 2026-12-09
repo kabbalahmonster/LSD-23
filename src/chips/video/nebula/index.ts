@@ -329,7 +329,8 @@ export class NebulaChip implements VideoChip {
     // Hold: the World is frozen, and so is the fluid (the light hangs).
     const dtAll = Math.min(0.1, f.dt) * g.motion;
     if (dtAll < 1e-5) return;
-    const steps = dtAll > 0.034 ? 2 : 1;
+    // Not at the bottom of the ladder: a slow frame must not buy itself twice the passes.
+    const steps = dtAll > 0.034 && q.level < 3 ? 2 : 1;
     const dt = dtAll / steps;
     const vw = this.vel.width;
     const vh = this.vel.height;

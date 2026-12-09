@@ -28,6 +28,9 @@ function makeCanvas(w: number, h: number): OffscreenCanvas | HTMLCanvasElement {
   return c;
 }
 
+/** MIRRORS the host's compose pass (uGhost = strength × 0.55). */
+const GHOST_GAIN = 0.55;
+
 /** sRGB byte → linear, as a table. */
 const LIN = new Float32Array(256);
 for (let i = 0; i < 256; i++) {
@@ -58,13 +61,26 @@ export class GlyphPixels {
   glowK = 0.28;
   glowNow = 0;
   private lastStep = -1;
+  /** Déjà vu: the bar before, as a second set of cells laid over the live picture before Safe Light. */
+  private ghostCells: GlyphCells | null = null;
+  private ghostBuf = new Uint8ClampedArray(4);
+  private ghostFrame: VideoFrame | null = null;
+  private ghostK = 0;
+  private particleScale = 1;
+
+  /** Set each frame the ghost shows; (null, 0) when it doesn't. `k` is the host's strength 0..1. */
+  setGhost(f: VideoFrame | null, k: number): void {
+    this.ghostFrame = f;
+    this.ghostK = k;
+  }
 
   setSettings(s: { safeLight: boolean; reducedMotion: boolean }): void {
     this.safe.setSettings({ enabled: s.safeLight, reducedMotion: s.reducedMotion });
   }
 
   setQuality(q: QualityProfile): void {
-    this.raster.particleScale = q.particles > 0 ? 1 : 0.35;
+    this.raster.particleScale = this.particleScale = q.particles > 0 ? 1 : 0.35;
+    if (this.ghostCells) this.ghostCells.raster.particleScale = this.particleScale;
     this.glowK = q.level >= 4 ? 0 : q.level >= 3 ? 0.18 : 0.28;
   }
 
@@ -136,7 +152,8 @@ export class GlyphPixels {
     if (!this.gc.update(f)) return false;
     const fr = this.gc.lastFrame ?? f;
     this.resized = this.ensureBuffer();
-    this.paint();
+    this.paint(this.gc, this.cur);
+    this.addGhost();
     // Safe Light: analyse the chip image (with the glow it will carry), then blend per pixel.
     this.cells(this.cur, this.lum, this.red, 1 + this.glowK);
     this.safe.analyseCells(this.lum, this.red, fr.dt);
@@ -145,16 +162,38 @@ export class GlyphPixels {
   }
   resized = false;
 
-  /** Paint every cell (ink on paper) into `cur`, with row shifts and the clipping split. */
-  private paint(): void {
-    const R = this.raster;
+  /** The same look as the GPU path's compose pass: half desaturated, tinted, added, never covering. */
+  private addGhost(): void {
+    if (!this.ghostFrame || !(this.ghostK > 0)) return;
+    if (!this.ghostCells) {
+      this.ghostCells = new GlyphCells();
+      this.ghostCells.raster.particleScale = this.particleScale;
+    }
+    if (this.ghostBuf.length !== this.cur.length) this.ghostBuf = new Uint8ClampedArray(this.cur.length);
+    this.ghostCells.update(this.ghostFrame);
+    this.ghostFrame = null;
+    // A raster that came out a different shape (a resize mid-bar) just skips this frame.
+    if (this.ghostCells.raster.cols !== this.raster.cols || this.ghostCells.raster.rows !== this.raster.rows) return;
+    this.paint(this.ghostCells, this.ghostBuf);
+    const g = this.ghostBuf;
+    const c = this.cur;
+    const k = this.ghostK * GHOST_GAIN;
+    for (let i = 0; i < c.length; i += 4) {
+      const l = 0.2126 * g[i] + 0.7152 * g[i + 1] + 0.0722 * g[i + 2];
+      c[i] += (g[i] * 0.5 + l * 0.5) * k;
+      c[i + 1] += (g[i + 1] * 0.5 + l * 0.5) * k;
+      c[i + 2] += (g[i + 2] * 0.5 + l * 0.5) * k;
+    }
+  }
+
+  /** Paint every cell (ink on paper) into `buf`, with row shifts and the clipping split. */
+  private paint(C: GlyphCells, buf: Uint8ClampedArray): void {
+    const R = C.raster;
     const g = R.g;
-    const buf = this.cur;
     const bw = this.bw;
     const pal = R.pal;
     const cols = R.cols;
     const rows = R.rows;
-    const C = this.gc;
     const rom = C.rom;
     const blinkHue = g.blink ? GP.kind + Kind.Visitor : -1;
     // Empty paper: the Dimension's tint while the world is lit (silence → black).
@@ -293,6 +332,11 @@ export class Glyph2D {
   }
   debugCells(inLum: Float32Array, inRed: Float32Array, outLum: Float32Array, outRed: Float32Array): void {
     this.px.debugCells(inLum, inRed, outLum, outRed);
+  }
+
+  /** Déjà vu: the bar before, added under Safe Light. */
+  setGhost(f: VideoFrame | null, k: number): void {
+    this.px.setGhost(f, k);
   }
 
   render(f: VideoFrame): void {
