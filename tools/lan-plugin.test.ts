@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hostOf } from './lan-plugin';
+import { hostOf, listensOnLan } from './lan-plugin';
 
 describe('the host an http:// request is redirected to', () => {
   const head = (h: string) => `GET / HTTP/1.1\r\nHost: ${h}\r\nAccept: */*\r\n\r\n`;
@@ -14,5 +14,12 @@ describe('the host an http:// request is redirected to', () => {
   });
   it('no Host header means localhost', () => {
     expect(hostOf('GET / HTTP/1.1\r\n\r\n')).toBe('localhost');
+  });
+});
+
+describe('listensOnLan', () => {
+  it('is true only when the server was opened to the network', () => {
+    for (const h of [true, '0.0.0.0', '192.168.1.5', '::']) expect(listensOnLan(h)).toBe(true);
+    for (const h of [undefined, false, 'localhost', '127.0.0.1', '::1']) expect(listensOnLan(h)).toBe(false);
   });
 });
