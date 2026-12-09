@@ -81,11 +81,19 @@ function weight(c: Seats, chip: number): number {
  * Two sockets can hold two chips: a pair that names three or more seats the two first chips while Threshold is between
  * the ends (the same first chip on both sides keeps its seat, and the second is the dominant side's), and each side's
  * own chips at its end. `cur` keeps a chip that's already seated in its socket, so nothing moves that needn't.
+ *
+ * `pinB`: socket B is pinned, so `from` and `to` name the same B (its chip, or empty) and it isn't anyone's to take. With
+ * no room for a third chip, socket A changes chip at the flip, on the same pips, and B's stay where they are. A pinned A
+ * needs nothing here: both sides name it, so only B's chip can differ.
  */
-export function crossingSeats(from: Seats, to: Seats, t: number, cur?: Seats): Seats {
+export function crossingSeats(from: Seats, to: Seats, t: number, cur?: Seats, pinB = false): Seats {
   const x = clamp01(t);
   const fb = from.soundB;
   const tb = to.soundB;
+  if (pinB && from.soundA !== to.soundA && from.soundA !== fb && to.soundA !== fb) {
+    const a = x >= THRESHOLD_FLIP ? to.soundA : from.soundA;
+    return fb < 0 ? { soundA: a, soundB: -1, splitA: 23 } : { soundA: a, soundB: fb, splitA: from.splitA };
+  }
   const distinct = new Set([from.soundA, to.soundA, ...(fb >= 0 ? [fb] : []), ...(tb >= 0 ? [tb] : [])]);
   let a: number;
   let b: number;

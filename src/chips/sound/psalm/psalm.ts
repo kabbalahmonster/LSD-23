@@ -47,6 +47,8 @@ import { PSALM_PATCH_TABLE } from './panel';
 export const MAXV = 64;
 
 const K_NORMAL = 0;
+/** Stress mode: A dorian. */
+const STRESS_NOTES = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
 const K_ECHO = 1;
 const K_SUB = 2;
 const K_STRESS = 3;
@@ -1265,7 +1267,7 @@ export class Psalm implements SoundChip {
 
   /** Stress mode: held Full leads and pads on every resonator (four Full voices and one Medium). */
   private stressFill(): void {
-    const notes = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
+    const notes = STRESS_NOTES;
     const lvl = decUnit(this.hdr(PHH.stressLevel));
     for (let n = 0; n < 8 && this.pool.countFree() > 0; n++) {
       const k = this.stressCount++ % 8;

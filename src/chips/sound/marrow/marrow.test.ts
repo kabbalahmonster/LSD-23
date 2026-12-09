@@ -408,6 +408,22 @@ describe('Marrow: where the seed lives', () => {
     expect(loadSiliconSeed(blocked, () => 0.5)).toBeGreaterThan(0);
     expect(loadSiliconSeed(null, () => 0)).toBeGreaterThan(0);
   });
+  it('site data blocked: just reading localStorage throws, and the seed still comes back', () => {
+    const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      },
+    });
+    try {
+      expect(loadSiliconSeed(undefined, () => 0.5)).toBeGreaterThan(0);
+      expect(loadSiliconSeed()).toBeGreaterThan(0);
+    } finally {
+      if (had) Object.defineProperty(globalThis, 'localStorage', had);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+  });
 });
 
 describe('Marrow: the universal laws and Crunch', () => {

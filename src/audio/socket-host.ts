@@ -84,6 +84,9 @@ export interface SocketHostOptions {
 }
 
 const WAKE_IDS = [-5001, -5002, -5003, -5004] as const;
+/** Wake Chord: semitones above the root, minor and major. */
+const WAKE_MINOR = [0, 7, 15, 19];
+const WAKE_MAJOR = [0, 7, 16, 19];
 /** Requests waiting for their sample (the ring is FIFO; the Sim writes future-timed Strikes, so the host re-orders). */
 const PEND_MAX = 2048;
 const FIELD_MAX = 9;
@@ -577,10 +580,11 @@ export class SocketHost {
     if (!fresh && this.cHome[k] !== want) {
       this.chipOn(this.cHome[k]).release(id);
       this.cHome[k] = want;
-      // The Claim itself follows; its Sustain is the host's to bring across.
+      // The Claim itself follows; its patch and its Sustain are the host's to bring across.
+      const c = this.chipOn(want);
+      if (this.cSus[k] || this.cPatch[k] >= 0) c.claim(id, this.cTier[k] as Tier, this.cPri[k], this.cRole[k] as Role, this.cKeeper[k] === 1, this.cVisitor[k] === 1);
+      if (this.cPatch[k] >= 0 && c.setPatch) c.setPatch(id, this.cPatch[k]);
       if (this.cSus[k]) {
-        const c = this.chipOn(want);
-        c.claim(id, this.cTier[k] as Tier, this.cPri[k], this.cRole[k] as Role, this.cKeeper[k] === 1, this.cVisitor[k] === 1);
         const b = k * 5;
         const f = this.cSusF;
         c.sustain(id, f[b], f[b + 1], f[b + 2], f[b + 3], f[b + 4]);
@@ -657,6 +661,8 @@ export class SocketHost {
     }
     const c = this.banks[socket].get(cid);
     if (!c) return;
+    // Back during its own tail (with B empty, nothing else would end it): the same object can't be both.
+    if (this.tails[socket] === c) this.endTail(socket);
     if (c === old && !(socket === 0 && !this.chipB)) {
       this.setSplit(split);
       return;
@@ -935,7 +941,7 @@ export class SocketHost {
     while (root < 130) root *= 2;
     while (root > 262) root /= 2;
     // Open voicing: root, fifth, tenth, twelfth.
-    const iv = type === 1 ? [0, 7, 15, 19] : [0, 7, 16, 19];
+    const iv = type === 1 ? WAKE_MINOR : WAKE_MAJOR;
     const lvl = level > 0 ? (level < 1 ? level : 1) : 0.6;
     const chip = this.lead();
     this.wakeChip = chip;
@@ -1041,8 +1047,8 @@ export class SocketHost {
     const crush = this.scratchReport[RH.pressure] === 4 ? 0.2 : 0;
     const cr = this.frameInfo.crunch + crush;
     const crc = cr > 1 ? 1 : cr;
-    // Two chips: each one's output stage in turn, its Crunch weighted by its share, so a crossing's ends are exactly one chip.
-    if (cb) bus.process(n, f0, this.splitA > 0 ? c : null, (crc * this.splitA) / UNITS, this.splitA < UNITS ? cb : null, (crc * (UNITS - this.splitA)) / UNITS);
+    // Two chips: each one's output stage in turn, its Crunch and wet signal weighted by its share, so a crossing is gradual and its ends are exactly one chip.
+    if (cb) bus.process(n, f0, c, (crc * this.splitA) / UNITS, cb, (crc * (UNITS - this.splitA)) / UNITS, this.splitA / UNITS, (UNITS - this.splitA) / UNITS);
     else bus.process(n, f0, c, crc);
     const L = bus.mixL;
     const R = bus.mixR;

@@ -51,6 +51,8 @@ const CAP_SLOT = MAXV;
 export const CAPTURE_ID = -8_100_000;
 export const HEADS = 4;
 const PERM_PAGES = 8;
+/** Stress mode: A dorian. */
+const STRESS_NOTES = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
 const MAP_PAGES = 8;
 /** Bytes per tick the healing cursor restores. A full pass over 23 pages takes about 7 s at 50 Hz. */
 const SCRUB_BYTES = 16;
@@ -1543,7 +1545,7 @@ export class Mnemosyne implements SoundChip {
 
   /** Stress mode: held wave voices on every page (four of them also on the heads). */
   private stressFill(): void {
-    const notes = [110, 164.81, 220, 261.63, 329.63, 392, 440, 493.88];
+    const notes = STRESS_NOTES;
     const lvl = decUnit(this.hdr(MHH.stressLevel));
     for (let v = 0; v < MAXV && this.pool.countFree() > 0; v++) {
       if (this.vOn[v] && this.vKind[v] === K_STRESS && this.pool.units[v] < 4) this.pool.borrowAny(v, 4 - this.pool.units[v]);

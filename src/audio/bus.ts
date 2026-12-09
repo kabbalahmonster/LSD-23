@@ -10,7 +10,7 @@
  *                    Slow Epoch filter drift (Op.busTone): a gentle low-pass on the whole mix, open by default
  *  4 Speaker voicing phone mode: soft saturation of the < 150 Hz band (harmonics a small speaker
  *                    can play), stereo width × 0.6
- *  5 Chip output stage  chip.outputStage(…, Crunch); with two chips, each in turn, Crunch weighted by its share of the 23
+ *  5 Chip output stage  chip.outputStage(…, Crunch); with two chips, each in turn, its Crunch and its wet signal weighted by its share of the 23
  *  6 Loudness trim   K-weighted short-term loudness → −16 LUFS, 3 s time constant, gated in silence
  *
  * Single-wire chips (desc.singleWire): role levels and mutes can't be split at the bus, so stage 1–2
@@ -54,6 +54,11 @@ export class MasterBus {
   readonly roleBufs: Float32Array[];
   readonly mixL = new Float32Array(QUANTUM);
   readonly mixR = new Float32Array(QUANTUM);
+  /** The mix before a chip's output stage, to crossfade with its result; and how wet each socket was last quantum. */
+  private readonly dryL = new Float32Array(QUANTUM);
+  private readonly dryR = new Float32Array(QUANTUM);
+  private wetA = 1;
+  private wetB = 0;
 
   // stage 1
   private readonly roleLevel = new Float32Array(ROLE_COUNT).fill(1);
@@ -204,8 +209,36 @@ export class MasterBus {
     this.toneL = this.toneR = 0;
   }
 
+  /**
+   * Stage 5 for one chip: its wet signal crossfaded with the mix by its share, ramped across the quantum from `from`.
+   * A whole share is the stage alone, and no share at all doesn't run it, so a crossing's ends are exactly one chip.
+   */
+  private outputStage(chip: SoundChip, n: number, crunch: number, to: number, from: number): void {
+    if (to <= 0 && from <= 0) return;
+    const l = this.mixL;
+    const r = this.mixR;
+    if (to >= 1 && from >= 1) {
+      chip.outputStage(l, r, 0, n, crunch);
+      return;
+    }
+    const dl = this.dryL;
+    const dr = this.dryR;
+    for (let i = 0; i < n; i++) {
+      dl[i] = l[i];
+      dr[i] = r[i];
+    }
+    chip.outputStage(l, r, 0, n, crunch);
+    const step = (to - from) / n;
+    let w = from;
+    for (let i = 0; i < n; i++) {
+      w += step;
+      l[i] = dl[i] + (l[i] - dl[i]) * w;
+      r[i] = dr[i] + (r[i] - dr[i]) * w;
+    }
+  }
+
   /** Stages 1–6 for one quantum → mixL/mixR. `frame0` is the absolute frame of sample 0. */
-  process(frames: number, frame0: number, chip: SoundChip | null, crunch: number, chipB: SoundChip | null = null, crunchB = 0): void {
+  process(frames: number, frame0: number, chip: SoundChip | null, crunch: number, chipB: SoundChip | null = null, crunchB = 0, share = 1, shareB = 0): void {
     const mixL = this.mixL;
     const mixR = this.mixR;
     mixL.fill(0, 0, frames);
@@ -358,8 +391,10 @@ export class MasterBus {
     } else this.toneC = 1;
 
     // ── Stage 5: chip output stage ──
-    if (chip) chip.outputStage(mixL, mixR, 0, frames, crunch);
-    if (chipB) chipB.outputStage(mixL, mixR, 0, frames, crunchB);
+    if (chip) this.outputStage(chip, frames, crunch, share, this.wetA);
+    this.wetA = chip ? share : 0;
+    if (chipB) this.outputStage(chipB, frames, crunchB, shareB, this.wetB);
+    this.wetB = chipB ? shareB : 0;
 
     // ── Stage 6: loudness trim ──
     const [sh, hp] = this.kw;

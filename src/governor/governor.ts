@@ -291,6 +291,8 @@ export class Governor {
   private plan: FlightPlan = { steps: [], loop: false };
   /** Chip changes waiting for the next downbeat (hot-swap, 15 §Hot-swap). */
   private pendingChips: StyleChips | null = null;
+  /** The pending chips name their own split; otherwise it's whatever is live when they land. */
+  private pendingSplit = false;
   private pendingKit = -1;
   private pendingKitAt = Infinity;
   /** Crossfade of numbers after a Flight Plan load: from → to over [t0, t1). */
@@ -552,11 +554,17 @@ export class Governor {
         const c = this.pendingChips ?? { ...this.chips };
         if (socket === 2) c.video = id;
         else if (socket === 1) {
-          if (c.soundB < 0 && id >= 0) c.splitA = 16;
+          if (c.soundB < 0 && id >= 0) {
+            c.splitA = 16;
+            this.pendingSplit = true;
+          }
           c.soundB = id;
           // Optional third value: the split itself, from the Hardware Bay (units on socket A).
           const split = Math.round(p(2));
-          if (id >= 0 && split >= 1 && split <= 22) c.splitA = split;
+          if (id >= 0 && split >= 1 && split <= 22) {
+            c.splitA = split;
+            this.pendingSplit = true;
+          }
         } else c.soundA = id;
         this.pendingChips = c;
         return true;
@@ -765,6 +773,9 @@ export class Governor {
     if (this.pendingChips) {
       const c = this.pendingChips;
       this.pendingChips = null;
+      // A swap that didn't ask for a split takes the live one: a crossing's pips may have walked since it was asked for.
+      if (!this.pendingSplit) c.splitA = this.chips.splitA;
+      this.pendingSplit = false;
       this.installChips(c, t);
     }
     if (this.pairA > 0 && this.pairB > 0) {
@@ -1027,6 +1038,7 @@ export class Governor {
       // A crossing can't be left half done: the dominant side's chips, on the next downbeat.
       if (this.crossing && this.pairA > 0 && !this.pins.chips) {
         this.pendingChips = this.mergePinned(resolveChips(dimensionBySlot(this.side === 1 ? this.pairB : this.pairA).chips, this.avail));
+        this.pendingSplit = true;
       }
       this.crossing = false;
       this.pairA = this.pairB = -1;
@@ -1072,7 +1084,7 @@ export class Governor {
   private crossingTarget(t: number): StyleChips {
     const from = this.mergePinned(resolveChips(dimensionBySlot(this.pairA).chips, this.avail));
     const to = this.mergePinned(resolveChips(dimensionBySlot(this.pairB).chips, this.avail));
-    return { ...crossingSeats(from, to, t, this.chips), video: (thresholdSide(t) === 1 ? to : from).video };
+    return { ...crossingSeats(from, to, t, this.chips, (this.pinned & PIN.soundB) !== 0), video: (thresholdSide(t) === 1 ? to : from).video };
   }
 
   /** On a downbeat, after Threshold has moved: seat the chips the crossing needs. The split then walks from where it is. */
@@ -1134,9 +1146,11 @@ export class Governor {
   /** `crossing`: a Threshold crossing's seats, whose split can be 0 or 23 (every pip on one side). */
   private installChips(c: StyleChips, t: number, crossing = false): void {
     const r = resolveChips(c, this.avail);
-    if (crossing && r.soundB >= 0) r.splitA = Math.max(0, Math.min(23, c.splitA));
-    if (!crossing) this.crossing = false;
     const cur = this.chips;
+    // A video swap or a Bay change that leaves the seats alone doesn't end a crossing: its pips keep walking, and it can still sit at an end.
+    const walking = crossing || (this.crossing && this.pairA > 0 && this.pairB > 0 && r.soundA === cur.soundA && r.soundB === cur.soundB);
+    if (walking && r.soundB >= 0) r.splitA = Math.max(0, Math.min(23, c.splitA));
+    if (!walking) this.crossing = false;
     const changedA = r.soundA !== cur.soundA;
     const changedB = r.soundB !== cur.soundB;
     const seatsChanged = changedA || changedB;
