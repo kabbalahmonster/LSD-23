@@ -1,15 +1,15 @@
-# State Report (2026-12-09, Phase 3 finished, pending the owner's checkpoints)
+# State Report (2026-12-09, Phase 4a built, pending the owner's checkpoints)
 
 A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md) and [BUILD-LOG](BUILD-LOG.md) hold the detail.
 
 ## Where we are
 
-- **Phases 0–3 are built, and Phase 3's known bugs are closed.** The automated half of the Phase 3 gate passes. **The gate itself needs the owner** (a real second device; do second chips change how you play?).
-- **Phase 4 hasn't started.**
-- **Built chips:** sound Halcyon and Sparrow; video Nebula and Glyph (plus a Canvas 2D Glyph fallback).
+- **Phases 0–3 and Phase 4a are built.** Session 4 added five sound chips, the Daughterboard, Threshold unit migration, Console chimes and boot screens, Cross-Bus for built chips, and chip versioning.
+- **Phase 4b hasn't started:** five video chips, seven Visitors and Attract Mode, Corruption 4–5, MIDI, gamepad, tilt, lore channels, Service Manual, then release.
+- **Built chips:** sound Halcyon, Sparrow, Tin Whisker, Mnemosyne, Marrow, Psalm, Dust; video Nebula and Glyph (plus a Canvas 2D Glyph fallback).
 - **Built Visitors:** the Saucer and the Surveyor. **Corruption:** stages 1–3.
-- **Tests at merge:** `npm test` 750/750; `npm run test:e2e` 50 passed, 18 skipped by design (desktop and phone profiles); `npm run crawl` 46/46 (about 32 min alone; `-- --resume` continues, and a filtered run without it re-renders those rows). The full crawl predates the review fixes; 8 representative rows were re-run after them.
-- **Not yet measured:** the owner's phone, and a strong GPU.
+- **Tests:** see the end of [BUILD-LOG](BUILD-LOG.md) for the latest results. `npm run crawl` takes about 25 minutes for 161 combinations across three processes (`--chips a,b --resume`).
+- **Not yet measured:** the owner's phone (start-up with every chip built twice, two-chip load) and a strong GPU.
 
 ## Owner's standing instructions
 
@@ -24,6 +24,7 @@ A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md
 | H1, H2, H3, H4, H5, H9, H10, H11 | [docs/CHECKPOINTS-SESSION-1.md](../docs/CHECKPOINTS-SESSION-1.md) |
 | H12, H13, plus an H2 re-try after the latency fix | [docs/CHECKPOINTS-SESSION-2.md](../docs/CHECKPOINTS-SESSION-2.md) |
 | H6, H7, H8, H13, H15, the Phase 3 gate | [docs/CHECKPOINTS-SESSION-3.md](../docs/CHECKPOINTS-SESSION-3.md) |
+| H15 for each new chip, the Bay, phone performance | [docs/CHECKPOINTS-SESSION-4.md](../docs/CHECKPOINTS-SESSION-4.md) |
 
 **H1, H4 and H9 gate everything.** If one fails, apply its fallback from [09](09-roadmap-and-experiments.md) before expanding.
 
@@ -36,15 +37,14 @@ A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md
 
 ## Open issues
 
-1. **Versioning:** an unbuilt chip falls back silently, with no X-Ray note. Needed before any chip reaches revision 2.
-2. **Worklet `postMessage` while recording** (rule 4, export only). Needs a shared ring and a browser test of export.
-3. **Safe Light headroom:** a one-frame excursion past the area limit was seen about 1 run in 45 at the old margin. The margin is now 60%. The mechanism is inferred, not traced; if it recurs, the test's per-frame trace will show it. Run a dedicated analyser such as PEAT before public release, as 24 requires.
-4. **Performance figures are stale:** "60 fps at quality levels 1–4" needs a quiet-machine re-check with a real scene. Fast step-down reacts to machine load, and climbing back takes 60 s or more.
-5. **Smaller gaps:**
-   - Chip edits on an unseated chip are lost on save.
+1. **Worklet `postMessage` while recording** (rule 4, export only). Needs a shared ring and a browser test of export.
+2. **Safe Light headroom:** a one-frame excursion past the area limit was seen about 1 run in 45 at the old margin. The margin is now 60%. The mechanism is inferred, not traced; if it recurs, the test's per-frame trace will show it. Run a dedicated analyser such as PEAT before public release, as 24 requires.
+3. **Performance figures are stale:** "60 fps at quality levels 1–4" needs a quiet-machine re-check with a real scene. Fast step-down reacts to machine load, and climbing back takes 60 s or more.
+4. **Smaller gaps:**
    - Altered patch bytes affect every voice using that patch.
    - Surveyor markers can only be moved by dropping the Surveyor.
-   - Chip panel body overflows 8 px in landscape, Time panel 2 px; a few small targets remain in the Hardware Bay sockets and Deck/Inspector internals.
+   - An Inspector PATCH on the anchor Pulsar does nothing (guide ticket #0322).
+   - The Kit row always shows Sound A's kit names; Dice CHIP empties Sound B unless pinned; moving a chip between sockets takes several steps.
 
 ## Operator's Guide
 
@@ -52,9 +52,9 @@ A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md
 
 ## Next steps
 
-1. **Owner's quick test, then the owner approves starting the next phase. Don't begin before that.** Checkpoint feedback steers it.
-2. **Session 4 (Phase 4a):** Tin Whisker, Mnemosyne, Marrow, Psalm, Dust, one at a time with kits; Consoles and boot chimes; Daughterboard; Cross-Bus; unit migration across Threshold.
-3. **Session 5 (Phase 4b):** Prism, Cathode, Copper, Horizon, Silt; the other seven Visitors and Attract Mode; Corruption 4–5 (Mutiny, Fake Crash); MIDI, gamepad, tilt; lore channels and the Service Manual; release checklist.
+1. **Owner listens: H15 per chip** ([docs/CHECKPOINTS-SESSION-4.md](../docs/CHECKPOINTS-SESSION-4.md)): keep, tune or cut. **Don't begin Session 5 before the owner approves.**
+2. **Lore pass (D53):** Operator 24 references in faults, X-Ray and labels, never connected to touch or the player.
+3. **Session 5 (Phase 4b):** Prism, Cathode, Copper, Horizon, Silt; the other seven Visitors and Attract Mode; Corruption 4–5 (Mutiny, Fake Crash); MIDI, gamepad, tilt; remaining Cross-Bus pairings; lore channels and the Service Manual; release checklist.
 
 ## Gotchas
 

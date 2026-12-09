@@ -525,3 +525,8 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Decision:** the Cross-Bus text ring at $FE00 holds phoneme numbers, not character codes, so any byte in it can only show a phoneme's letters. A fragment is four consonants or three vowels, never mixed.
 - **Decision:** `ownsDacPages` on a chip's descriptor sends Void capture and rim playback to that chip, in either socket.
 - **Harness:** it now uses the app's video chip list, so slots 14 and 19 seat Glyph as they do in the app.
+
+### Guide fact-check, Session 4 (lead's calls)
+- **Limit 1:** Lines implying someone is being asked and failing to answer ("something was asked", "Awaiting response", "rude", "I can't think of anything") came too close to the secret when read together. Removed, and #0552 stays an unexplained fault. Section 1's "OPERATORS STANDING BY! Just touch the screen!" separated.
+- **Open:** an Inspector PATCH on the anchor Pulsar does nothing (the anchor has no Voice). Ticket #0322 in the guide; to fix, or to remove the item from its ring.
+- **Player-facing rough edges for the next pass:** the Kit row always shows Sound A's kit names; Dice CHIP empties Sound B unless pinned; moving a chip between sockets takes several steps.

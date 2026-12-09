@@ -37,7 +37,7 @@ The whole thing runs on twenty-three operators. It was supposed to have more. I'
 
 **DOES YOUR VOID JUST SIT THERE?**
 
-Introducing the **LSD-23**, the only universe with **TWENTY-THREE OPERATORS STANDING BY!** Just touch the screen! No menus! No tutorial! No purchase necessary! No purchase possible!
+Introducing the **LSD-23**, the only universe with **TWENTY-THREE OPERATORS STANDING BY!** No menus! No tutorial! No purchase necessary! No purchase possible! To begin, just touch the screen!
 
 | Do this | Get this | And it... |
 |---|---|---|
@@ -354,7 +354,7 @@ Nothing here is required. No object needs configuring.
 | **RATE** | Pulsar | Its rate, as listed in Section 4 |
 | **TRIM** | Pulsar | Nudges the rate by up to ±1%, in 0.1% steps. **Put two Pulsars slightly apart and they drift in and out of phase.** |
 | **TENSION** | String | 0 to 100, in 5s. Tightens the pitch. |
-| **PATCH** | All but Void and Visitors | Its timbre: OWN, then eight names from the chip voicing it (Section 9). With two chips, routing decides which chip that is (Section 7). |
+| **PATCH** | All but Void and Visitors | Its timbre: OWN, then eight names from the chip voicing it (Section 9). With two chips, routing decides which chip that is (Section 7). On the anchor, it does nothing (ticket #0322). |
 | **LOCK** | All but Void and Visitors | Pitch lock: it ignores its height |
 | **MUTE** | All but Void and Visitors | Silences it. On the anchor, it passes the job to the next oldest Pulsar. |
 | **IMMORTAL** | All but Pulsars and Visitors | Never cools. Pulsars don't cool anyway, so they don't get one. |
@@ -405,7 +405,7 @@ Brace yourself. This is my favourite one.
 
 **Sound B** is the Daughterboard. It starts out reading SOCKET EMPTY. SEAT A SECOND CHIP. THEY SHARE THE 23. **Tap SOUND B, then tap a chip.** **Press Eject** to take it out again. Two chips don't get you more of anything. They get you the same 23, cut in two.
 
-**SPLIT** appears once two chips are seated: one row of 23 pips, reading something like HAL 16 + SPA 7. **Drag or tap the row, or use the arrows at each end, to move the join.** It reads LANDS ON THE DOWNBEAT until it does. A second chip starts at 16 + 7, and each chip always keeps at least 1. Moving the split makes no clunk and drops no voices. The boot screen prints the split as well, `DAUGHTERBOARD ... 16 + 7`, which is twenty-three. I checked. Then it prints the next line, which is ticket #0552.
+**SPLIT** appears once two chips are seated: one row of 23 pips, reading something like HAL 16 + SPA 7. **Drag or tap the row, or use the arrows at each end, to move the join.** It reads LANDS ON THE DOWNBEAT until it does. A second chip starts at 16 + 7, and each chip always keeps at least 1. Moving the split makes no clunk and drops no voices. Each chip's output colour applies in proportion to its share, so a small share colours the mix a little. The boot screen prints the split as well, `DAUGHTERBOARD ... 16 + 7`, which is twenty-three. I checked. Then it prints the next line, which is ticket #0552.
 
 **Routing.** With two chips, what plays where is decided by what it is:
 
@@ -431,7 +431,7 @@ Any change lights up **FACTORY SETTINGS**, which shows how many bytes you are "o
 
 **MIX.** Every role has a level slider and an **M**. Mutes land on the next grid point.
 
-**PATCH BY KIND.** Sets the patch for every Mass, Stream, String or Pulsar at once, using the arrows. The names belong to whichever chip plays that kind.
+**PATCH BY KIND.** Sets the patch for every Mass, Stream, String or Pulsar at once, using the arrows. The names belong to whichever chip plays that kind. The anchor ignores it (ticket #0322).
 
 **MACHINE.** **Speaker voicing** (keeps the bass audible on small speakers), **X-Ray**, **Bare**, and:
 
@@ -439,7 +439,7 @@ Any change lights up **FACTORY SETTINGS**, which shows how many bytes you are "o
 
 **HACK LIBRARY** is a folded, read-only list of old chip tricks and where this machine uses them. It's a different list per chip, and it follows the selected sound socket.
 
-**The Cross-Bus** has no control. It's what happens when chips share memory. Mnemosyne's read heads now and then wander into the video chip's memory and play it as a wave, and a share of Dust's grains do the same, never a kick's. **To hear it: seat one of those two, then change the VIDEO socket and listen for what changes.** The links for Prism, Cathode and Copper are backordered with those chips.
+**The Cross-Bus** has no control. It's what happens when chips share memory. Mnemosyne's read heads now and then wander into the video chip's memory and play it as a wave, and a share of Dust's grains do the same, never a kick's. **To hear it: seat one of those two, then change the VIDEO socket and listen for what changes.** **To see the other one: seat Psalm in either sound socket and Glyph in VIDEO.** As it plays, dotted fragments of phoneme letters appear in the Glyph grid, like `D.T.K.P` or `OO.OH.AW`, at most one every 0.7 s. Nebula doesn't get them. It can't spell a word: a fragment is all consonants or all vowels. The links for Prism, Cathode and Copper are backordered with those chips.
 
 **SERVICE MENU** is at the very bottom, and it's where the settings live.
 
@@ -468,7 +468,11 @@ I've read this several times. I've put it on the fridge.
 
 **THRESHOLD.** With no B, it reads NOTHING TO CROSS TO. CHOOSE A B. **Tap the B end, then tap a slot, or tap Choose B on the slider in the Deck, which brings you here.** (Tap A to change that end too; it starts as the current Dimension.) It reads PICK A SLOT FOR B while you choose. Now the Threshold slider morphs between them. If you'd left the slider partway up, the crossing starts from there. Numbers like tempo and swing blend smoothly. Choices like key, pattern, kit and the video chip flip at the halfway point, on the next bar. Rules are off for a moment in the middle. Palette blends. **Loading a Dimension clears the pair.**
 
-**Sound chips don't flip. They cross by pips.** If A and B want different chips, both go in the Bay, on the next downbeat after you move the slider. Then pips walk from one to the other, one at a time, as you move: all 23 take about 0.9 s at the fastest, and at the middle each chip is on half a budget. At each end, the far chip stays seated with 0 units, so going back and forth is only ever pips moving. The Bay only holds two, so if the pair names three or more chips, each end gets its own chips, and the middle makes do with two of them. Pinned sockets stay put.
+**Sound chips don't flip. They cross by pips.** If A and B want different chips, both go in the Bay, on the next downbeat after you move the slider. Then pips walk from one to the other, one at a time, as you move: all 23 take about 0.9 s at the fastest, and at the middle each chip is on half a budget. Each chip's output colour blends across gradually with its pips. At each end, the far chip stays seated with 0 units, so going back and forth is only ever pips moving. The Bay only holds two, so if the pair names three or more chips, each end gets its own chips, and the middle makes do with two of them. Pinned sockets stay put.
+
+**Pin Sound B and it stays through the crossing, pips and all.** If the pair wants a new chip in Sound A, that changes at the halfway point with a clunk, because a socket can't hold two chips.
+
+**Changing the Bay mid-crossing:** a new SPLIT lands, then pips walk back to where Threshold says. An unpinned video chip you swap is undone by the next downbeat after Threshold moves. **Pin the video to keep it.**
 
 **VISITOR CAST.** A switch each for the Saucer and the Surveyor. **Tap to invite or keep one out.** Keeping one out sends it away. The rest read NOT YET SEEN.
 
@@ -513,7 +517,7 @@ Everything vanishes but the world, and touches still play it. **Press B, or use 
 
 ### X-Ray view (X)
 
-**Press X, or use the X-Ray switch in the Chip panel.** It reads X-RAY at the bottom while it's on. It's an overlay of the machine itself: Beat Rings at full strength, lines from each pip to what's holding it, the Governor's decisions, patch labels, a map of Working Memory with damage glowing, Visitor process names, chip and transport details, a NOTE row if a Cartridge asked for a chip or revision this build hasn't got (SOUND A: DUST R1 NOT FITTED. USING HALCYON R1.), and some things around the edge of the screen I haven't got a ticket for yet.
+**Press X, or use the X-Ray switch in the Chip panel.** It reads X-RAY at the bottom while it's on. It's an overlay of the machine itself: Beat Rings at full strength, lines from each pip to what's holding it, the Governor's decisions, patch labels, a map of Working Memory with damage glowing, Visitor process names, chip and transport details, a NOTE row if a Cartridge asked for a chip or revision this build hasn't got (SOUND A: DUST R1 NOT FITTED. USING HALCYON R1), and some things around the edge of the screen I haven't got a ticket for yet.
 
 I'm not explaining X-Ray further. Nobody explained it to me. It's the best day of my internship every time.
 
@@ -684,7 +688,7 @@ Nobody has heard these on your device, including me. What follows is what they d
 
 ### Tin Whisker (LSD-1B23): sound. *"Filthy, desperate, loud."*
 
-One speaker line, on or off. **Its 23 are time slots on that one wire,** in a repeating scan. A full voice holds 4, then 2, then 1, and the Keeper holds 3. A voice's loudness is its share of the scan, so **every voice you add makes the others quieter.** Idle slots get lent out, so a sparse scene doesn't suffer. It's mono.
+One speaker line, on or off. **Its 23 are time slots on that one wire,** in a repeating scan. A full voice holds 4, then 2, then 1, and the Keeper holds 3. A voice's loudness is its share of the scan, so **every voice you add makes the others quieter.** Idle slots get lent out, so a sparse scene isn't quiet. It's mono.
 
 **How to play it:** by default, **a drum hit stops the music.** Everything else freezes for those few ticks, and carries on where it was, so the gaps are part of the rhythm. **Give it a steady Pulsar and let the cuts land.** **Pile on Masses** to hear the shares shrink. **Bring two held Masses together:** while they collide, their bits are XORed on the wire. **To stop the stopping: mute the drum in MIX** (a muted drum stops nothing), **or set Drum mode to Takes turns.** A MIX level doesn't turn a role down here, because a bit has no volume. It thins the pulse.
 
@@ -692,7 +696,7 @@ One speaker line, on or off. **Its 23 are time slots on that one wire,** in a re
 |---|---|
 | **Tick** | 60 Hz or 50 Hz |
 | **Slot length** | 1 to 8. Longer slots slow the scan, which lowers its whine. |
-| **Mixing** | **Interleaved** takes turns. **XOR** latches each voice onto a running XOR, so losing slots costs a voice detail rather than level, and everything held together grinds. |
+| **Mixing** | **Interleaved** takes turns. **XOR** latches each voice onto a running XOR, so losing slots costs a voice detail rather than level, and voices held together combine. |
 | **Drum mode** | **Stops the music** or **Takes turns** |
 | **Output** | **Speaker cone** (one filter) or **Bare wire** (none) |
 | **Cone** | The speaker cone's frequency |
@@ -706,7 +710,7 @@ One speaker line, on or off. **Its 23 are time slots on that one wire,** in a re
 
 Wavetables and samples, with two separate limits. **Its 23 are memory pages,** and 8 of those are permanently the kit, which leaves 15. A pitched voice holds 4, 2 or 1 and the Keeper 2, and more pages mean more frames of its wave. **It also has four read heads, so four sounds at a time.** Drums ride the kit and need no pages, but they still need a head. There's no sample library. The chip renders its own kit when it starts.
 
-**How to play it:** **keep it to four things.** A fifth is where it changes: everything thins, and heads hop between sounds. **Throw one Mass at another** to splice their waves. **Let two fuse** to join their pages into one long sample. **Feed a Void:** what it captures goes into a page, so it's now in the chip's memory, and the oldest silent page is the one that goes. A voice that's thinned gets its pages overwritten while it's still reading them, so it tears. Crunch lowers the rate and the bits. As the 7 in a 16 + 7 split, its wave roles share one timbre.
+**How to play it:** **keep it to four things.** A fifth is where it changes: everything thins, and heads hop between sounds. **Throw one Mass at another** to splice their waves. **Let two fuse** to join their pages into one long sample. **Feed a Void:** what it captures goes into a page, so it's now in the chip's memory, and the oldest silent page is the one that goes. With Mnemosyne in either socket, Void captures, and whatever leaks back from a Void's rim, play through Mnemosyne. A voice that's thinned gets its pages overwritten while it's still reading them, so it tears. Crunch lowers the rate and the bits. As the 7 in a 16 + 7 split, its wave roles share one timbre.
 
 | Adjustment | What it does |
 |---|---|
@@ -757,7 +761,7 @@ A buzz and a hiss through a chain of formant resonators, in steps you're meant t
 | **Mutter speed** | How fast it mutters |
 | **Echo level** | Repeats the last syllable in spare resonators. None spare, no echo. |
 
-**In Bench Work:** Phoneme, Onset and Tail build the syllable, and Height sings and Mutter (Never, Collisions, Always) decide what it does with it. Also Bandwidth, Breath, Formant follows note, Octave, Strike decay, Vibrato. Patches: SING, CHIME, HUM, CHOIR, SPIT, KLANG, HISS, THUD. Kits: **Beatbox, Choir, Tongues.** Corruption scrambles the phonemes themselves, so a name on the panel may stop being the sound you get. It opens Chrome Signal and Skip Protocol.
+**In Bench Work:** Phoneme, Onset and Tail build the syllable, and Height sings and Mutter (Never, Collisions, Always) decide what it does with it. Also Bandwidth, Breath, Formant follows note, Octave, Strike decay, Vibrato. Patches: SING, CHIME, HUM, CHOIR, SPIT, KLANG, HISS, THUD. Kits: **Beatbox, Choir, Tongues.** Corruption scrambles the phonemes themselves, so a name on the panel may stop being the sound you get. It opens Chrome Signal and Skip Protocol. Seat it with Glyph to read its phonemes (the Cross-Bus, Section 7).
 
 > **Tape on the Psalm box, signed FT5:** *It isn't saying anything. Stop checking.*
 
@@ -767,7 +771,7 @@ I've checked. It isn't. I'm going to stop checking.
 
 Everything's made of grains, short fragments of 5 to 100 ms. **Its 23 are grain generators, and they really are 23.** A voice's generators are how many grains it can stack: 4 is a cloud, 2 a thin one, 1 separate clicks, and the Keeper's 3 are a burst for the kick. **A Spark really is a grain.**
 
-**How to play it:** **flick,** because here that's the instrument. **Drag a Stream** for a cloud. **Press Hold, or set Viscosity to its maximum:** its sources freeze where they are. **Collide things** to swap their grain sources. High Crunch shortens grains into hard clicks. **To hear the machine's own memory: raise Memory, then choose what it Reads.** Those aren't a recording. It's playing the live bytes of the machine, and under Corruption it's playing the damage. It only reads, so nothing you do here breaks anything.
+**How to play it:** **flick,** because here that's the instrument. **Drag a Stream** for a cloud. **Press Hold, or set Viscosity to its maximum:** its sources freeze where they are. **Collide things** to swap their grain sources. High Crunch shortens grains into hard clicks. Clouds drop under each kick, sharply when many grains are sounding. **To hear the machine's own memory: raise Memory, then choose what it Reads.** Those aren't a recording. It's playing the live bytes of the machine, and under Corruption it's playing the damage. It only reads, so nothing you do here breaks anything.
 
 | Adjustment | What it does |
 |---|---|
@@ -796,11 +800,11 @@ The other five video chips in the tray are backordered: Prism, Cathode, Copper, 
 
 > **TICKET #0552. OPERATOR 24 ... NO RESPONSE.**
 > **Reporter:** Not recorded. **Assignee:** Blank. I assign it to myself on Mondays. By Tuesday it's blank.
-> I went to fix the boot screen and found this already open. It's the last line of every boot: every sound chip, both video chips, every Reseat. It says Operator on Tin Whisker, which has no operators. It says it on Dust, which has no operators. It says 24, straight after counting to 23. And NO RESPONSE means something was asked. I can't find what's asking, or what the question is. The parts list stops at 23 on every chip we've got.
+> I went to fix the boot screen and found this already open. It's the last line of every boot: every sound chip, both video chips, every Reseat. It says Operator on Tin Whisker, which has no operators. It says it on Dust, which has no operators. It says 24, straight after counting to 23. There's no entry for it in the self-test table. The parts list stops at 23 on every chip we've got.
 > **The Queue:** Won't let me close it. Won't let me merge it with anything. Issued this number ahead of the ones around it, and doesn't keep a date.
 > **Compliance:** Requests that the line be removed, on the grounds that it isn't anything. Compliance has also done the division on the ticket number, and has moved its desk again.
-> **F.:** *rude.*
-> **Status:** Open. Awaiting response.
+> **F.:** *leave it.*
+> **Status:** Open.
 
 *Site Rule 13: Do not blow on the contacts.*
 
@@ -952,8 +956,8 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **ALL 23 GHOSTS TAKEN. DELETE ONE FIRST.** | The Ghost list is full | **Delete a Ghost** in the Time panel |
 | **NOTHING TO CROSS TO. CHOOSE A B** | Threshold has no B | **Tap the B end, then a slot** |
 | **IN THE OTHER SOCKET** | That chip's already in the other sound socket | **Choose another chip,** or change the other socket first |
-| **SOUND A: DUST R1 NOT FITTED. USING HALCYON R1.** (X-Ray, NOTE row; names vary) | A Cartridge asked for a chip or revision this build hasn't got | Nothing. It played on what's here. |
-| **OPERATOR 24 ... NO RESPONSE** | Last line of every boot screen. See #0552. | Nothing. I can't think of anything. |
+| **SOUND A: DUST R1 NOT FITTED. USING HALCYON R1** (X-Ray, NOTE row; names vary) | A Cartridge asked for a chip or revision this build hasn't got | Nothing. It played on what's here. |
+| **OPERATOR 24 ... NO RESPONSE** | Last line of every boot screen. See #0552. | Nothing. It doesn't affect anything I can measure. |
 
 *Site Rule 17: What's on the shelf is clean. What's in the tab is anybody's guess.*
 
@@ -1090,7 +1094,7 @@ Your chip may be doing what it does.
 | **Cartridge** | A saved universe: the recipe, not the audio |
 | **Console** | A named pairing of Sound A and VIDEO chips |
 | **Corruption** | Temporary damage to the machine's live data |
-| **Cross-Bus** | Sound chips reading the video chip's memory |
+| **Cross-Bus** | Sound and video chips sharing memory |
 | **Crunch** | The fidelity macro. Not the Big Crunch key. See #0092. |
 | **DAC** | The square pip. A lo-fi sample channel. |
 | **Daughterboard** | What Sound B is. Two chips, one 23. |
@@ -1178,7 +1182,8 @@ After the boxes came, the Queue let me close seven in a single sitting. Here's w
 | **#0253** | Tempo slider stops at 60 and 180, and two Dimensions don't | Closed |
 | **#0276** | PATCH names are Halcyon's, and show on Sparrow too | Closed |
 | **#0299** | Edits on a chip that isn't seated when you save are lost | Closed |
-| **#0552** | OPERATOR 24 ... NO RESPONSE | Open. Awaiting response. |
+| **#0322** | PATCH on the anchor does nothing. The ring takes the name, and the kick ignores it. | Open |
+| **#0552** | OPERATOR 24 ... NO RESPONSE | Open. Leave it. |
 | **#2323** | The void is the wrong black | See below |
 
 > **TICKET #2323, final entry.**
@@ -1251,6 +1256,6 @@ It's enough for a kick.
 | Rev | Build | What changed |
 |---|---|---|
 | 23 (of 1) | 0.1.0, f7e7edb | First printing. Everything. |
-| 23 (of 2) | 0.1.0, build/s4 | Added Tin Whisker, Mnemosyne, Marrow, Psalm and Dust (Section 9). Bay rewritten for Sound B, SPLIT, routing, Consoles, per-chip Hack Library and the Cross-Bus (Section 7). Threshold now has a Choose B button and crosses sound chips by pips. Action Row key renamed Big Crunch. Tempo slider now 40 to 190. PATCH names follow the chip. IMMORTAL removed from Pulsars. Ghost capture now gives messages. Unseated chip edits now save. Dimension table, Keeper costs, Dice, messages, running count, glossary and troubleshooting updated. Tickets #0092, #0115, #0161, #0230, #0253, #0276 and #0299 closed; #0552 added. |
+| 23 (of 2) | 0.1.0, build/s4 | Added Tin Whisker, Mnemosyne, Marrow, Psalm and Dust (Section 9). Bay rewritten for Sound B, SPLIT, routing, Consoles, per-chip Hack Library and the Cross-Bus (Section 7). Threshold now has a Choose B button and crosses sound chips by pips. Action Row key renamed Big Crunch. Tempo slider now 40 to 190. PATCH names follow the chip. IMMORTAL removed from Pulsars. Ghost capture now gives messages. Unseated chip edits now save. Dimension table, Keeper costs, Dice, messages, running count, glossary and troubleshooting updated. Tickets #0092, #0115, #0161, #0230, #0253, #0276 and #0299 closed; #0322 and #0552 added. Also: Psalm and Glyph's phoneme fragments, Void captures going to Mnemosyne, Dust clouds dropping under kicks, output colour following a chip's share, and what pins and Bay changes do during a crossing. |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*
