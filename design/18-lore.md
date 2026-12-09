@@ -174,8 +174,9 @@ This voice is for the Service Manual and the other lore channels. The [Operator'
 
 **Embed easter eggs where the opportunity presents itself.** The owner loves them. They're never required, so don't build a feature for one: when you're already writing a boot line, fault code, label, process name or footnote, ask whether it could hide something.
 
-- **The best ones read as ordinary technical text,** and make someone stop and think "hmm, what's Operator 4?" They're never pointed out or explained, in the app or in the guide.
-- **`OPERATOR 24 ... NO RESPONSE`** on the boot screen is the model, and stays. Other technical lines about other units keep it from standing alone, which protects the secret as well as adding to it.
+- **The best ones read as ordinary technical text,** and make someone stop and think "hmm, what's Operator 24?" They're never pointed out or explained, in the app or in the guide.
+- **`OPERATOR 24 ... NO RESPONSE`** on the boot screen is the model, and stays. Other technical references to Operator 24 can appear elsewhere (faults, X-Ray, Cartridge labels, footnotes), so the question builds over time.
+- **Those lines never answer the question.** They treat Operator 24 as a fault nobody can account for. They never connect it to touch, a finger, the screen, the player or the outside, because that's the secret.
 - **Limits.** No text before the first touch. Nothing interrupts play. Sound and physics don't change. Safety text stays plain. Never reveal the player is the 24th operator. Keep it a joke you're in on. Eggs are data, like everything else, and can be read by a screen reader without confusing anyone about what a control does.
 - **Note each one in the [build log](BUILD-LOG.md),** so that later work doesn't "fix" it, and don't list them anywhere a player would see.
 

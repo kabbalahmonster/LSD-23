@@ -284,7 +284,7 @@ The release checklist in [09](09-roadmap-and-experiments.md) requires this.
 2. **Labels and keys.** Search the UI source for each quoted label, and read `KEY_MAP` in `src/input/keys.ts` against Section 12. Every label in the guide must appear on screen in the same spelling.
 3. **Numbers.** Read `src/input/params.ts`, `src/world/tuning.ts` and `src/visitors/types.ts` against every stated threshold. Check the 23 Dimension rows against `src/data/`.
 4. **Messages.** Search the source for every `say(`, `notice(` and fault text. Each one a player can see has a row.
-5. **Limits pass.** Search the guide for "24" (only the pip's ticket, the boot line and the real 24 px pinch threshold may use it), the names of unbuilt Visitors, real trademark names, and anything borrowed from an influence. Read Section 3 aloud and ask whether anything in it is unclear.
+5. **Limits pass.** Search the guide for "24" (it may appear as an unexplained technical reference, D53, or the real 24 px pinch threshold, but never connected to touch, the screen or the reader), the names of unbuilt Visitors, real trademark names, and anything borrowed from an influence. Read Section 3 aloud and ask whether anything in it is unclear.
 6. **Walk it on a real device.** With the guide in hand, on a phone and on a desktop, follow every bold instruction. If an instruction doesn't produce what it says, either the guide or the build is wrong.
 7. **No claims about feel.** Remove any claim that something sounds good, feels fast or runs well, unless the owner has said so in a checkpoint ([24](24-test-plan.md)). Agents can't verify these.
 8. **Report it.** Record the check and any differences found in the build log. Never mark a human checkpoint passed on the strength of this.
