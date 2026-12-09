@@ -54,8 +54,8 @@ describe('Inspector model', () => {
     expect(ids(9)).toEqual(['tension', 'patch', 'lock', 'mute', 'immortal', 'delete']);
     expect(ids(11)).toEqual(['patch', 'lock', 'mute', 'immortal', 'delete']);
     expect(ids(14)).toEqual(['immortal', 'delete']);
-    expect(ids(12)).toEqual(['undo']); // the Oracle
-    expect(ids(13)).toEqual([]); // other Visitors: Phase 4
+    expect(ids(12)).toEqual(['undo', 'pin', 'seed', 'dismiss']); // the Oracle
+    expect(ids(13)).toEqual(['pin', 'seed', 'dismiss']);
     const p = ringItems(readTarget(snap, 7)!);
     expect(p.find((i) => i.id === 'rate')!.value).toBe(RATE_NAMES[3]);
     expect(p.find((i) => i.id === 'mute')!.spoken).toMatch(/anchor/);

@@ -115,6 +115,23 @@ function keys(snap: Float64Array | null = null, cb = {}) {
 }
 
 describe('key map (physical codes)', () => {
+  it('I inspects what the cursor is over; B toggles Bare view', () => {
+    const seen: number[] = [];
+    let bare = 0;
+    const hitTest = (x: number, _y: number, h: { id: number; kind: number; dial: boolean }): boolean => {
+      if (x < 100) return false;
+      h.id = 7;
+      h.kind = 2;
+      h.dial = false;
+      return true;
+    };
+    const k = new KeyController({ intent: () => undefined }, { width: 400, height: 400, nextHandle: () => 1, hitTest: hitTest as never }, { inspect: (id) => seen.push(id), bare: () => bare++ });
+    expect(k.keyDown('KeyI', 1)).toBe(true);
+    k.keyUp('KeyI', 2);
+    expect(k.keyDown('KeyB', 3)).toBe(true);
+    expect(seen.length).toBe(1);
+    expect(bare).toBe(1);
+  });
   it('covers the canonical table and uses no modifier keys', () => {
     for (const code of ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyW', 'KeyE', 'Space', 'ShiftLeft', 'Backquote', 'KeyC', 'KeyH', 'KeyZ', 'KeyR', 'KeyQ', 'KeyX', 'Digit1', 'Digit0'])
       expect(KEY_MAP).toHaveProperty(code);

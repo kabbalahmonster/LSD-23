@@ -42,6 +42,8 @@ export const ui = $state({
   fault: null as FaultKind | null,
   faultDetail: '',
   xray: false,
+  /** Bare view (06): everything hidden, only the world. Touches still play it. */
+  bare: false,
   portrait: false,
   /** Landscape with little height (phones on their side): side-by-side layouts. */
   short: false,
@@ -132,6 +134,7 @@ export const actions = {
   /** Open / close the Inspector on an object (px position of the finger). */
   inspect: (_id: number, _kind: number, _xPx: number, _yPx: number): void => {},
   closeInspector: (): void => {},
+  setBare: (_on: boolean): void => {},
   /** Show the browser's install prompt (only when ui.installable). */
   install: (): void => {},
   /** The Dice: roll a scope (0 all … 4 chip); offers Undo once, briefly. */

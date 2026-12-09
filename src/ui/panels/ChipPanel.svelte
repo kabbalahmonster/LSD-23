@@ -12,6 +12,7 @@
   import Segmented from '../controls/Segmented.svelte';
   import PadButton from '../controls/PadButton.svelte';
   import PixelText from '../font/PixelText.svelte';
+  import ChipControls from './ChipControls.svelte';
   import { ICON } from '../font/charrom';
   import { hex } from '../physics';
   import { SOUND_CHIPS, VIDEO_CHIPS, chipInfo, consoleName, hackLibrary, kitNames, type ChipInfo } from '../bay';
@@ -67,8 +68,12 @@
   const kits = $derived(kitNames(ui.chipA));
   const hacks = $derived(hackLibrary(ui.chipA));
 
+  /** Socket B has no Daughterboard behind it yet (Phase 4): the socket is there, nothing seats in it. */
+  const DAUGHTERBOARD = false;
+  const seats = (socket: number): boolean => socket !== 1 || DAUGHTERBOARD;
+
   function install(c: ChipInfo, el: HTMLElement): void {
-    if (!actions.chipAvailable(c.kind, c.id)) return;
+    if (!actions.chipAvailable(c.kind, c.id) || !seats(sel)) return;
     const socket = sel;
     if (installed(socket) === c.id && ui.swapPending[socket] < 0) return;
     if (socket === 1 && c.id === ui.chipA) return;
@@ -118,7 +123,7 @@
 
 <div class="tray" role="group" aria-label="{cur.label} chips">
   {#each list as c (c.id)}
-    {@const built = actions.chipAvailable(c.kind, c.id)}
+    {@const built = seats(sel) && actions.chipAvailable(c.kind, c.id)}
     {@const isIn = installed(sel) === c.id}
     <button
       type="button"
@@ -147,23 +152,25 @@
       <PixelText text="{shown.name.toUpperCase()}  {shown.part}" size={1} color="var(--ink)" glow />
       <PixelText text="23 {shown.units.toUpperCase()}" size={1} color="var(--dim)" />
       <PixelText
-        text={!actions.chipAvailable(shown.kind, shown.id) ? 'NOT FABRICATED' : pending === shown.id ? 'SEATING ON THE DOWNBEAT' : shown.note.toUpperCase()}
+        text={!seats(sel) || !actions.chipAvailable(shown.kind, shown.id) ? 'NOT FABRICATED' : pending === shown.id ? 'SEATING ON THE DOWNBEAT' : shown.note.toUpperCase()}
         size={1}
         color={pending === shown.id ? hex(cur.hue) : 'var(--faint)'}
       />
     </div>
   {:else}
-    <div class="dl"><PixelText text="SOCKET EMPTY" size={1} color="var(--faint)" /><PixelText text="FIT A SECOND SOUND CHIP" size={1} color="var(--faint)" /></div>
+    <div class="dl"><PixelText text="SOCKET EMPTY" size={1} color="var(--faint)" /><PixelText text="DAUGHTERBOARD NOT FABRICATED" size={1} color="var(--faint)" /></div>
   {/if}
   <div class="dr">
-    <PadButton
-      label="Pin"
-      aria="Pin {cur.label} across Dimensions"
-      hue={cur.hue}
-      active={pinned(sel)}
-      tone={pinned(sel) ? 0.36 : 0.64}
-      ontap={() => actions.send(Intent.pinChip, sel, pinned(sel) ? 0 : 1)}
-    />
+    {#if seats(sel)}
+      <PadButton
+        label="Pin"
+        aria="Pin {cur.label} across Dimensions"
+        hue={cur.hue}
+        active={pinned(sel)}
+        tone={pinned(sel) ? 0.36 : 0.64}
+        ontap={() => actions.send(Intent.pinChip, sel, pinned(sel) ? 0 : 1)}
+      />
+    {/if}
     {#if sel === 1 && ui.chipB >= 0}
       <PadButton label="Eject" aria="Eject Sound B" hue={cur.hue} ontap={eject} />
     {/if}
@@ -215,6 +222,8 @@
     actions.send(Intent.setKit, k);
   }}
 />
+
+<ChipControls {sel} />
 
 <div class="sec"><PixelText text="MIX" size={1} color="var(--gold)" /></div>
 <div class="mixer" role="group" aria-label="Mix">
@@ -277,6 +286,7 @@
 <div class="sec"><PixelText text="MACHINE" size={1} color="var(--gold)" /></div>
 <Toggle label="Speaker voicing" note="Small speakers" on={ui.settings.speakerVoicing} onchange={(v) => actions.setSettings({ speakerVoicing: v })} />
 <Toggle label="X-Ray" hue={0x7dffcf} on={ui.xray} onchange={(v) => (ui.xray = v)} />
+<Toggle label="Bare" hue={0x9fd8ff} note="Hide everything. Tap the top edge to return" on={false} onchange={(v) => actions.setBare(v)} />
 <div class="stress" class:on={ui.stress}>
   <PadButton
     wide
@@ -662,5 +672,21 @@
     border-radius: 2px;
     box-shadow: 0 0 0 1px rgba(150, 180, 255, 0.16);
     cursor: pointer;
+  }
+  /* A finger needs more room than a cursor (Rule 11). */
+  @media (pointer: coarse) {
+    .patches {
+      grid-template-columns: 1fr;
+    }
+    .chip,
+    .mute,
+    .pstep button {
+      min-width: 44px;
+      height: 44px;
+    }
+    .service,
+    .fold {
+      min-height: 44px;
+    }
   }
 </style>

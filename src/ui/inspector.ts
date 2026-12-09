@@ -30,7 +30,7 @@ export const TRIM_STEP = 0.001;
 export const TRIM_MAX = 0.01;
 export const TENSION_STEP = 0.05;
 
-export type ItemId = 'patch' | 'lock' | 'mute' | 'immortal' | 'rate' | 'trim' | 'tension' | 'delete' | 'undo';
+export type ItemId = 'patch' | 'lock' | 'mute' | 'immortal' | 'rate' | 'trim' | 'tension' | 'delete' | 'undo' | 'dismiss' | 'pin' | 'seed';
 export type ItemType = 'toggle' | 'step' | 'action';
 
 export interface RingItem {
@@ -106,8 +106,14 @@ const pct = (v: number): string => `${v >= 0 ? '+' : '-'}${Math.abs(v * 100).toF
 /** What the ring offers, in ring order (clockwise from the top). */
 export function ringItems(t: InspectTarget, armedDelete = false): RingItem[] {
   if (t.kind === Kind.Visitor) {
-    if (t.visitorType === Visitor.Oracle) return [{ id: 'undo', type: 'action', label: 'UNDO', spoken: "Undo the Oracle's last change" }];
-    return [];
+    if (t.visitorType === Visitor.Fnord) return [];
+    const dismiss: RingItem = { id: 'dismiss', type: 'action', label: 'DISMISS', spoken: 'Send this Visitor away' };
+    const own: RingItem[] = [
+      { id: 'pin', type: 'toggle', label: 'PIN', spoken: 'Pin: stay until dismissed', on: (t.flags & Flag.Immortal) !== 0 },
+      { id: 'seed', type: 'action', label: 'SEED', spoken: 'Change its seed' },
+    ];
+    if (t.visitorType === Visitor.Oracle) return [{ id: 'undo', type: 'action', label: 'UNDO', spoken: "Undo the Oracle's last change" }, ...own, dismiss];
+    return [...own, dismiss];
   }
   const items: RingItem[] = [];
   const has = (f: number): boolean => (t.flags & f) !== 0;
@@ -184,6 +190,7 @@ export function applyLocal(t: InspectTarget, call: IntentCall): void {
 export function actionIntent(t: InspectTarget, item: ItemId): IntentCall | null {
   if (item === 'delete') return [Intent.deleteObject, t.id, 0, 0];
   if (item === 'undo') return [Intent.undoOracle];
+  if (item === 'seed') return [Intent.visitorControl, t.id, 1];
   return null;
 }
 

@@ -34,8 +34,10 @@ import { ui, actions, wake, panelOpen, PIP_COUNT, type FaultKind, type Pip } fro
 import { ghostsFromMasks, workbenchActive, shouldShowBoot, UndoOffer, ROLL_UNDO, UNDO_OFFER_MS } from './groove';
 import { bootText, faultText } from './bay';
 import { labelled } from './cartridges';
+import { loadPanelEdits } from './chip-controls-state.svelte';
+import { cartHash } from './label';
 import { chipAvailable as dataChipAvailable } from '../data/dimensions';
-import type { Cartridge } from '../storage/cartridge';
+import { catalogueNumber, type Cartridge } from '../storage/cartridge';
 import { loadSettings, saveSettings, effectiveReducedMotion, SettingId, type Settings, type StorageLike } from './settings';
 import UIRoot from './UIRoot.svelte';
 import { createBlipper } from './blip';
@@ -65,6 +67,8 @@ export interface UIDeps {
   onLoad?(cart: Cartridge): void;
   /** The audio engine's recorder, once it exists (WAV export). */
   recorder?(): { startRecording(): void; stopRecording(): Promise<Blob>; readonly recording: boolean } | null;
+  /** The Cartridge this session opened with: panels that mirror the Sim start from it. */
+  restored?: Cartridge | null;
   /** Which chips are built (default: the data/dimensions availability hook). */
   chipAvailable?(kind: 'sound' | 'video', id: number): boolean;
 }
@@ -76,6 +80,8 @@ export interface UIHandle {
   /** First touch happened (called automatically through `input`). */
   start(): void;
   showFault(kind: FaultKind, detail?: string): void;
+  /** One line on the fault strip, in the machine's voice. */
+  notice(text: string): void;
   clearFault(): void;
   toggleDeck(): void;
   setXRay(on: boolean): void;
@@ -156,6 +162,18 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     wake();
   };
   actions.inspect = openInspector;
+  actions.setBare = (on) => {
+    ui.bare = on;
+    if (on) {
+      ui.deckOpen = false;
+      ui.panel = null;
+      ui.docked = [];
+      ui.inspect = null;
+      ui.settingsOpen = false;
+      ui.xray = false;
+    }
+    wake();
+  };
   actions.closeInspector = () => {
     const t = ui.inspect;
     if (t) patches.set(t.id, t.patch);
@@ -176,7 +194,11 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
   actions.chipAvailable = (kind, id) => (deps.chipAvailable ?? dataChipAvailable)(kind, id);
   actions.saveCart = async (title) => {
     const c = await deps.onSave?.(title);
-    return c ? labelled(c, title) : null;
+    if (!c) return null;
+    // What the player asked for: a Dimension just tapped is saved, even before its bar line lands it.
+    const recipe = { ...c, dimension: { ...c.dimension, slot: ui.dimension || c.dimension.slot } };
+    // Each recipe gets its own catalogue number (the seed alone would number them all the same).
+    return labelled({ ...recipe, label: { title: '', catalogue: catalogueNumber(cartHash(recipe) & 0x7fffffff) } }, title);
   };
   actions.loadCart = (c) => deps.onLoad?.(c);
   actions.record = async (on) => {
@@ -236,7 +258,13 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       ui.undoUntil = performance.now() + UNDO_OFFER_MS;
     },
     hover: (i) => (ui.hover = i),
-    inspect: openInspector,
+    inspect: (id, kind, x, y) => {
+      if (id < 0 || ui.inspect?.id === id) actions.closeInspector();
+      else openInspector(id, kind, x, y);
+    },
+    bare: () => {
+      if (ui.started) actions.setBare(!ui.bare);
+    },
   });
 
   // PWA install (11 "Installed PWA"): offered once, quietly, in the Service Menu only. No nagging.
@@ -282,8 +310,18 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
   const prev = new Float64Array(64).fill(NaN);
   let lastBeat = -1;
   const pending: { time: number; ms: number }[] = [];
-  const ghostMeta = new Map<number, { bars: number; born: number }>();
+  const ghostMeta = new Map<number, { bars: number; born: number; level?: number }>();
   let ghostBorn = 0;
+  if (deps.restored) {
+    // The Sim numbers restored Ghosts in Cartridge order, from 1.
+    deps.restored.ghosts.forEach((g, i) => ghostMeta.set(i + 1, { bars: g.lengthBars, born: ++ghostBorn, level: g.level }));
+    ui.flight.steps = (deps.restored.flightPlan?.steps ?? []).map(([slot, bars]) => ({ slot, bars }));
+    ui.kindPatch = deps.restored.kindPatch.slice();
+    if (deps.restored.kit >= 0) ui.kit = deps.restored.kit;
+    loadPanelEdits(deps.restored.patchEdits, deps.restored.chips.sound);
+    ui.thresholdA = deps.restored.threshold.a;
+    ui.thresholdB = deps.restored.threshold.b;
+  }
   let faultN = 0;
   let xrayWas = false;
 
@@ -390,7 +428,10 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       edge(SH.soundB, snap, (v) => seated(1, (ui.chipB = Number.isFinite(v) && v >= 0 ? v : -1), now));
       edge(SH.thresholdA, snap, (v) => (ui.thresholdA = v > 0 ? v | 0 : 0));
       edge(SH.thresholdB, snap, (v) => (ui.thresholdB = v > 0 ? v | 0 : 0));
-      edge(SH.flightStep, snap, (v) => (ui.flight.current = Number.isFinite(v) && v >= 0 ? v | 0 : -1));
+      edge(SH.flightStep, snap, (v) => {
+        ui.flight.current = Number.isFinite(v) && v >= 0 ? v | 0 : -1;
+        if (ui.flight.current < 0) ui.flight.mode = 0; // A plan played once has finished: the transport lets go.
+      });
       edge(SH.kit, snap, (v) => (ui.kit = Number.isFinite(v) && v >= 0 ? v | 0 : 0));
       edge(SH.pinned, snap, (v) => (ui.pinned = Number.isFinite(v) ? v | 0 : 0));
       edge(SH.visitorEnabledMask, snap, (v) => Number.isFinite(v) && (ui.visitorMask = v | 0));
@@ -617,6 +658,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     send,
     start,
     showFault,
+    notice: pushFault,
     clearFault: () => void (ui.fault = null),
     toggleDeck: () => void (ui.deckOpen = !ui.deckOpen),
     setXRay,

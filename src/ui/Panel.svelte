@@ -107,7 +107,7 @@
     z-index: 22;
     /* Wider with the player's glyph scale, so enlarged labels still fit a row. */
     width: min(calc(340px + (var(--glyph-scale, 1) - 1) * 150px), calc(100vw - 24px));
-    max-height: min(72dvh, 620px);
+    max-height: min(72dvh, 820px);
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
@@ -173,8 +173,9 @@
   .x {
     all: unset;
     margin-left: auto;
-    width: 32px;
-    height: 24px;
+    width: 44px;
+    height: 44px;
+    margin: -10px -6px -10px auto;
     display: grid;
     place-items: center;
     cursor: pointer;

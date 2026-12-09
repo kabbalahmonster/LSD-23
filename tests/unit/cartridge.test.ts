@@ -6,7 +6,7 @@ const base = () => validateCartridge({ format: 1 });
 describe('cartridges', () => {
   it('round trip through JSON and share links', async () => {
     const c = base();
-    c.matter.push({ kind: 4, nx: 0.1, ny: -0.2, anchor: -1, dist: 0, angle: 0, radius: 0.025, rate: 0, trim: 0, nx2: 0, ny2: 0, tension: 0.5, flags: 0 });
+    c.matter.push({ kind: 4, nx: 0.1, ny: -0.2, anchor: -1, dist: 0, angle: 0, radius: 0.025, rate: 0, trim: 0, nx2: 0, ny2: 0, tension: 0.5, flags: 0, patch: -1 });
     c.label.title = 'Hello';
     expect(parseCartridge(serializeCartridge(c))).toEqual(c);
     const frag = await encodeShareFragment(c);

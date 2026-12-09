@@ -40,6 +40,7 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
         if (!db) return resolve(null);
         try {
           const t = db.transaction(STORE, mode);
+          t.onabort = () => resolve(null); // quota: the write is refused at commit, after the request looked fine
           const r = fn(t.objectStore(STORE));
           r.onsuccess = () => resolve(r.result);
           r.onerror = () => resolve(null);
@@ -72,6 +73,30 @@ export async function listCartridges(): Promise<string[]> {
 
 export async function deleteCartridge(key: string): Promise<void> {
   await tx('readwrite', (s) => s.delete(key));
+}
+
+// A page on its way out can't count on IndexedDB: its open transactions are aborted with the document. So the
+// session goes down the only synchronous way there is, and moves back into the database on the next boot.
+const PARKED_KEY = 'lsd23.parked.v1';
+
+export function parkSession(c: Cartridge): void {
+  try {
+    localStorage.setItem(PARKED_KEY, serializeCartridge(c));
+  } catch {
+    /* no storage, or too big: the last autosave stands */
+  }
+}
+
+/** Move a parked session into the autosave slot. */
+export async function unparkSession(): Promise<void> {
+  try {
+    const raw = localStorage.getItem(PARKED_KEY);
+    if (raw === null) return;
+    localStorage.removeItem(PARKED_KEY);
+    await saveCartridge(AUTOSAVE_KEY, parseCartridge(raw));
+  } catch {
+    /* unreadable or no storage: the last autosave stands */
+  }
 }
 
 /** When a shared link opens, keep the current autosave in the rollback slot. */

@@ -91,10 +91,10 @@
   lo="Straight"
   hi="Heavy"
   hue={HOME_HUES[Kind.Pulsar]}
-  value={(ui.time.swing - 50) / 25}
-  format={(u) => `${Math.round(50 + u * 25)} percent`}
+  value={(ui.time.swing - 50) / 20}
+  format={(u) => `${Math.round(50 + u * 20)} percent`}
   onchange={(u) => {
-    ui.time.swing = Math.round(50 + u * 25);
+    ui.time.swing = Math.round(50 + u * 20);
     actions.send(Intent.setSwing, ui.time.swing);
   }}
 />
@@ -459,5 +459,15 @@
   .slot.lit {
     background: #ff3fd2;
     box-shadow: 0 0 5px #ff3fd2;
+  }
+  /* A finger needs more room than a cursor (Rule 11). */
+  @media (pointer: coarse) {
+    .gb,
+    .pbars,
+    .pstep button {
+      width: auto;
+      min-width: 44px;
+      height: 44px;
+    }
   }
 </style>

@@ -42,7 +42,11 @@ import { TextCache } from './text';
 import { MemMap, MAP_SIDE } from './memmap';
 import { Boundary } from './boundary';
 
+const CLEAN_MS = 2000;
+
 export interface XRayDeps {
+  /** Ask the Sim for its Clean Image; the answer comes back through `setClean`. */
+  requestClean?(): void;
   channels: Channels;
   /** Working Memory bytes on main (live view, or the fallback's periodic copy), or null. */
   memory: () => Uint8Array | null;
@@ -60,6 +64,8 @@ export interface XRayDeps {
 
 export interface XRayHandle {
   setOn(on: boolean): void;
+  /** The Sim's Clean Image arrived. */
+  setClean(clean: Uint8Array): void;
   readonly on: boolean;
   destroy(): void;
 }
@@ -211,6 +217,8 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
   const idIndex = new Map<number, number>();
   const lastRole = new Map<number, number>();
   const flashes: FlashLabel[] = [];
+  /** When to ask the Sim for its Clean Image again (the map's reference). */
+  let cleanAt = 0;
   let ghostGlow = 0;
   let pip24 = 0;
   let corruption = 0;
@@ -362,6 +370,7 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
       case Evt.chipSwapped:
       case Evt.boot:
         map.rebaseSoon(now);
+        cleanAt = now + 300; // once the rewrite has landed
         break;
       default:
         break;
@@ -779,6 +788,10 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
       pollAt = now + PIP_POLL_MS;
     }
     const mem = deps.memory();
+    if (now >= cleanAt) {
+      cleanAt = now + CLEAN_MS;
+      deps.requestClean?.();
+    }
     if (mem) {
       hadMemory = true;
       map.scan(mem, now, collapsed ? 4 : 8);
@@ -810,6 +823,7 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
     canvas.style.display = v ? 'block' : 'none';
     toggle.style.display = v ? 'block' : 'none';
     if (v) {
+      cleanAt = 0;
       resize();
       tap.skip();
       lastFrame = 0;
@@ -824,6 +838,7 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
 
   return {
     setOn,
+    setClean: (b) => map.setClean(b),
     get on() {
       return on;
     },

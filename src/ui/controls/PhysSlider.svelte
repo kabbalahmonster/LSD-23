@@ -430,4 +430,11 @@
       0 -6px 0 -0.5px rgba(150, 180, 255, 0.15),
       0 6px 0 -0.5px rgba(150, 180, 255, 0.15);
   }
+  /* A finger needs more room than a cursor (Rule 11). */
+  @media (pointer: coarse) {
+    .track,
+    .compact .track {
+      height: 44px;
+    }
+  }
 </style>

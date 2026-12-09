@@ -45,6 +45,7 @@ export class MemMap {
   private sparkN = 0;
   private cursor = 0;
   private hasBase = false;
+  private hasClean = false;
   private rebaseAt = Infinity;
   private dirty = true;
   private lo = 0;
@@ -66,6 +67,18 @@ export class MemMap {
     for (const r of REGIONS) if (!r.heals) for (let row = r.start >> 8; row < r.end >> 8; row++) this.live[row] = 1;
   }
 
+  /**
+   * The reference: the Sim's Clean Image (never a guess from live memory, which may already be damaged, and
+   * which legitimate edits move). Asked for when X-Ray opens, after a rewrite, and every couple of seconds.
+   */
+  setClean(clean: Uint8Array): void {
+    if (clean.length < MEM_SIZE) return;
+    this.base.set(clean.subarray(0, MEM_SIZE));
+    this.hasBase = true;
+    this.hasClean = true;
+    this.rebaseAt = Infinity;
+  }
+
   /** Re-take the baseline soon (after a Dimension load or chip swap rewrites the Clean Image). */
   rebaseSoon(now: number, delayMs = 300): void {
     this.rebaseAt = now + delayMs;
@@ -74,6 +87,7 @@ export class MemMap {
   /** Forget the baseline (memory went away or was replaced). */
   reset(): void {
     this.hasBase = false;
+    this.hasClean = false;
     this.state.fill(0);
     this.heat.fill(0);
     this.damaged = 0;
@@ -109,7 +123,9 @@ export class MemMap {
   /** Re-read `rows` rows of memory (in blocks of 4, for the bloom pool). */
   scan(mem: Uint8Array | null, now: number, rows = 16): void {
     if (!mem || mem.length < MEM_SIZE) return;
-    if (!this.hasBase || now >= this.rebaseAt) {
+    // Live memory is the reference only until the Clean Image arrives (and on a Sim that can't send one).
+    if (this.hasClean) this.rebaseAt = Infinity;
+    else if (!this.hasBase || now >= this.rebaseAt) {
       this.base.set(mem.subarray(0, MEM_SIZE));
       if (!this.hasBase) {
         this.state.fill(0);

@@ -18,7 +18,7 @@ export interface GhostRow {
 }
 
 /** Rebuild the Ghost list from the snapshot masks, keeping known bars/levels/order from `prev`. */
-export function ghostsFromMasks(mask: number, muteMask: number, prev: readonly GhostRow[], meta: ReadonlyMap<number, { bars: number; born: number }>): GhostRow[] {
+export function ghostsFromMasks(mask: number, muteMask: number, prev: readonly GhostRow[], meta: ReadonlyMap<number, { bars: number; born: number; level?: number }>): GhostRow[] {
   const m = Number.isFinite(mask) ? mask >>> 0 : 0;
   const mm = Number.isFinite(muteMask) ? muteMask >>> 0 : 0;
   const out: GhostRow[] = [];
@@ -28,7 +28,7 @@ export function ghostsFromMasks(mask: number, muteMask: number, prev: readonly G
     const id = bit + 1;
     const old = prev.find((g) => g.id === id);
     const mt = meta.get(id);
-    out.push({ id, bars: mt?.bars ?? old?.bars ?? 0, muted: (mm & (1 << bit)) !== 0, level: old?.level ?? 1, born: mt?.born ?? old?.born ?? id });
+    out.push({ id, bars: mt?.bars ?? old?.bars ?? 0, muted: (mm & (1 << bit)) !== 0, level: old?.level ?? mt?.level ?? 1, born: mt?.born ?? old?.born ?? id });
   }
   out.sort((a, b) => a.born - b.born || a.id - b.id);
   return out;

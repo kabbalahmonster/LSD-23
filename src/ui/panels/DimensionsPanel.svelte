@@ -15,9 +15,9 @@
   import { hex } from '../physics';
   import { pad2, clock } from '../groove';
   import { warrantyLine, catalogueOf } from '../label';
-  import { listLibrary, saveToLibrary, shareCartridge, browserShareEnv, readCartridgeFile, type LibraryEntry, TITLE_MAX } from '../cartridges';
+  import { listLibrary, saveToLibrary, shareCartridge, saveFile, browserShareEnv, readCartridgeFile, type LibraryEntry, TITLE_MAX } from '../cartridges';
   import { deleteCartridge } from '../../storage/db';
-  import type { Cartridge } from '../../storage/cartridge';
+  import { cartridgeFits, CartridgeError, type Cartridge } from '../../storage/cartridge';
 
   /** Visitor cast in the order of 12 (Fnord is not listed: the system's own tools can't list it). */
   const CAST = ['Saucer', 'Surveyor', 'Swarm', 'Mimic', 'Gardener', 'Hive', 'Oracle', 'Parasite'];
@@ -75,9 +75,20 @@
     void refresh();
   });
 
+  const TOO_BIG = 'TOO MUCH UNIVERSE FOR ONE CARTRIDGE. REMOVE A GHOST.';
   async function current(): Promise<Cartridge | null> {
-    const c = await actions.saveCart(title);
+    let c: Cartridge | null;
+    try {
+      c = await actions.saveCart(title);
+    } catch (e) {
+      say(e instanceof CartridgeError ? TOO_BIG : 'THE MACHINE DID NOT ANSWER. TRY AGAIN.'); // Validation refused it, or the Sim is busy.
+      return null;
+    }
     if (!c) say('NO CARTRIDGE IN THE SLOT');
+    else if (!cartridgeFits(c)) {
+      say(TOO_BIG);
+      return null;
+    }
     return c;
   }
   async function save(): Promise<void> {
@@ -87,7 +98,7 @@
       const c = await current();
       if (!c) return;
       const key = await saveToLibrary(c);
-      if (!key) return say('STORAGE REFUSED. NOTHING WAS LOST.');
+      if (!key) return say('THE SHELF REFUSED. USE TO FILE INSTEAD.');
       title = '';
       say(`SAVED AS ${c.label.catalogue}`);
       await refresh();
@@ -95,14 +106,38 @@
       busy = false;
     }
   }
+  /** The link, shown when it couldn't be sent for the player: never a dead end, never a silent one. */
+  let linkShown = $state<{ url: string; line: string } | null>(null);
+  let linkCart: Cartridge | null = null;
   async function share(c?: Cartridge | null): Promise<void> {
+    if (busy) return;
+    busy = true;
+    linkShown = null;
+    try {
+      const cart = c ?? (await current());
+      if (!cart) return;
+      const r = await shareCartridge(cart, browserShareEnv());
+      const far = r.reach === 'network' ? ' SAME NETWORK ONLY.' : '';
+      if (r.result === 'copied') say(`LINK COPIED.${far}`);
+      else if (r.result === 'shared') say(`LINK SENT.${far}`);
+      else if (r.result === 'file') say('TOO BIG FOR A LINK. FILE SAVED.');
+      else if (r.result === 'failed') say('TOO BIG TO SHIP');
+      else if (r.result === 'cancelled') say('NOT SENT');
+      else if (r.url) {
+        linkCart = cart;
+        linkShown = { url: r.url, line: r.result === 'local' ? 'THIS ADDRESS ONLY REACHES THIS MACHINE. SEND THE FILE, OR OPEN THE UNIT BY ITS NETWORK ADDRESS.' : 'THE CLIPBOARD REFUSED. COPY THE LINE BY HAND.' };
+      }
+    } finally {
+      busy = false;
+    }
+  }
+  async function toFile(c?: Cartridge | null): Promise<void> {
     if (busy) return;
     busy = true;
     try {
       const cart = c ?? (await current());
       if (!cart) return;
-      const r = await shareCartridge(cart, browserShareEnv());
-      say(r.result === 'copied' ? 'LINK COPIED' : r.result === 'shared' ? 'LINK SENT' : r.result === 'file' ? 'TOO BIG FOR A LINK. FILE SAVED.' : r.result === 'failed' ? 'TOO BIG TO SHIP' : 'NOT SENT');
+      say(saveFile(cart) ? 'FILE SAVED' : 'TOO BIG TO SHIP');
     } finally {
       busy = false;
     }
@@ -257,10 +292,29 @@
 </div>
 <div class="cartkeys">
   <PadButton wide label="Share" aria="Share this universe as a link" hue={0x3ff2ff} ontap={() => void share()} />
+  <PadButton wide label="To file" aria="Save as a .lsd23 file" hue={0xffe9a8} ontap={() => void toFile()} />
   <PadButton wide label="Open file" aria="Open a .lsd23 file" hue={0xffe9a8} ontap={() => fileInput?.click()} />
   <input bind:this={fileInput} class="file" type="file" accept=".lsd23,application/json,application/x-lsd23+json" tabindex="-1" aria-hidden="true" onchange={openFile} />
 </div>
 {#if note}<div class="note" role="status"><PixelText text={note} size={1} color="var(--cyan)" glow /></div>{/if}
+{#if linkShown}
+  <div class="linkbox" role="alert">
+    <span class="linkline">{linkShown.line}</span>
+    <input
+      class="title link"
+      type="text"
+      readonly
+      value={linkShown.url}
+      aria-label="Share link"
+      onfocus={(e) => e.currentTarget.select()}
+      onclick={(e) => e.currentTarget.select()}
+    />
+    <div class="cartkeys">
+      <PadButton wide label="To file" aria="Save this share as a .lsd23 file" hue={0xffe9a8} ontap={() => void toFile(linkCart)} />
+      <PadButton wide label="Dismiss" aria="Dismiss the link" hue={0x9fd8ff} ontap={() => (linkShown = null)} />
+    </div>
+  </div>
+{/if}
 
 {#if library.length}
   <ul class="lib" aria-label="Saved Cartridges">
@@ -544,6 +598,27 @@
   .note {
     margin-top: -6px;
   }
+  .linkbox {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(255, 233, 168, 0.35);
+  }
+  .linkline {
+    font-size: calc(10px * var(--glyph-scale, 1));
+    letter-spacing: 0.08em;
+    line-height: 1.45;
+    color: var(--gold);
+  }
+  .link {
+    flex: none;
+    width: 100%;
+    height: 44px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
   .lib {
     list-style: none;
     margin: 0;
@@ -618,6 +693,32 @@
     border-radius: 2px;
     display: grid;
     place-items: center;
+  }
+
+  /* A finger needs more room than a cursor (Rule 11). */
+  @media (pointer: coarse) {
+    .title {
+      height: 44px;
+    }
+    .vis,
+    .end,
+    .tx {
+      min-height: 44px;
+      box-sizing: border-box;
+    }
+    .end,
+    .tx {
+      display: grid;
+      place-items: center;
+      min-width: 44px;
+    }
+    .cact {
+      flex-direction: row;
+    }
+    .gb {
+      width: 44px;
+      height: 44px;
+    }
   }
 
   /* ── export ── */
