@@ -99,7 +99,7 @@ Tin Whisker, Mnemosyne, Marrow, Psalm, Dust, one at a time with their kits; Cons
 
 ### Session 5: The Dimension opens up (Phase 4b) and release
 
-Prism, Cathode, Copper, Horizon, Silt; the full Visitor cast and Attract Mode; Corruption stages 4–5 (Mutiny, Fake Crash); MIDI, gamepad, tilt; lore channels, Socket 24, Service Manual with Appendix Z; performance tuning across devices; release checklist; Play Store preparation. **Checkpoints:** H14, H15, H16.
+Prism, Cathode, Copper, Horizon, Silt; the full Visitor cast and Attract Mode; Corruption stages 4–5 (Mutiny, Fake Crash); MIDI, gamepad, tilt; lore channels, Socket 24, Service Manual with Appendix Z; performance tuning across devices; chip datasheets with an explorer (low priority, late: D54); release checklist; Play Store preparation. **Checkpoints:** H14, H15, H16.
 
 ## Quality bar (every session)
 

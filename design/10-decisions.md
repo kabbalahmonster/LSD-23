@@ -101,6 +101,7 @@
 | D51 | Only a Pulsar's bar-start ring strikes matter by default, so that distance really is a position in the bar. Faster rates are a choice. | Default, to confirm |
 | D52 | **The design has an Operator's Guide, updated with every change a player can notice.** It's a full, accurate manual in the voice of an excited intern, kept separate from the hidden Service Manual ([25](25-operators-guide-guide.md)). It takes nothing away from the first minute: no text before first touch, and it's never required. Limits approved by the owner: no imitation or naming of its influences, the 24th-operator secret is kept, safety is written plainly, only built things are documented, and the joke never hides the instruction. | Owner |
 | D53 | **Embed easter eggs where the opportunity presents itself** ([18](18-lore.md)). Never required, never explained. `OPERATOR 24 ... NO RESPONSE` stays on the boot screen. | Owner |
+| D54 | **Each chip gets a datasheet, viewable through an explorer.** Low priority, near the end of Phase 4, after H15 settles which chips stay. Form and location to be confirmed with the owner when it's scheduled. Prefer generating sheets from each chip's descriptor, so they can't drift. | Owner |
 
 ## Accepted risks
 

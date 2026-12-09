@@ -99,6 +99,7 @@ Each answers one question, independently. Code here can be discarded, but lesson
 - Lore channels: boot screens, fault codes, Cartridge labels, and Socket 24
 - The Service Manual, as a real downloadable document with Appendix Z
 - Performance tuning across devices
+- **Chip datasheets (low priority, near the end):** a datasheet for each chip, viewable through an explorer. Build it only once the chips are settled, after H15 cuts.
 - Google Play release, allowing for its closed-testing period
 
 **Gate (H14, H15, H16):** each Style has its character, and each chip earns its place.
@@ -172,6 +173,7 @@ Every v1 feature, where it's specified and when it's built. If it's not here, it
 | Lore channels, Service Manual | 3, 4 | [18](18-lore.md) |
 | Combo Crawler | 3 | [24](24-test-plan.md) |
 | Operator's Guide | 3, then every phase | [25](25-operators-guide-guide.md) |
+| Chip datasheets and explorer (low priority) | 4, near the end | [10](10-decisions.md) D54, [15](15-hardware-bay.md), [16](16-sound-chips.md), [17](17-video-chips.md) |
 
 ## Backlog
 
