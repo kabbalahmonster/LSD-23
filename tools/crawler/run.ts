@@ -10,6 +10,7 @@
  *   npm run crawl -- --bars 8 --stages 3       # shorter; one Corruption stage
  *   npm run crawl -- --stages none --no-png    # skip the Corruption reruns / the contact sheets
  *   npm run crawl -- --report                  # no rendering: rebuild the outputs from the rows on disk
+ *   npm run crawl -- --daughterboard           # only the Daughterboard samples (24), a table on the console
  *
  * Each combination is written to `tools/crawler/out/rows/` as soon as it's done, and crawl.json, crawl.md and
  * the contact sheets are rebuilt from whatever rows exist, so a stopped crawl loses at most one combination and
@@ -26,7 +27,7 @@
  * more. At Feral there's no Keeper, and a lost kick is only counted (the F in the Kick column; S = shaken).
  */
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { runCombo, runCorrupted, standardScript, crowdedScript, CEILING, type HarnessResult, type CorruptionRow } from './harness';
+import { auditDaughterboard, daughterboardSamples, runCombo, runCorrupted, standardScript, crowdedScript, CEILING, type HarnessResult, type CorruptionRow } from './harness';
 import { SOUND_CHIP_KEYS } from '../../src/core/types';
 import { SOUND_CHIPS } from '../../src/chips/sound';
 import { IMPLEMENTED_MAX_STAGE } from '../../src/memory/corruption';
@@ -180,6 +181,17 @@ function writeOutputs(sheets: boolean): Row[] {
     }
   }
   return rows;
+}
+
+if (args.includes('--daughterboard')) {
+  let failed = 0;
+  console.log(`slot A+B@split                 LUFS   peak maxP crowdP  rt×  result`);
+  for (const d of daughterboardSamples(built)) {
+    const { fails, standard: r, crowded: c } = auditDaughterboard(d, bars);
+    if (fails.length) failed++;
+    console.log(`${String(d.slot).padStart(4)} ${`${SOUND_CHIP_KEYS[d.a]}+${SOUND_CHIP_KEYS[d.b]}@${d.split}`.padEnd(24)} ${r.lufs.toFixed(1).padStart(6)} ${r.peak.toFixed(3)} ${String(r.maxPressure).padStart(4)} ${String(c.maxPressure).padStart(6)} ${r.realtimeFactor.toFixed(1).padStart(4)}  ${fails.length ? 'FAIL ' + fails.join(',') : 'ok'}`);
+  }
+  process.exit(failed ? 1 : 0);
 }
 
 // A plain full crawl starts clean; a filtered or resumed one adds to what's there.

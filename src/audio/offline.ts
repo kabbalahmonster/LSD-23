@@ -51,8 +51,8 @@ export class QueuedRequestWriter implements RequestWriter {
     this.q.splice(i, 0, r);
   }
 
-  claim(time: number, id: number, tier: Tier, priority: number, role: Role, keeper: boolean, visitor: boolean): void {
-    this.put(Op.claim, time, id, [tier, priority, role, keeper ? 1 : 0, visitor ? 1 : 0]);
+  claim(time: number, id: number, tier: Tier, priority: number, role: Role, keeper: boolean, visitor: boolean, socket = 0): void {
+    this.put(Op.claim, time, id, [tier, priority, role, keeper ? 1 : 0, visitor ? 1 : 0, 0, socket]);
   }
   strike(time: number, id: number, role: Role, pitchHz: number, strength: number, pan: number, echo: boolean, decayMul = 1, attackSoft = 0): void {
     this.put(Op.strike, time, id, [role, pitchHz, strength, pan, echo ? 1 : 0, decayMul, attackSoft]);

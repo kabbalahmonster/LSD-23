@@ -62,6 +62,11 @@ export interface SoundChipDescriptor {
   aux: ReadonlyArray<'noise' | 'dac'>;
   kits: ReadonlyArray<string>; // default + 2 variants
   parameters: ReadonlyArray<ChipParameter>;
+  /**
+   * Optional: what this chip calls the eight patch slots an object can be set to (Inspector, PATCH BY KIND), slot 0 first.
+   * Short: they share a small pixel label, so six characters or fewer. Without it the panel shows generic names.
+   */
+  patchNames?: ReadonlyArray<string>;
   /** Optional: the patch fields the Chip panel may edit. */
   patchTable?: ChipPatchTable;
   /** Byte (0..255) shaping the Contact Tick for this chip. */
@@ -82,11 +87,13 @@ export interface ChipContext {
   patchBase: number;
   /** 0 or 1: which half of the program slots / patch table this chip uses. */
   half: 0 | 1;
-  /** Units this chip owns (23, or its Daughterboard share). */
+  /** Units this chip is built for: always 23. Its share of them moves at run time (setUnits, UnitPool.setUnits). */
   units: number;
-  /** Global unit index offset for report pips (0, or socket A's share). */
+  /** Always 0: the host places a socket's pips on the Operator Strip after writeReport (socket B follows socket A's share). */
   unitOffset: number;
   seed: number;
+  /** Optional: this installation's silicon seed (Marrow's filter curve). Per device, never in a Cartridge (20, 21); absent in tests and renders. */
+  silicon?: number;
 }
 
 /**
@@ -146,6 +153,20 @@ export interface SoundChip {
    * uses it to let the outgoing chip play out its release on a private snapshot. A chip without it is cut at the swap.
    */
   setTables?(mem: Uint8Array): void;
+
+  /**
+   * Optional: this chip's share of the 23 is now `units` (Daughterboard split, Threshold migration; 0 is allowed while a
+   * crossing has moved every pip away). A chip whose units live in a public `pool: UnitPool` needn't implement it: the host
+   * calls `pool.setUnits`. Every chip is built with 23 (ctx.units), so anything sized for its units has room; read the
+   * share from `pool.n`, not from a value kept at init. Allocation-free.
+   */
+  setUnits?(units: number): void;
+
+  /** Optional: Cross-Bus (15, src/data/cross-bus.ts): the Working Memory range [start, end) this chip may also read or, by `Link.kind`, write. start < 0 closes it. */
+  setCrossBus?(start: number, end: number, amount: number): void;
+
+  /** Optional: a single-wire chip's role level and mute (23: they apply at source there, as the bus can't split its sound). */
+  setRoleLevel?(role: number, level: number, muted: boolean): void;
 
   /** Optional: select kit 0..2 (default + 2 variants). */
   setKit?(kit: number): void;

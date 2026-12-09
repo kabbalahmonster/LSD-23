@@ -19,6 +19,7 @@ import { Law, Macro, Kind, ROLE_COUNT, Source } from '../core/types';
 import type { RequestWriter, FlashWriter, WorldEvent } from '../core/sim-contract';
 import type { SpscRing, TripleBuffer } from '../core/channels';
 import type { WorkingMemory } from '../memory/working-memory';
+import { soundRevision, videoRevision } from '../storage/chip-versions';
 import { encodeLaws, encodeMacros, readLaws, readMacros, newLaws, newMacros, L as LA, type LawsView, type MacrosView } from '../memory/tables';
 import { HDR, PALETTE_BASE, PALETTE_BYTES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES, STYLE_A } from '../memory/map';
 import { G, GOV_BASE, GOV_END, STYLE_RECORD_BYTES, decBpm, decSwing, decKey, decScale } from '../governor/tables';
@@ -87,6 +88,8 @@ export type CartridgeState = Pick<Cartridge, 'macros' | 'laws' | 'levels' | 'mut
   chips?: Cartridge['chips'];
   /** Chip panel edits (a Cartridge's `patchEdits`). */
   patchEdits?: Cartridge['patchEdits'];
+  /** Edits on chips that aren't seated. */
+  benchEdits?: Cartridge['benchEdits'];
   /** Threshold pair (slots, 0 = none). */
   threshold?: Cartridge['threshold'];
 };
@@ -558,7 +561,7 @@ export class SimCore {
     this.syncChipEdits();
     if (s.patchEdits) {
       const seated = g.soundChips;
-      this.chipEdits.restore(s.patchEdits, s.chips ? [s.chips.sound[0]?.id ?? -1, s.chips.sound[1]?.id ?? -1] : [seated?.soundA ?? 0, seated?.soundB ?? -1], g.soundSwapAt ?? t);
+      this.chipEdits.restore(s.patchEdits, s.chips ? [s.chips.sound[0]?.id ?? -1, s.chips.sound[1]?.id ?? -1] : [seated?.soundA ?? 0, seated?.soundB ?? -1], g.soundSwapAt ?? t, s.benchEdits ?? []);
     }
     if (s.flightPlan !== undefined && g.loadFlightPlan) g.loadFlightPlan(s.flightPlan);
     if (s.ghosts) {
@@ -637,6 +640,7 @@ export class SimCore {
       key: { root: decKey(c[G.key]), scale: decScale(c[G.scale]) },
       tempo: { bpm: decBpm(c[G.bpm]), swing: decSwing(c[G.swing]) },
       patchEdits: this.chipEdits.toCartridge(),
+      benchEdits: this.chipEdits.benchToCartridge(),
       ghosts: this.ghosts.toCartridge(),
       flightPlan: (this.governor as GovernorExtras).flightPlanState ?? null,
       threshold: { a: Math.max(0, (this.governor as GovernorExtras).thresholdA ?? 0), b: Math.max(0, (this.governor as GovernorExtras).thresholdB ?? 0) },
@@ -681,9 +685,9 @@ export class SimCore {
     const c = g.soundChips;
     if (!c) return {};
     const pin = g.pinned ?? 0;
-    const sound = [{ id: c.soundA, revision: 1, pinned: (pin & 1) !== 0 }];
-    if (c.soundB >= 0) sound.push({ id: c.soundB, revision: 1, pinned: (pin & 2) !== 0 });
-    return { chips: { sound, video: { id: c.video, revision: 1, pinned: (pin & 4) !== 0 }, split: c.soundB >= 0 ? clamp(c.splitA, 1, 22) : 16 } };
+    const sound = [{ id: c.soundA, revision: soundRevision(c.soundA), pinned: (pin & 1) !== 0 }];
+    if (c.soundB >= 0) sound.push({ id: c.soundB, revision: soundRevision(c.soundB), pinned: (pin & 2) !== 0 });
+    return { chips: { sound, video: { id: c.video, revision: videoRevision(c.video), pinned: (pin & 4) !== 0 }, split: c.soundB >= 0 ? clamp(c.splitA, 1, 22) : 16 } };
   }
 
   /** One Intent straight to the Governor (and the level/mute mirror). Allocation-free. */

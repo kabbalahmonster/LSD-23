@@ -136,7 +136,8 @@ export interface WorldAccess {
 
 /** Typed writer for socket requests (the Governor's only output to the audio thread). */
 export interface RequestWriter {
-  claim(time: number, id: number, tier: Tier, priority: number, role: Role, keeper: boolean, visitor: boolean): void;
+  /** `socket`: which chip this voice belongs on when two are seated (0 first, 1 second; 15 "Routing by kind"). */
+  claim(time: number, id: number, tier: Tier, priority: number, role: Role, keeper: boolean, visitor: boolean, socket?: number): void;
   strike(time: number, id: number, role: Role, pitchHz: number, strength: number, pan: number, echo: boolean, decayMul?: number, attackSoft?: number): void;
   sustain(time: number, id: number, pitchHz: number, level: number, harshness: number, pan: number, glide?: number): void;
   couple(time: number, idA: number, idB: number, depth: number, durationS: number): void;

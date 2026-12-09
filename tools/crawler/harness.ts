@@ -23,12 +23,12 @@ import { SimCore } from '../../src/world/sim-core';
 import { Governor } from '../../src/governor/governor';
 import { ROM_INSTALLERS } from '../../src/app/rom';
 import { QUANTUM } from '../../src/audio/quantum';
-import { SOUND_CHIP_INSTALLERS, soundChipRanges } from '../../src/chips/sound';
+import { isSoundChipBuilt, SOUND_CHIP_INSTALLERS, soundChipRanges } from '../../src/chips/sound';
 import type { UnitPool } from '../../src/audio/pool';
 import type { SoundChip } from '../../src/audio/socket';
 import type { RomInstaller } from '../../src/memory/working-memory';
 import { LIMITER_CEILING } from '../../src/safety/limiter';
-import { dimensionBySlot } from '../../src/data/dimensions';
+import { chipAvailable, dimensionBySlot } from '../../src/data/dimensions';
 import { STYLES } from '../../src/data/styles';
 import { G, decBpm, patternHasSteps, readStep } from '../../src/governor/tables';
 import { LeashLevel } from '../../src/memory/corruption';
@@ -234,9 +234,9 @@ export class TeeWriter implements RequestWriter {
     }
     if (this.keep) this.log.push([op, time, id, ...f]);
   }
-  claim(time: number, id: number, tier: Tier, priority: number, role: Role, keeper: boolean, visitor: boolean): void {
-    this.note(Op.claim, time, id, [tier, priority, role, keeper ? 1 : 0, visitor ? 1 : 0]);
-    this.ring.claim(time, id, tier, priority, role, keeper, visitor);
+  claim(time: number, id: number, tier: Tier, priority: number, role: Role, keeper: boolean, visitor: boolean, socket = 0): void {
+    this.note(Op.claim, time, id, [tier, priority, role, keeper ? 1 : 0, visitor ? 1 : 0, 0, socket]);
+    this.ring.claim(time, id, tier, priority, role, keeper, visitor, socket);
   }
   strike(time: number, id: number, role: Role, pitchHz: number, strength: number, pan: number, echo: boolean, decayMul = 1, attackSoft = 0): void {
     this.note(Op.strike, time, id, [role, pitchHz, strength, pan, echo ? 1 : 0, decayMul, attackSoft]);
@@ -305,6 +305,9 @@ export interface HarnessOptions {
   pinChip?: boolean;
   /** Force a Corruption stage for the whole run (CorruptionEngine.setStage). */
   corruptionStage?: number;
+  /** Daughterboard (15): this chip in socket B too, and `split` units on socket A. Seated through the Governor, like a Cartridge. */
+  chipB?: number;
+  split?: number;
 }
 
 /** Called once when the run reaches `beat` (beats after the first touch). */
@@ -446,7 +449,7 @@ export class Harness {
       requests: this.tee,
       flash: this.fx,
       report: this.renderer.channels.reportSim,
-      governor: (g) => (gov = new Governor(g)),
+      governor: (g) => (gov = new Governor({ ...g, chipAvailable: (kind, id) => (kind === 'sound' ? isSoundChipBuilt(id) : chipAvailable(kind, id)) })),
       seed: o.seed ?? 23,
       w: o.w ?? 16 / 9,
       h: o.h ?? 1,
@@ -457,6 +460,10 @@ export class Harness {
     if (o.pinChip ?? true) this.gov.pins.chips = true;
     const slot = o.slot ?? 5;
     if (slot !== 5) this.gov.loadDimensionNow(slot, 0);
+    if (o.chipB !== undefined) {
+      this.gov.restoreChips([{ id: chip, pinned: true }, { id: o.chipB, pinned: true }], { id: this.gov.soundChips.video, pinned: true }, o.split ?? 16, 0);
+      this.gov.pins.chips = true;
+    }
     if (o.leash !== undefined) this.core.intent(Intent.setMacro, -1, [Macro.Leash, o.leash]);
     if (o.corruptionStage !== undefined) this.core.corruption.setStage(o.corruptionStage);
   }
@@ -574,7 +581,11 @@ export class Harness {
       if (stage >= 1 && stage <= 4) pressureQuanta[stage]++;
       if (stage > maxPressure) maxPressure = stage;
       const chip = host.chip;
+      const chipB = host.chipB;
       if (auditable(chip) && !chip.pool.conserved()) conservationFailures++;
+      if (chipB && auditable(chipB) && !chipB.pool.conserved()) conservationFailures++;
+      // Rule 7: exactly 23, across both sockets.
+      if (auditable(chip) && chip.pool.n + (chipB && auditable(chipB) ? chipB.pool.n : 0) !== 23) conservationFailures++;
 
       // Kick audit: new anchor kicks in the log.
       if (core.corruption.stage >= 2 && core.corruption.leash >= LeashLevel.Drift) lastShakable = host.frame + QUANTUM;
@@ -607,7 +618,7 @@ export class Harness {
       if (auditable(chip) && core.started && !gov.stopped && host.frame > gov.resumedAt + look + QUANTUM && host.frame - lastLostCheck > core.transport.samplesPerBeat) {
         lastLostCheck = host.frame;
         gov.forEachVoice((id, _role, sustained, since) => {
-          if (sustained && since < host.frame - look - QUANTUM && !chip.has(id)) {
+          if (sustained && since < host.frame - look - QUANTUM && !chip.has(id) && !(chipB && auditable(chipB) && chipB.has(id))) {
             lostVoices++;
             if (lostList.length < 16) lostList.push([id, host.frame]);
           }
@@ -695,8 +706,8 @@ export class Harness {
       sustainViolations,
       lostVoices,
       lostList,
-      unitsAtEnd: auditable(chip) ? chip.unitsInUse() : -1,
-      chipVoicesAtEnd: auditable(chip) ? chip.voiceCount() : -1,
+      unitsAtEnd: auditable(chip) ? chip.unitsInUse() + (host.chipB && auditable(host.chipB) ? host.chipB.unitsInUse() : 0) : -1,
+      chipVoicesAtEnd: auditable(chip) ? chip.voiceCount() + (host.chipB && auditable(host.chipB) ? host.chipB.voiceCount() : 0) : -1,
       governorVoicesAtEnd: gv,
       dropped: tee.ring.dropped,
       late: tee.late,
@@ -747,3 +758,59 @@ export function runCorrupted(slot: number, chip: number, stage: number, bars = 8
 }
 
 export const CEILING = LIMITER_CEILING;
+
+// ───────────────────────────── Daughterboard samples (24 "plus Daughterboard samples") ─────────────────────────────
+
+export interface DaughterboardSample {
+  slot: number;
+  a: number;
+  b: number;
+  split: number;
+}
+
+/**
+ * Not every pair (49 × 23 won't fit): Halcyon + Sparrow both ways, each chip with itself, and every other built chip in
+ * each socket, at a typical split, a starved one and a generous one, over Styles that differ in tempo and pattern.
+ */
+export function daughterboardSamples(built: readonly number[]): DaughterboardSample[] {
+  const H = SoundChipId.Halcyon;
+  const S = SoundChipId.Sparrow;
+  const out: DaughterboardSample[] = [
+    { slot: 2, a: H, b: S, split: 16 },
+    { slot: 1, a: S, b: H, split: 7 },
+    { slot: 16, a: H, b: S, split: 1 },
+    { slot: 23, a: S, b: H, split: 22 },
+    { slot: 8, a: H, b: H, split: 12 },
+    { slot: 13, a: S, b: S, split: 12 },
+  ];
+  const slots = [3, 7, 10, 14, 17, 19, 20];
+  built.filter((id) => id !== H && id !== S).forEach((x, i) => {
+    out.push({ slot: slots[i % slots.length], a: H, b: x, split: 16 });
+    out.push({ slot: slots[(i + 2) % slots.length], a: x, b: S, split: 7 });
+    out.push({ slot: slots[(i + 4) % slots.length], a: x, b: x, split: 3 });
+  });
+  return out;
+}
+
+/** One sample: the standard and the crowded run, at 24's checks. Returns what failed (empty: pass). */
+export function auditDaughterboard(s: DaughterboardSample, bars = 8): { fails: string[]; standard: HarnessResult; crowded: HarnessResult } {
+  const opts = { slot: s.slot, chip: s.a, chipB: s.b, split: s.split, log: true };
+  const fails: string[] = [];
+  const standard = new Harness(opts).run(standardScript(bars), bars, 2);
+  const crowded = new Harness(opts).run(crowdedScript(0.33, Math.min(8, bars)), Math.min(8, bars), 2);
+  for (const r of [standard, crowded]) {
+    if (r.exceptions.length) fails.push('exception');
+    if (r.nonFinite) fails.push('non-finite');
+    if (r.peak > CEILING + 1e-6) fails.push('ceiling');
+    if (r.conservationFailures) fails.push('conservation');
+    if (r.sustainViolations) fails.push('sustain-order');
+    if (r.lostVoices) fails.push('lost-voice');
+  }
+  // A stuck voice: still on a chip two bars after the crowded script's panic, with nothing in the Governor behind it. (The
+  // standard script is still playing as a short run ends, and its voices are ringing, not stuck.)
+  if (crowded.chipVoicesAtEnd > crowded.governorVoicesAtEnd) fails.push('stuck-voice');
+  if (standard.lufs < -50) fails.push('silent');
+  if (standard.patternHasKick && !standard.keeper.ok) fails.push('kick-missing');
+  if (crowded.patternHasKick && crowded.keeperKicksHeard === 0) fails.push('keeper-lost');
+  return { fails: [...new Set(fails)], standard, crowded };
+}

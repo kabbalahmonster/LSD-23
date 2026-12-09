@@ -30,7 +30,7 @@ describe('registry', () => {
   it('Halcyon and Sparrow are built and in the bundle; their tables own the patch half and ten program slots', () => {
     expect(isSoundChipBuilt(SoundChipId.Halcyon)).toBe(true);
     expect(isSoundChipBuilt(SoundChipId.Sparrow)).toBe(true);
-    expect(isSoundChipBuilt(SoundChipId.Dust)).toBe(false);
+    expect(isSoundChipBuilt(99)).toBe(false);
     const [[a0, a1], [p0, p1]] = soundChipRanges(0);
     expect([a0, a1]).toEqual([0x2000, 0x3000]);
     expect(p1 - p0).toBe(10 * 256);
@@ -76,7 +76,7 @@ describe('hot-swap', () => {
     expect(sp.pool.units[kv]).toBe(6);
     expect(sp.pool.conserved()).toBe(true);
     // The old chip has nothing left.
-    const hal = (host as unknown as { chips: Map<number, Halcyon> }).chips.get(SoundChipId.Halcyon)!;
+    const hal = (host as unknown as { banks: Map<number, Halcyon>[] }).banks[0].get(SoundChipId.Halcyon)!;
     expect(hal.voiceCount()).toBe(0);
     expect(hal.unitsInUse()).toBe(0);
     // Clunk + boot chime: loud right after the swap; the held voices keep sounding after it.
@@ -112,11 +112,12 @@ describe('hot-swap', () => {
     expect((r.host.chip as Sparrow).has(9)).toBe(false);
   });
 
-  it('socket B and unknown chips are ignored (Daughterboard comes later)', () => {
+  it('an unknown chip is ignored, in either socket', () => {
     const r = halcyonRenderer();
-    r.host.applyNow(Op.installChip, -1, 1, SoundChipId.Sparrow, 16);
-    r.host.applyNow(Op.installChip, -1, 0, SoundChipId.Dust, 23);
+    r.host.applyNow(Op.installChip, -1, 1, 99, 16);
+    r.host.applyNow(Op.installChip, -1, 0, 99, 23);
     expect(r.host.chipId).toBe(SoundChipId.Halcyon);
+    expect(r.host.chipB).toBe(null);
     expect(r.host.swaps).toBe(0);
   });
 });

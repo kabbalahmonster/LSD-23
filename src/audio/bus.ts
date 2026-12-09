@@ -10,7 +10,7 @@
  *                    Slow Epoch filter drift (Op.busTone): a gentle low-pass on the whole mix, open by default
  *  4 Speaker voicing phone mode: soft saturation of the < 150 Hz band (harmonics a small speaker
  *                    can play), stereo width × 0.6
- *  5 Chip output stage  chip.outputStage(…, Crunch)
+ *  5 Chip output stage  chip.outputStage(…, Crunch); with two chips, each in turn, Crunch weighted by its share of the 23
  *  6 Loudness trim   K-weighted short-term loudness → −16 LUFS, 3 s time constant, gated in silence
  *
  * Single-wire chips (desc.singleWire): role levels and mutes can't be split at the bus, so stage 1–2
@@ -155,6 +155,12 @@ export class MasterBus {
     this.roleMute[r] = muted ? 1 : 0;
   }
 
+  /** A chip's role levels at source: the real ones when the bus is single-wire and can't apply them; otherwise unity, as the bus does. */
+  pushRoles(chip: SoundChip | null): void {
+    if (!chip || !chip.setRoleLevel) return;
+    for (let r = 0; r < ROLE_COUNT; r++) chip.setRoleLevel(r, this.singleWire ? this.roleLevel[r] : 1, this.singleWire && this.roleMute[r] === 1);
+  }
+
   /** Stage 2: duck a role (−1 = every role except kick) to `db` over `timeS`. */
   setDuck(role: number, db: number, timeS: number): void {
     const d = Number.isFinite(db) ? Math.max(-60, Math.min(0, db)) : 0;
@@ -199,7 +205,7 @@ export class MasterBus {
   }
 
   /** Stages 1–6 for one quantum → mixL/mixR. `frame0` is the absolute frame of sample 0. */
-  process(frames: number, frame0: number, chip: SoundChip | null, crunch: number): void {
+  process(frames: number, frame0: number, chip: SoundChip | null, crunch: number, chipB: SoundChip | null = null, crunchB = 0): void {
     const mixL = this.mixL;
     const mixR = this.mixR;
     mixL.fill(0, 0, frames);
@@ -353,6 +359,7 @@ export class MasterBus {
 
     // ── Stage 5: chip output stage ──
     if (chip) chip.outputStage(mixL, mixR, 0, frames, crunch);
+    if (chipB) chipB.outputStage(mixL, mixR, 0, frames, crunchB);
 
     // ── Stage 6: loudness trim ──
     const [sh, hp] = this.kw;

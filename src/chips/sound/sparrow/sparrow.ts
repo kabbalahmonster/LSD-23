@@ -78,6 +78,7 @@ export const SPARROW_DESC: SoundChipDescriptor = {
   singleWire: false,
   aux: ['noise'],
   kits: KIT_NAMES,
+  patchNames: ['LEAD', 'BELL', 'BASS', 'PAD', 'PLUCK', 'CLANG', 'HAT', 'TOM'],
   parameters: [
     { id: 'kit', label: 'Kit', addr: PATCH_A + S_HEADER + SHH.kit, min: 0, max: 2, decode: 'enum', options: [...KIT_NAMES] },
     { id: 'tick', label: 'Tick', addr: PATCH_A + S_HEADER + SHH.tickMode, min: 0, max: 1, decode: 'enum', options: ['60 Hz', '50 Hz'], bytes: [0, 128] },
@@ -1286,7 +1287,7 @@ export class Sparrow implements SoundChip {
 
   /** Cells held by voices and the Noise channel. */
   unitsInUse(): number {
-    return this.units - this.pool.countFree();
+    return this.pool.n - this.pool.countFree();
   }
 
   has(id: number): boolean {

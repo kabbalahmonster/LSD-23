@@ -38,6 +38,14 @@ export function tierUnits(chip: number, tier: Tier): number {
   return row[Math.min(4, Math.max(1, tier)) - 1];
 }
 
+/**
+ * Daughterboard routing by kind (15): which socket's chip a voice belongs on, by Kind. The Keeper, Masses, Streams and
+ * Strings go to the first chip; Pulses, other Pulsars, Sparks and Visitors to the second. A Void isn't named in 15: it
+ * goes with the matter it holds, on the first. The Keeper's claim is first-chip whatever its kind.
+ */
+export const SOCKET_BY_KIND: readonly number[] = [1, 1, 0, 0, 1, 0, 0, 1]; // Pulse, Spark, Mass, Stream, Pulsar, String, Void, Visitor
+export const socketForKind = (kind: number): number => SOCKET_BY_KIND[kind] ?? 0;
+
 /** Visitor type of a Visitor matter record (contract has no field yet: optional `visitorType`). */
 export function visitorType(m: Matter): number {
   const t = (m as Matter & { visitorType?: number }).visitorType;

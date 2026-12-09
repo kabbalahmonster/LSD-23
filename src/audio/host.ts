@@ -28,6 +28,8 @@ export interface AudioEngineOptions {
   /** First-run master volume (default 0.7). */
   volume?: number;
   seed?: number;
+  /** This installation's silicon seed (Marrow's filter curve): per device, from localStorage, never in a Cartridge. */
+  silicon?: number;
   /** Audible-time sync period (ms). */
   syncMs?: number;
   /** Fallback transport pump period (ms). */
@@ -86,7 +88,7 @@ export async function createAudioEngine(channels: Channels, mem: MemoryInit, opt
     numberOfInputs: 0,
     numberOfOutputs: 1,
     outputChannelCount: [2],
-    processorOptions: { channels: toInits(channels), memory: mem, seed: opts.seed ?? 23, phoneMode: opts.phoneMode ?? coarse, volume: opts.volume ?? 0.7 },
+    processorOptions: { channels: toInits(channels), memory: mem, seed: opts.seed ?? 23, silicon: opts.silicon, phoneMode: opts.phoneMode ?? coarse, volume: opts.volume ?? 0.7 },
   });
   node.connect(context.destination);
   const sr = context.sampleRate;

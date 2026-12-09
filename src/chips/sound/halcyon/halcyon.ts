@@ -76,6 +76,7 @@ export const HALCYON_DESC: SoundChipDescriptor = {
   singleWire: false,
   aux: ['noise', 'dac'],
   kits: ['Model 23', 'Glasshouse', 'Furnace'],
+  patchNames: ['BRASS', 'GLASS', 'SLAP', 'WARM', 'PLUCK', 'METAL', 'TICK', 'DRUM'],
   parameters: [
     { id: 'kit', label: 'Kit', addr: PATCH_A + H_HEADER + HH.kit, min: 0, max: 2, decode: 'enum', options: ['Model 23', 'Glasshouse', 'Furnace'] },
     { id: 'tick', label: 'Tick', addr: PATCH_A + H_HEADER + HH.tickMode, min: 0, max: 1, decode: 'enum', options: ['60 Hz', '50 Hz'], bytes: [0, 128] },
@@ -1295,7 +1296,7 @@ export class Halcyon implements SoundChip {
 
   /** Units held by voices (diagnostic). */
   unitsInUse(): number {
-    return this.units - this.pool.countFree();
+    return this.pool.n - this.pool.countFree();
   }
 
   /** Is the voice for `id` alive (diagnostic/tests). */

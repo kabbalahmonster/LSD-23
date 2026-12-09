@@ -18,22 +18,48 @@ import { createHalcyon, HALCYON_DESC } from './halcyon';
 import { installHalcyon } from './halcyon/kit';
 import { createSparrow, SPARROW_DESC } from './sparrow/sparrow';
 import { installSparrow } from './sparrow/kit';
+import { createMnemosyne, MNEMOSYNE_DESC } from './mnemosyne/mnemosyne';
+import { installMnemosyne } from './mnemosyne/kit';
+import { createTinWhisker, TINWHISKER_DESC } from './tinwhisker/tinwhisker';
+import { installTinWhisker } from './tinwhisker/kit';
+import { createPsalm, PSALM_DESC } from './psalm/psalm';
+import { installPsalm } from './psalm/kit';
+import { createMarrow, MARROW_DESC } from './marrow/marrow';
+import { installMarrow } from './marrow/kit';
+
+import { createDust, DUST_DESC } from './dust/dust';
+import { installDust } from './dust/kit';
 
 export const SOUND_CHIPS: Partial<Record<number, SoundChipFactory>> = {
+  [SoundChipId.Dust]: createDust,
+  [SoundChipId.Marrow]: createMarrow,
   [SoundChipId.Halcyon]: createHalcyon,
   [SoundChipId.Sparrow]: createSparrow,
+  [SoundChipId.Mnemosyne]: createMnemosyne,
+  [SoundChipId.TinWhisker]: createTinWhisker,
+  [SoundChipId.Psalm]: createPsalm,
 };
 
 /** Descriptors per chip id: what the Chip panel builds a chip's controls from. */
 export const SOUND_CHIP_DESCS: Partial<Record<number, SoundChipDescriptor>> = {
+  [SoundChipId.Dust]: DUST_DESC,
+  [SoundChipId.Marrow]: MARROW_DESC,
   [SoundChipId.Halcyon]: HALCYON_DESC,
   [SoundChipId.Sparrow]: SPARROW_DESC,
+  [SoundChipId.Mnemosyne]: MNEMOSYNE_DESC,
+  [SoundChipId.TinWhisker]: TINWHISKER_DESC,
+  [SoundChipId.Psalm]: PSALM_DESC,
 };
 
 /** ROM installers per chip id: (rom, half) → writes patches and recipes. */
 export const SOUND_CHIP_INSTALLERS: Partial<Record<number, (rom: Uint8Array, half: 0 | 1) => void>> = {
+  [SoundChipId.Dust]: installDust,
+  [SoundChipId.Marrow]: installMarrow,
   [SoundChipId.Halcyon]: installHalcyon,
   [SoundChipId.Sparrow]: installSparrow,
+  [SoundChipId.Mnemosyne]: installMnemosyne,
+  [SoundChipId.TinWhisker]: installTinWhisker,
+  [SoundChipId.Psalm]: installPsalm,
 };
 
 /** Built sound chips (for chip availability: `setChipAvailable`). */
@@ -78,4 +104,6 @@ export function installSoundChipClean(wm: WorkingMemory, id: number, half: 0 | 1
   return true;
 }
 
+export { installMnemosyne };
+export { installTinWhisker };
 export { installHalcyon, installSparrow };
