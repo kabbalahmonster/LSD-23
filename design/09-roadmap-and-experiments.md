@@ -99,7 +99,7 @@ Each answers one question, independently. Code here can be discarded, but lesson
 - Lore channels: boot screens, fault codes, Cartridge labels, and Socket 24
 - The Service Manual, as a real downloadable document with Appendix Z
 - Performance tuning across devices
-- **Chip datasheets (low priority, near the end):** a datasheet for each chip, viewable through an explorer. Build it only once the chips are settled, after H15 cuts.
+- **Chip datasheets (low priority, near the end):** a datasheet for each chip, viewable through a browser inside the app, with the look of a technical spec sheet. Build it only once the chips are settled, after H15 cuts.
 - Google Play release, allowing for its closed-testing period
 
 **Gate (H14, H15, H16):** each Style has its character, and each chip earns its place.
