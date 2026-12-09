@@ -33,8 +33,12 @@
     compact?: boolean;
     /** No head row (the parent shows the label), but keep the end labels. */
     nohead?: boolean;
+    /** The far end's label is a button (a slider that needs something chosen first). */
+    hiTap?: () => void;
+    /** It doesn't do anything yet: drawn dim, still moves. */
+    idle?: boolean;
   }
-  let { label, value, onchange, lo = '', hi = '', stops = [], hue = 0x9fd8ff, big = false, vertical = false, format, blipSteps = 14, compact = false, nohead = false }: Props = $props();
+  let { label, value, onchange, lo = '', hi = '', stops = [], hue = 0x9fd8ff, big = false, vertical = false, format, blipSteps = 14, compact = false, nohead = false, hiTap, idle = false }: Props = $props();
 
   const blipKey = {};
   /** Controls that sound: an in-key blip as the cap crosses each step, panned to where the cap is. */
@@ -205,7 +209,15 @@
   const spoken = $derived(format ? format(fill) : current ? current.label : `${Math.round(fill * 100)}%`);
 </script>
 
-<div class="slider" class:big class:vertical class:compact style="--hue:{hex(hue)};--fill:{fill}">
+{#snippet hiLabel()}
+  {#if hiTap}
+    <button type="button" class="hitap" aria-label={hi} onclick={hiTap}><PixelText text={hi.toUpperCase()} size={1} color={hex(hue)} glow /></button>
+  {:else}
+    <PixelText text={hi.toUpperCase()} size={1} color="var(--faint)" decorative />
+  {/if}
+{/snippet}
+
+<div class="slider" class:big class:vertical class:compact class:idle style="--hue:{hex(hue)};--fill:{fill}">
   <div class="head" class:hidden={compact || nohead}>
     <PixelText text={label.toUpperCase()} size={1} color="var(--dim)" decorative />
     {#if current}
@@ -215,7 +227,7 @@
     {/if}
   </div>
   {#if vertical && hi}
-    <div class="end"><PixelText text={hi.toUpperCase()} size={1} color="var(--faint)" decorative /></div>
+    <div class="end">{@render hiLabel()}</div>
   {/if}
   <div
     class="track"
@@ -253,12 +265,29 @@
   {:else if !vertical && !compact && (lo || hi)}
     <div class="ends">
       <PixelText text={lo.toUpperCase()} size={1} color="var(--faint)" decorative />
-      <PixelText text={hi.toUpperCase()} size={1} color="var(--faint)" decorative />
+      {@render hiLabel()}
     </div>
   {/if}
 </div>
 
 <style>
+  .idle .track {
+    opacity: 0.4;
+  }
+  .hitap {
+    all: unset;
+    position: relative;
+    cursor: pointer;
+  }
+  /* A small label, a finger-sized target. */
+  .hitap::after {
+    content: '';
+    position: absolute;
+    inset: -18px -10px;
+  }
+  .hitap:focus-visible {
+    outline: 1px dashed var(--focus);
+  }
   .slider {
     display: flex;
     flex-direction: column;

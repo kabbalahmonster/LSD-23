@@ -7,7 +7,7 @@
  */
 import { Intent } from '../core/protocol';
 import { Kind, LIMITS } from '../core/types';
-import { isChipEditable } from '../memory/chip-edits';
+import { isChipEditable, isChipKey, MAX_CHIP_EDITS, type BenchEdit } from '../memory/chip-edits';
 
 export const CARTRIDGE_FORMAT = 1;
 export const APP_VERSION = '0.1.0';
@@ -102,6 +102,8 @@ export interface Cartridge {
   key: { root: number; scale: number };
   tempo: { bpm: number; swing: number };
   patchEdits: Array<[number, number]>; // [address, byte] legitimate Chip-panel edits (a sound chip's own tables only: see memory/chip-edits)
+  /** Edits on chips that aren't seated, [chip id, half-relative key, byte]. Added within format 1: an older Cartridge has none. */
+  benchEdits: BenchEdit[];
   matter: CartridgeObject[];
   ghosts: CartridgeGhost[];
   flightPlan: { steps: Array<[number, number]>; loop: boolean } | null;
@@ -226,6 +228,14 @@ export function validateCartridge(raw: unknown): Cartridge {
     if (isChipEditable(a[0] as number) && Number.isFinite(a[1])) patchEdits.push([a[0] as number, Math.max(0, Math.min(255, Math.round(a[1] as number)))]);
   }
 
+  const benchEdits: BenchEdit[] = [];
+  for (const e of arr(r.benchEdits).slice(0, MAX_CHIP_EDITS)) {
+    const a = arr(e);
+    if (Number.isInteger(a[0]) && (a[0] as number) >= 0 && (a[0] as number) <= 6 && isChipKey(a[1] as number) && Number.isFinite(a[2])) {
+      benchEdits.push([a[0] as number, a[1] as number, Math.max(0, Math.min(255, Math.round(a[2] as number)))]);
+    }
+  }
+
   const label = obj(r.label);
   const levels = arr(r.levels);
   const mutes = arr(r.mutes);
@@ -261,6 +271,7 @@ export function validateCartridge(raw: unknown): Cartridge {
     key: { root: int(key.root, 0, 11, 9), scale: int(key.scale, 0, 8, 2) },
     tempo: { bpm: num(tempo.bpm, 20, 300, 124), swing: num(tempo.swing, 50, 70, 50) },
     patchEdits,
+    benchEdits,
     matter,
     ghosts,
     flightPlan,

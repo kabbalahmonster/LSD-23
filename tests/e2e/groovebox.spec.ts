@@ -332,3 +332,128 @@ for (const [name, frag] of [
     expect(errors).toEqual([]);
   });
 }
+
+// ── Session 4: the Hardware Bay's second socket, and the messages that used to be silence ──
+
+const SHOTS = process.env.LSD_SHOTS;
+const shot = async (page: Page, name: string): Promise<void> => {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
+};
+/** Chip Report fields (RH.chipB, RH.splitA in core/protocol). */
+const report = (page: Page) =>
+  page.evaluate(() => {
+    const r = (globalThis as any).__lsd.channels.reportMain.read();
+    return { b: r[13], split: r[14] };
+  });
+
+test('Daughterboard: seat a second chip, split it by touch, pin it, and it comes back on another device', async ({ page }) => {
+  const errors = await open(page);
+  await wake(page);
+  await openPanel(page, 'Chip');
+
+  await expect(page.getByText(/DAUGHTERBOARD NOT FABRICATED/)).toHaveCount(0);
+  await page.getByRole('button', { name: /^Sound B socket/ }).click();
+  await page.getByRole('button', { name: /^Sparrow/ }).click();
+  await expect.poll(() => report(page), { timeout: 15_000 }).toEqual({ b: 1, split: 16 });
+  await expect(page.locator('.strip .pip.chipb')).toHaveCount(7); // free ones too, marked by shape: rail and gap
+  await expect(page.locator('.strip .pip.join')).toHaveCount(1);
+  await expect(page.getByRole('group', { name: /Operator Strip/ })).toHaveAttribute('aria-label', /split 16 and 7/);
+  await shot(page, 'db-seated');
+
+  // A chip can't be in both sockets, and the socket that holds Halcyon says so.
+  await expect(page.getByRole('button', { name: 'Halcyon: in the other socket' })).toBeVisible();
+
+  // The split, by touch: a step, then a tap on the row, which lands on the next downbeat.
+  const row = page.getByRole('slider', { name: /Split the 23 units/ });
+  await expect(row).toHaveAttribute('aria-valuetext', 'Halcyon 16, Sparrow 7');
+  await page.getByRole('button', { name: 'One more unit for Sparrow' }).click();
+  await expect(row).toHaveAttribute('aria-valuenow', '15');
+  await expect.poll(() => report(page), { timeout: 15_000 }).toEqual({ b: 1, split: 15 });
+  const box = (await row.boundingBox())!;
+  await page.mouse.click(box.x + box.width * (12 / 23), box.y + box.height / 2);
+  await expect.poll(() => report(page), { timeout: 15_000 }).toEqual({ b: 1, split: 12 });
+  await expect(page.locator('.strip .pip.chipb')).toHaveCount(11);
+  await shot(page, 'db-split-12');
+
+  await page.getByRole('button', { name: 'Pin Sound B across Dimensions' }).click();
+  await expect.poll(() => page.evaluate(() => (globalThis as any).__lsd.ui.state.pinned & 2), { timeout: 10_000 }).toBe(2);
+
+  // An edit on the second chip, then an unseated chip's edit: Sound B's half, and socket B's address to prove it.
+  await page.evaluate(() => (globalThis as any).__lsd.ui.send(55, 0x3000 + 0xa5, 77));
+  await page.waitForTimeout(300);
+  const saved = await world(page) as any;
+  expect(saved.chips.sound.map((c: any) => [c.id, c.pinned])).toEqual([[0, false], [1, true]]);
+  expect(saved.chips.split).toBe(12);
+  expect(saved.patchEdits).toContainEqual([0x3000 + 0xa5, 77]);
+
+  await openPanel(page, 'Dimensions');
+  await page.getByRole('button', { name: 'Share this universe as a link' }).click();
+  const link = await page.getByRole('textbox', { name: 'Share link' }).inputValue();
+
+  const other = await freshDevice(page);
+  const p2 = await other.newPage();
+  const errors2 = await open(p2, link);
+  await p2.mouse.click(30, 320);
+  await p2.waitForFunction(() => (globalThis as any).__lsd.channels.snapMain.read()[21] > 0);
+  await expect.poll(() => report(p2), { timeout: 15_000 }).toEqual({ b: 1, split: 12 });
+  const back = await world(p2) as any;
+  expect(back.chips).toEqual(saved.chips);
+  expect(back.patchEdits).toContainEqual([0x3000 + 0xa5, 77]);
+  expect(errors2).toEqual([]);
+  await other.close();
+
+  // Eject: its edit goes with the chip, in benchEdits, and the 23 go back to one chip.
+  await openPanel(page, 'Chip');
+  await page.getByRole('button', { name: /^Sound B socket/ }).click();
+  await page.getByRole('button', { name: 'Eject Sound B' }).click();
+  await expect.poll(() => report(page), { timeout: 15_000 }).toEqual({ b: -1, split: 23 });
+  await expect(page.locator('.strip .pip.chipb')).toHaveCount(0);
+  await expect(page.getByRole('slider', { name: /Split the 23 units/ })).toHaveCount(0);
+  const single = await world(page) as any;
+  expect(single.chips.sound.length).toBe(1);
+  expect(single.benchEdits).toContainEqual([1, 0xa5, 77]);
+  expect(await page.evaluate(() => (globalThis as any).__lsd.ui.state.pinned & 2)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('Threshold with no B says so, and takes you to choose one', async ({ page }) => {
+  await open(page);
+  await wake(page);
+  await page.keyboard.press('Backquote');
+  const macro = page.getByRole('slider', { name: 'Threshold' });
+  await expect(macro).toHaveAttribute('aria-valuetext', /no Dimension B chosen/);
+  await shot(page, 'threshold-deck');
+  await page.getByRole('button', { name: 'CHOOSE B' }).click();
+  await expect(page.getByRole('dialog', { name: 'Dimensions' })).toBeVisible();
+  await expect(page.locator('.pickbar')).toBeVisible();
+  await shot(page, 'threshold-picking');
+  await page.getByRole('button', { name: /^Dimension 9:/ }).click();
+  await expect.poll(() => page.evaluate(() => (globalThis as any).__lsd.ui.state.thresholdB), { timeout: 10_000 }).toBe(9);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Backquote');
+  await expect(macro).not.toHaveAttribute('aria-valuetext', /no Dimension B chosen/);
+});
+
+test('Capture says so when there is nothing to capture, and when all 23 Ghosts are taken', async ({ page }) => {
+  const errors = await open(page);
+  await wake(page);
+  await page.waitForTimeout(BAR_MS + 500); // the Pulse that woke it is out of the window
+  await page.evaluate(() => (globalThis as any).__lsd.ui.send(35, 1, 0));
+  const faults = page.getByRole('log', { name: 'Fault display' });
+  await expect(faults).toContainText('NOTHING ON THE TAPE', { timeout: 10_000 });
+  await shot(page, 'capture-empty');
+  expect(await page.evaluate(() => (globalThis as any).__lsd.ui.state.ghosts.length)).toBe(0);
+
+  // Fill the bank: each Capture Past takes the Pulses of the last bars.
+  for (let i = 0; i < 23; i++) {
+    await page.mouse.click(40 + (i % 8) * 20, 300);
+    await page.evaluate(() => (globalThis as any).__lsd.ui.send(35, 4, 0));
+    await page.waitForFunction((n) => (globalThis as any).__lsd.ui.state.ghosts.length > n, i, { timeout: 15_000 });
+  }
+  await page.mouse.click(60, 300);
+  await page.evaluate(() => (globalThis as any).__lsd.ui.send(35, 4, 0));
+  await expect(faults).toContainText('ALL 23 GHOSTS TAKEN', { timeout: 10_000 });
+  await shot(page, 'capture-full');
+  expect(await page.evaluate(() => (globalThis as any).__lsd.ui.state.ghosts.length)).toBe(23);
+  expect(errors).toEqual([]);
+});

@@ -123,6 +123,21 @@ describe('capture windows', () => {
     expect(g.startBeat).toBe(24);
     expect(events.find((e) => e.type === Evt.ghostCaptured)).toMatchObject({ a: 1, b: 2 });
   });
+  it('says so when there was nothing in the window (0), and when all 23 are taken (−1): the bridge turns these into messages', () => {
+    const { tr, bank, run, events } = fakeHost();
+    bank.capturePast(tr.sampleAtBeat(22.2), 2);
+    run(tr.sampleAtBeat(22.2), tr.sampleAtBeat(24.1));
+    expect(events.find((e) => e.type === Evt.ghostCaptured)).toMatchObject({ a: 0, b: 2 });
+    expect(bank.state).toBe(CaptureState.Idle);
+
+    events.length = 0;
+    for (let i = 0; i < GHOST.max; i++) expect(bank.add(1, [0, Intent.createPulse, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0)).toBe(i + 1);
+    bank.capture.push(rec(Intent.createPulse, 1, 0, 0, 1), 0, tr.sampleAtBeat(30.5), 30.5);
+    bank.capturePast(tr.sampleAtBeat(30.6), 2);
+    for (let t = tr.sampleAtBeat(30.6); t < tr.sampleAtBeat(32.1); t += SR / 60) bank.updateCapture(t);
+    expect(events.find((e) => e.type === Evt.ghostCaptured)).toMatchObject({ a: -1, b: 2 });
+    expect(bank.state).toBe(CaptureState.Idle);
+  });
   it('Capture Next: armed until the next downbeat, then records 1/2/4/8 bars', () => {
     const { tr, bank, run } = fakeHost();
     bank.armNext(tr.sampleAtBeat(21), 2);

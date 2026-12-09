@@ -34,7 +34,8 @@ export function resetChip(id: number, half: 0 | 1): void {
 }
 
 /** Start from a restored Cartridge: its edits belong to the chips it names. */
-export function loadPanelEdits(edits: ReadonlyArray<readonly [number, number]>, chips: ReadonlyArray<{ id: number }>): void {
+export function loadPanelEdits(edits: ReadonlyArray<readonly [number, number]>, chips: ReadonlyArray<{ id: number }>, bench: ReadonlyArray<readonly [number, number, number]> = []): void {
+  for (const [chip, key, byte] of bench) (panelEdits[chip] ??= {})[key] = byte;
   for (const [addr, byte] of edits) {
     const chip = isChipEditable(addr) ? chips[halfOf(addr)] : undefined;
     if (chip) (panelEdits[chip.id] ??= {})[keyOf(addr)] = byte;

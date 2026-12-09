@@ -58,6 +58,8 @@ export const ui = $state({
   chipA: 0,
   /** Socket B sound chip (−1 empty) and the video chip (SH.soundB, SH.video). */
   chipB: -1,
+  /** Units on socket A (RH.splitA): 23 with one chip, or a Daughterboard's split. */
+  splitA: 23,
   video: 0,
   sampleRate: 48000,
 
@@ -93,6 +95,8 @@ export const ui = $state({
   /** Threshold pair (SH.thresholdA/B; 0 = unset). */
   thresholdA: 0,
   thresholdB: 0,
+  /** The Deck asked the Dimensions panel to start choosing Threshold B (one shot). */
+  pickThresholdB: false,
   kit: 0,
   /** Patch slot per matter kind (−1 = own), applied by the Chip panel to every object of the kind. */
   kindPatch: [-1, -1, -1, -1, -1, -1, -1, -1] as number[],
@@ -104,7 +108,10 @@ export const ui = $state({
   /** performance.now() of the last seat per socket (the clunk animation). */
   seatedAt: [0, 0, 0] as number[],
   visitorMask: 0x1ff,
-  /** Visitor types seen at least once (bit per type). Saucer and Surveyor exist from Session 3. */
+  /**
+   * Visitor types the cast list can name (bit per type). The two that can arrive now start set, on purpose: a player has
+   * to be able to keep one out before it first turns up (12), and the rest read NOT YET SEEN until they're built and seen.
+   */
   visitorSeen: 0b11,
   corruption: 0,
   /** Boot screen on chip swap / Reseat (never on first launch). `n` retriggers. */

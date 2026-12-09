@@ -53,8 +53,9 @@
     if (op === FlightCtl.Stop) ui.flight.current = -1;
   }
 
-  const BPM_LO = 60;
-  const BPM_HI = 180;
+  /** Every Dimension's tempo fits: Ambient is 40, Thrash is 190. */
+  const BPM_LO = 40;
+  const BPM_HI = 190;
   let tempoTimer: ReturnType<typeof setTimeout> | null = null;
 
   function tempo(u: number): void {
@@ -468,6 +469,13 @@
       width: auto;
       min-width: 44px;
       height: 44px;
+    }
+    /* The rows' columns have to make room for those targets, or a Ghost pushes the panel wide. */
+    .glist li {
+      grid-template-columns: 22px 26px minmax(0, 1fr) 44px 44px;
+    }
+    .plan li {
+      grid-template-columns: 22px minmax(0, 1fr) 44px 44px;
     }
   }
 </style>

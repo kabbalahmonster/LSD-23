@@ -19,9 +19,10 @@ export const RATE_SPOKEN = ['Style pattern', 'whole', 'half', 'quarter', 'eighth
 
 /**
  * Patch slots for setObjectValue field 6: −1 = the object's own patch, 0..7 = the eight scratch
- * patch slots. Named by timbre family (Halcyon's starting patches, 23 "Halcyon starting patches").
+ * patch slots. Each chip names its own (`patchNames` on its descriptor: see chip-controls `patchNamesOf`);
+ * these are for a chip that gives none.
  */
-export const PATCH_NAMES = ['OWN', 'BRASS', 'GLASS', 'SLAP', 'WARM', 'PLUCK', 'METAL', 'TICK', 'DRUM'] as const;
+export const PATCH_NAMES: readonly string[] = ['OWN', 'PATCH 1', 'PATCH 2', 'PATCH 3', 'PATCH 4', 'PATCH 5', 'PATCH 6', 'PATCH 7', 'PATCH 8'];
 export const PATCH_MIN = -1;
 export const PATCH_MAX = 7;
 
@@ -104,7 +105,7 @@ export function readTarget(snap: Float64Array, id: number, patch = -1, out?: Ins
 const pct = (v: number): string => `${v >= 0 ? '+' : '-'}${Math.abs(v * 100).toFixed(1)}%`;
 
 /** What the ring offers, in ring order (clockwise from the top). */
-export function ringItems(t: InspectTarget, armedDelete = false): RingItem[] {
+export function ringItems(t: InspectTarget, armedDelete = false, patchNames: readonly string[] = PATCH_NAMES): RingItem[] {
   if (t.kind === Kind.Visitor) {
     if (t.visitorType === Visitor.Fnord) return [];
     const dismiss: RingItem = { id: 'dismiss', type: 'action', label: 'DISMISS', spoken: 'Send this Visitor away' };
@@ -126,12 +127,13 @@ export function ringItems(t: InspectTarget, armedDelete = false): RingItem[] {
     items.push({ id: 'tension', type: 'step', label: 'TENSION', spoken: 'Tension', value: String(v), valueSpoken: `${v} percent` });
   }
   if (t.kind !== Kind.Void) {
-    const name = PATCH_NAMES[t.patch + 1] ?? 'OWN';
+    const name = patchNames[t.patch + 1] ?? 'OWN';
     items.push({ id: 'patch', type: 'step', label: 'PATCH', spoken: 'Timbre patch', value: name, valueSpoken: name.toLowerCase() });
     items.push({ id: 'lock', type: 'toggle', label: 'LOCK', spoken: 'Pitch lock (ignore height)', on: has(Flag.PitchLocked) });
     items.push({ id: 'mute', type: 'toggle', label: 'MUTE', spoken: t.anchor ? 'Mute the anchor (passes the kick on)' : 'Mute', on: has(Flag.Muted) });
   }
-  items.push({ id: 'immortal', type: 'toggle', label: 'IMMORTAL', spoken: 'Immortal (never cools)', on: has(Flag.Immortal) });
+  // A Pulsar never cools and is never evicted to make room (world.ts), so Immortal would do nothing on one.
+  if (t.kind !== Kind.Pulsar) items.push({ id: 'immortal', type: 'toggle', label: 'IMMORTAL', spoken: 'Immortal (never cools)', on: has(Flag.Immortal) });
   items.push({ id: 'delete', type: 'action', label: armedDelete ? 'SURE?' : 'DELETE', spoken: armedDelete ? 'Confirm delete' : 'Delete', confirm: armedDelete });
   return items;
 }

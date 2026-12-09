@@ -50,7 +50,7 @@ describe('Inspector model', () => {
 
   it('offers the right items per kind', () => {
     const ids = (id: number): string[] => ringItems(readTarget(snap, id)!).map((i) => i.id);
-    expect(ids(7)).toEqual(['rate', 'trim', 'patch', 'lock', 'mute', 'immortal', 'delete']);
+    expect(ids(7)).toEqual(['rate', 'trim', 'patch', 'lock', 'mute', 'delete']);
     expect(ids(9)).toEqual(['tension', 'patch', 'lock', 'mute', 'immortal', 'delete']);
     expect(ids(11)).toEqual(['patch', 'lock', 'mute', 'immortal', 'delete']);
     expect(ids(14)).toEqual(['immortal', 'delete']);
@@ -93,6 +93,7 @@ describe('Inspector model', () => {
     applyLocal(m, stepIntent(m, 'patch', 2)!);
     expect(m.patch).toBe(1);
     expect(ringItems(m).find((i) => i.id === 'patch')!.value).toBe(PATCH_NAMES[2]);
+    expect(ringItems(m, false, ['OWN', 'A', 'B']).find((i) => i.id === 'patch')!.value).toBe('B');
   });
 
   it('delete and Oracle undo; delete arms before it fires', () => {

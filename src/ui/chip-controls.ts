@@ -8,12 +8,26 @@ import { decEnum, decExp, decRange, decSigned } from '../memory/decode';
 import { CODE_START } from '../memory/tick-machine';
 import { MEM_SIZE, PATCH_A, PATCH_HALF, PROGRAM_SLOT_BYTES, programAddr, programSlotFor } from '../memory/map';
 import { addrOf, keyOf } from '../memory/chip-edits';
+import { Kind } from '../core/types';
+import { PATCH_NAMES } from './inspector';
 
 export type ByteField = Pick<ChipParameter, 'decode' | 'min' | 'max' | 'options' | 'bytes'>;
 
 export const chipDesc = (id: number): SoundChipDescriptor | undefined => SOUND_CHIP_DESCS[id];
 
 /** The panel's list: the kit has its own selector, which lands on the beat through the Governor. */
+/** Which seated chip voices this object (15 "Routing by kind"): with two chips, Pulses, other Pulsars, Sparks and Visitors go to the second. */
+export function chipForObject(kind: number, anchor: boolean, chipA: number, chipB: number): number {
+  if (chipB < 0 || anchor) return chipA;
+  return kind === Kind.Pulse || kind === Kind.Pulsar || kind === Kind.Spark || kind === Kind.Visitor ? chipB : chipA;
+}
+
+/** Patch names for the Inspector and PATCH BY KIND, 'OWN' first: the chip's own, or generic ones if it gives none. */
+export function patchNamesOf(id: number): readonly string[] {
+  const names = SOUND_CHIP_DESCS[id]?.patchNames;
+  return names ? ['OWN', ...names] : PATCH_NAMES;
+}
+
 export const panelParameters = (d: SoundChipDescriptor): ChipParameter[] => d.parameters.filter((p) => p.id !== 'kit');
 
 /** A descriptor names socket A's address; the same field lives in socket B's half at the same offset. */

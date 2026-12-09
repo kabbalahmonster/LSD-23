@@ -112,3 +112,41 @@ describe('patchEdits as untrusted input (21)', () => {
     expect(c.patchEdits).toEqual([[PATCH_A + 2, 7]]);
   });
 });
+
+describe('edits on a chip that is not seated (benchEdits)', () => {
+  const a = PATCH_A + 5;
+  it('survive a save and a reload, and come back when their chip is seated', () => {
+    const { wm, edits } = fresh();
+    expect(edits.edit(a, wm.rom![a] ^ 0x3c)).toBe(true);
+    const byte = wm.clean![a];
+    edits.sync(1, -1); // swapped to Sparrow: the Halcyon edit now has no address to be saved under
+    expect(edits.toCartridge()).toEqual([]);
+    const bench = edits.benchToCartridge();
+    expect(bench).toEqual([[0, keyOf(a), byte]]);
+
+    // Through a real Cartridge, into a fresh machine that has Sparrow seated.
+    const cart = parseCartridge(serializeCartridge(validateCartridge({ format: 1, benchEdits: bench })));
+    expect(cart.benchEdits).toEqual(bench);
+    const next = fresh();
+    next.edits.sync(1, -1);
+    next.edits.restore([], [1, -1], 0, cart.benchEdits);
+    expect(next.edits.benchToCartridge()).toEqual(bench);
+    next.edits.sync(0, -1);
+    expect(next.wm.clean![a]).toBe(byte);
+    expect(next.edits.toCartridge()).toEqual([[a, byte]]);
+    expect(next.edits.benchToCartridge()).toEqual([]);
+  });
+  it('a seated chip\'s patchEdits win over a bench entry for the same byte', () => {
+    const { wm, edits } = fresh();
+    const f = wm.rom![a];
+    edits.restore([[a, f ^ 1]], [0, -1], 0, [[0, keyOf(a), f ^ 2]]);
+    expect(edits.toCartridge()).toEqual([[a, f ^ 1]]);
+  });
+  it('an older Cartridge has none; a bad row is dropped, never guessed at', () => {
+    expect(validateCartridge({ format: 1 }).benchEdits).toEqual([]);
+    const good = [2, 5, 9];
+    const rows = [good, [7, 5, 9], [-1, 5, 9], [1.5, 5, 9], [2, -1, 9], [2, 5.5, 9], [2, 0x1000 + 2560, 9], [2, 5, 'x'], 'nope', null];
+    expect(validateCartridge({ format: 1, benchEdits: rows }).benchEdits).toEqual([good]);
+    expect(validateCartridge({ format: 1, benchEdits: [[2, 5, 999]] }).benchEdits).toEqual([[2, 5, 255]]);
+  });
+});

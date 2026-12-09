@@ -316,3 +316,53 @@ describe('Save right after tapping a Dimension', () => {
     expect(landingWaitMs(NaN, 4)).toBe(3000);
   });
 });
+
+describe('Console startup screens (15, 18)', () => {
+  const PAIRS: Array<[number, number, string]> = [
+    [SoundChipId.Halcyon, VideoChipId.Nebula, 'MODEL 23'],
+    [SoundChipId.Halcyon, VideoChipId.Prism, 'SIXTEEN'],
+    [SoundChipId.Sparrow, VideoChipId.Silt, 'POCKET'],
+    [SoundChipId.TinWhisker, VideoChipId.Glyph, 'TERMINAL'],
+    [SoundChipId.Marrow, VideoChipId.Cathode, 'CABINET'],
+    [SoundChipId.Mnemosyne, VideoChipId.Copper, 'DEMO MACHINE'],
+    [SoundChipId.Psalm, VideoChipId.Horizon, 'DELUXE'],
+    [SoundChipId.Dust, VideoChipId.Nebula, 'OBSERVATORY'],
+  ];
+  const boot = (a: number, v: number, b = -1, splitA?: number) => bootText({ socket: 0, chip: a, soundA: a, soundB: b, video: v, splitA });
+
+  it('each of the eight has its own, and they fit a phone', () => {
+    const seen = new Set<string>();
+    for (const [a, v, title] of PAIRS) {
+      const t = boot(a, v);
+      expect(t.title).toBe(title);
+      expect(t.hue).toBeTypeOf('number');
+      seen.add(t.lines.slice(1, 3).join('|'));
+      for (const l of t.lines) expect(l.length, l).toBeLessThanOrEqual(34);
+    }
+    expect(seen.size).toBe(PAIRS.length);
+  });
+  it('any other pairing gets the default, in the same shape', () => {
+    const t = boot(SoundChipId.Dust, VideoChipId.Copper);
+    expect(t.title).toBe('LIMINAL SONIC DEVICES');
+    expect(t.lines.some((l) => l.includes('NO NAME ON IT'))).toBe(true);
+  });
+  it('a Daughterboard keeps the Console and shows its split; the title still fits', () => {
+    const t = boot(SoundChipId.Halcyon, VideoChipId.Prism, SoundChipId.Sparrow, 16);
+    expect(t.title).toBe('SIXTEEN');
+    expect(t.lines.some((l) => l.includes('DAUGHTERBOARD') && l.includes('16 + 7'))).toBe(true);
+  });
+  it('never gives the game away, and Fnord is nowhere', () => {
+    for (const [a, v] of PAIRS) {
+      const s = boot(a, v).lines.join(' ');
+      expect(s).not.toMatch(/FNORD|YOU ARE/);
+    }
+  });
+});
+
+describe('every chip has its own Hack Library', () => {
+  it('no chip shows another family\'s tricks', () => {
+    const libs = SOUND_CHIPS.map((c) => hackLibrary(c.id));
+    expect(new Set(libs).size).toBe(7);
+    for (const l of libs) expect(l.length).toBeGreaterThan(2);
+  });
+});

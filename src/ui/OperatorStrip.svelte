@@ -19,6 +19,9 @@
   let flash = $state(-1);
 
   const held = $derived(ui.pips.filter((p) => p.hue >= 0).length);
+  /** Where socket B starts: its pips carry UnitFlag.ChipB (−1 with one chip). Marked by shape, a gap and a line, not by colour. */
+  const firstB = $derived(ui.pips.findIndex((p) => p.chipB));
+  const splitNote = $derived(firstB > 0 ? `, split ${firstB} and ${23 - firstB}` : '');
   const heldKinds = $derived([...new Set(ui.pips.filter((p) => p.kind >= 0 && p.kind < 7).map((p) => p.kind))]);
 
   function pipStyle(p: Pip, muted: boolean): string {
@@ -124,7 +127,7 @@
   bind:this={el}
   style="--kick:{ui.kick.toFixed(3)};--panic:{panicK.toFixed(3)}"
   role="group"
-  aria-label="Operator Strip: {held} of 23 operators in use, pressure stage {ui.pressure}"
+  aria-label="Operator Strip: {held} of 23 operators in use{splitNote}, pressure stage {ui.pressure}"
   onpointerdown={down}
   onpointermove={move}
   onpointerup={up}
@@ -145,6 +148,7 @@
         class:keeper={p.keeper}
         class:visitor={p.visitor}
         class:chipb={p.chipB}
+        class:join={i === firstB && i > 0}
         class:flash={flash >= 0 && p.kind === flash}
         class:muted={p.kind >= 0 && ui.mutes[p.kind]}
         style={pipStyle(p, p.kind >= 0 && ui.mutes[p.kind])}
@@ -250,6 +254,27 @@
     top: -4px;
     height: 1px;
     background: rgba(160, 190, 255, 0.5);
+  }
+  /* The rail over socket B runs unbroken across its pips, and a gap sets it apart from socket A. */
+  .pip.chipb {
+    border-radius: 0 0 1px 1px;
+  }
+  .pip.chipb::before {
+    left: calc(var(--gap) / -2);
+    right: calc(var(--gap) / -2);
+    background: rgba(214, 236, 255, 0.72);
+  }
+  .pip.join {
+    margin-left: 5px;
+  }
+  .pip.join::after {
+    content: '';
+    position: absolute;
+    left: -5px;
+    top: -4px;
+    width: 1px;
+    height: 16px;
+    background: rgba(214, 236, 255, 0.72);
   }
   /* Time-sharing: slowed and gentle (Safe Light: small objects, no hard on/off). */
   .pip.sharing.held {

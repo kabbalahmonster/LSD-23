@@ -6,6 +6,7 @@
  *  3. First touch: resume audio, fullscreen + wake lock on touch devices; the Sim starts bar 1.
  *  4. Autosave every 23 s and when hidden; resume on the next downbeat when shown again.
  */
+import { loadSiliconSeed } from '../chips/sound/marrow/silicon';
 import './chips';
 import { BUILT_CHIPS } from './chips';
 import { createChannels, toInits, type ChannelInits } from './channels';
@@ -14,6 +15,7 @@ import { createAudioEngine, AudioFault, type AudioEngine } from '../audio/host';
 import { attachInput } from '../input/pointer';
 import { mountUI, type UIHandle } from '../ui/bridge';
 import { mountXRay } from '../ui/xray';
+import { chipVersionNotes, soundRevision, videoRevision } from '../storage/chip-versions';
 import { loadSettings, saveSettings, effectiveReducedMotion } from '../ui/settings';
 import type { MemoryInit } from '../memory/working-memory';
 import { CK, SH, Intent } from '../core/protocol';
@@ -98,14 +100,12 @@ async function boot(): Promise<void> {
   let wantAudio = false;
   let memoryInit: MemoryInit | null = null;
 
-  // Socket B has no Daughterboard behind it yet (Phase 4): a saved second chip is kept out of the Sim, not an error.
-  const oneChip = (c: Cartridge['chips']): Cartridge['chips'] => ({ ...c, sound: c.sound.slice(0, 1), split: 16 });
   const restore = cart ? { matter: cart.matter as CartridgeObject[], shape: cart.shape } : null;
   sim.postMessage({
     type: 'init',
     channels: inits,
     sampleRate: context?.sampleRate ?? 48000,
-    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, reducedMotion: effectiveReducedMotion(settings), restore, firstSaucerDone: vstate.firstSaucerDone, playedS: vstate.playedS, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo, ghosts: cart.ghosts, flightPlan: cart.flightPlan, chips: oneChip(cart.chips), patchEdits: cart.patchEdits, threshold: cart.threshold } : undefined },
+    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, reducedMotion: effectiveReducedMotion(settings), restore, firstSaucerDone: vstate.firstSaucerDone, playedS: vstate.playedS, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo, ghosts: cart.ghosts, flightPlan: cart.flightPlan, chips: cart.chips, patchEdits: cart.patchEdits, benchEdits: cart.benchEdits, threshold: cart.threshold } : undefined },
   });
 
   type Saved = { matter: CartridgeObject[]; shape: number; state: Record<string, unknown> };
@@ -123,7 +123,7 @@ async function boot(): Promise<void> {
           return;
         }
         try {
-          engine = await createAudioEngine(channels, memoryInit, { context, volume: settings.volume, phoneMode: settings.speakerVoicing });
+          engine = await createAudioEngine(channels, memoryInit, { context, volume: settings.volume, phoneMode: settings.speakerVoicing, silicon: loadSiliconSeed() });
           if (fallback) wireFallbackAudio(engine);
           if (wantAudio) void startAudio();
         } catch (err) {
@@ -221,12 +221,16 @@ async function boot(): Promise<void> {
 
   // X-Ray (06 Modes of view): toggled by X or the Chip panel.
   let memView: Uint8Array | null = null;
+  // A Cartridge's chips that aren't on this build fall back; X-Ray says so (21 "Versioning").
+  const chipNotes = cart ? chipVersionNotes(cart.chips, (kind, id) => (BUILT_CHIPS(kind, id) ? (kind === 'sound' ? soundRevision(id) : videoRevision(id)) : null)) : [];
   const xray = mountXRay(uiRoot, {
     channels,
     memory: () => (memView ??= memoryInit ? new Uint8Array(memoryInit.mem) : null),
     patchOf: (id) => ui?.patchOf(id) ?? -1,
     requestClean: () => sim.postMessage({ type: 'cleanImage' }),
     reducedMotion: () => effectiveReducedMotion(settings),
+    chipRevision: (kind, id) => (kind === 'sound' ? soundRevision(id) : videoRevision(id)),
+    chipNotes: () => chipNotes,
   });
 
 
@@ -283,7 +287,7 @@ async function boot(): Promise<void> {
     if (!(snap[SH.started] > 0)) return null; // nothing played yet
     // State comes from the Sim's Clean Image + Governor, so damage is never saved.
     const { matter, shape, state } = await requestMatter();
-    const c = validateCartridge({
+    return validateCartridge({
       format: 1,
       ...state,
       kit: snap[SH.kit],
@@ -293,8 +297,6 @@ async function boot(): Promise<void> {
       shape,
       label: { title: '', catalogue: catalogueNumber(cart?.seed ?? 23) },
     });
-    c.chips = oneChip(c.chips);
-    return c;
   }
   // A reload or a closed tab ends the page before the Sim can answer, so the last thing written on the way out
   // comes from a copy kept here: at most a few seconds old while the tab is showing.

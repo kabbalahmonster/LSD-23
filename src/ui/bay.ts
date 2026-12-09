@@ -3,6 +3,7 @@
  * Pure tables and text in the voice of the Service Manual: deadpan, part numbers, never explains.
  */
 import { SoundChipId, VideoChipId } from '../core/types';
+import { consoleFor } from '../data/consoles';
 
 export type ChipKind = 'sound' | 'video';
 
@@ -18,6 +19,8 @@ export interface ChipInfo {
   note: string;
   /** Boot screen line while it comes up. */
   boot: string;
+  /** Three letters on the package, when its first three won't do. */
+  abbr?: string;
 }
 
 export const SOUND_CHIPS: readonly ChipInfo[] = [
@@ -27,7 +30,7 @@ export const SOUND_CHIPS: readonly ChipInfo[] = [
   { id: SoundChipId.Mnemosyne, kind: 'sound', name: 'Mnemosyne', part: 'LSD-WT23', units: 'memory pages', note: 'Crunchy, chopped, human', boot: 'READING PAGES' },
   { id: SoundChipId.Marrow, kind: 'sound', name: 'Marrow', part: 'LSD-SB23', units: 'circuit units', note: 'Warm, unstable, liquid', boot: 'CHARGING THE FILTER' },
   { id: SoundChipId.Psalm, kind: 'sound', name: 'Psalm', part: 'LSD-FR23', units: 'formant resonators', note: 'It almost speaks', boot: 'CLEARING ITS THROAT' },
-  { id: SoundChipId.Dust, kind: 'sound', name: 'Dust', part: 'LSD-GR23', units: 'grain generators', note: 'Clouds of small things', boot: 'SETTLING GRAINS' },
+  { id: SoundChipId.Dust, kind: 'sound', name: 'Dust', part: 'LSD-GR23', units: 'grain generators', note: 'Clouds of small things', boot: 'SETTLING GRAINS', abbr: 'DST' },
 ];
 
 export const VIDEO_CHIPS: readonly ChipInfo[] = [
@@ -40,26 +43,27 @@ export const VIDEO_CHIPS: readonly ChipInfo[] = [
   { id: VideoChipId.Silt, kind: 'video', name: 'Silt', part: 'LSD-LC23', units: 'rows refreshed per tick', note: 'Green, slow, haunted', boot: 'WAKING THE ROWS' },
 ];
 
+/** The three letters on the package. */
+export const chipAbbr = (c: ChipInfo): string => c.abbr ?? c.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
+
+/** A Daughterboard split is units on socket A: each chip always keeps at least one. */
+export const clampSplit = (n: number): number => Math.max(1, Math.min(22, Math.round(Number.isFinite(n) ? n : 16)));
+/** The split a point on the 23-pip row means: the join goes to the nearest gap between pips. */
+export const splitAt = (x: number, width: number): number => clampSplit(width > 0 ? (x / width) * 23 : 16);
+
 export function chipInfo(kind: ChipKind, id: number): ChipInfo | null {
   const list = kind === 'sound' ? SOUND_CHIPS : VIDEO_CHIPS;
   return list.find((c) => c.id === id) ?? null;
 }
 
-/** Named pairings (15 "Consoles"). Key: `${sound}:${video}`. */
-const CONSOLES: Record<string, string> = {
-  [`${SoundChipId.Halcyon}:${VideoChipId.Nebula}`]: 'Model 23',
-  [`${SoundChipId.Halcyon}:${VideoChipId.Prism}`]: 'Sixteen',
-  [`${SoundChipId.Sparrow}:${VideoChipId.Silt}`]: 'Pocket',
-  [`${SoundChipId.TinWhisker}:${VideoChipId.Glyph}`]: 'Terminal',
-  [`${SoundChipId.Marrow}:${VideoChipId.Cathode}`]: 'Cabinet',
-  [`${SoundChipId.Mnemosyne}:${VideoChipId.Copper}`]: 'Demo Machine',
-  [`${SoundChipId.Psalm}:${VideoChipId.Horizon}`]: 'Deluxe',
-  [`${SoundChipId.Dust}:${VideoChipId.Nebula}`]: 'Observatory',
-};
+/** Console name for a pairing, or ''. A second sound chip doesn't change whose machine it is. */
+export function consoleBase(soundA: number, video: number): string {
+  return consoleFor(soundA, video)?.name ?? '';
+}
 
 /** Console name for a pairing, or '' (a second sound chip makes it a Daughterboard build). */
 export function consoleName(soundA: number, soundB: number, video: number): string {
-  const base = CONSOLES[`${soundA}:${video}`] ?? '';
+  const base = consoleBase(soundA, video);
   if (!base) return '';
   return soundB >= 0 ? `${base}, with a Daughterboard` : base;
 }
@@ -91,8 +95,44 @@ const PULSE_HACKS: Hack[] = [
   { name: 'Pitch sweep', note: 'Up or down per tick. Kicks are falling sweeps.' },
   { name: 'Hard panning', note: 'Each cell left, right or both. Nothing between.' },
 ];
-export function hackLibrary(chipA: number): readonly Hack[] {
-  return chipA === SoundChipId.Sparrow ? PULSE_HACKS : FM_HACKS;
+const WIRE_HACKS: Hack[] = [
+  { name: 'Everything stops', note: 'The music cuts out for each drum hit. That is the groove.' },
+  { name: 'XOR collision', note: 'Two bit streams on one wire. Raw and nasty, on purpose.' },
+  { name: 'Slot rotation', note: 'Too many voices take turns. Stage 3 means you can hear it.' },
+  { name: 'Speaker cone', note: 'One filter, one bit. It helps less than you would hope.' },
+];
+const PAGE_HACKS: Hack[] = [
+  { name: 'Void capture', note: 'A Void writes what it hears into a page. No library. Never.' },
+  { name: 'Wave tearing', note: 'Overwrite a page mid-playback. The tear is audible.' },
+  { name: 'Page sweep', note: 'Step through neighbouring pages for a timbre sweep.' },
+  { name: 'Breakbeats', note: 'The chip captures its own drums, then chops them.' },
+];
+const FILTER_HACKS: Hack[] = [
+  { name: 'Silicon lottery', note: 'Your filter curve is yours. Nobody else has this one.' },
+  { name: 'One filter', note: 'Every voice shares the sweep. They are tied together.' },
+  { name: 'Filter ping', note: 'High resonance turns the filter into a drum.' },
+];
+const FORMANT_HACKS: Hack[] = [
+  { name: 'Height sings', note: 'A Stream changes vowel as well as pitch.' },
+  { name: 'Beatbox kit', note: 'Kicks, snares and hats are plosives and hisses.' },
+  { name: 'Collision babble', note: 'Colliding voices trade vowels. Everything mutters.' },
+];
+const GRAIN_HACKS: Hack[] = [
+  { name: 'Clouds', note: 'A Stream becomes a shimmering cloud of grains.' },
+  { name: 'Freezing', note: 'Viscosity at maximum holds a grain source. A sound stops in time.' },
+  { name: 'Memory as sound', note: 'Grains read the machine. You are hearing its insides.' },
+];
+const HACKS: Record<number, readonly Hack[]> = {
+  [SoundChipId.Halcyon]: FM_HACKS,
+  [SoundChipId.Sparrow]: PULSE_HACKS,
+  [SoundChipId.TinWhisker]: WIRE_HACKS,
+  [SoundChipId.Mnemosyne]: PAGE_HACKS,
+  [SoundChipId.Marrow]: FILTER_HACKS,
+  [SoundChipId.Psalm]: FORMANT_HACKS,
+  [SoundChipId.Dust]: GRAIN_HACKS,
+};
+export function hackLibrary(chip: number): readonly Hack[] {
+  return HACKS[chip] ?? FM_HACKS;
 }
 
 /** Kit names per sound chip (3 kits: default + 2 variants, 21 `kits`). */
@@ -108,8 +148,34 @@ export function kitNames(chipA: number): readonly string[] {
 
 export interface BootText {
   title: string;
+  /** Small line under the title: when this machine is from. */
+  sub?: string;
+  /** Title colour (0xRRGGBB); default cyan. */
+  hue?: number;
   lines: string[];
 }
+
+/**
+ * Each Console's own startup screen (15 "Consoles", 18 "The alternate timeline"). Data: a Console is just a row here.
+ * `says` are [label, value] pairs, typed between the socket line and the units line. Never explains. Keep each under 31 characters.
+ */
+interface ConsoleBoot {
+  sub: string;
+  hue: number;
+  says: ReadonlyArray<readonly [string, string]>;
+}
+const CONSOLE_BOOT: Record<string, ConsoleBoot> = {
+  'Model 23': { sub: 'NOW', hue: 0x3ff2ff, says: [['FLUID PROCESSOR', 'PRESENT'], ['INSTALLED BY', 'NOT RECORDED']] },
+  Sixteen: { sub: '1983', hue: 0xff3fd2, says: [['UNITS SOLD', 'UNSURE'], ['AS YOU REMEMBER IT', 'NO']] },
+  Pocket: { sub: '1984', hue: 0x9dff3a, says: [['BATTERIES', 'FLAT'], ['RUNNING', 'ANYWAY']] },
+  Terminal: { sub: '1979', hue: 0xffb22e, says: [['WORD PROCESSOR', 'READY'], ['SPEAKER', 'NOT FOR MUSIC']] },
+  Cabinet: { sub: '1981', hue: 0x7dffcf, says: [['OBJECTIVE', 'NONE FOUND'], ['PLAYERS', 'WILL NOT LEAVE']] },
+  'Demo Machine': { sub: '1986', hue: 0xff7a2a, says: [['SPECIFICATION', 'EXCEEDED'], ['THIS IS NOT POSSIBLE', 'OK']] },
+  Deluxe: { sub: '1991', hue: 0xb18cff, says: [['SEAT BELT', 'NOT REQUIRED'], ['COMPLAINTS', 'IT KNOWS']] },
+  Observatory: { sub: 'DATE UNKNOWN', hue: 0xa9c8ff, says: [['PURPOSE', 'NOT RECORDED'], ['SERIAL NUMBERS', 'STILL RISING']] },
+};
+/** Any pairing without a name on the case. */
+const NO_CONSOLE: ConsoleBoot = { sub: '', hue: 0x3ff2ff, says: [['CASE', 'NO NAME ON IT']] };
 
 const dots = (label: string, value: string, width = 31): string => {
   const n = Math.max(2, width - label.length - value.length - 2);
@@ -120,19 +186,23 @@ const dots = (label: string, value: string, width = 31): string => {
  * Boot screen text after a chip swap (socket 0/1 sound, 2 video) or a Reseat. Never shown on first
  * launch (the bridge gates it). Chip-specific, with the console name when the pairing has one.
  */
-export function bootText(o: { socket: number; chip: number; soundA: number; soundB: number; video: number; reseat?: boolean }): BootText {
+export function bootText(o: { socket: number; chip: number; soundA: number; soundB: number; video: number; reseat?: boolean; splitA?: number }): BootText {
   const kind: ChipKind = o.socket === 2 ? 'video' : 'sound';
   const info = chipInfo(kind, o.chip) ?? chipInfo(kind, 0)!;
-  const con = consoleName(o.socket === 0 ? o.chip : o.soundA, o.socket === 1 ? o.chip : o.soundB, o.socket === 2 ? o.chip : o.video);
+  const soundB = o.socket === 1 ? o.chip : o.soundB;
+  const con = consoleBase(o.socket === 0 ? o.chip : o.soundA, o.socket === 2 ? o.chip : o.video);
+  const boot = (con && CONSOLE_BOOT[con]) || NO_CONSOLE;
   const title = con ? con.toUpperCase() : 'LIMINAL SONIC DEVICES';
   const socketName = o.socket === 2 ? 'VIDEO' : o.socket === 1 ? 'SOUND B' : 'SOUND A';
   const lines = [
     o.reseat ? dots('CHIP RESEATED', 'CONTACTS CLEAN') : dots(socketName, info.part),
+    ...boot.says.map(([label, value]) => dots(label, value)),
     dots(info.boot, 'OK'),
     dots(`23 ${info.units.toUpperCase()}`, '23'),
+    ...(soundB >= 0 && o.splitA ? [dots('DAUGHTERBOARD', `${o.splitA} + ${23 - o.splitA}`)] : []),
     dots('OPERATOR 24', 'NO RESPONSE'),
   ];
-  return { title, lines };
+  return { title, sub: boot.sub, hue: boot.hue, lines };
 }
 
 // ───────────── Fault display ─────────────
@@ -180,6 +250,10 @@ export function faultText(code: number): string {
   for (const [at, name] of REGIONS) if (addr >= at) region = name;
   return `${region === 'HEADER' ? 'TABLE' : region} FAULT AT $${hex(addr, 4)}`;
 }
+
+/** Capture couldn't make a Ghost: said on the fault display, once, in the machine's voice. */
+export const CAPTURE_EMPTY = 'NOTHING ON THE TAPE. PLAY SOMETHING.';
+export const CAPTURE_FULL = 'ALL 23 GHOSTS TAKEN. DELETE ONE FIRST.';
 
 /** Corruption stage names (13 "Five stages"), for the fault strip header. */
 export const CORRUPTION_STAGES = ['', 'FLICKER', 'SLIP', 'ROT', 'MUTINY', 'FAKE CRASH'] as const;

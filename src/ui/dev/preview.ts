@@ -23,8 +23,10 @@ const canvas = document.getElementById('void') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 
 // Session 3 chips: Halcyon, Sparrow, Nebula, Glyph.
-setChipAvailable((k, id) => (k === 'sound' ? id === SoundChipId.Halcyon || id === SoundChipId.Sparrow : id === VideoChipId.Nebula || id === VideoChipId.Glyph));
-const chips = { a: 0, b: -1, v: 0 };
+// &chips=all shows the whole catalogue (layout checks, before a chip is really switched on). &a= &b= &v= seat chips, &split= sets the Daughterboard.
+if (q.get('chips') === 'all') setChipAvailable(() => true);
+else setChipAvailable((k, id) => (k === 'sound' ? id === SoundChipId.Halcyon || id === SoundChipId.Sparrow : id === VideoChipId.Nebula || id === VideoChipId.Glyph));
+const chips = { a: Number(q.get('a') ?? 0), b: Number(q.get('b') ?? -1), v: Number(q.get('v') ?? 0), split: Number(q.get('split') ?? 16) };
 const nGhosts = Number(q.get('ghosts') ?? 0);
 let ghostMask = (1 << nGhosts) - 1;
 let ghostMute = nGhosts > 2 ? 0b10 : 0;
@@ -128,12 +130,15 @@ function publish(t: number): void {
   r[RH.noiseOwner] = 5;
   r[RH.dacOwner] = -1;
   r[RH.chipA] = chips.a;
+  r[RH.chipB] = chips.b;
+  r[RH.splitA] = chips.b >= 0 ? chips.split : 23;
   for (let i = 0; i < 23; i++) {
     r[REPORT_UNITS_BASE + i] = owners[i];
     let f = owners[i] >= 0 ? UnitFlag.Sounding : 0;
     if (i < 2) f |= UnitFlag.Keeper;
     if (owners[i] === 5 || (pressure >= 3 && i > 15)) f |= UnitFlag.Sharing;
     if (owners[i] === 101) f |= UnitFlag.Visitor;
+    if (chips.b >= 0 && i >= chips.split) f |= UnitFlag.ChipB;
     if (owners[i] === 2 && (Math.floor(t / 250) % 2)) f &= ~UnitFlag.Sounding;
     r[REPORT_UNIT_FLAGS_BASE + i] = f;
   }
@@ -151,7 +156,8 @@ function drain(t: number): void {
     if (type === Intent.installChip) {
       const sock = p(0);
       const id = p(1);
-      later.push({ at: t + 900, rec: evt(Evt.chipSwapped, sock, id), run: () => { if (sock === 0) chips.a = id; else if (sock === 1) chips.b = id; else chips.v = id; } });
+      const split = p(2);
+      later.push({ at: t + 900, rec: evt(Evt.chipSwapped, sock, id), run: () => { if (sock === 0) chips.a = id; else if (sock === 1) { chips.b = id; if (split) chips.split = split; } else chips.v = id; } });
       later.push({ at: t + 901, rec: evt(Evt.boot, id, sock === 2 ? 2 : 0) });
     }
     if (type === Intent.stress) stress = p(0);
@@ -271,7 +277,7 @@ if (q.get('hover'))
   }, 300);
 
 const t0 = performance.now();
-if (nGhosts) for (let i = 0; i < nGhosts; i++) later.push({ at: t0 + 100, rec: evt(Evt.ghostCaptured, i, [4, 2, 8, 1][i % 4]) });
+if (nGhosts) for (let i = 0; i < nGhosts; i++) later.push({ at: t0 + 100, rec: evt(Evt.ghostCaptured, i + 1, [4, 2, 8, 1][i % 4]) });
 if (q.get('plan')) {
   ui.state.flight.steps = [{ slot: 5, bars: 8 }, { slot: 7, bars: 4 }, { slot: 16, bars: 16 }, { slot: 22, bars: 2 }];
   ui.state.flight.mode = 2;
