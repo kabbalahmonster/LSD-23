@@ -200,4 +200,11 @@
     outline: 1px dashed var(--focus);
     outline-offset: 2px;
   }
+  /* A finger needs more room than a cursor (Rule 11). */
+  @media (pointer: coarse) {
+    .pad {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
 </style>

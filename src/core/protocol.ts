@@ -91,6 +91,10 @@ export const Intent = {
   setKit: 53,
   /** Ghost control: ghostId, op (0 mute, 1 unmute, 2 delete), value. */
   ghostControl: 54, // ghost id 1..23, op (0 mute, 1 unmute, 2 delete, 3 level=value)
+  /** Chip panel edit, a legitimate Working Memory write: address (a sound chip's own tables only), byte. */
+  chipEdit: 55,
+  /** Inspector on a Visitor: body id, op (0 toggle pin, 1 new seed). A pinned Visitor shows Flag.Immortal and doesn't leave by itself. */
+  visitorControl: 56,
 } as const;
 export type IntentCode = (typeof Intent)[keyof typeof Intent];
 
@@ -133,6 +137,7 @@ export const Op = {
   setPaletteDelta: 35, // reserved for Shared Zone timbre offset refresh
   setKit: 36, // socket (0/1), kit index 0..2
   dejaVu: 37, // bar length in samples (≤ 0 = one bar), level — replay the last bar of sound for one bar
+  busTone: 38, // master low-pass cutoff Hz (≥ 20000 = open), glide seconds (Slow Epoch filter drift)
 } as const;
 export type OpCode = (typeof Op)[keyof typeof Op];
 
@@ -289,6 +294,9 @@ export const SH = {
   stagedUntil: 57,
   /** 1 once the first-visit Saucer has passed (persist in settings with the director's playedS). */
   firstSaucerDone: 58,
+  /** The Threshold pair's video chips, as chip id + 1 (0 = no pair, or not published). From the clean records, never live memory. */
+  thresholdChipA: 59,
+  thresholdChipB: 60,
 } as const;
 
 /** Per-object record (16 × f64), common part. */

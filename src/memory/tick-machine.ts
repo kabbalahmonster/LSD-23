@@ -101,6 +101,8 @@ export class TickMachine {
   readonly randNext: Int16Array;
   /** Instructions executed on the last tick (diagnostics/tests). */
   readonly steps: Uint8Array;
+  /** Slots each voice's current run has POKEd (one bit per slot; 32 slots). */
+  readonly pokedSlots: Uint32Array;
 
   private rng: number;
   private readonly sharedPoked: boolean;
@@ -134,6 +136,7 @@ export class TickMachine {
     this.lastJump = new Int16Array(capacity).fill(-1);
     this.randNext = new Int16Array(capacity).fill(-1);
     this.steps = new Uint8Array(capacity);
+    this.pokedSlots = new Uint32Array(capacity);
     this.rng = (seed >>> 0) || 0x2323;
   }
 
@@ -150,6 +153,7 @@ export class TickMachine {
 
   /** Start (or restart) voice `v` on `slot` at byte `pc`. Resets program outputs. */
   start(v: number, slot: number, pc = CODE_START, keepOutputs = false): void {
+    if (this.pokedSlots[v] !== 0) this.settlePokes(v);
     this.state[v] = TState.Running;
     this.slot[v] = slot % PROGRAM_SLOTS;
     this.pc[v] = pc & 255;
@@ -179,6 +183,7 @@ export class TickMachine {
 
   /** Stop a voice without signalling END (reset / reuse). */
   stop(v: number): void {
+    if (this.pokedSlots[v] !== 0) this.settlePokes(v);
     this.state[v] = TState.Idle;
     this.ended[v] = 0;
     this.level[v] = 0;
@@ -213,6 +218,7 @@ export class TickMachine {
   }
 
   private end(v: number): void {
+    if (this.pokedSlots[v] !== 0) this.settlePokes(v);
     this.state[v] = TState.Ended;
     this.ended[v] = 1;
     this.level[v] = 0;
@@ -228,6 +234,29 @@ export class TickMachine {
     x ^= x << 5;
     this.rng = x >>> 0;
     return this.rng / 4294967296;
+  }
+
+  /**
+   * This voice's program run is over: lift the "poked on purpose" marks on the slots it wrote, unless another
+   * voice's run still holds them, so healing can restore the bytes (design/20: healing leaves them "until that
+   * voice ends"). A run ends at END, a release, a stop or a restart. The last two matter for voices that never
+   * end as voices, above all the Keeper: without this a single rotted POKE silences its kick until a Reseat.
+   * Audio thread, allocation-free, and rare: only a voice that actually POKEd pays for it.
+   */
+  private settlePokes(v: number): void {
+    let mask = this.pokedSlots[v];
+    this.pokedSlots[v] = 0;
+    for (let o = 0; o < this.capacity && mask !== 0; o++) mask &= ~this.pokedSlots[o];
+    for (let s = 0; s < PROGRAM_SLOTS && mask !== 0; s++) {
+      if ((mask & (1 << s)) === 0) continue;
+      mask &= ~(1 << s);
+      const first = (PROGRAM_BASE + s * PROGRAM_SLOT_BYTES) >> 3;
+      const last = first + (PROGRAM_SLOT_BYTES >> 3);
+      for (let i = first; i < last; i++) {
+        if (this.sharedPoked) Atomics.store(this.poked, i, 0);
+        else this.poked[i] = 0;
+      }
+    }
   }
 
   private markPoked(a: number): void {
@@ -349,6 +378,7 @@ export class TickMachine {
           const a = PROGRAM_BASE + s * PROGRAM_SLOT_BYTES + arg;
           mem[a] = this.reg[v];
           this.markPoked(a);
+          this.pokedSlots[v] |= 1 << s;
           break;
         }
         case 14: // TRIG

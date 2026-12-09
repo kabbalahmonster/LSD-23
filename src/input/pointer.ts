@@ -32,6 +32,7 @@ export interface InputListener {
   hover?(info: HoverInfo | null): void;
   toggleDeck?(): void;
   xray?(): void;
+  bare?(): void;
   /** The Dice key rolled (the UI offers Undo). */
   rolled?(scope: number): void;
 }
@@ -116,6 +117,8 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     {
       toggleDeck: () => call('toggleDeck'),
       xray: () => call('xray'),
+      bare: () => call('bare'),
+      inspect: (id, kind, x, y) => call('inspect', id, kind, x, y),
       rolled: (sc) => call('rolled', sc),
       crunch: (h) => (rec.externalCrunch = h || buttonCrunch),
       noSnap: (h) => (rec.noSnap = h),

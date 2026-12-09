@@ -98,7 +98,7 @@ export function hackLibrary(chipA: number): readonly Hack[] {
 /** Kit names per sound chip (3 kits: default + 2 variants, 21 `kits`). */
 const KITS: Record<number, readonly string[]> = {
   [SoundChipId.Halcyon]: ['Model 23', 'Glasshouse', 'Furnace'],
-  [SoundChipId.Sparrow]: ['Pocket', 'Playground', 'Flat Battery'],
+  [SoundChipId.Sparrow]: ['Playground', 'Arcade', 'Rumble'],
 };
 export function kitNames(chipA: number): readonly string[] {
   return KITS[chipA] ?? ['Kit 1', 'Kit 2', 'Kit 3'];

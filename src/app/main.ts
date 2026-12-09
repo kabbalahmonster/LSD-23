@@ -16,11 +16,13 @@ import { mountUI, type UIHandle } from '../ui/bridge';
 import { mountXRay } from '../ui/xray';
 import { loadSettings, saveSettings, effectiveReducedMotion } from '../ui/settings';
 import type { MemoryInit } from '../memory/working-memory';
-import { CK, SH } from '../core/protocol';
-import { validateCartridge, decodeShareFragment, catalogueNumber, CartridgeError, type Cartridge, type CartridgeObject } from '../storage/cartridge';
-import { saveCartridge, loadCartridge, stashAutosaveForRollback, AUTOSAVE_KEY } from '../storage/db';
+import { CK, SH, Intent } from '../core/protocol';
+import { validateCartridge, decodeShareFragment, catalogueNumber, type Cartridge, type CartridgeObject } from '../storage/cartridge';
+import { saveCartridge, loadCartridge, stashAutosaveForRollback, parkSession, unparkSession, AUTOSAVE_KEY } from '../storage/db';
 
 const AUTOSAVE_MS = 23_000;
+const RECENT_MS = 4_000;
+const SIM_ANSWER_MS = 3_000;
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('void') as HTMLCanvasElement;
@@ -44,16 +46,23 @@ async function boot(): Promise<void> {
   // ── 2. Cartridge to open: shared link beats autosave (which is kept for rollback) ──
   let cart: Cartridge | null = null;
   let cartError = false;
+  let inserting = false;
+  await unparkSession();
   if (location.hash.startsWith('#c=')) {
     try {
       cart = await decodeShareFragment(location.hash);
       await stashAutosaveForRollback();
     } catch (e) {
-      cartError = e instanceof CartridgeError || true;
+      cartError = true;
     }
     history.replaceState(null, '', location.pathname + location.search);
   }
-  if (!cart && !cartError) cart = await loadCartridge(AUTOSAVE_KEY);
+  // A bad link changes nothing, so the session it failed to replace carries on.
+  if (!cart) cart = await loadCartridge(AUTOSAVE_KEY);
+  // A link pasted into a tab that's already open only changes the fragment. It still has to insert.
+  addEventListener('hashchange', () => {
+    if (location.hash.startsWith('#c=')) location.reload();
+  });
   const firstVisit = !settings.visited && !cart;
 
   // First-visit Saucer (12): persisted per device, never in Cartridges.
@@ -89,12 +98,14 @@ async function boot(): Promise<void> {
   let wantAudio = false;
   let memoryInit: MemoryInit | null = null;
 
+  // Socket B has no Daughterboard behind it yet (Phase 4): a saved second chip is kept out of the Sim, not an error.
+  const oneChip = (c: Cartridge['chips']): Cartridge['chips'] => ({ ...c, sound: c.sound.slice(0, 1), split: 16 });
   const restore = cart ? { matter: cart.matter as CartridgeObject[], shape: cart.shape } : null;
   sim.postMessage({
     type: 'init',
     channels: inits,
     sampleRate: context?.sampleRate ?? 48000,
-    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, reducedMotion: effectiveReducedMotion(settings), restore, firstSaucerDone: vstate.firstSaucerDone, playedS: vstate.playedS, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo, ghosts: cart.ghosts, flightPlan: cart.flightPlan, chips: cart.chips } : undefined },
+    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, reducedMotion: effectiveReducedMotion(settings), restore, firstSaucerDone: vstate.firstSaucerDone, playedS: vstate.playedS, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo, ghosts: cart.ghosts, flightPlan: cart.flightPlan, chips: oneChip(cart.chips), patchEdits: cart.patchEdits, threshold: cart.threshold } : undefined },
   });
 
   type Saved = { matter: CartridgeObject[]; shape: number; state: Record<string, unknown> };
@@ -132,6 +143,9 @@ async function boot(): Promise<void> {
         if (m.snapRender) renderer.ingest('snapRender', m.snapRender as Float64Array);
         if (m.eventsMain) channels.eventsMain.ingest(m.eventsMain as Float64Array);
         if (m.snapMain) channels.snapMain.ingest(m.snapMain as Float64Array);
+        return;
+      case 'cleanImage':
+        xray.setClean(m.bytes as Uint8Array);
         return;
       case 'memorySync':
         engine?.postMemory(0, m.bytes as Uint8Array);
@@ -184,6 +198,7 @@ async function boot(): Promise<void> {
     glyphDelayMs: firstVisit ? 45_000 : 0,
     onXRay: (on) => xray.setOn(on),
     chipAvailable: BUILT_CHIPS,
+    restored: cart,
     recorder: () => engine,
     onSave: async (title) => {
       const c = await buildCartridge();
@@ -193,6 +208,7 @@ async function boot(): Promise<void> {
     // Inserting a Cartridge: it becomes the session, and the machine reboots into it (the restore path is the
     // same one the autosave uses, so the world is rebuilt cleanly). The first touch starts it, as always.
     onLoad: (c) => {
+      inserting = true; // No autosave may land on top of it on the way out.
       void saveCartridge(AUTOSAVE_KEY, c).then(() => location.reload());
     },
     onSettings: (s, changed) => {
@@ -200,12 +216,16 @@ async function boot(): Promise<void> {
     },
   });
   if (cartError) ui.showFault('cartridge');
+  // What the Sim doesn't take at init: the Chip panel's pick, through the same Intent it sends.
+  if (cart && cart.kit >= 0) ui.send(Intent.setKit, cart.kit);
 
   // X-Ray (06 Modes of view): toggled by X or the Chip panel.
   let memView: Uint8Array | null = null;
   const xray = mountXRay(uiRoot, {
     channels,
     memory: () => (memView ??= memoryInit ? new Uint8Array(memoryInit.mem) : null),
+    patchOf: (id) => ui?.patchOf(id) ?? -1,
+    requestClean: () => sim.postMessage({ type: 'cleanImage' }),
     reducedMotion: () => effectiveReducedMotion(settings),
   });
 
@@ -245,8 +265,17 @@ async function boot(): Promise<void> {
 
   // ── 8. Autosave (Cartridge format) ──
   const requestMatter = () =>
-    new Promise<Saved>((res) => {
-      pendingSaves.push(res);
+    new Promise<Saved>((res, rej) => {
+      // A Sim that doesn't answer must not leave Save stuck, or stack up requests behind it.
+      const timer = setTimeout(() => {
+        pendingSaves.splice(pendingSaves.indexOf(answer), 1);
+        rej(new Error('the Sim did not answer'));
+      }, SIM_ANSWER_MS);
+      const answer = (m: Saved): void => {
+        clearTimeout(timer);
+        res(m);
+      };
+      pendingSaves.push(answer);
       sim.postMessage({ type: 'save' });
     });
   async function buildCartridge(): Promise<Cartridge | null> {
@@ -257,18 +286,45 @@ async function boot(): Promise<void> {
     const c = validateCartridge({
       format: 1,
       ...state,
+      kit: snap[SH.kit],
+      kindPatch: ui?.state.kindPatch,
       matter,
       seed: cart?.seed ?? 23,
       shape,
       label: { title: '', catalogue: catalogueNumber(cart?.seed ?? 23) },
     });
+    c.chips = oneChip(c.chips);
     return c;
   }
+  // A reload or a closed tab ends the page before the Sim can answer, so the last thing written on the way out
+  // comes from a copy kept here: at most a few seconds old while the tab is showing.
+  let recent: Cartridge | null = null;
+  let recentAt = 0;
+  const keepRecent = (c: Cartridge): void => {
+    recent = c;
+    recentAt = Date.now();
+  };
+  // A session that can't be kept says so, once, while there's still time to do something about it.
+  let autosaveFailed = false;
   const autosave = async () => {
-    const c = await buildCartridge();
-    if (c) await saveCartridge(AUTOSAVE_KEY, c);
+    let ok = true;
+    try {
+      const c = await buildCartridge();
+      if (c) keepRecent(c); // a hidden tab has no other way to refresh it
+      if (c && !inserting) ok = await saveCartridge(AUTOSAVE_KEY, c);
+    } catch {
+      ok = false;
+    }
+    if (!ok && !autosaveFailed) ui?.notice('AUTOSAVE REFUSED. THIS SESSION IS NOT ON TAPE.');
+    autosaveFailed = !ok;
   };
   setInterval(() => void autosave(), AUTOSAVE_MS);
+  setInterval(() => {
+    if (document.hidden) return;
+    void buildCartridge()
+      .then((c) => c && keepRecent(c))
+      .catch(() => undefined); // too big: autosave reports it
+  }, RECENT_MS);
   // Played time and the first Saucer, for the next visit.
   setInterval(() => {
     const snap = channels.snapMain.read();
@@ -291,10 +347,12 @@ async function boot(): Promise<void> {
       requestImmersion();
     }
   });
-  addEventListener('pagehide', () => void autosave());
+  addEventListener('pagehide', () => {
+    if (recent && !inserting) parkSession(recent, recentAt);
+  });
 
   // Dev/test hooks (read-only views).
-  (globalThis as { __lsd?: unknown }).__lsd = { channels, renderer, get engine() { return engine; }, sim, ui, input };
+  (globalThis as { __lsd?: unknown }).__lsd = { channels, renderer, get engine() { return engine; }, sim, ui, input, cartridge: buildCartridge };
 }
 
 void boot();

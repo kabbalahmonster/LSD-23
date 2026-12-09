@@ -73,7 +73,7 @@ Shared memory wherever possible. All are lock-free.
 | **Report buffer** | Audio → Sim, Main and Render | Triple buffer, latest wins | Chip Report, per tick. Physics never reads it: the Sim only mirrors it for unit ownership. |
 | **World snapshot** | Sim → Render | Triple buffer, latest wins | Object positions and events |
 | **UI state** | Sim → Main | Triple buffer, latest wins | Operator Strip, Leash, Ghost state |
-| **Working Memory** | Shared by all | One shared byte array, with a **Clean Image** the Sim Worker keeps for healing | Tables ([13](13-corruption.md)). The Sim Worker writes. The audio thread may also write `$4000–$5FFF` (`POKE`) and `$C000–$D6FF` (capture), one byte at a time, without blocking. Races here are acceptable: they're fiction. |
+| **Working Memory** | Shared by all | One shared byte array, with a **Clean Image** the Sim Worker keeps for healing | Tables ([13](13-corruption.md)). The Sim Worker writes. The audio thread may also write `$4000–$5FFF` (`POKE`) and `$C000–$D6FF` (capture), one byte at a time, without blocking. On a sound chip swap it also writes the incoming chip's tables, and the player's edits to them, on the swap's own sample; the Sim Worker updates the Clean Image. Races here are acceptable: they're fiction. |
 | **Poked bitmap** | Audio → Sim | Shared bitmap | Marks bytes a Tick Program has changed on purpose, so that healing leaves them until that voice ends |
 | **Commands** | Main → all | `postMessage` | Rare, non-real-time setup, such as loading a chip's module after an `installChip` Intent |
 
@@ -129,7 +129,7 @@ The renderer tracks average frame time over 2 seconds.
 | **3** | Over 18 ms again | Render at 50%; bloom simplified |
 | **4** | Over 18 ms again | Lowest fluid grid; decorative particles off |
 
-Wait 10 seconds between changes. Step back up after 60 seconds at under 12 ms. Audio is never reduced to help graphics. **Quality scaling must never change sound or physics.**
+Wait 10 seconds between changes, except on very slow frames: a window averaging over 50 ms steps down one level every 2 seconds, and one over 150 ms goes straight to level 4, so a very slow GPU can't hold up touch. Step back up after 60 seconds at under 12 ms. Audio is never reduced to help graphics. **Quality scaling must never change sound or physics.**
 
 ## 6. Technology
 

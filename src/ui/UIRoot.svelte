@@ -66,7 +66,10 @@
   style={styleVars(ui.settings)}
 >
   <BreathingPoint />
-  {#if ui.started}
+  {#if ui.started && ui.bare}
+    <!-- Bare view: nothing on screen. The Strip's place on the top edge is still where you reach to come back. -->
+    <button type="button" class="unbare" aria-label="Leave Bare view" onpointerdown={(e) => e.stopPropagation()} onclick={() => actions.setBare(false)}></button>
+  {:else if ui.started}
     <OperatorStrip />
     <MacroDeck />
     <CornerGlyphs />
@@ -111,7 +114,8 @@
     --focus: #7dffcf;
     position: absolute;
     inset: 0;
-    overflow: hidden;
+    /* Not `hidden`: focusing a field could scroll this layer, and the whole interface would slide off its corners. */
+    overflow: clip;
     pointer-events: none;
     user-select: none;
     -webkit-user-select: none;
@@ -123,6 +127,20 @@
     --dim: rgba(230, 242, 255, 0.88);
     --faint: rgba(230, 242, 255, 0.66);
     --line: rgba(160, 200, 255, 0.45);
+  }
+  .unbare {
+    all: unset;
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: min(320px, 70vw);
+    height: calc(env(safe-area-inset-top, 0px) + 48px);
+    transform: translateX(-50%);
+    pointer-events: auto;
+  }
+  .unbare:focus-visible {
+    outline: 1px dashed var(--focus);
+    outline-offset: -4px;
   }
   .hover {
     position: absolute;

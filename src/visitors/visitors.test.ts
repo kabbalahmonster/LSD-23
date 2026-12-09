@@ -30,10 +30,10 @@ class RecFlash implements FlashWriter {
   }
 }
 
-function make(o: { seed?: number; strangeness?: number; playedS?: number; masses?: number } = {}) {
+function make(o: { seed?: number; strangeness?: number; playedS?: number; masses?: number; firstSaucerDone?: boolean } = {}) {
   const wm = WorkingMemory.create(ROM_INSTALLERS, false, 23);
   const flash = new RecFlash();
-  const core = new SimCore({ sampleRate: SR, wm, firstVisit: false, seed: o.seed ?? 23, governor: (g) => new Governor(g), flash, w: 1.6, h: 1, playedS: o.playedS });
+  const core = new SimCore({ sampleRate: SR, wm, firstVisit: false, seed: o.seed ?? 23, governor: (g) => new Governor(g), flash, w: 1.6, h: 1, playedS: o.playedS, firstSaucerDone: o.firstSaucerDone });
   core.intent(Intent.contact, 0, [0, 0, 1, 0]);
   core.runUntil(SR * 0.1);
   core.intent(Intent.setMacro, -1, [Macro.Strangeness, o.strangeness ?? 0]);
@@ -224,11 +224,12 @@ describe('The Saucer', () => {
     const from = { x: mass.x, y: mass.y, r: mass.radius, prev: mass.patchOverride };
     // The beam scanned for one bar first.
     expect(s.body.vtarget).toBe(mass.id);
-    run(core, core.simTime + 8 * BAR, () => {
-      if (s.abductee >= 0) {
-        expect(Math.abs(mass.x - s.body.x)).toBeLessThan(1e-9); // carried
-      }
-    });
+    // Up to its first return: the Saucer is free to take the same Mass again after that.
+    const giveUp = core.simTime + 8 * BAR;
+    while (core.simTime < giveUp && !flash.ev.some((e) => e.type === Evt.returned)) {
+      if (s.abductee >= 0) expect(Math.abs(mass.x - s.body.x)).toBeLessThan(1e-9); // carried
+      core.step();
+    }
     const back = flash.ev.find((e) => e.type === Evt.returned)!;
     expect(back).toBeTruthy();
     expect(back.time - taken.time).toBeGreaterThanOrEqual(BAR * 0.99);
@@ -393,5 +394,153 @@ describe('The Surveyor', () => {
     expect(w.pulsar).toBe(-1);
     expect(core.visitors.count).toBe(0);
     expect(bodies(core, Kind.Pulsar).every((b) => b.owner === Source.Player)).toBe(true);
+  });
+});
+
+describe('Session 3 finish: Surveyor markers, strikes on touch, altered bytes', () => {
+  it('a tap on a Visitor is one startle and a direct strike through the Governor', () => {
+    const { core } = make();
+    const s = core.visitors.spawn(Visitor.Surveyor, core.simTime) as Surveyor;
+    s.stayBars = 64;
+    run(core, core.simTime + 2 * BAR);
+    const seen: Array<{ type: number; b: number; id: number }> = [];
+    const on = core.governor.onEvent.bind(core.governor);
+    core.governor.onEvent = (e) => {
+      if (e.type === Evt.strike) seen.push({ type: e.type, b: e.b, id: e.id });
+      on(e);
+    };
+    const mood = s.mood;
+    core.intent(Intent.contact, -1, [s.body.x, s.body.y, 1, 3]);
+    core.step();
+    core.intent(Intent.strikeObject, -1, [s.body.id, 0.85]);
+    core.step();
+    expect(seen.filter((e) => e.id === s.body.id && e.b === 1).length).toBe(1);
+    expect(s.mood).toBeCloseTo(mood + 0.05, 5); // the contact and the strike are one startle
+  });
+
+  it("a player's ring strikes a Visitor; its own Pulsar's rings do not", () => {
+    const { core } = make();
+    const s = core.visitors.spawn(Visitor.Surveyor, core.simTime) as Surveyor;
+    s.stayBars = 64;
+    const owners: number[] = [];
+    const on = core.governor.onEvent.bind(core.governor);
+    core.governor.onEvent = (e) => {
+      if (e.type === Evt.strike && e.id === s.body.id) owners.push(core.world.get(e.other)?.owner ?? -1);
+      on(e);
+    };
+    run(core, core.simTime + 6 * BAR);
+    expect(s.pulsar).toBeGreaterThanOrEqual(0);
+    expect(owners.length).toBeGreaterThan(0); // the anchor's rings reach it
+    expect(owners).not.toContain(s.source);
+  });
+
+  function abducted() {
+    const ctx = make({ masses: 1 });
+    const { core } = ctx;
+    const mass = bodies(core, Kind.Mass)[0];
+    const s = core.visitors.spawn(Visitor.Saucer, core.simTime) as Saucer;
+    s.stayBars = 64;
+    s.preferTarget = mass.id;
+    const until = core.simTime + 64 * BAR;
+    while (core.simTime < until && !mass.flags) core.step();
+    while (core.simTime < until && !(mass.flags & Flag.Corrupted)) {
+      if (s.preferTarget < 0 && s.abductee < 0 && s.state !== VState.Scanning) s.preferTarget = mass.id;
+      core.step();
+    }
+    expect(mass.flags & Flag.Corrupted).toBeTruthy();
+    return { ...ctx, mass, s };
+  }
+
+  it('the abductee returns with real altered bytes in Working Memory only, which outlast the healer and then heal', () => {
+    const { core, wm, mass, s } = abducted();
+    const clean = wm.cleanBytes(0, 0x10000);
+    s.leave();
+    run(core, core.simTime + 4 * BAR);
+    expect(wm.countDamage()).toBeGreaterThan(0); // still altered: the healer alone would be done in under a second
+    expect(wm.cleanBytes(0, 0x10000)).toEqual(clean); // rule 9
+    expect(mass.patchOverride).toBeGreaterThanOrEqual(0);
+    run(core, core.simTime + (VT.healBars - 3) * BAR);
+    expect(wm.countDamage()).toBe(0);
+    expect(wm.pins.size).toBe(0);
+    expect(mass.patchOverride).toBe(-1);
+    expect(mass.flags & Flag.Corrupted).toBe(0);
+    expect(wm.cleanBytes(0, 0x10000)).toEqual(clean);
+  });
+
+  it('Reseat ends the alteration at once, and a Cartridge saved during it is clean', () => {
+    const { core, wm, mass } = abducted();
+    core.step(); // the slot change is an Intent, applied on the next step
+    const saved = core.toCartridgeMatter().matter.find((m) => m.kind === Kind.Mass)!;
+    expect(mass.patchOverride).toBeGreaterThanOrEqual(0);
+    expect(saved.patch).toBe(-1); // the slot it heals back to, not the altered one
+    expect(saved.flags & Flag.Corrupted).toBe(0);
+    wm.reseat();
+    core.step();
+    core.step();
+    expect(mass.patchOverride).toBe(-1);
+    expect(mass.flags & Flag.Corrupted).toBe(0);
+  });
+
+  it('turned down to Alone: Visitors leave and any alteration ends', () => {
+    const { core, wm, mass, s } = abducted();
+    core.intent(Intent.setMacro, -1, [Macro.Strangeness, 0.4]);
+    core.step();
+    core.intent(Intent.setMacro, -1, [Macro.Strangeness, 0]);
+    run(core, core.simTime + BAR);
+    expect(s.leaving).toBe(true);
+    expect(wm.countDamage()).toBe(0);
+    expect(mass.patchOverride).toBe(-1);
+  });
+
+  it('the marker radius the chips draw at is the Surveyor\'s', () => {
+    expect(VT.markerSu).toBe(0.085); // duplicated in nebula/scene.ts and glyph/raster.ts (`case Kind.Visitor`)
+    expect(markerAngle(0)).toBeCloseTo(Math.PI / 2);
+    expect(markerAngle(4)).toBeCloseTo(0);
+  });
+});
+
+describe('Inspector controls (12: pin, dismiss, change seed)', () => {
+  function withVisitor() {
+    const m = make({ strangeness: 0.5, playedS: 600, masses: 3, firstSaucerDone: true });
+    for (let i = 0; i < 400 && bodies(m.core, Kind.Visitor).length === 0; i++) m.core.runUntil(m.core.simTime + SR * 0.5);
+    const v = bodies(m.core, Kind.Visitor)[0];
+    expect(v).toBeDefined();
+    return { ...m, v };
+  }
+
+  it('a pinned Visitor stays past its time and shows it; unpinned, it leaves', () => {
+    const { core, v } = withVisitor();
+    core.intent(Intent.visitorControl, -1, [v.id, 0]);
+    core.runUntil(core.simTime + SR * 0.05);
+    expect(v.flags & Flag.Immortal).toBeTruthy();
+    const here = () => bodies(core, Kind.Visitor).some((b) => b.id === v.id);
+    for (let i = 0; i < 240; i++) core.runUntil(core.simTime + SR * 0.5);
+    expect(here()).toBe(true); // 2 minutes is longer than any built Visitor's stay
+    core.intent(Intent.visitorControl, -1, [v.id, 0]);
+    for (let i = 0; i < 240 && here(); i++) core.runUntil(core.simTime + SR * 0.5);
+    expect(here()).toBe(false);
+  });
+
+  it('the first-visit Saucer is only passing through: it can\'t be pinned, shows no pin, and goes at Strangeness Alone', () => {
+    const { core } = make({ strangeness: 0 });
+    const director = (core as unknown as { visitors: { spawn(t: number, at: number, through: boolean): Saucer } }).visitors;
+    const s = director.spawn(Visitor.Saucer, core.simTime, true);
+    core.intent(Intent.visitorControl, -1, [s.body.id, 0]);
+    core.runUntil(core.simTime + SR * 0.05);
+    expect(s.stays).toBe(false);
+    expect(s.body.flags & Flag.Immortal).toBe(0);
+    for (let i = 0; i < 480 && bodies(core, Kind.Visitor).length; i++) core.runUntil(core.simTime + SR * 0.5);
+    expect(bodies(core, Kind.Visitor).length).toBe(0);
+  });
+
+  it('a new seed changes what comes next, and an unknown id does nothing', () => {
+    const { core, v } = withVisitor();
+    const director = (core as unknown as { visitors: { visitors: { body: Body; rng: { next(): number } }[] } }).visitors;
+    const live = director.visitors.find((x) => x.body.id === v.id)!;
+    const copy = Object.assign(Object.create(Object.getPrototypeOf(live.rng)), live.rng) as { next(): number };
+    core.intent(Intent.visitorControl, -1, [v.id, 1]);
+    core.intent(Intent.visitorControl, -1, [999999, 1]);
+    core.runUntil(core.simTime + SR * 0.02);
+    expect(live.rng.next()).not.toBe(copy.next());
   });
 });

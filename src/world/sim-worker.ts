@@ -15,6 +15,7 @@
  *          levels: number[10], mutes: number[10], key: { root, scale }, tempo: { bpm, swing } }
  *        i.e. the same fields of a validated Cartridge. The Dimension loads at once, then the
  *        Cartridge's laws and macros are written over its defaults (legitimate WM writes).
+ *   { type: 'cleanImage' }                                   → replies { type: 'cleanImage', bytes } (X-Ray's memory map)
  *   { type: 'save' }                                         → replies { type: 'saved', matter, shape, state }
  *        `state` is a CartridgeState read from the Clean Image and Governor (never damage).
  *   { type: 'capture', bars?: number }                       → replies { type: 'captured', records: Float64Array[] }
@@ -72,6 +73,7 @@ type InMsg =
   | { type: 'restore'; matter: CartridgeObject[]; shape: number }
   | { type: 'restoreState'; state: CartridgeState }
   | { type: 'save' }
+  | { type: 'cleanImage' }
   | { type: 'capture'; bars?: number }
   | { type: 'intents'; data: Float64Array }
   | { type: 'report'; data: Float64Array }
@@ -199,6 +201,12 @@ export function startSimWorker(ctx: WorkerScope): void {
           break;
         case 'restore':
           core?.fromCartridgeMatter(m.matter, m.shape);
+          break;
+        case 'cleanImage':
+          if (core?.wm.clean) {
+            const bytes = core.wm.clean.slice();
+            post({ type: 'cleanImage', bytes }, [bytes.buffer]);
+          }
           break;
         case 'restoreState':
           core?.restoreState(m.state);

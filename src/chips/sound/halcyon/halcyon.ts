@@ -25,6 +25,7 @@ import { TickMachine, TState, CODE_START } from '../../../memory/tick-machine';
 import { UnitPool, PERMANENT } from '../../../audio/pool';
 import { QUANTUM } from '../../../audio/quantum';
 import { H_HEADER, H_ROLEMAP, H_TIMBRE, H_PATCHES, PATCH_BYTES, HH, PF, OPF, OP_BYTES, ALG_MOD, ALG_CAR, BITS_RANGE, dRatio, dLevel, dAttackTicks, dDecayS, dReleaseS, dFb } from './layout';
+import { HALCYON_PATCH_TABLE } from './panel';
 
 const TB = 4096;
 const TMASK = TB - 1;
@@ -77,11 +78,12 @@ export const HALCYON_DESC: SoundChipDescriptor = {
   kits: ['Model 23', 'Glasshouse', 'Furnace'],
   parameters: [
     { id: 'kit', label: 'Kit', addr: PATCH_A + H_HEADER + HH.kit, min: 0, max: 2, decode: 'enum', options: ['Model 23', 'Glasshouse', 'Furnace'] },
-    { id: 'tick', label: 'Tick', addr: PATCH_A + H_HEADER + HH.tickMode, min: 0, max: 1, decode: 'enum', options: ['60 Hz', '50 Hz'] },
+    { id: 'tick', label: 'Tick', addr: PATCH_A + H_HEADER + HH.tickMode, min: 0, max: 1, decode: 'enum', options: ['60 Hz', '50 Hz'], bytes: [0, 128] },
     { id: 'ladder', label: 'Ladder', addr: PATCH_A + H_HEADER + HH.ladder, min: 0, max: 1.5, decode: 'range' },
     { id: 'echo', label: 'Echo level', addr: PATCH_A + H_HEADER + HH.echoLevel, min: 0, max: 1, decode: 'range' },
     { id: 'lfo', label: 'LFO rate', addr: PATCH_A + H_HEADER + HH.lfoRate, min: 0.5, max: 12, decode: 'exp' },
   ],
+  patchTable: HALCYON_PATCH_TABLE,
   tickBrightness: 150,
   crunchMap: { low: 'Studio: clean FM, smooth panning', high: 'Blown Cartridge: ladder distortion, bit loss, hard L/C/R panning' },
   laws: {
@@ -223,6 +225,11 @@ export class Halcyon implements SoundChip {
   private capAcc = 0;
   private capCount = 0;
   private capDiv = 6;
+
+  setTables(mem: Uint8Array): void {
+    this.mem = mem;
+    this.tm.mem = mem;
+  }
 
   init(ctx: ChipContext): void {
     this.sr = ctx.sampleRate;

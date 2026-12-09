@@ -11,7 +11,7 @@ import { Rng } from '../world/rng';
 import type { Body } from '../world/body';
 import type { World } from '../world/world';
 import type { Transport } from '../core/transport';
-import { Kind } from '../core/types';
+import { Flag, Kind } from '../core/types';
 import { VState, VT, Visitor } from './types';
 
 export interface VisitorHost {
@@ -72,6 +72,7 @@ export abstract class VisitorBase {
   private flingVx = 0;
   private flingVy = 0;
   private lastFeed = -1e9;
+  private lastStartle = -1e12;
 
   constructor(host: VisitorHost, type: number, source: number, body: Body, seed: number, stay: readonly [number, number]) {
     this.host = host;
@@ -91,6 +92,10 @@ export abstract class VisitorBase {
     body.trappable = false;
   }
 
+  /** Pinned by the player in the Inspector: stays until dismissed, or until Strangeness goes to Alone. */
+  get stays(): boolean {
+    return (this.body.flags & Flag.Immortal) !== 0;
+  }
   get mood(): number {
     return this.body.mood;
   }
@@ -238,6 +243,9 @@ export abstract class VisitorBase {
   /** Touch: startles it. Most change course. */
   startle(x: number, y: number, time: number): void {
     if (this.leaving || this.dragging) return;
+    // One tap arrives twice (its contact, then its strike): a Surveyor would hop out and straight back.
+    if (time - this.lastStartle < VT.startleCooldownS * this.tr.sampleRate) return;
+    this.lastStartle = time;
     this.body.mood = clamp(this.body.mood + 0.05, 0, 1);
     this.onStartle(x, y, time);
   }
@@ -312,7 +320,7 @@ export abstract class VisitorBase {
       // Mood rises and falls by itself.
       this.moodTarget = clamp(this.moodTarget + this.rng.range(-VT.moodWalk, VT.moodWalk), 0, 1);
       b.mood = clamp(b.mood + (this.moodTarget - b.mood) * VT.moodFollow, 0, 1);
-      if (!this.leaving && !this.dragging && (this.barsHere >= this.stayBars || (this.barsHere * 2 >= this.stayBars && b.mood < VT.moodLeave))) this.wantLeave(s);
+      if (!this.leaving && !this.dragging && !this.stays && (this.barsHere >= this.stayBars || (this.barsHere * 2 >= this.stayBars && b.mood < VT.moodLeave))) this.wantLeave(s);
     }
     if (this.state === VState.Flung) {
       this.bx += this.flingVx * s.dt;

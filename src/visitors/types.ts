@@ -100,6 +100,8 @@ export const VT = {
   lonelyBonus: 0.25,
   /** Touch: a contact this close to a Visitor (beyond its radius) startles it. */
   startleSu: 0.06,
+  /** One tap's contact and strike count as one startle (a tap lifts within 180 ms). */
+  startleCooldownS: 0.25,
   /** Thrown matter feeds it: speed ≥ this (su/s); cooldown (s); mood gain; extra stay bars. */
   feedSpeed: 0.25,
   feedCooldownS: 0.5,

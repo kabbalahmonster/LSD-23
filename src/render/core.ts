@@ -22,6 +22,7 @@ import { SL_CELLS } from '../safety/safelight-math';
 import { ChipPlan, WEAK_LEVEL } from './chip-plan';
 import { DejaVuRing } from './dejavu';
 import { COMPOSE_FS } from './compose';
+import { GpuPacer } from './pacer';
 
 export type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 
@@ -50,6 +51,8 @@ export interface FlashRecording {
   outLum: Float32Array[];
   outRed: Float32Array[];
   dt: number[];
+  /** Safe Light's own reading per frame: [fraction of cells, engagement]. Recording only (it stalls). */
+  gpu: [number, number][];
 }
 
 export interface RenderStats {
@@ -70,6 +73,9 @@ export interface RenderStats {
   safeLightEngage: number;
   renderer: string;
   contextLost: boolean;
+  /** GPU back-pressure: fence latency (ms) and ticks skipped so far. */
+  fenceMs: number;
+  skippedFrames: number;
 }
 
 const BOOT_FS = `#version 300 es
@@ -177,6 +183,11 @@ export class RenderCore {
   private slDebug: [number, number] = [0, 0];
   private slDebugEnabled = false;
   private hasReport = false;
+  /** Back-pressure: frames are skipped while the GPU is behind. */
+  private pacer = new GpuPacer();
+  private skipped = 0;
+  private skippedTotal = 0;
+  private prevLong = false;
 
   constructor(canvas: AnyCanvas, inits: ChannelInits, opts: CoreOptions) {
     this.canvas = canvas;
@@ -329,6 +340,7 @@ export class RenderCore {
 
   private onLost(): void {
     this.lostCtx = true;
+    this.pacer.lost();
     for (const e of this.chips.values()) e.chip.lost();
     this.ghost?.lost();
     this.chips.clear();
@@ -410,7 +422,7 @@ export class RenderCore {
    * next `frames` frames (stalls the GPU; diagnostic only). Replay them through the JS analyser.
    */
   record(frames: number, done: (r: FlashRecording) => void): void {
-    this.rec = { left: frames, data: { inLum: [], inRed: [], outLum: [], outRed: [], dt: [] }, done };
+    this.rec = { left: frames, data: { inLum: [], inRed: [], outLum: [], outRed: [], dt: [], gpu: [] }, done };
   }
   private rec: { left: number; data: FlashRecording; done: (r: FlashRecording) => void } | null = null;
 
@@ -463,6 +475,8 @@ export class RenderCore {
       safeLightEngage: this.slDebug[1],
       renderer: this.caps?.renderer ?? (this.mode === '2d' ? 'canvas2d' : ''),
       contextLost: this.lostCtx,
+      fenceMs: this.pacer.fenceMs,
+      skippedFrames: this.skippedTotal,
     };
   }
 
@@ -526,6 +540,11 @@ export class RenderCore {
   frame(): void {
     const t0 = performance.now();
     const wall = this.wall();
+    // The GPU is behind: draw nothing this tick, so its queue can't grow and starve input (rule 2).
+    if (this.gl && !this.lostCtx && !this.rec && this.pacer.behind(this.gl, wall)) {
+      this.skipFrame(wall);
+      return;
+    }
     const rawDt = this.lastWall < 0 ? 1 / 60 : wall - this.lastWall;
     this.lastWall = wall;
     const dt = Math.min(1 / 15, Math.max(0, rawDt));
@@ -628,6 +647,9 @@ export class RenderCore {
 
     if (this.mode === 'webgl2') this.drawGl(f, wall, dt);
     else if (this.mode === '2d' && this.fallback) {
+      const gs = this.dejaVu.strength(f.sample);
+      if (gs > 0.002 && this.dejaVu.ghostAt(f.sample, this.ghostSnap)) this.fallback.setGhost(this.ghostFrame(f), gs);
+      else this.fallback.setGhost(null, 0);
       this.fallback.render(f);
       if (this.rec) {
         const mk = () => new Float32Array(SL_CELLS);
@@ -637,6 +659,7 @@ export class RenderCore {
       }
     }
 
+    if (this.gl && !this.lostCtx) this.pacer.mark(this.gl, wall);
     this.cpuMs = performance.now() - t0;
     // Probe frames (fast-climb window, no GPU timer): wait for the GPU on 1 frame in 8, so the climb is
     // judged on real cost, never on submit time alone.
@@ -647,11 +670,19 @@ export class RenderCore {
       synced = performance.now() - t0;
     }
     // The adaptive metric: GPU time where measurable; else a missed frame shows as a long interval.
-    const metric = this.gpuMs > 0 ? Math.max(this.cpuMs, this.gpuMs) : synced >= 0 ? synced : rawDt * 1000 > 18 ? rawDt * 1000 : this.cpuMs;
+    let metric = this.gpuMs > 0 ? Math.max(this.cpuMs, this.gpuMs) : synced >= 0 ? synced : rawDt * 1000 > 18 ? rawDt * 1000 : this.cpuMs;
+    // Frames were skipped waiting for the GPU: the real cost is the whole interval.
+    const paced = this.skipped > 0;
+    if (paced) metric = Math.max(metric, rawDt * 1000);
+    this.skipped = 0;
     this.metricAvg += (metric - this.metricAvg) * 0.05;
     // In the fast window without a timer, only synchronised probe frames count.
-    const counts = !fast || this.gpuMs > 0 || synced >= 0;
-    if (rawDt < 0.5 && counts) {
+    const counts = !fast || this.gpuMs > 0 || synced >= 0 || paced;
+    // One long gap with no skipped ticks is the tab coming back; long frames in a row are a slow GPU.
+    const isLong = rawDt >= 0.5;
+    const realFrame = !isLong || paced || this.prevLong;
+    this.prevLong = isLong;
+    if (realFrame && counts) {
       const before = this.adaptive.level;
       this.adaptive.sample(metric, wall);
       if (this.adaptive.level !== before) this.applyProfile();
@@ -664,10 +695,29 @@ export class RenderCore {
     }
   }
 
+  /** A tick with nothing drawn: keep taking in what the producers send, and keep the stats going. */
+  private skipFrame(wall: number): void {
+    this.skipped++;
+    this.skippedTotal++;
+    const snap = this.ch.snapRender.read();
+    if (this.ch.snapRender.fresh) this.history.push(snap);
+    if (this.ch.shared) this.events.drain(this.ch.eventsRender, wall);
+    if (wall - this.lastStats > 0.5) {
+      this.lastStats = wall;
+      this.opts.onStats?.(this.stats());
+    }
+  }
+
   private startDejaVu(start: number, len: number): void {
     if (!(start > 0) || Math.abs(start - this.lastDejaVu) < 1) return;
     this.lastDejaVu = start;
     this.dejaVu.trigger(start, len > 0 ? len : DejaVuRing.barSamples(this.interp));
+  }
+
+  /** This frame as the ghost sees it: the world one bar ago, no fingers on it. */
+  private ghostFrame(f: VideoFrame): VideoFrame {
+    const gt = this.ghostSnap[SH.time];
+    return { ...f, sample: gt, time: gt / (f.sampleRate || 48000), snap: this.ghostSnap, fired: this.dejaVu.fired, touches: NO_TOUCHES, firstTouch: NO_FIRST };
   }
 
   /** The ghost runs on the cheapest settings of its chip: it is only ever seen half-transparent. */
@@ -730,9 +780,7 @@ export class RenderCore {
         const g = this.ensureGhost(wall);
         if (g && this.dejaVu.ghostAt(f.sample, this.ghostSnap)) {
           this.tG = this.ensureTarget(this.tG);
-          const sr = f.sampleRate || 48000;
-          const gt = this.ghostSnap[SH.time];
-          g.render({ ...f, sample: gt, time: gt / sr, snap: this.ghostSnap, fired: this.dejaVu.fired, touches: NO_TOUCHES, firstTouch: NO_FIRST }, asTarget(this.tG));
+          g.render(this.ghostFrame(f), asTarget(this.tG));
           ghostOn = true;
         }
       }
@@ -796,6 +844,7 @@ export class RenderCore {
     r.outLum.push(ol);
     r.outRed.push(or);
     r.dt.push(dt);
+    r.gpu.push(this.gl && this.safe ? this.safe.debugRead() : [-1, -1]);
     if (--this.rec.left <= 0) {
       const done = this.rec.done;
       this.rec = null;
@@ -816,7 +865,7 @@ export class RenderCore {
       this.queryFree.push(q);
       if (!disjoint && ns > 0) this.gpuMs += (ns / 1e6 - this.gpuMs) * 0.2;
     }
-    if (this.queries.length > 6) {
+    if (this.queries.length > 12) {
       // Results never arrive on some drivers: give up on GPU timing.
       this.timer = null;
       this.gpuMs = 0;

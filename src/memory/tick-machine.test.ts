@@ -181,4 +181,24 @@ describe('tick machine', () => {
     }
     expect(bad).toBe(0);
   });
+
+  it('a run that ends lifts its POKE marks so healing can repair the byte; a run still going keeps them', () => {
+    const { mem, poked, tm } = setup(2);
+    const slot = 4;
+    load(mem, slot, assemble([['PEEK', 200], ['POKE', 5], ['WAIT', 3], ['END', 0]]));
+    const a = PROGRAM_BASE + slot * PROGRAM_SLOT_BYTES + 5;
+    const marked = () => (poked[a >> 3] & (1 << (a & 7))) !== 0;
+    tm.start(0, slot);
+    tm.start(1, slot);
+    tm.tick(0);
+    tm.tick(1);
+    expect(marked()).toBe(true);
+    // Voice 0 ends: voice 1's run still holds the mark.
+    for (let i = 0; i < 6; i++) tm.tick(0);
+    expect(tm.state[0]).toBe(TState.Ended);
+    expect(marked()).toBe(true);
+    // A restart ends a run too (a Keeper voice never ends, it's only struck again).
+    tm.start(1, slot, 100);
+    expect(marked()).toBe(false);
+  });
 });

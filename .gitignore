@@ -6,3 +6,5 @@ playwright-report/
 tools/crawler/out/
 *.local
 .DS_Store
+
+android/*.keystore

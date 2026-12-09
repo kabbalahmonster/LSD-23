@@ -248,4 +248,11 @@
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
+  /* A finger needs more room than a cursor (Rule 11). */
+  @media (pointer: coarse) {
+    .x {
+      width: 44px;
+      height: 44px;
+    }
+  }
 </style>

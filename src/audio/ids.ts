@@ -25,8 +25,11 @@ export const PATCH_SLOT_LABELS = ['BRASS', 'GLASS', 'SLAP', 'WARM', 'PLUCK', 'ME
  *  dejaVu 37   barSamples (≤ 0: one bar at the last setTempoInfo), level 0..1 (≤ 0: 0.9) — replay the
  *              last bar of the post-chip mix over the live mix, for one bar, then let go. Safety still
  *              follows: the replay sits before the limiter.
+ *  chipByte 60 address, byte — a Chip panel edit into live Working Memory, on its sample, for a chip whose
+ *              factory tables the host has just written there (it follows the swap in the ring). Only a
+ *              sound chip's own tables: anything else is ignored.
  */
-export const SocketOp = { setKit: 36, dejaVu: 37 } as const;
+export const SocketOp = { setKit: 36, dejaVu: 37, chipByte: 60 } as const;
 
 /** Host-internal voice ids: Wake Chord −5001…−5004 (socket-host), boot chime −5101…−5104. */
 export const BOOT_IDS = [-5101, -5102, -5103, -5104] as const;

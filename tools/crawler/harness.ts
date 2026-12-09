@@ -31,6 +31,7 @@ import { LIMITER_CEILING } from '../../src/safety/limiter';
 import { dimensionBySlot } from '../../src/data/dimensions';
 import { STYLES } from '../../src/data/styles';
 import { G, decBpm, patternHasSteps, readStep } from '../../src/governor/tables';
+import { LeashLevel } from '../../src/memory/corruption';
 
 // ───────────────────────────── Scripts ─────────────────────────────
 
@@ -312,6 +313,61 @@ export interface RunHook {
   fn: (h: Harness) => void;
 }
 
+export interface KickCheck {
+  t: number;
+  s: number;
+  crush: boolean;
+  heard: boolean;
+  keeper: boolean;
+  shakable: boolean;
+}
+
+/**
+ * Bars a kick still counts as shakable after the Leash tightens or Corruption stops: what's already damaged has
+ * to heal first (under a second at Glitch's quarter rate; two bars is a margin).
+ */
+export const SHAKE_LINGER_BARS = 2;
+/** At Drift a shaken Keeper may lose kicks, but this share must still be heard… */
+export const SHAKEN_MIN_HEARD = 0.75;
+/** …and no silent stretch may reach this long: damage always heals (rule 9). */
+export const SHAKEN_MAX_SILENT_BARS = 2;
+
+/** The verdict on the Keeper's kick (24 Not silent, 13 §How the Leash contains it). */
+export interface KeeperVerdict {
+  /** Keeper kicks Corruption couldn't reach, and how many were heard: every one must be. */
+  protectedKicks: number;
+  protectedHeard: number;
+  /** Keeper kicks at Drift or looser with Corruption at stage 2+ ("the Keeper can be shaken"). */
+  shakenKicks: number;
+  shakenHeard: number;
+  /** Longest run of unheard shakable kicks, in bars. */
+  longestSilentBars: number;
+  ok: boolean;
+}
+
+export function keeperVerdict(kicks: readonly KickCheck[], samplesPerBar: number): KeeperVerdict {
+  const k = kicks.filter((x) => x.keeper);
+  const prot = k.filter((x) => !x.shakable);
+  const shaken = k.filter((x) => x.shakable);
+  const protectedHeard = prot.filter((x) => x.heard).length;
+  const shakenHeard = shaken.filter((x) => x.heard).length;
+  // A silent stretch runs from the last kick heard before it to the next one heard.
+  let longest = 0;
+  let lastHeard = -1;
+  let inRun = false;
+  for (const x of k) {
+    if (x.heard) {
+      if (inRun && lastHeard >= 0) longest = Math.max(longest, x.t - lastHeard);
+      lastHeard = x.t;
+      inRun = false;
+    } else inRun = true;
+  }
+  if (inRun && lastHeard >= 0 && k.length) longest = Math.max(longest, k[k.length - 1].t - lastHeard);
+  const longestSilentBars = longest / Math.max(1, samplesPerBar);
+  const ok = k.length > 0 && protectedHeard === prot.length && (shaken.length === 0 || (shakenHeard / shaken.length >= SHAKEN_MIN_HEARD && longestSilentBars < SHAKEN_MAX_SILENT_BARS));
+  return { protectedKicks: prot.length, protectedHeard, shakenKicks: shaken.length, shakenHeard, longestSilentBars, ok };
+}
+
 export interface HarnessResult {
   slot: number;
   style: string;
@@ -337,11 +393,12 @@ export interface HarnessResult {
   /** Anchor kicks overall, and heard. */
   kicks: number;
   kicksHeard: number;
-  /** Each anchor kick: time, strength, heard, under Crush. */
-  kickList: { t: number; s: number; crush: boolean; heard: boolean; keeper: boolean }[];
+  /** Each anchor kick: time, strength, heard, under Crush; `shakable` = Corruption could reach the Keeper (see isShakable). */
+  kickList: KickCheck[];
   /** Anchor kicks struck while the anchor was a Keeper (Leash below Feral), and how many were heard. */
   keeperKicks: number;
   keeperKicksHeard: number;
+  keeper: KeeperVerdict;
   patternHasKick: boolean;
   conservationFailures: number;
   /** Held voices whose first Strike was not preceded by a Sustain. */
@@ -396,6 +453,8 @@ export class Harness {
       firstVisit: false,
     });
     this.gov = gov;
+    // A pinned row keeps its chip's tables too: a Dimension load must not install another chip's over them.
+    if (o.pinChip ?? true) this.gov.pins.chips = true;
     const slot = o.slot ?? 5;
     if (slot !== 5) this.gov.loadDimensionNow(slot, 0);
     if (o.leash !== undefined) this.core.intent(Intent.setMacro, -1, [Macro.Leash, o.leash]);
@@ -439,7 +498,8 @@ export class Harness {
     let next = 0;
     const t0 = performance.now();
     // Kick audit: anchor kick strikes (from the log) checked against the kick bus.
-    const kickChecks: { t: number; s: number; crush: boolean; heard: boolean; keeper: boolean }[] = [];
+    const kickChecks: KickCheck[] = [];
+    let lastShakable = -Infinity;
     const keeperOf = new Map<number, boolean>();
     let logScan = 0;
     const kickBusWin: { start: number; end: number; idx: number }[] = [];
@@ -517,12 +577,13 @@ export class Harness {
       if (auditable(chip) && !chip.pool.conserved()) conservationFailures++;
 
       // Kick audit: new anchor kicks in the log.
+      if (core.corruption.stage >= 2 && core.corruption.leash >= LeashLevel.Drift) lastShakable = host.frame + QUANTUM;
       const log = tee.log;
       for (; logScan < log.length; logScan++) {
         const e = log[logScan];
         if (e[0] === Op.claim) keeperOf.set(e[2], e[6] === 1);
         if (e[0] === Op.strike && e[3] === Role.Kick && e[2] === gov.anchor && e[5] > 0.05) {
-          kickChecks.push({ t: e[1], s: e[5], crush: false, heard: false, keeper: keeperOf.get(e[2]) ?? false });
+          kickChecks.push({ t: e[1], s: e[5], crush: false, heard: false, keeper: keeperOf.get(e[2]) ?? false, shakable: e[1] - lastShakable < SHAKE_LINGER_BARS * core.transport.samplesPerBar });
           kickBusWin.push({ start: e[1], end: e[1] + 0.06 * sr, idx: kickChecks.length - 1 });
         }
       }
@@ -628,6 +689,7 @@ export class Harness {
       kickList: kickChecks,
       keeperKicks: kickChecks.filter((k) => k.keeper).length,
       keeperKicksHeard: kickChecks.filter((k) => k.keeper && k.heard).length,
+      keeper: keeperVerdict(kickChecks, core.transport.samplesPerBar),
       patternHasKick,
       conservationFailures,
       sustainViolations,

@@ -12,9 +12,12 @@
  *
  * Hot-swap (15 §Hot-swap): Op.installChip lands on its sample (the Governor schedules it on a downbeat).
  * The host keeps a claim table of every live Governor voice (claim fields, patch slot, last Sustain), so
- * on a swap the outgoing chip is reset and every voice is re-claimed on the incoming one — held voices
- * move across and keep sounding, the Keeper keeps its kick. The swap plays a clunk (host-side, like the
- * Contact Tick) and a short boot chime in the new chip's own voice.
+ * on a swap every voice is re-claimed on the incoming chip — held voices move across and keep sounding, the
+ * Keeper keeps its kick. The swap plays a clunk (host-side, like the Contact Tick) and a short boot chime in the
+ * new chip's own voice. The outgoing chip's voices are released and it keeps rendering for at most TAIL_END_S,
+ * fading out, so its tails finish instead of being cut: it reads a private snapshot of Working Memory, and the
+ * incoming chip's tables (images built at start-up) are written to live memory on the swap's own sample, so
+ * neither chip ever reads the other's tables. Nothing allocates: the snapshot, images and buffers are preallocated.
  *
  * Déjà vu (13): a preallocated ring holds the last few seconds of the post-chip mix (after bus stage 6,
  * before the Contact Tick and the limiter). SocketOp.dejaVu replays the last bar over the live mix for
@@ -28,8 +31,8 @@
  */
 import { REQ_SLOT, Op, RF, TF, RH, REPORT_VOICES_BASE, REPORT_MAX_VOICES, REPORT_VOICE_STRIDE, VF, CK, REPORT_SIZE } from '../core/protocol';
 import type { SpscRing, TripleBuffer, SharedBlock } from '../core/channels';
-import { Role, Tier, SoundChipId } from '../core/types';
-import { PATCH_A, PATCH_B } from '../memory/map';
+import { Role, ROLE_COUNT, Tier, SoundChipId } from '../core/types';
+import { MEM_SIZE, PATCH_A, PATCH_B, PROGRAM_BASE } from '../memory/map';
 import { L as LAWS } from '../memory/tables';
 import { decUnit } from '../memory/decode';
 import type { SoundChip, ChipFrame, SoundChipFactory } from './socket';
@@ -37,7 +40,8 @@ import { MasterBus } from './bus';
 import { ContactTick } from './contact-tick';
 import { Limiter } from '../safety/limiter';
 import { QUANTUM } from './quantum';
-import { SOUND_CHIPS } from '../chips/sound';
+import { SOUND_CHIPS, SOUND_CHIP_INSTALLERS, soundChipRanges } from '../chips/sound';
+import { isChipEditable } from '../memory/chip-edits';
 import { SocketOp, BOOT_IDS } from './ids';
 
 export interface HostChannels {
@@ -76,6 +80,14 @@ const CLAIM_MAX = 256;
 /** Déjà vu ring: up to this many seconds (a bar longer than this replays its last part). */
 const DEJAVU_MAX_S = 6;
 /** Boot chime: notes (× root), spacing and length. */
+/** Outgoing chip's tail after a hot-swap: full level for this long… */
+const TAIL_HOLD_S = 0.25;
+/** …then a fade, gone by this long (a bound on the double render, and on what can outlast the swap). */
+const TAIL_END_S = 0.6;
+/** Quieter than this for TAIL_QUIET_S, and the tail ends early. */
+const TAIL_QUIET = 1e-4;
+const TAIL_QUIET_S = 0.05;
+
 const BOOT_STEPS = [1, 1.5, 2, 3] as const;
 const BOOT_STEP_S = 0.075;
 const BOOT_NOTE_S = 0.45;
@@ -168,6 +180,23 @@ export class SocketHost {
   /** Hot-swaps applied (diagnostic). */
   swaps = 0;
 
+  // outgoing chip's tail
+  /** The chip playing out its release after a swap, or null. */
+  private tail: SoundChip | null = null;
+  private tailT = 0;
+  private tailQuiet = 0;
+  /** Where the current quantum's render had got to when the swap landed. */
+  private renderPos = 0;
+  private tailFrom = 0;
+  private readonly tailMem = new Uint8Array(MEM_SIZE);
+  private readonly tailBufs: Float32Array[] = [];
+  /** Per chip: its tables in socket A's half, in soundChipRanges(0) order. */
+  /** Each chip's tables, one view per range of `tailRanges`: made here, so the swap doesn't allocate (rule 4). */
+  private readonly images = new Map<number, Uint8Array[]>();
+  private readonly tailRanges: [number, number][];
+  /** Op.holdAll in force on socket A. */
+  private held = false;
+
   // boot chime
   private bootStep = -1;
   private bootNext = 0;
@@ -219,7 +248,16 @@ export class SocketHost {
       const chip = f();
       chip.init({ sampleRate: o.sampleRate, mem: o.mem, poked: o.poked, patchBase: PATCH_A, half: 0, units: 23, unitOffset: 0, seed: (o.seed ?? 23) + id });
       this.chips.set(id, chip);
+      const inst = SOUND_CHIP_INSTALLERS[id];
+      if (inst && !o.factories?.[id]) {
+        const rom = new Uint8Array(MEM_SIZE);
+        inst(rom, 0);
+        const ranges = soundChipRanges(0);
+        this.images.set(id, ranges.map(([a, b]) => rom.slice(a, b)));
+      }
     }
+    for (let i = 0; i < ROLE_COUNT * 2; i++) this.tailBufs.push(new Float32Array(QUANTUM));
+    this.tailRanges = soundChipRanges(0);
     for (let i = 0; i < PEND_MAX; i++) this.freeSlots[i] = PEND_MAX - 1 - i;
     this.dvCap = Math.ceil(DEJAVU_MAX_S * o.sampleRate);
     this.dvL = new Float32Array(this.dvCap);
@@ -300,7 +338,8 @@ export class SocketHost {
         // Daughterboard (socket B) arrives in a later session.
         return;
       case Op.holdAll:
-        chip.setHold(d[a] === 1);
+        this.held = d[a] === 1;
+        chip.setHold(this.held);
         return;
       case Op.fadeAll: {
         if (d[a] < 0) {
@@ -335,10 +374,18 @@ export class SocketHost {
         if (d[a] >= 20 && d[a] <= 400) this.frameInfo.bpm = d[a];
         if (d[a + 1] >= 1 && d[a + 1] <= 16) this.frameInfo.beatsPerBar = d[a + 1] | 0;
         return;
+      case Op.busTone:
+        this.bus.setTone(d[a], d[a + 1]);
+        return;
       case Op.stress:
         this.stress = d[a] === 1;
         chip.setStress(this.stress);
         return;
+      case SocketOp.chipByte: {
+        const b = d[a + 1];
+        if (isChipEditable(d[a]) && b >= 0 && b <= 255) this.mem[d[a]] = b;
+        return;
+      }
       case SocketOp.setKit: {
         if ((d[a] | 0) !== 0) return;
         const k = Math.round(d[a + 1]);
@@ -405,6 +452,7 @@ export class SocketHost {
 
   /** Reseat / non-finite recovery: kill every voice, clear bus state (not the limiter). */
   resetAll(): void {
+    this.endTail();
     this.chip.reset();
     this.bus.reset();
     this.contact.reset();
@@ -475,10 +523,26 @@ export class SocketHost {
     const c = this.chips.get(cid);
     if (!c) return;
     const old = this.chip;
-    old.reset();
-    if (c !== old) c.reset();
+    this.endTail();
+    old.setHold(false); // Hold belongs to the socket: it goes with whichever chip is seated
+    if (c === old || this.stress || !old.setTables) old.reset();
+    else {
+      // The outgoing chip keeps its own tables from here on, and lets go of its voices.
+      this.tailMem.set(this.mem);
+      old.setTables(this.tailMem);
+      for (let k = 0; k < CLAIM_MAX; k++) if (this.cOn[k]) old.release(this.cId[k]);
+      this.tail = old;
+      this.tailT = 0;
+      this.tailQuiet = 0;
+      this.tailFrom = this.renderPos;
+    }
+    if (c !== old) {
+      this.installImage(cid);
+      c.reset();
+    }
     this.chip = c;
     this.chipId = cid;
+    c.setHold(this.held);
     this.bus.singleWire = c.desc.singleWire;
     this.contact.setBrightness(c.desc.tickBrightness);
     const ck = c as ChipWithKit;
@@ -510,6 +574,59 @@ export class SocketHost {
     this.bootStep = 0;
     this.bootNext = 0;
     this.bootClock = 0;
+  }
+
+  /** The incoming chip's tables into live Working Memory, on the swap's sample (the Sim has updated its Clean Image). */
+  private installImage(cid: number): void {
+    const img = this.images.get(cid);
+    if (!img) return; // a chip without a built-in image brings its own tables (tests)
+    for (let i = 0; i < this.tailRanges.length; i++) {
+      const a = this.tailRanges[i][0];
+      const b = this.tailRanges[i][1];
+      this.mem.set(img[i], a);
+      // Marks on those bytes were the outgoing chip's.
+      if (a >= PROGRAM_BASE) this.poked.fill(0, a >> 3, (b + 7) >> 3);
+    }
+  }
+
+  /** Render the outgoing chip into its own buffers, fade it, and add it to the role buffers. */
+  private renderTail(out: Float32Array[], n: number): void {
+    const t = this.tail;
+    if (!t) return;
+    const from = this.tailFrom;
+    this.tailFrom = 0;
+    const bufs = this.tailBufs;
+    for (let i = 0; i < bufs.length; i++) bufs[i].fill(0, from, n);
+    t.render(bufs, from, n, this.frameInfo);
+    const hold = TAIL_HOLD_S * this.sr;
+    const span = (TAIL_END_S - TAIL_HOLD_S) * this.sr;
+    const x0 = (this.tailT - hold) / span;
+    const k = 1 / span;
+    let peak = 0;
+    for (let c = 0; c < bufs.length; c++) {
+      const src = bufs[c];
+      const dst = out[c];
+      for (let i = from; i < n; i++) {
+        const x = x0 + (i - from) * k;
+        const g = x <= 0 ? 1 : x >= 1 ? 0 : 1 - x;
+        const y = src[i] * g;
+        dst[i] += y;
+        const ay = y < 0 ? -y : y;
+        if (ay > peak) peak = ay;
+      }
+    }
+    this.tailT += n - from;
+    this.tailQuiet = peak < TAIL_QUIET ? this.tailQuiet + (n - from) : 0;
+    if (this.tailT >= TAIL_END_S * this.sr || this.tailQuiet >= TAIL_QUIET_S * this.sr) this.endTail();
+  }
+
+  /** Done (or cut short): silence the outgoing chip and give it Working Memory back. */
+  private endTail(): void {
+    const t = this.tail;
+    if (!t) return;
+    this.tail = null;
+    t.reset();
+    if (t.setTables) t.setTables(this.mem);
   }
 
   /** Boot chime: a quick rising arpeggio on the bell role, one Thin unit per note, released after it rings. */
@@ -701,10 +818,13 @@ export class SocketHost {
       this.order.copyWithin(0, 1, this.nPend);
       this.nPend--;
       this.freeSlots[this.nFree++] = slot;
+      this.renderPos = pos;
       this.apply(pd, slot * REQ_SLOT);
     }
+    this.renderPos = 0;
     const c = this.chip; // may have been swapped by installChip
     if (pos < n) c.render(bus.roleBufs, pos, n, this.frameInfo);
+    this.renderTail(bus.roleBufs, n);
 
     // Bus stages 1–6. At Crush, master gain drives the chip's Crush distortion.
     const crush = this.scratchReport[RH.pressure] === 4 ? 0.2 : 0;

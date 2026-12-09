@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import { ui, actions, wake } from './state.svelte';
+  import { Intent } from '../core/protocol';
   import { HOME_HUES, Flag } from '../core/types';
   import { Spring, onFrame, hex } from './physics';
   import { panAt } from './blip';
@@ -110,7 +111,9 @@
     const target = ui.inspect;
     if (!target) return;
     const el = e.currentTarget as HTMLElement;
-    if (type === 'toggle') {
+    if (id === 'pin') {
+      fire([Intent.visitorControl, target.id, 0], (target.flags & Flag.Immortal) !== 0 ? 0.3 : 0.75, el, true);
+    } else if (type === 'toggle') {
       fire(toggleIntent(target, id), (target.flags & flagOf(id)) !== 0 ? 0.3 : 0.75, el, true);
     } else if (type === 'step') {
       if (active === id) step(1, el);
@@ -126,6 +129,12 @@
         return;
       }
       fire(actionIntent(target, id), 0, el, true);
+      close();
+    } else if (id === 'dismiss') {
+      // Taking its type off the cast sends it away; putting it straight back leaves the cast as the player set it.
+      actions.send(Intent.setVisitorEnabled, target.visitorType, 0);
+      actions.send(Intent.setVisitorEnabled, target.visitorType, 1);
+      actions.blip(el, 0.3, 0, { force: true, strength: 0.25 });
       close();
     } else {
       fire(actionIntent(target, id), 0.5, el, true);
@@ -228,7 +237,7 @@
             <span class="lamp"></span>
             <PixelText text={it.on ? 'ON' : 'OFF'} size={1} color={it.on ? 'var(--hue)' : 'var(--faint)'} glow={it.on} decorative />
           {/if}
-          {#if it.id === 'delete'}
+          {#if it.id === 'delete' || it.id === 'dismiss'}
             <PixelText text={String.fromCharCode(ICON.cross)} size={1} color={it.confirm ? 'var(--ember)' : 'var(--dim)'} glow={it.confirm} decorative />
           {:else if it.id === 'undo'}
             <PixelText text={String.fromCharCode(ICON.reseat)} size={1} color="var(--hue)" glow decorative />

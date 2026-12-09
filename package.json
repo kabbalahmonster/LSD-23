@@ -7,9 +7,10 @@
   "description": "Liminal Sonic Dimension - 23: a physics-based light and sound playground and lo-fi arcade groovebox",
   "scripts": {
     "dev": "vite",
-    "dev:lan": "vite --host 0.0.0.0 --https false",
+    "dev:lan": "vite --host 0.0.0.0",
+    "phone": "vite build && vite preview --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host",
+    "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",

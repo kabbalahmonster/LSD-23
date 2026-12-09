@@ -18,7 +18,7 @@ export interface GhostRow {
 }
 
 /** Rebuild the Ghost list from the snapshot masks, keeping known bars/levels/order from `prev`. */
-export function ghostsFromMasks(mask: number, muteMask: number, prev: readonly GhostRow[], meta: ReadonlyMap<number, { bars: number; born: number }>): GhostRow[] {
+export function ghostsFromMasks(mask: number, muteMask: number, prev: readonly GhostRow[], meta: ReadonlyMap<number, { bars: number; born: number; level?: number }>): GhostRow[] {
   const m = Number.isFinite(mask) ? mask >>> 0 : 0;
   const mm = Number.isFinite(muteMask) ? muteMask >>> 0 : 0;
   const out: GhostRow[] = [];
@@ -28,7 +28,7 @@ export function ghostsFromMasks(mask: number, muteMask: number, prev: readonly G
     const id = bit + 1;
     const old = prev.find((g) => g.id === id);
     const mt = meta.get(id);
-    out.push({ id, bars: mt?.bars ?? old?.bars ?? 0, muted: (mm & (1 << bit)) !== 0, level: old?.level ?? 1, born: mt?.born ?? old?.born ?? id });
+    out.push({ id, bars: mt?.bars ?? old?.bars ?? 0, muted: (mm & (1 << bit)) !== 0, level: old?.level ?? mt?.level ?? 1, born: mt?.born ?? old?.born ?? id });
   }
   out.sort((a, b) => a.born - b.born || a.id - b.id);
   return out;
@@ -138,4 +138,25 @@ export const pad2 = (n: number): string => String(Math.max(0, Math.floor(n))).pa
 export function clock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`;
+}
+
+/** How long Save gives a tapped Dimension: the Sim's usual answer time, or a whole bar at a slow tempo. */
+export function landingWaitMs(bpm: number, beatsPerBar: number): number {
+  const barMs = bpm > 0 && beatsPerBar > 0 ? (beatsPerBar * 60_000) / bpm : 0;
+  return Math.max(3000, barMs + 500);
+}
+
+/** Resolves once the Sim has the Dimension the player last tapped (true), or at the timeout (false). */
+export function dimensionLanded(loaded: () => number, wanted: () => number, timeoutMs: number, pollMs = 50): Promise<boolean> {
+  const here = () => !(wanted() > 0) || loaded() === wanted();
+  if (here()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const until = Date.now() + timeoutMs;
+    const timer = setInterval(() => {
+      const ok = here();
+      if (!ok && Date.now() < until) return;
+      clearInterval(timer);
+      resolve(ok);
+    }, pollMs);
+  });
 }

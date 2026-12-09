@@ -31,6 +31,10 @@ export interface KeyEnv {
 export interface KeyCallbacks {
   toggleDeck?(): void;
   xray?(): void;
+  /** Toggle Bare view. */
+  bare?(): void;
+  /** I: the object under the cursor (id −1 = nothing there). */
+  inspect?(id: number, kind: number, xPx: number, yPx: number): void;
   rolled?(scope: number): void;
   /** Space held: the touch recogniser ignores new gestures meanwhile. */
   crunch?(held: boolean): void;
@@ -74,6 +78,8 @@ export const KEY_MAP = {
   KeyR: 'reseat',
   KeyQ: 'panic',
   KeyX: 'xray',
+  KeyB: 'bare',
+  KeyI: 'inspect',
   Digit1: 'strike',
   Digit2: 'strike',
   Digit3: 'strike',
@@ -213,6 +219,13 @@ export class KeyController {
         return true;
       case 'xray':
         this.cb.xray?.();
+        return true;
+      case 'bare':
+        this.cb.bare?.();
+        return true;
+      case 'inspect':
+        if (this.env.hitTest?.(x, y, hit) && !hit.dial) this.cb.inspect?.(hit.id, hit.kind, x, y);
+        else this.cb.inspect?.(-1, -1, x, y);
         return true;
       case 'strike':
         this.strikeNth(code === 'Digit0' ? 9 : Number(code.slice(5)) - 1, h);

@@ -33,6 +33,10 @@ export const GHOST = {
   pipStrength: 0.3,
   /** A synthesised gesture close sits this many beats before the loop end. */
   closeEps: 1 / 64,
+  /** Continuous gesture records are kept at most this often (beats): 62 ms at 120 bpm. */
+  thinBeats: 1 / 8,
+  /** Past this many records the gap doubles until it fits. About 44 B each in a Cartridge, whose limit is 64 KB. */
+  maxRecords: 400,
   /** Ghost Intents more than this many beats late (e.g. after a suspend jump) are skipped, not played late. */
   staleBeats: 1,
 } as const;
@@ -47,6 +51,26 @@ const R_NX = R_P + 10;
 const R_NY = R_P + 11;
 
 const CAPACITY = 4096;
+/** Stored precision: 1/1000 beat (0.5 ms at 120 bpm) and 1/10000 of the screen. Whole numbers stay whole. */
+const round = (v: number, k: number): number => Math.round(v * k) / k;
+const THINNED = new Set<number>([Intent.growMass, Intent.extendStream, Intent.growVoid, Intent.moveObject]);
+
+/**
+ * Thin the continuous records of a gesture to at most one per `gap` beats, per gesture. Begins, ends and
+ * strikes always stay, and an end carries the gesture's last position.
+ */
+function thinRecords(recs: readonly number[][], gap: number): number[][] {
+  const last = new Map<number, number>();
+  return recs.filter((r) => {
+    const code = r[R_CODE] | 0;
+    if (!THINNED.has(code)) return true;
+    const key = code === Intent.moveObject ? r[R_P] * 256 + code : r[R_HANDLE] * 256 + code;
+    const at = last.get(key);
+    if (at !== undefined && r[R_BEAT] - at < gap) return false;
+    last.set(key, r[R_BEAT]);
+    return true;
+  });
+}
 
 // ── Intent classes ──
 const BEGIN = new Set<number>([Intent.beginMass, Intent.beginStream, Intent.beginVoid]);
@@ -304,7 +328,9 @@ export function buildGhost(list: readonly CapturedIntent[], startBeat: number, e
   out.sort((a, b) => a[R_BEAT] - b[R_BEAT]);
   let colour: number = Kind.Pulse;
   for (let k = 0; k < 8; k++) if (kinds[k] > kinds[colour]) colour = k;
-  return { intents: out.flat(), colour };
+  let kept = thinRecords(out, GHOST.thinBeats);
+  for (let gap = GHOST.thinBeats * 2; kept.length > GHOST.maxRecords && gap <= len; gap *= 2) kept = thinRecords(out, gap);
+  return { intents: kept.flat(), colour };
 }
 
 function fin(v: number): number {
@@ -355,7 +381,10 @@ export class Ghost {
     const recs: number[][] = [];
     const n = Math.floor(intents.length / GHOST_REC);
     for (let i = 0; i < n; i++) {
-      const r = Array.from({ length: GHOST_REC }, (_, k) => fin(+intents[i * GHOST_REC + k]));
+      const r = Array.from({ length: GHOST_REC }, (_, k) => {
+        const v = fin(+intents[i * GHOST_REC + k]);
+        return k === R_BEAT ? round(v, 1000) : k >= R_P ? round(v, 10000) : v;
+      });
       if (ghostRecords(r[R_CODE] | 0) && r[R_BEAT] >= 0) recs.push(r);
     }
     recs.sort((a, b) => a[R_BEAT] - b[R_BEAT]);

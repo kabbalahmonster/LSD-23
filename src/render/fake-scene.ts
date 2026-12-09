@@ -15,6 +15,8 @@ import { Kind, Flag, Role } from '../core/types';
 import { lightSpeed, ringSpacing } from '../core/units';
 
 export interface FakeSceneOptions {
+  /** Lab: a Saucer scanning a Mass (beam sweep = bar phase) and a Surveyor with E(5,16) markers on a Pulsar. */
+  visitorShow?: boolean;
   bpm: number;
   beatsPerBar: number;
   sampleRate: number;
@@ -473,6 +475,27 @@ export class FakeScene {
     const vis = this.P(0.1 + 0.42 * Math.sin(ts * 0.31), -0.05 + 0.3 * Math.sin(ts * 0.47 + 1), [0, 0]);
     b = put(ID.VISITOR, Kind.Visitor, vis[0], vis[1], 0, 0, 0.018, 0.8, 0);
     s[b + OE.visitor.type] = 1;
+    if (this.o.visitorShow) {
+      const at = (id: number): [number, number] => {
+        for (let i = 0; i < n; i++) {
+          const q = SNAP_HEADER + i * OBJ_STRIDE;
+          if (s[q + OF.id] === id) return [s[q + OF.x], s[q + OF.y]];
+        }
+        return [0, 0];
+      };
+      const [mx, my] = at(ID.M0);
+      b = put(ID.VISITOR + 1, Kind.Visitor, mx, my + 0.07, 0, 0, 0.018, 0.8, 0);
+      s[b + OE.visitor.type] = 0;
+      s[b + OE.visitor.state] = 3; // VState.Scanning
+      s[b + OE.visitor.target] = ID.M0;
+      s[b + OF.e4] = (t % this.spBar) / this.spBar;
+      const [px, py] = at(ID.P1);
+      b = put(ID.VISITOR + 2, Kind.Visitor, px + 0.14, py + 0.1, 0, 0, 0.018, 0.8, 0);
+      s[b + OE.visitor.type] = 1;
+      s[b + OE.visitor.target] = ID.P1;
+      s[b + OF.e4] = 0b0010_0100_1001_0010 | 1;
+      s[b + OF.e5] = 1 << 4;
+    }
 
     // Sparks from collisions (each bar on beat 2.5 at the inner moon).
     const cAt = (barN: number) => barN * this.spBar + 2.5 * this.spb;

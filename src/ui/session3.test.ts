@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { ghostsFromMasks, addStep, editStep, removeStep, nextBars, UndoOffer, UNDO_OFFER_MS, workbenchActive, shouldShowBoot, BOOT_GRACE_MS, clock, FLIGHT_STEPS_MAX } from './groove';
+import { ghostsFromMasks, addStep, editStep, removeStep, nextBars, UndoOffer, UNDO_OFFER_MS, workbenchActive, shouldShowBoot, BOOT_GRACE_MS, clock, FLIGHT_STEPS_MAX, dimensionLanded, landingWaitMs } from './groove';
 import { consoleName, bootText, faultText, hackLibrary, kitNames, SOUND_CHIPS, VIDEO_CHIPS, chipInfo } from './bay';
 import { labelPlan, warrantyLine, cartHash, catalogueOf } from './label';
-import { cleanTitle, labelled, listLibrary, saveToLibrary, shareCartridge, readCartridgeFile, fileName, type CartStore } from './cartridges';
-import { validateCartridge, CartridgeError, type Cartridge } from '../storage/cartridge';
+import { cleanTitle, labelled, listLibrary, saveToLibrary, shareCartridge, reachOf, readCartridgeFile, fileName, type CartStore } from './cartridges';
+import { validateCartridge, serializeCartridge, cartridgeFits, CartridgeError, type Cartridge } from '../storage/cartridge';
 import { SoundChipId, VideoChipId, Kind } from '../core/types';
 import { sanitize, DEFAULT_SETTINGS } from './settings';
 
@@ -215,5 +215,104 @@ describe('Inspector names', () => {
     const t = { kind: Kind.Visitor, visitorType: 8 } as Parameters<typeof targetName>[0];
     expect(targetName(t, true)).toBe('');
     expect(targetName({ ...t, visitorType: 0 }, true)).toBe('SAUCER');
+  });
+});
+
+describe('share links: how far they reach', () => {
+  const cart = (): Cartridge => validateCartridge({ format: 1, label: { title: 't', catalogue: 'LSD-1000-A23' } });
+  const download = (): void => undefined;
+
+  it('knows loopback from a network from the public web', () => {
+    for (const u of ['https://localhost:5223/', 'https://127.0.0.1:5223/', 'http://[::1]:5223/', 'https://app.localhost/']) expect(reachOf(u)).toBe('local');
+    for (const u of ['https://192.168.1.20:5223/', 'https://10.0.0.5/', 'https://172.20.1.1/', 'https://fuzzbox.local:5223/', 'https://fuzzbox:5223/']) expect(reachOf(u)).toBe('network');
+    for (const u of ['https://lsd23.pages.dev/', 'https://172.32.1.1/']) expect(reachOf(u)).toBe('public');
+  });
+
+  it('never hands out a loopback link as if it would travel', async () => {
+    let copied = '';
+    const r = await shareCartridge(cart(), { base: 'https://localhost:5223/', copy: async (t) => void (copied = t), download });
+    expect(r.result).toBe('local');
+    expect(r.url).toContain('#c=');
+    expect(copied).toBe('');
+  });
+
+  it('moves a loopback link to the LAN origin when that is known', async () => {
+    let copied = '';
+    const r = await shareCartridge(cart(), { base: 'https://localhost:5223/?x=1', lanOrigin: async () => 'https://192.168.1.20:5223', copy: async (t) => void (copied = t), download });
+    expect(r.result).toBe('copied');
+    expect(r.reach).toBe('network');
+    expect(copied.startsWith('https://192.168.1.20:5223/?x=1#c=')).toBe(true);
+  });
+
+  it('stays honest when the LAN origin lookup fails', async () => {
+    const r = await shareCartridge(cart(), { base: 'https://localhost:5223/', lanOrigin: async () => Promise.reject(new Error('no')), copy: async () => undefined, download });
+    expect(r.result).toBe('local');
+  });
+
+  it('shows the link rather than saving a surprise file when the clipboard refuses', async () => {
+    let files = 0;
+    const refuse = await shareCartridge(cart(), { base: 'https://a.example/', copy: async () => Promise.reject(new Error('denied')), download: () => void files++ });
+    expect(refuse.result).toBe('manual');
+    expect(refuse.url).toContain('#c=');
+    const none = await shareCartridge(cart(), { base: 'https://a.example/', download: () => void files++ });
+    expect(none.result).toBe('manual');
+    expect(files).toBe(0);
+  });
+
+  it('falls through a failed Web Share to the clipboard; a cancel stops', async () => {
+    let copied = 0;
+    const env = { base: 'https://a.example/', copy: async () => void copied++, download };
+    const failed = await shareCartridge(cart(), { ...env, share: async () => Promise.reject(new Error('NotAllowed')) });
+    expect(failed.result).toBe('copied');
+    const cancel = await shareCartridge(cart(), { ...env, share: async () => Promise.reject(Object.assign(new Error('x'), { name: 'AbortError' })) });
+    expect(cancel.result).toBe('cancelled');
+    expect(copied).toBe(1);
+  });
+
+  it('keeps kit, Threshold pair and patch by kind, clamped', () => {
+    const c = validateCartridge({ format: 1, kit: 99, threshold: { a: 3, b: 400 }, kindPatch: [1, 99, -7] });
+    expect(c.kit).toBe(7);
+    expect(c.threshold).toEqual({ a: 3, b: 23 });
+    expect(c.kindPatch.slice(0, 4)).toEqual([1, 7, -1, -1]);
+    const old = validateCartridge({ format: 1 });
+    expect(old.kit).toBe(-1);
+    expect(old.threshold).toEqual({ a: 0, b: 0 });
+  });
+});
+
+describe('Cartridge size', () => {
+  const big = (records: number): Cartridge => validateCartridge({ format: 1, ghosts: [{ lengthBars: 4, intents: Array.from({ length: records * 15 }, (_, i) => i / 7) }] });
+  it('rounds Ghost records, so a real track fits', () => {
+    const json = serializeCartridge(big(100));
+    expect(JSON.parse(json).ghosts[0].intents[1]).toBe(0.1429);
+    expect(cartridgeFits(big(100))).toBe(true);
+  });
+  it('says so when it does not fit, rather than throwing at the caller', () => {
+    expect(cartridgeFits(big(4000))).toBe(false);
+  });
+});
+
+describe('Save right after tapping a Dimension', () => {
+  it('waits for the Sim to have it, follows a later tap, and gives up at the timeout', async () => {
+    let loaded = 5;
+    let wanted = 7;
+    const p = dimensionLanded(() => loaded, () => wanted, 1000, 1);
+    let done = false;
+    void p.then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 15));
+    expect(done).toBe(false);
+    wanted = 9;
+    loaded = 7;
+    await new Promise((r) => setTimeout(r, 15));
+    expect(done).toBe(false);
+    loaded = 9;
+    expect(await p).toBe(true);
+    expect(await dimensionLanded(() => 5, () => 7, 10, 1)).toBe(false);
+    expect(await dimensionLanded(() => 5, () => 5, 10, 1)).toBe(true);
+  });
+  it('allows a whole bar at a slow tempo', () => {
+    expect(landingWaitMs(120, 4)).toBe(3000);
+    expect(landingWaitMs(40, 4)).toBe(6500);
+    expect(landingWaitMs(NaN, 4)).toBe(3000);
   });
 });

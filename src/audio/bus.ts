@@ -7,6 +7,7 @@
  *  3 Auto-Engineer   one sub at a time (host calls chip.allowSub), mono < 120 Hz, 1/√(voice count)
  *                    auto gain, slotting (hats high-passed, pad mid dip while a lead plays, light
  *                    high-passes on mid/high roles)
+ *                    Slow Epoch filter drift (Op.busTone): a gentle low-pass on the whole mix, open by default
  *  4 Speaker voicing phone mode: soft saturation of the < 150 Hz band (harmonics a small speaker
  *                    can play), stereo width × 0.6
  *  5 Chip output stage  chip.outputStage(…, Crunch)
@@ -83,6 +84,12 @@ export class MasterBus {
   private readonly padCoef = new Float32Array(4);
   private leadEnv = 0;
   private padDip = 0;
+  // Slow Epoch filter drift: one-pole low-pass on the mix; coefficient 1 = open (identity).
+  private toneC = 1;
+  private toneT = 1;
+  private toneK = 0;
+  private toneL = 0;
+  private toneR = 0;
   // stage 4
   phoneMode = false;
   private readonly lowLp = new Float32Array(2);
@@ -161,6 +168,14 @@ export class MasterBus {
     }
   }
 
+  /** Mix low-pass: cutoff in Hz (≥ 20 kHz = open), gliding over `timeS`. */
+  setTone(hz: number, timeS: number): void {
+    const f = Number.isFinite(hz) ? hz : 20000;
+    this.toneT = f >= 20000 ? 1 : 1 - Math.exp((-2 * Math.PI * Math.max(200, f)) / this.sr);
+    const t = Number.isFinite(timeS) ? Math.max(0.01, Math.min(30, timeS)) : 1;
+    this.toneK = 1 - Math.exp(-1 / (t * this.sr * 0.25));
+  }
+
   /** Zero the role buffers before the chip renders a quantum. */
   begin(frames: number): void {
     for (let i = 0; i < this.roleBufs.length; i++) this.roleBufs[i].fill(0, 0, frames);
@@ -179,6 +194,8 @@ export class MasterBus {
     this.duck.fill(1);
     this.duckT.fill(1);
     this.ms = 0;
+    this.toneC = this.toneT = 1;
+    this.toneL = this.toneR = 0;
   }
 
   /** Stages 1–6 for one quantum → mixL/mixR. `frame0` is the absolute frame of sample 0. */
@@ -314,6 +331,25 @@ export class MasterBus {
     }
     this.bassEnv = benv;
     this.bassEnergy = benv * 4 > 1 ? 1 : benv * 4;
+
+    // Slow Epoch filter drift (bypassed when open, so nothing changes outside it).
+    if (this.toneT < 1 || this.toneC < 0.99999) {
+      let tc = this.toneC;
+      const tT = this.toneT;
+      const tK = this.toneK;
+      let tl = this.toneL;
+      let tr = this.toneR;
+      for (let i = 0; i < frames; i++) {
+        tc += (tT - tc) * tK;
+        tl += (mixL[i] - tl) * tc;
+        tr += (mixR[i] - tr) * tc;
+        mixL[i] = tl;
+        mixR[i] = tr;
+      }
+      this.toneC = tc;
+      this.toneL = tl;
+      this.toneR = tr;
+    } else this.toneC = 1;
 
     // ── Stage 5: chip output stage ──
     if (chip) chip.outputStage(mixL, mixR, 0, frames, crunch);

@@ -8,7 +8,8 @@
  * | 3     | again              | render at 50%; bloom simplified                    |
  * | 4     | again              | lowest fluid grid; decorative particles off        |
  *
- * Average frame time over 2 s. 10 s between changes. Back up after 60 s under 12 ms.
+ * Average frame time over 2 s. 10 s between changes (except very slow frames, see `slowMs`). Back up
+ * after 60 s under 12 ms.
  * Never touches sound or physics: this module only produces render settings.
  */
 
@@ -97,6 +98,13 @@ export interface AdaptiveOptions {
    */
   fastUpMs: number;
   fastS: number;
+  /**
+   * TUNED (logged): very slow frames can't wait out the 10 s gap. A full window averaging over `slowMs`
+   * steps down at once (one level per window); over `crawlMs` it goes straight to the lowest level.
+   * A device at seconds per frame reaches level 4 about 2 s after it starts struggling.
+   */
+  slowMs: number;
+  crawlMs: number;
 }
 
 export const ADAPTIVE_DEFAULTS: AdaptiveOptions = {
@@ -109,6 +117,8 @@ export const ADAPTIVE_DEFAULTS: AdaptiveOptions = {
   backoffWindowS: 30,
   fastUpMs: 6.5,
   fastS: 20,
+  slowMs: 50,
+  crawlMs: 150,
 };
 
 /** Pure state machine. Feed it one frame time per frame with the current time in seconds. */
@@ -188,6 +198,12 @@ export class AdaptiveQuality {
     if (this.locked) return this.level;
     if (now < this.fastUntil && this.level > 0 && this.average > 0 && this.average < o.fastUpMs) {
       this.level--;
+      this.lastChange = now;
+      this.resetWindow(now);
+      return this.level;
+    }
+    if (this.level < 4 && this.average > o.slowMs) {
+      this.level = this.average > o.crawlMs ? 4 : this.level + 1;
       this.lastChange = now;
       this.resetWindow(now);
       return this.level;

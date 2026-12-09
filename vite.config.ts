@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { existsSync, readFileSync } from 'node:fs';
 import { serviceWorker } from './tools/sw-plugin';
+import { ensureLanCert, lanServer } from './tools/lan-plugin';
 
 // Cross-origin isolation is required for SharedArrayBuffer (20-system-spec §2).
 const isolation: Record<string, string> = {
@@ -11,15 +12,16 @@ const isolation: Record<string, string> = {
 };
 
 // Local HTTPS for phone testing over the LAN (mkcert certs in .certs/, see docs/PHONE-TESTING.md).
+ensureLanCert();
 const https =
   existsSync('.certs/dev.pem') && existsSync('.certs/dev-key.pem')
     ? { cert: readFileSync('.certs/dev.pem'), key: readFileSync('.certs/dev-key.pem') }
     : undefined;
 
 export default defineConfig({
-  plugins: [svelte(), serviceWorker()],
-  server: { headers: isolation, https, port: 5223 },
-  preview: { headers: isolation, https, port: 5223 },
+  plugins: [svelte(), serviceWorker(), lanServer()],
+  server: { headers: isolation, https, port: 5223, strictPort: true },
+  preview: { headers: isolation, https, port: 5223, strictPort: true },
   worker: { format: 'es' },
   build: { target: 'es2022', sourcemap: true },
 });

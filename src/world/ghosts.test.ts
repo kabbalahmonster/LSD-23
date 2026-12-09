@@ -10,6 +10,8 @@ import { romInstallers } from '../governor/rom';
 import { validateCartridge, serializeCartridge, parseCartridge } from '../storage/cartridge';
 import { buildGhost, GhostBank, GHOST, GHOST_REC, CaptureState, type CapturedIntent, type GhostHost } from './ghosts';
 import { SimCore } from './sim-core';
+import { STYLE_A } from '../memory/map';
+import { GOV_BASE, GOV_END, STYLE_RECORD_BYTES } from '../governor/tables';
 
 const SR = 48000;
 
@@ -289,4 +291,122 @@ describe('Ghosts in SimCore', () => {
     core.world.forEach((m) => void (m.kind === Kind.Pulse && owners.add(m.owner)));
     expect([...owners].sort()).toEqual([0, 1]);
   });
+});
+
+describe('Ghosts in Cartridges', () => {
+  const newCore = (): { core: SimCore } => {
+    const wm = WorkingMemory.create([installLawDefaults, installGovernorConstants, ...romInstallers()], false);
+    return { core: new SimCore({ sampleRate: SR, wm, governor: (o) => new Governor(o), w: 16 / 9, h: 1, firstVisit: false, flash: { flash() {}, event() {} } }) };
+  };
+  /** Save and reopen on a fresh machine, the way main.ts does: the state, then the matter. */
+  function reopen(core: SimCore): SimCore {
+    const { matter, shape } = core.toCartridgeMatter();
+    const cart = parseCartridge(serializeCartridge(validateCartridge({ format: 1, ...core.saveState(), matter, shape })));
+    const b = newCore().core;
+    b.restoreState(cart);
+    b.fromCartridgeMatter(cart.matter, cart.shape);
+    b.intent(Intent.contact, 0, [0, 0, 1, 0]);
+    b.runUntil(SR * 0.1);
+    return b;
+  }
+  const masses = (core: SimCore): number => {
+    let n = 0;
+    core.world.forEach((m) => void (m.kind === Kind.Mass && n++));
+    return n;
+  };
+
+  it('a Ghost\'s matter does not multiply across reloads, and the Ghost still controls what it remakes', () => {
+    let { core } = newCore();
+    const tr = core.transport;
+    core.intent(Intent.contact, 0, [0, 0, 1, 0]);
+    core.runUntil(SR * 0.1);
+    core.intent(Intent.beginMass, tr.sampleAtBeat(1), [-0.3, 0.1, 0.04], 0, 7);
+    core.intent(Intent.releaseMass, tr.sampleAtBeat(1.5), [-0.3, 0.1, 0.05, 0, 0, 1], 0, 7);
+    core.runUntil(tr.sampleAtBeat(4.2));
+    core.intent(Intent.captureBars, -1, [1, 0]);
+    core.runUntil(tr.sampleAtBeat(10));
+    expect(masses(core)).toBe(2); // the player's and the Ghost's
+    for (let i = 0; i < 3; i++) {
+      core = reopen(core);
+      core.runUntil(core.simTime + 3 * core.transport.samplesPerBar);
+      expect(masses(core)).toBe(2);
+      expect([...core.world.allBodies()].filter((m) => m.kind === Kind.Mass && m.owner === 1 && !m.gone).length).toBe(1);
+    }
+    core.intent(Intent.ghostControl, -1, [1, 2, 0]); // delete: what it made fades
+    core.runUntil(core.simTime + 2 * core.transport.samplesPerBar);
+    expect(masses(core)).toBe(1);
+  }, 60_000);
+
+  it('a Dice result survives a save: the reopened tables are the rolled ones, and an unrolled Dimension saves no overrides', () => {
+    const { core } = newCore();
+    core.restoreState({ ...core.saveState(), dimension: { slot: 5 } });
+    core.intent(Intent.contact, 0, [0, 0, 1, 0]);
+    core.runUntil(SR * 0.1);
+    expect(core.saveState().dimension.overrides).toEqual({});
+    core.intent(Intent.roll, -1, [0]);
+    core.runUntil(core.simTime + 2 * core.transport.samplesPerBar);
+    const clean = (c: SimCore): number[] => Array.from((c as unknown as { wm: WorkingMemory }).wm.cleanBytes(STYLE_A, STYLE_A + STYLE_RECORD_BYTES)).concat(Array.from((c as unknown as { wm: WorkingMemory }).wm.cleanBytes(GOV_BASE, GOV_END)));
+    const rolled = core.saveState().dimension.overrides!;
+    expect(Object.keys(rolled).length).toBeGreaterThan(0);
+    expect(Object.keys(rolled).length).toBeLessThanOrEqual(288);
+    const b = reopen(core);
+    expect(clean(b)).toEqual(clean(core));
+    // Hostile keys go nowhere.
+    const before = (b as unknown as { wm: WorkingMemory }).wm.cleanBytes(0, 0x10000);
+    b.restoreState({ ...b.saveState(), dimension: { slot: b.governor.dimension, overrides: { b0: 9, b70000: 9, x4352: 9 } } });
+    expect((b as unknown as { wm: WorkingMemory }).wm.cleanBytes(0, 16)).toEqual(before.slice(0, 16));
+  });
+
+  it('Panic mutes Ghosts without deleting them', () => {
+    const { core } = newCore();
+    const tr = core.transport;
+    core.intent(Intent.contact, 0, [0, 0, 1, 0]);
+    core.runUntil(SR * 0.1);
+    core.intent(Intent.createPulse, tr.sampleAtBeat(1), [0.1, 0.1, 1]);
+    core.runUntil(tr.sampleAtBeat(4.2));
+    core.intent(Intent.captureBars, -1, [1, 0]);
+    core.runUntil(tr.sampleAtBeat(5));
+    core.intent(Intent.panic, -1);
+    core.runUntil(core.simTime + 1);
+    expect(core.ghosts.count).toBe(1);
+    expect(core.ghosts.get(1)!.muted).toBe(true);
+  });
+
+  it('a busy 8-bar Ghost at the recogniser\'s full rate fits a Cartridge several times over', () => {
+    const { core } = newCore();
+    const tr = core.transport;
+    core.intent(Intent.contact, 0, [0, 0, 1, 0]);
+    core.runUntil(SR * 0.1);
+    // 8 bars at 120 bpm: two fingers drawing Streams at 120 Hz without a pause, and a tap on every eighth note.
+    const start = tr.sampleAtBeat(4);
+    const end = tr.sampleAtBeat(36);
+    let raw = 0;
+    let stroke = 0;
+    for (let t = start; t < end; t += SR / 120) {
+      core.runUntil(t);
+      const u = (t - start) / SR;
+      for (const f of [0, 1]) {
+        const h = 40 + f + 2 * Math.floor(u / 2);
+        const x = Math.sin(u * 1.7 + f) * 0.6;
+        const y = Math.cos(u * 2.3 + f) * 0.4;
+        const fresh = h !== stroke + f;
+        core.intent(fresh ? Intent.beginStream : Intent.extendStream, t, [x, y], 0, h);
+        raw++;
+      }
+      stroke = 40 + 2 * Math.floor(u / 2);
+      if (Math.floor(u * 4) !== Math.floor((u - 1 / 120) * 4)) {
+        core.intent(Intent.createPulse, t, [Math.sin(u) * 0.5, Math.cos(u) * 0.3, 1]);
+        raw++;
+      }
+    }
+    core.runUntil(end + 1);
+    core.intent(Intent.captureBars, -1, [8, 0]);
+    core.runUntil(core.simTime + tr.samplesPerBar);
+    const g = core.saveState().ghosts![0];
+    const records = g.intents.length / GHOST_REC;
+    const bytes = JSON.stringify(g).length;
+    console.log(`busy Ghost: ${raw} Intents captured → ${records} records, ${bytes} B (${(bytes / records).toFixed(1)} B each); ${(raw * (bytes / records)) | 0} B unthinned at this precision`);
+    expect(records).toBeLessThanOrEqual(GHOST.maxRecords);
+    expect(bytes * 3).toBeLessThan(64 * 1024 - 8 * 1024); // room for the rest of the Cartridge
+  }, 60_000);
 });

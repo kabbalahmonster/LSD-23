@@ -6,6 +6,7 @@
  * Never stored: Working Memory damage, Corruption state, audio, Safe Light settings, personal data.
  */
 import { Kind, LIMITS } from '../core/types';
+import { isChipEditable } from '../memory/chip-edits';
 
 export const CARTRIDGE_FORMAT = 1;
 export const APP_VERSION = '0.1.0';
@@ -38,6 +39,8 @@ export interface CartridgeObject {
   ny2: number;
   tension: number;
   flags: number;
+  /** Inspector patch slot (−1 = its role's own). */
+  patch?: number;
 }
 
 export interface CartridgeGhost {
@@ -60,10 +63,15 @@ export interface Cartridge {
   mutes: number[]; // 10 role mutes (0/1)
   key: { root: number; scale: number };
   tempo: { bpm: number; swing: number };
-  patchEdits: Array<[number, number]>; // [address, byte] legitimate Chip-panel edits (address in $2000–$3FFF only)
+  patchEdits: Array<[number, number]>; // [address, byte] legitimate Chip-panel edits (a sound chip's own tables only: see memory/chip-edits)
   matter: CartridgeObject[];
   ghosts: CartridgeGhost[];
   flightPlan: { steps: Array<[number, number]>; loop: boolean } | null;
+  /** Kit on the sound chip (−1 = whatever its Dimension loads), and the Threshold pair's slots (0 = unset). What stays constant from screen to screen (11). */
+  kit: number;
+  threshold: { a: number; b: number };
+  /** Chip panel: patch per matter kind (−1 = each object's own). */
+  kindPatch: number[];
   seed: number;
   shape: number; // aspect ratio it was made on (w / h)
   label: { title: string; catalogue: string };
@@ -116,7 +124,7 @@ export function validateCartridge(raw: unknown): Cartridge {
   const dim = obj(r.dimension);
   const overrides: Record<string, number> = {};
   const ov = obj(dim.overrides);
-  for (const k of Object.keys(ov).slice(0, 64)) {
+  for (const k of Object.keys(ov).slice(0, 288)) {
     const key = text(k, 32);
     if (/^[a-zA-Z][a-zA-Z0-9_]*$/.test(key)) overrides[key] = num(ov[k], -1e6, 1e6, 0);
   }
@@ -143,6 +151,7 @@ export function validateCartridge(raw: unknown): Cartridge {
       ny2: num(o.ny2, -0.5, 0.5, 0),
       tension: num(o.tension, 0, 1, 0.5),
       flags: int(o.flags, 0, 0xffff, 0),
+      patch: int(o.patch, -1, 7, -1),
     });
   }
   // Anchors must point at a Pulsar inside the list.
@@ -173,9 +182,9 @@ export function validateCartridge(raw: unknown): Cartridge {
 
   const patchEdits: Array<[number, number]> = [];
   for (const e of arr(r.patchEdits).slice(0, 2048)) {
+    // A row that isn't [address, number] is dropped: a made-up byte would be a wrong edit. Numbers clamp to legal range (21).
     const a = arr(e);
-    const addr = int(a[0], 0, 0xffff, -1);
-    if (addr >= 0x2000 && addr < 0x4000) patchEdits.push([addr, int(a[1], 0, 255, 0)]);
+    if (isChipEditable(a[0] as number) && Number.isFinite(a[1])) patchEdits.push([a[0] as number, Math.max(0, Math.min(255, Math.round(a[1] as number)))]);
   }
 
   const label = obj(r.label);
@@ -183,6 +192,8 @@ export function validateCartridge(raw: unknown): Cartridge {
   const mutes = arr(r.mutes);
   const key = obj(r.key);
   const tempo = obj(r.tempo);
+  const threshold = obj(r.threshold);
+  const kindPatch = arr(r.kindPatch);
 
   return {
     format: CARTRIDGE_FORMAT,
@@ -209,11 +220,14 @@ export function validateCartridge(raw: unknown): Cartridge {
     levels: Array.from({ length: 10 }, (_, i) => num(levels[i], 0, 1, 1)),
     mutes: Array.from({ length: 10 }, (_, i) => (bool(mutes[i]) ? 1 : 0)),
     key: { root: int(key.root, 0, 11, 9), scale: int(key.scale, 0, 8, 2) },
-    tempo: { bpm: num(tempo.bpm, 20, 300, 124), swing: num(tempo.swing, 50, 75, 50) },
+    tempo: { bpm: num(tempo.bpm, 20, 300, 124), swing: num(tempo.swing, 50, 70, 50) },
     patchEdits,
     matter,
     ghosts,
     flightPlan,
+    kit: int(r.kit, -1, 7, -1),
+    threshold: { a: int(threshold.a, 0, 23, 0), b: int(threshold.b, 0, 23, 0) },
+    kindPatch: Array.from({ length: 8 }, (_, i) => int(kindPatch[i], -1, 7, -1)),
     seed: int(r.seed, 0, 0x7fffffff, 23),
     shape: num(r.shape, 0.1, 10, 1),
     label: { title: text(label.title, 48), catalogue: text(label.catalogue, 24) },
@@ -233,10 +247,23 @@ export function parseCartridge(json: string): Cartridge {
   return validateCartridge(raw);
 }
 
+/** Ghost records in full float precision are most of a Cartridge's bytes; a ten-thousandth is more than the groove needs. */
+const compact = (c: Cartridge): Cartridge => ({ ...c, ghosts: c.ghosts.map((g) => ({ ...g, intents: g.intents.map((v) => Math.round(v * 1e4) / 1e4) })) });
+
 export function serializeCartridge(c: Cartridge): string {
-  const s = JSON.stringify(c);
+  const s = JSON.stringify(compact(c));
   if (new TextEncoder().encode(s).length > MAX_CARTRIDGE_BYTES) throw new CartridgeError('cartridge too large');
   return s;
+}
+
+/** Does it fit the 64 KB a Cartridge may be (21), which every reader enforces? */
+export function cartridgeFits(c: Cartridge): boolean {
+  try {
+    serializeCartridge(c);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ── Labels: fake catalogue numbers in the house style ──

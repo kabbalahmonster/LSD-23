@@ -36,6 +36,7 @@ import { TickMachine, TState, CODE_START } from '../../../memory/tick-machine';
 import { UnitPool, PERMANENT } from '../../../audio/pool';
 import { S_HEADER, S_ROLEMAP, S_DUTY, S_INTERVALS, S_ARPS, S_TIMBRE, S_PATCHES, S_PATCH_BYTES, SHH, SPF, dDuty, dInterval, dOctave, dSweep, decEnum, decExp, decRange, decUnit } from './layout';
 import { KIT_NAMES } from './kit';
+import { SPARROW_PATCH_TABLE } from './panel';
 
 /** Voice slots (more than cells, so Waiting can exceed the pool). The Noise channel is pool slot MAXV. */
 export const MAXV = 64;
@@ -79,11 +80,12 @@ export const SPARROW_DESC: SoundChipDescriptor = {
   kits: KIT_NAMES,
   parameters: [
     { id: 'kit', label: 'Kit', addr: PATCH_A + S_HEADER + SHH.kit, min: 0, max: 2, decode: 'enum', options: [...KIT_NAMES] },
-    { id: 'tick', label: 'Tick', addr: PATCH_A + S_HEADER + SHH.tickMode, min: 0, max: 1, decode: 'enum', options: ['60 Hz', '50 Hz'] },
+    { id: 'tick', label: 'Tick', addr: PATCH_A + S_HEADER + SHH.tickMode, min: 0, max: 1, decode: 'enum', options: ['60 Hz', '50 Hz'], bytes: [0, 128] },
     { id: 'arp', label: 'Arp speed', addr: PATCH_A + S_HEADER + SHH.arpRate, min: 1, max: 8, decode: 'enum', options: ['1', '2', '3', '4', '5', '6', '7', '8'] },
     { id: 'echo', label: 'Echo level', addr: PATCH_A + S_HEADER + SHH.echoLevel, min: 0, max: 1, decode: 'range' },
     { id: 'drift', label: 'Drift', addr: PATCH_A + S_HEADER + SHH.driftCents, min: 0, max: 120, decode: 'range' },
   ],
+  patchTable: SPARROW_PATCH_TABLE,
   tickBrightness: 200,
   crunchMap: { low: 'Fresh batteries: 16 clean volume steps, true pitch', high: 'Flat batteries: volume steps collapse, pitch drifts' },
   laws: {
@@ -220,6 +222,11 @@ export class Sparrow implements SoundChip {
   private capAcc = 0;
   private capCount = 0;
   private capDiv = 12;
+
+  setTables(mem: Uint8Array): void {
+    this.mem = mem;
+    this.tm.mem = mem;
+  }
 
   init(ctx: ChipContext): void {
     this.sr = ctx.sampleRate;

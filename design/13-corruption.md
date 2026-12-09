@@ -94,7 +94,7 @@ The current stage comes from Strangeness ([12](12-visitors.md)), rising linearly
 - **The Strangeness macro** sets the overall level ([12](12-visitors.md)).
 - **The Parasite** infects objects by contact.
 - **Pressure** at stage 4 raises it by one, so an overcrowded universe begins to break.
-- **The Saucer** returns abductees with altered patches, held in a scratch slot until healed.
+- **The Saucer** returns abductees with altered patch bytes ([12](12-visitors.md)), pinned for 8 bars and then healed. Chips read patches from the shared table, so other voices using that patch change too.
 - **Heat and Crunch at maximum** raise it by one.
 - **The Stress button** in the Chip panel: while held, damage runs at stage 3's rate, whatever the Strangeness. This is also the control experiment F needs.
 

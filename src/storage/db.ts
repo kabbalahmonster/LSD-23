@@ -10,6 +10,8 @@ const DB_VERSION = 1;
 const STORE = 'cartridges';
 export const AUTOSAVE_KEY = '__autosave__';
 export const ROLLBACK_KEY = '__rollback__';
+/** When the autosave slot was last written (ms), in the same transaction: a parked session has to be newer to replace it. */
+const AUTOSAVE_AT_KEY = '__autosave_at__';
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 
@@ -40,8 +42,9 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
         if (!db) return resolve(null);
         try {
           const t = db.transaction(STORE, mode);
+          t.onabort = () => resolve(null); // quota: the write is refused at commit, after the request looked fine
           const r = fn(t.objectStore(STORE));
-          r.onsuccess = () => resolve(r.result);
+          t.oncomplete = () => resolve(r.result); // so nothing is reported done before the commit
           r.onerror = () => resolve(null);
         } catch {
           resolve(null);
@@ -51,7 +54,11 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
 }
 
 export async function saveCartridge(key: string, c: Cartridge): Promise<boolean> {
-  const res = await tx('readwrite', (s) => s.put(serializeCartridge(c), key));
+  const res = await tx('readwrite', (s) => {
+    const text = serializeCartridge(c); // too big throws, before anything is written
+    if (key === AUTOSAVE_KEY) s.put(Date.now(), AUTOSAVE_AT_KEY);
+    return s.put(text, key);
+  });
   return res !== null;
 }
 
@@ -72,6 +79,50 @@ export async function listCartridges(): Promise<string[]> {
 
 export async function deleteCartridge(key: string): Promise<void> {
   await tx('readwrite', (s) => s.delete(key));
+}
+
+// A page on its way out can't count on IndexedDB: its open transactions are aborted with the document. So the
+// session goes down the only synchronous way there is, and moves back into the database on the next boot.
+const PARKED_KEY = 'lsd23.parked.v1';
+const PARKED_AT_KEY = 'lsd23.parked.at.v1';
+
+/** `at`: when this copy was taken (ms), which can be well before the page went away. */
+export function parkSession(c: Cartridge, at: number): void {
+  try {
+    localStorage.setItem(PARKED_KEY, serializeCartridge(c));
+    localStorage.setItem(PARKED_AT_KEY, String(at));
+  } catch {
+    /* no storage, or too big: the last autosave stands */
+  }
+}
+
+function dropParked(): void {
+  localStorage.removeItem(PARKED_KEY);
+  localStorage.removeItem(PARKED_AT_KEY);
+}
+
+/**
+ * Move a parked session into the autosave slot, unless the autosave is newer. It stays parked until the database
+ * has it. An autosave with no time is from an older build, and a parked copy with no time counts as very old.
+ */
+export async function unparkSession(): Promise<void> {
+  try {
+    const raw = localStorage.getItem(PARKED_KEY);
+    if (raw === null) return;
+    let parked: Cartridge;
+    try {
+      parked = parseCartridge(raw);
+    } catch {
+      dropParked(); // unreadable now means unreadable always
+      return;
+    }
+    const at = Number(localStorage.getItem(PARKED_AT_KEY)) || 0;
+    const saved = await tx<unknown>('readonly', (s) => s.get(AUTOSAVE_AT_KEY));
+    if (typeof saved === 'number' && saved > at) dropParked();
+    else if (await saveCartridge(AUTOSAVE_KEY, parked)) dropParked();
+  } catch {
+    /* no storage: the last autosave stands */
+  }
 }
 
 /** When a shared link opens, keep the current autosave in the rollback slot. */
