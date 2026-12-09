@@ -3,7 +3,7 @@
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
 DOC NO.     LSD-OG-0023               REV   23 (of 2)
-MATCHES     build 0.1.0, build/s4     (Phase 4, part way)
+MATCHES     build 0.1.0, 13cf216     (Phase 4, part way)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
 DISTRIBUTION  Licensee. Also the kitchen noticeboard.
@@ -1256,6 +1256,6 @@ It's enough for a kick.
 | Rev | Build | What changed |
 |---|---|---|
 | 23 (of 1) | 0.1.0, f7e7edb | First printing. Everything. |
-| 23 (of 2) | 0.1.0, build/s4 | Added Tin Whisker, Mnemosyne, Marrow, Psalm and Dust (Section 9). Bay rewritten for Sound B, SPLIT, routing, Consoles, per-chip Hack Library and the Cross-Bus (Section 7). Threshold now has a Choose B button and crosses sound chips by pips. Action Row key renamed Big Crunch. Tempo slider now 40 to 190. PATCH names follow the chip. IMMORTAL removed from Pulsars. Ghost capture now gives messages. Unseated chip edits now save. Dimension table, Keeper costs, Dice, messages, running count, glossary and troubleshooting updated. Tickets #0092, #0115, #0161, #0230, #0253, #0276 and #0299 closed; #0322 and #0552 added. Also: Psalm and Glyph's phoneme fragments, Void captures going to Mnemosyne, Dust clouds dropping under kicks, output colour following a chip's share, and what pins and Bay changes do during a crossing. |
+| 23 (of 2) | 0.1.0, 13cf216 | Added Tin Whisker, Mnemosyne, Marrow, Psalm and Dust (Section 9). Bay rewritten for Sound B, SPLIT, routing, Consoles, per-chip Hack Library and the Cross-Bus (Section 7). Threshold now has a Choose B button and crosses sound chips by pips. Action Row key renamed Big Crunch. Tempo slider now 40 to 190. PATCH names follow the chip. IMMORTAL removed from Pulsars. Ghost capture now gives messages. Unseated chip edits now save. Dimension table, Keeper costs, Dice, messages, running count, glossary and troubleshooting updated. Tickets #0092, #0115, #0161, #0230, #0253, #0276 and #0299 closed; #0322 and #0552 added. Also: Psalm and Glyph's phoneme fragments, Void captures going to Mnemosyne, Dust clouds dropping under kicks, output colour following a chip's share, and what pins and Bay changes do during a crossing. |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*

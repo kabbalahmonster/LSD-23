@@ -530,3 +530,8 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Limit 1:** Lines implying someone is being asked and failing to answer ("something was asked", "Awaiting response", "rude", "I can't think of anything") came too close to the secret when read together. Removed, and #0552 stays an unexplained fault. Section 1's "OPERATORS STANDING BY! Just touch the screen!" separated.
 - **Open:** an Inspector PATCH on the anchor Pulsar does nothing (the anchor has no Voice). Ticket #0322 in the guide; to fix, or to remove the item from its ring.
 - **Player-facing rough edges for the next pass:** the Kit row always shows Sound A's kit names; Dice CHIP empties Sound B unless pinned; moving a chip between sockets takes several steps.
+
+### End of Session 4 (lead)
+- **Results:** unit 1,195/1,195; svelte-check 0 errors; browser 56 passed, 18 skipped by design, on desktop and phone profiles; crawl 161/161 (Dust and a sample re-run on the final code, Psalm slot 17 re-run after its last fix; the other single-chip rows predate the final fixes); 21 Daughterboard samples pass; H6 WAVs regenerated. Bundle about 415 KB gzipped.
+- **Psalm's lost kick:** a kick on a voice just struck by a snare, with no units free, went to a sub-voice with no resonators, in silence. It now takes the anchor's own voice. Regression tests added.
+- **Not verified:** nothing was heard, or run on a real phone. All checkpoints are PENDING. `build/s4` merged into `main` at the owner's request. Not pushed.

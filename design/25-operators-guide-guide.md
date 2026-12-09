@@ -242,37 +242,37 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Touch gestures and thresholds | 1, 5 | `src/input/recognizer.ts`, `src/input/params.ts`, `src/input/hittest.ts` | f7e7edb |
 | Fuse, split | 5 | `src/world/world.ts`, `src/world/tuning.ts` | f7e7edb |
 | Orbit tuning, beat steering | 5 | `src/world/world.ts`, `src/governor/governor.ts` | f7e7edb |
-| Big Crunch, Bang, Hold | 5 | `src/world/world.ts`, `src/ui/MacroDeck.svelte`, `src/input/keys.ts` | build/s4 |
-| Operator Strip | 6 | `src/ui/OperatorStrip.svelte` | build/s4 |
+| Big Crunch, Bang, Hold | 5 | `src/world/world.ts`, `src/ui/MacroDeck.svelte`, `src/input/keys.ts` | 13cf216 |
+| Operator Strip | 6 | `src/ui/OperatorStrip.svelte` | 13cf216 |
 | Corner glyphs, Workbench | 6 | `src/ui/CornerGlyphs.svelte`, `src/ui/Panel.svelte`, `src/ui/groove.ts` | f7e7edb |
-| Macro Deck, macros, Action Row | 6 | `src/ui/MacroDeck.svelte`, `src/ui/controls/ActionKey.svelte`, `src/ui/controls/PhysSlider.svelte` | build/s4 |
-| Inspector, all items | 6, 10 | `src/ui/inspector.ts`, `src/ui/Inspector.svelte`, `src/governor/governor.ts` (`sendPatch`) | build/s4 |
-| Time panel, Capture, Ghost list, Flight Plan | 7 | `src/ui/panels/TimePanel.svelte`, `src/ui/groove.ts`, `src/world/ghosts.ts` | build/s4 |
-| Chip panel, Hardware Bay, kits, Mix, Stress, Hack Library | 7 | `src/ui/panels/ChipPanel.svelte`, `src/ui/bay.ts` | build/s4 |
-| ADJUSTMENTS, BENCH WORK, FACTORY SETTINGS | 7, 9 | `src/ui/panels/ChipControls.svelte`, `src/ui/chip-controls.ts`, `src/chips/sound/*/panel.ts` | build/s4 |
+| Macro Deck, macros, Action Row | 6 | `src/ui/MacroDeck.svelte`, `src/ui/controls/ActionKey.svelte`, `src/ui/controls/PhysSlider.svelte` | 13cf216 |
+| Inspector, all items | 6, 10 | `src/ui/inspector.ts`, `src/ui/Inspector.svelte`, `src/governor/governor.ts` (`sendPatch`) | 13cf216 |
+| Time panel, Capture, Ghost list, Flight Plan | 7 | `src/ui/panels/TimePanel.svelte`, `src/ui/groove.ts`, `src/world/ghosts.ts` | 13cf216 |
+| Chip panel, Hardware Bay, kits, Mix, Stress, Hack Library | 7 | `src/ui/panels/ChipPanel.svelte`, `src/ui/bay.ts` | 13cf216 |
+| ADJUSTMENTS, BENCH WORK, FACTORY SETTINGS | 7, 9 | `src/ui/panels/ChipControls.svelte`, `src/ui/chip-controls.ts`, `src/chips/sound/*/panel.ts` | 13cf216 |
 | Laws panel | 7 | `src/ui/panels/LawsPanel.svelte` | f7e7edb |
-| Dimensions panel, Threshold pair, cast, To file, WAV | 7, 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/governor/threshold.ts`, `src/governor/governor.ts` | build/s4 |
-| Dice | 6, 7 | `src/governor/dice.ts`, `src/ui/MacroDeck.svelte`, `src/ui/groove.ts` | build/s4 |
+| Dimensions panel, Threshold pair, cast, To file, WAV | 7, 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/governor/threshold.ts`, `src/governor/governor.ts` | 13cf216 |
+| Dice | 6, 7 | `src/governor/dice.ts`, `src/ui/MacroDeck.svelte`, `src/ui/groove.ts` | 13cf216 |
 | SERVICE MENU | 7, 14 | `src/ui/SettingsSheet.svelte`, `src/ui/settings.ts` | f7e7edb |
 | Bare view | 7 | `src/ui/UIRoot.svelte`, `src/ui/bridge.ts` | f7e7edb |
-| X-Ray view, 24th pip | 6, 7 | `src/ui/xray/index.ts`. **Hard limit 1 applies.** | build/s4 |
+| X-Ray view, 24th pip | 6, 7 | `src/ui/xray/index.ts`. **Hard limit 1 applies.** | 13cf216 |
 | Leash values | 8 | `src/core/types.ts`, `src/governor/governor.ts`, [23](23-music-and-audio-spec.md) | f7e7edb |
-| Keeper | 8 | `src/governor/governor.ts`, `src/chips/sound/*/*.ts` (`keeperUnits`) | build/s4 |
+| Keeper | 8 | `src/governor/governor.ts`, `src/chips/sound/*/*.ts` (`keeperUnits`) | 13cf216 |
 | Pressure | 8 | `src/audio/pool.ts`, [23](23-music-and-audio-spec.md) | f7e7edb |
 | Tides, Epochs | 8 | `src/governor/governor.ts`, `src/data/styles/index.ts` | f7e7edb |
-| Styles and Dimensions table | 8 | `src/data/styles/index.ts`, `src/data/dimensions/index.ts`, `src/app/chips.ts` | build/s4 |
-| Halcyon | 9 | `src/chips/sound/halcyon/`, `src/ui/bay.ts`, `src/governor/classify.ts` | build/s4 |
-| Sparrow | 9 | `src/chips/sound/sparrow/`, `src/ui/bay.ts`, `src/governor/classify.ts` | build/s4 |
-| Tin Whisker | 9 | `src/chips/sound/tinwhisker/`, `src/ui/bay.ts` | build/s4 |
-| Mnemosyne, Void capture routing | 9 | `src/chips/sound/mnemosyne/`, `src/ui/bay.ts`, `src/audio/socket-host.ts` (`dacChip`) | build/s4 |
-| Marrow, filter curve | 9, 15 | `src/chips/sound/marrow/`, `src/ui/bay.ts` | build/s4 |
-| Psalm | 9 | `src/chips/sound/psalm/`, `src/ui/bay.ts` | build/s4 |
-| Dust | 9 | `src/chips/sound/dust/`, `src/ui/bay.ts` | build/s4 |
-| Sound B, SPLIT, routing | 6, 7, 12 | `src/ui/panels/ChipPanel.svelte`, `src/ui/panels/SplitControl.svelte`, `src/ui/chip-controls.ts` (`chipForObject`), `src/audio/bus.ts` (output colour by share) | build/s4 |
-| Threshold crossing by pips, pinned B, Bay changes mid-crossing | 7 | `src/governor/threshold.ts` (`crossingSeats`), `src/governor/governor.ts` (`seatCrossing`, `stepCrossing`) | build/s4 |
-| Consoles | 7 | `src/data/consoles.ts`, `src/ui/bay.ts` | build/s4 |
-| Cross-Bus, Psalm + Glyph fragments | 7, 9 | `src/data/cross-bus.ts`, `src/chips/video/glyph/words.ts` | build/s4 |
-| X-Ray NOTE row | 7, 11, 15 | `src/storage/chip-versions.ts`, `src/ui/xray/index.ts` | build/s4 |
+| Styles and Dimensions table | 8 | `src/data/styles/index.ts`, `src/data/dimensions/index.ts`, `src/app/chips.ts` | 13cf216 |
+| Halcyon | 9 | `src/chips/sound/halcyon/`, `src/ui/bay.ts`, `src/governor/classify.ts` | 13cf216 |
+| Sparrow | 9 | `src/chips/sound/sparrow/`, `src/ui/bay.ts`, `src/governor/classify.ts` | 13cf216 |
+| Tin Whisker | 9 | `src/chips/sound/tinwhisker/`, `src/ui/bay.ts` | 13cf216 |
+| Mnemosyne, Void capture routing | 9 | `src/chips/sound/mnemosyne/`, `src/ui/bay.ts`, `src/audio/socket-host.ts` (`dacChip`) | 13cf216 |
+| Marrow, filter curve | 9, 15 | `src/chips/sound/marrow/`, `src/ui/bay.ts` | 13cf216 |
+| Psalm | 9 | `src/chips/sound/psalm/`, `src/ui/bay.ts` | 13cf216 |
+| Dust | 9 | `src/chips/sound/dust/`, `src/ui/bay.ts` | 13cf216 |
+| Sound B, SPLIT, routing | 6, 7, 12 | `src/ui/panels/ChipPanel.svelte`, `src/ui/panels/SplitControl.svelte`, `src/ui/chip-controls.ts` (`chipForObject`), `src/audio/bus.ts` (output colour by share) | 13cf216 |
+| Threshold crossing by pips, pinned B, Bay changes mid-crossing | 7 | `src/governor/threshold.ts` (`crossingSeats`), `src/governor/governor.ts` (`seatCrossing`, `stepCrossing`) | 13cf216 |
+| Consoles | 7 | `src/data/consoles.ts`, `src/ui/bay.ts` | 13cf216 |
+| Cross-Bus, Psalm + Glyph fragments | 7, 9 | `src/data/cross-bus.ts`, `src/chips/video/glyph/words.ts` | 13cf216 |
+| X-Ray NOTE row | 7, 11, 15 | `src/storage/chip-versions.ts`, `src/ui/xray/index.ts` | 13cf216 |
 | Nebula | 9 | `src/chips/video/nebula/`, `src/ui/bay.ts`, [17](17-video-chips.md) | f7e7edb |
 | Glyph | 9 | `src/chips/video/glyph/`, `src/ui/bay.ts`, [17](17-video-chips.md) | f7e7edb |
 | Corruption stages, Leash limits | 10 | `src/memory/corruption.ts`, `src/ui/bay.ts`, `src/ui/FaultStrip.svelte` | f7e7edb |
@@ -281,15 +281,15 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Visitor bands, touches | 10 | `src/visitors/types.ts`, `src/visitors/director.ts`, `src/visitors/base.ts` | f7e7edb |
 | The Saucer | 10 | `src/visitors/saucer.ts`, `src/visitors/director.ts` | f7e7edb |
 | The Surveyor | 10 | `src/visitors/surveyor.ts` | f7e7edb |
-| Cartridges, share links, files | 11 | `src/ui/cartridges.ts`, `src/storage/cartridge.ts`, `src/storage/db.ts` | build/s4 |
+| Cartridges, share links, files | 11 | `src/ui/cartridges.ts`, `src/storage/cartridge.ts`, `src/storage/db.ts` | 13cf216 |
 | Autosave | 11 | `src/app/main.ts`, `src/storage/db.ts` | f7e7edb |
-| Messages and fault screens | 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/ui/FaultScreen.svelte`, `src/app/main.ts` | build/s4 |
-| Desktop keys, hover, wheel | 4, 12 | `src/input/keys.ts`, `src/input/pointer.ts`, `src/ui/UIRoot.svelte` | build/s4 |
-| One-Finger Mode | 14 | `src/input/recognizer.ts`, `src/ui/MacroDeck.svelte` | build/s4 |
-| Colour-independent shapes | 14 | `design/07-visual-language.md`, `src/ui/OperatorStrip.svelte` | build/s4 |
+| Messages and fault screens | 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/ui/FaultScreen.svelte`, `src/app/main.ts` | 13cf216 |
+| Desktop keys, hover, wheel | 4, 12 | `src/input/keys.ts`, `src/input/pointer.ts`, `src/ui/UIRoot.svelte` | 13cf216 |
+| One-Finger Mode | 14 | `src/input/recognizer.ts`, `src/ui/MacroDeck.svelte` | 13cf216 |
+| Colour-independent shapes | 14 | `design/07-visual-language.md`, `src/ui/OperatorStrip.svelte` | 13cf216 |
 | Reduced motion, contrast, glyph size | 14 | `src/ui/settings.ts`, `src/safety/safelight-math.ts` | f7e7edb |
 | Phone troubleshooting | 15 | `docs/PHONE-TESTING.md` | f7e7edb |
-| Adaptive quality | 15 | `src/render/quality.ts` | build/s4 |
+| Adaptive quality | 15 | `src/render/quality.ts` | 13cf216 |
 
 ## Checking accuracy before a release
 
