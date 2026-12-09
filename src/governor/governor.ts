@@ -1084,7 +1084,7 @@ export class Governor {
   private crossingTarget(t: number): StyleChips {
     const from = this.mergePinned(resolveChips(dimensionBySlot(this.pairA).chips, this.avail));
     const to = this.mergePinned(resolveChips(dimensionBySlot(this.pairB).chips, this.avail));
-    return { ...crossingSeats(from, to, t, this.chips), video: (thresholdSide(t) === 1 ? to : from).video };
+    return { ...crossingSeats(from, to, t, this.chips, (this.pinned & PIN.soundB) !== 0), video: (thresholdSide(t) === 1 ? to : from).video };
   }
 
   /** On a downbeat, after Threshold has moved: seat the chips the crossing needs. The split then walks from where it is. */

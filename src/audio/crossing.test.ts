@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Harness, ScriptBuilder } from '../../tools/crawler/harness';
 import { Intent, RH } from '../core/protocol';
 import { Macro, SoundChipId, VideoChipId } from '../core/types';
-import { session4Chips, setChipAvailable } from '../data/dimensions';
+import { DIMENSIONS, resolveChips, session4Chips, setChipAvailable } from '../data/dimensions';
 import type { UnitPool } from './pool';
 import type { SoundChip } from './socket';
 
@@ -30,6 +30,67 @@ const otherVideo = (h: Harness) => (h.gov.soundChips.video === VideoChipId.Glyph
 
 beforeAll(() => setChipAvailable(session4Chips));
 afterAll(() => setChipAvailable(null));
+
+describe('a pinned socket during a crossing', () => {
+  const slotOf = (soundA: number) => DIMENSIONS.find((d) => resolveChips(d.chips, session4Chips).soundA === soundA && d.chips.soundB < 0)!.slot;
+
+  /** Halcyon + Sparrow seated, `pins` on, then across to a Dimension whose first chip is `to`, checking 23 all the way. */
+  function pinned(pins: number[], to: number) {
+    const h = new Harness({ slot: slotOf(SoundChipId.Halcyon), pinChip: false, log: false });
+    h.gov.restoreChips([{ id: SoundChipId.Halcyon, pinned: false }, { id: S, pinned: false }], { id: VideoChipId.Nebula, pinned: false }, 16, 0);
+    const b = new ScriptBuilder();
+    b.tap(0, 0.1, 0.05);
+    b.pulsar(0.25, 0, 0);
+    b.mass(1, -0.3, 0.2, 0.06);
+    for (const socket of pins) b.intent(1, Intent.pinChip, [socket, 1]);
+    b.intent(2, Intent.setThresholdPair, [h.gov.dimension, slotOf(to)]);
+    const a = new Set<number>();
+    const bs = new Set<number>();
+    const shares = new Set<number>();
+    let bad = 0;
+    const hooks = [0.25, 0.5, 0.75, 1].map((t, i) => ({ beat: 8 + i * 8, fn: (x: Harness) => threshold(x, t) }));
+    for (let k = 4 * 16; k < 44 * 16; k++) {
+      hooks.push({
+        beat: k / 16,
+        fn: (x: Harness) => {
+          const host = x.renderer.host;
+          a.add(host.chipId);
+          bs.add(host.chipIdB);
+          shares.add(host.shareA);
+          if (pool(host.chip).n + (host.chipB ? pool(host.chipB).n : 0) !== 23) bad++;
+          if (!pool(host.chip).conserved() || (host.chipB && !pool(host.chipB).conserved())) bad++;
+        },
+      });
+    }
+    const r = h.run(b.build(), 12, 0, hooks);
+    expect(r.exceptions).toEqual([]);
+    expect(r.conservationFailures).toBe(0);
+    expect(bad).toBe(0);
+    return { h, a, bs, shares };
+  }
+
+  it('socket B pinned: Sparrow stays and holds its pips, and only socket A changes', () => {
+    const { h, a, bs, shares } = pinned([1], SoundChipId.Dust);
+    expect([...bs]).toEqual([S]);
+    expect([...shares]).toEqual([16]);
+    expect([...a].sort()).toEqual([SoundChipId.Halcyon, SoundChipId.Dust].sort());
+    expect(h.gov.soundChips.soundA).toBe(SoundChipId.Dust);
+    expect(h.gov.soundChips.soundB).toBe(S);
+  }, 120_000);
+
+  it('socket A pinned: Halcyon stays, and the pips move only as far as the other side asks', () => {
+    const { h, a } = pinned([0], SoundChipId.Dust);
+    expect([...a]).toEqual([SoundChipId.Halcyon]);
+    expect(h.gov.soundChips.soundA).toBe(SoundChipId.Halcyon);
+  }, 120_000);
+
+  it('both sockets pinned: nothing moves at all', () => {
+    const { a, bs, shares } = pinned([0, 1], SoundChipId.Dust);
+    expect([...a]).toEqual([SoundChipId.Halcyon]);
+    expect([...bs]).toEqual([S]);
+    expect([...shares]).toEqual([16]);
+  }, 120_000);
+});
 
 describe('a swap during a crossing', () => {
   it('a video swap asked for mid-walk lands on the live split, and the walk carries on', () => {
