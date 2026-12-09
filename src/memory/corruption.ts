@@ -65,9 +65,11 @@ export const SELF_FAULT_ONE_IN = 23;
  * records decoded from Working Memory as legitimate writes (Threshold blend, Dice undo): with it on,
  * damage there would launder into the Clean Image and be saved, breaking rule 9.
  */
-export const STYLE_TABLE_DAMAGE = false;
+export const STYLE_TABLE_DAMAGE = true;
 /** Offset of the 10-entry role → patch map in a sound chip's patch half (Address Slip target). */
 export const ROLE_MAP_OFFSET = 0x020;
+/** The HDR.videoGlitch byte each stage holds at least (the video chips scale it to their own look). */
+export const VIDEO_GLITCH: readonly number[] = [0, 0, 48, 96, 160, 160];
 /** Clock Slip values for the tick-divider byte: ¼×, ½×, 2×, 4×, ~8× (audio rate, nearly). */
 const CLOCK_SLIPS = [43, 86, 170, 213, 255] as const;
 
@@ -345,6 +347,8 @@ export class CorruptionEngine {
     if (this.budget > rate * 0.25 + 2) this.budget = rate * 0.25 + 2;
     this.damageTokens = Math.min(4, this.damageTokens + DAMAGE_EVENTS_PER_S * sec);
     const leash = this.leash;
+    // The picture breaks with the sound, within the Leash. Healing keeps pulling this byte down; damage can push it higher.
+    if (zoneInReach(ZONES[Z.clock], st, leash) && this.wm.mem[HDR.videoGlitch] < VIDEO_GLITCH[st]) this.wm.writeDamage(HDR.videoGlitch, VIDEO_GLITCH[st]);
     let guard = 0;
     while (this.budget >= 1 && guard++ < 256) this.budget -= Math.max(1, this.hit(st, leash, t));
   }

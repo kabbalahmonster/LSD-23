@@ -24,7 +24,8 @@ import {
 } from './corruption';
 import { faultMessage, readFault, FAULT_CODES, FICTIONAL_FAULT_BASE } from './corruption-faults';
 import { L, encodeMacros, type MacrosView } from './tables';
-import { HDR, REGIONS, STYLE_A, PATCH_A, PROGRAM_BASE, PROGRAM_SLOT_BYTES } from './map';
+import { HDR, REGIONS, STYLE_A, PATCH_A, PROGRAM_BASE, PROGRAM_SLOT_BYTES, programAddr } from './map';
+import { STYLE_TABLE_DAMAGE } from './corruption';
 import { SR, encHealMul } from '../governor/tables';
 import { Evt, Intent, SH, SNAP_SIZE } from '../core/protocol';
 import { Kind, Law, Macro } from '../core/types';
@@ -475,5 +476,34 @@ describe('SimCore hook', () => {
     for (let a = PATCH_A; a < PATCH_A + 2000; a++) n.c.wm.writeDamage(a, n.c.wm.mem[a] ^ 0xff);
     n.c.runUntil(RATE * 0.25);
     expect(healingEqualsClean(n.c.wm)).toBeLessThan(slow);
+  });
+});
+
+describe('POKE marks and healing (20: healing skips a poked byte "until that voice ends")', () => {
+  it('a poked byte heals once the voice that poked it stops, and not before', async () => {
+    const { TickMachine } = await import('./tick-machine');
+    const wm = WorkingMemory.create([], false);
+    const tm = new TickMachine(2, wm.mem, wm.poked, 7);
+    const addr = programAddr(3) + 200;
+    wm.writeDamage(addr, wm.clean![addr] ^ 0x40);
+    wm.markPoked(addr);
+    (tm as unknown as { pokedSlots: Uint32Array }).pokedSlots[0] = 1 << 3;
+    (tm as unknown as { pokedSlots: Uint32Array }).pokedSlots[1] = 1 << 3;
+    for (let i = 0; i < 4000; i++) wm.heal(23, 0);
+    expect(wm.mem[addr]).not.toBe(wm.clean![addr]);
+    tm.stop(0); // another voice's run still holds the slot
+    for (let i = 0; i < 4000; i++) wm.heal(23, 0);
+    expect(wm.mem[addr]).not.toBe(wm.clean![addr]);
+    tm.stop(1);
+    for (let i = 0; i < 4000; i++) wm.heal(23, 0);
+    expect(wm.mem[addr]).toBe(wm.clean![addr]);
+  });
+});
+
+describe('Style table damage (on since every legitimate write reads the Clean Image)', () => {
+  it('reaches the Style tables at Drift, stage 3, and leaves the Clean Image alone', () => {
+    expect(STYLE_TABLE_DAMAGE).toBe(true);
+    expect(reachRanges(3, LeashLevel.Drift).some(([a]) => a === STYLE_A)).toBe(true);
+    expect(reachRanges(3, LeashLevel.Groove).some(([a]) => a === STYLE_A)).toBe(false);
   });
 });

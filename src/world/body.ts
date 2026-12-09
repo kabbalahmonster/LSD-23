@@ -87,6 +87,8 @@ export interface Body extends Matter {
   vaux: number;
   vaux2: number;
   abductedBy: number;
+  /** The patch slot a Saucer's alteration heals back to (what a Cartridge saves while it's altered). */
+  patchHealsTo: number;
   stepMask: number;
   trappable: boolean;
 }
@@ -111,6 +113,7 @@ export function resetBody(b: Body, id: number, kind: Kind): Body {
   b.units = 0;
   b.flags = 0;
   b.patchOverride = -1;
+  b.patchHealsTo = -1;
   b.owner = 0;
   b.birthBeat = 0;
   b.birthTime = 0;

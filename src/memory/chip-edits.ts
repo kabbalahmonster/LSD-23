@@ -1,0 +1,146 @@
+/**
+ * Player edits from the Chip panel (06, 15, 21 `patchEdits`), held on the Sim side.
+ *
+ * An edit is a legitimate Working Memory write (13): it goes into the Clean Image, so healing and a
+ * Reseat restore the edit, not the factory byte, and damage on top of it is never saved. Only a sound
+ * chip's own tables can be edited: its patch half and its ten program slots. Everything there is one
+ * byte read through a safe decoder (rule 8), and the limiter sits after the sockets (rule 10).
+ *
+ * Installing a chip overwrites its tables, so edits are kept per chip, half-relative, and written
+ * back when that chip is seated again (in either socket). The socket host writes a chip's factory
+ * tables into live memory on the swap's own sample, so the edits go to the Clean Image at once and to
+ * live memory as host requests timed on that same sample, right behind the swap: the outgoing chip
+ * never reads them, and the incoming chip never plays a factory byte in their place.
+ */
+import { PATCH_A, PATCH_B, PATCH_HALF, PROGRAM_BASE, PROGRAM_SLOT_BYTES } from './map';
+import type { WorkingMemory } from './working-memory';
+
+/** Enough for any real session, and small enough that a Cartridge always fits its 64 KB (21). */
+export const MAX_CHIP_EDITS = 2048;
+
+const PROGRAM_HALF = 10 * PROGRAM_SLOT_BYTES;
+/** Half-relative keys: patch offsets, then program offsets above this. */
+const PROGRAM_KEY = PATCH_HALF;
+
+/** Program slots a Chip panel edit may touch: slots 0..19 (one per role per half), not the spare macro slots. */
+export const PROGRAM_EDIT_END = PROGRAM_BASE + 2 * PROGRAM_HALF;
+
+export function isChipEditable(addr: number): boolean {
+  return Number.isInteger(addr) && ((addr >= PATCH_A && addr < PATCH_B + PATCH_HALF) || (addr >= PROGRAM_BASE && addr < PROGRAM_EDIT_END));
+}
+
+/** Which socket half an editable address belongs to. */
+export function halfOf(addr: number): 0 | 1 {
+  if (addr >= PROGRAM_BASE) return addr >= PROGRAM_BASE + PROGRAM_HALF ? 1 : 0;
+  return addr >= PATCH_B ? 1 : 0;
+}
+
+/** Address → half-relative key (the same on either socket). */
+export function keyOf(addr: number): number {
+  if (addr >= PROGRAM_BASE) return PROGRAM_KEY + ((addr - PROGRAM_BASE) % PROGRAM_HALF);
+  return (addr - PATCH_A) % PATCH_HALF;
+}
+
+/** Half-relative key → address on socket half `half`. */
+export function addrOf(half: 0 | 1, key: number): number {
+  if (key >= PROGRAM_KEY) return PROGRAM_BASE + half * PROGRAM_HALF + (key - PROGRAM_KEY);
+  return (half ? PATCH_B : PATCH_A) + key;
+}
+
+/** Write a byte to live Working Memory from the audio side, on sample `time` (SocketOp.chipByte). */
+export type LiveByteWriter = (time: number, addr: number, byte: number) => void;
+
+export class ChipEdits {
+  private readonly byChip = new Map<number, Map<number, number>>();
+  private readonly seated: [number, number] = [-1, -1];
+  private count = 0;
+
+  constructor(
+    private readonly wm: WorkingMemory,
+    private readonly live: LiveByteWriter | null = null,
+  ) {}
+
+  /**
+   * The Sim calls this every step: a chip newly in a socket gets its edits back over its fresh tables.
+   * `swapAt` is the sample its swap lands on; `running` means live memory must wait for that sample.
+   */
+  sync(soundA: number, soundB: number, swapAt = 0, running = false): void {
+    if (soundA !== this.seated[0]) this.seat(0, soundA, swapAt, running);
+    if (soundB !== this.seated[1]) this.seat(1, soundB, swapAt, running);
+  }
+
+  private seat(half: 0 | 1, chip: number, swapAt: number, running: boolean): void {
+    this.seated[half] = chip;
+    const edits = this.byChip.get(chip);
+    if (!edits) return;
+    for (const [key, byte] of edits) {
+      const addr = addrOf(half, key);
+      if (!running) this.wm.writeLegit(addr, byte);
+      else if (this.wm.clean) this.wm.clean[addr] = byte;
+      this.live?.(swapAt, addr, byte);
+    }
+  }
+
+  /** A player edit. Anything that isn't an integer byte on a seated chip's own tables is refused. */
+  edit(addr: number, byte: number): boolean {
+    if (!isChipEditable(addr) || !Number.isInteger(byte) || byte < 0 || byte > 255) return false;
+    const chip = this.seated[halfOf(addr)];
+    if (chip < 0) return false;
+    if (!this.remember(chip, keyOf(addr), byte, this.wm.rom ? this.wm.rom[addr] : -1)) return false;
+    this.wm.writeLegit(addr, byte);
+    return true;
+  }
+
+  /** Back to the factory byte drops the edit, so an untouched chip saves nothing. */
+  private remember(chip: number, key: number, byte: number, factory: number): boolean {
+    let edits = this.byChip.get(chip);
+    if (byte === factory) {
+      if (edits?.delete(key)) this.count--;
+      return true;
+    }
+    if (!edits) this.byChip.set(chip, (edits = new Map()));
+    if (!edits.has(key)) {
+      if (this.count >= MAX_CHIP_EDITS) return false;
+      this.count++;
+    }
+    edits.set(key, byte);
+    return true;
+  }
+
+  /** `patchEdits` for a Cartridge: the seated chips' edits, as [address, byte]. Never read from Working Memory. */
+  toCartridge(): Array<[number, number]> {
+    const out: Array<[number, number]> = [];
+    for (const half of [0, 1] as const) {
+      const edits = this.seated[half] >= 0 ? this.byChip.get(this.seated[half]) : undefined;
+      if (edits) for (const [key, byte] of edits) out.push([addrOf(half, key), byte]);
+    }
+    return out.sort((a, b) => a[0] - b[0]);
+  }
+
+  /**
+   * A Cartridge's `patchEdits` replace all edits. They belong to the chips the Cartridge names: a chip
+   * that isn't seated (or isn't built) gets them only if it's seated later, never some other chip.
+   */
+  restore(edits: ReadonlyArray<readonly [number, number]>, chips: readonly [number, number], swapAt = 0): void {
+    const rom = this.wm.rom;
+    for (const half of [0, 1] as const) {
+      const cur = this.seated[half] >= 0 ? this.byChip.get(this.seated[half]) : undefined;
+      if (cur && rom) for (const key of cur.keys()) this.wm.writeLegit(addrOf(half, key), rom[addrOf(half, key)]);
+    }
+    this.byChip.clear();
+    this.count = 0;
+    for (const [addr, byte] of edits) {
+      if (!isChipEditable(addr) || !Number.isInteger(byte) || byte < 0 || byte > 255) continue;
+      const half = halfOf(addr);
+      const chip = chips[half];
+      if (chip < 0) continue;
+      this.remember(chip, keyOf(addr), byte, this.seated[half] === chip && rom ? rom[addr] : -1);
+    }
+    for (const half of [0, 1] as const) if (this.seated[half] >= 0) this.seat(half, this.seated[half], swapAt, false);
+  }
+
+  /** How many edits are held, across all chips (diagnostic). */
+  get size(): number {
+    return this.count;
+  }
+}

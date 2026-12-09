@@ -417,6 +417,25 @@ describe('Hold, Panic, screen', () => {
     expect(m.y).toBeLessThan(y);
   });
 
+  it('a ring that crossed an object during a Hold never strikes it late; the next ring does', () => {
+    const H = worldHarness();
+    H.world.createPulsar(0, 0, -1, 0);
+    const bar = H.tr.samplesPerBar;
+    H.run(bar + H.tr.samplesPerBeat * 0.25); // bar 2's striking ring is on its way
+    const m = H.world.createMass(0.25, 0, 0.03, 0, 0, true)!; // it arrives half a bar after its downbeat
+    H.world.hold(H.t);
+    const n = H.events.length;
+    H.run(H.t + bar);
+    H.world.releaseHold(H.t);
+    const heldUntil = H.t;
+    H.run(H.t + 2 * bar);
+    const resumed = H.events.find((e, i) => i >= n && e.type === Evt.holdChanged && e.a === 0)!;
+    expect(resumed.time).toBeGreaterThanOrEqual(heldUntil);
+    const strikes = H.events.slice(n).filter((e) => e.type === Evt.strike && e.id === m.id);
+    expect(strikes.length).toBeGreaterThan(0); // later rings still strike it
+    for (const e of strikes) expect(e.time).toBeGreaterThanOrEqual(resumed.time);
+  });
+
   it('double-press of Hold is a full stop', () => {
     const H = worldHarness();
     H.world.hold(1000);

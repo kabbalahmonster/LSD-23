@@ -20,13 +20,16 @@ import type { RequestWriter, FlashWriter, WorldEvent } from '../core/sim-contrac
 import type { SpscRing, TripleBuffer } from '../core/channels';
 import type { WorkingMemory } from '../memory/working-memory';
 import { encodeLaws, encodeMacros, readLaws, readMacros, newLaws, newMacros, L as LA, type LawsView, type MacrosView } from '../memory/tables';
-import { HDR, PALETTE_BASE, PALETTE_BYTES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from '../memory/map';
-import { G, decBpm, decSwing, decKey, decScale } from '../governor/tables';
+import { HDR, PALETTE_BASE, PALETTE_BYTES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES, STYLE_A } from '../memory/map';
+import { G, GOV_BASE, GOV_END, STYLE_RECORD_BYTES, decBpm, decSwing, decKey, decScale } from '../governor/tables';
+import { applyLoadPlan, noPins, planDimensionLoad } from '../governor/load';
 import type { Cartridge, CartridgeGhost, CartridgeObject } from '../storage/cartridge';
 import { World } from './world';
 import { CaptureBuffer, GhostBank, GHOST } from './ghosts';
 import { NullGovernor, type GovernorFactory, type GovernorLike } from './governor-like';
 import { T } from './tuning';
+import { ChipEdits } from '../memory/chip-edits';
+import { SocketOp } from '../audio/ids';
 import { CorruptionEngine } from '../memory/corruption'; // Corruption hook (src/memory/corruption.ts)
 import { VisitorDirector } from '../visitors/director'; // Visitors hook (src/visitors)
 
@@ -77,11 +80,13 @@ const DELTA_EVERY = 15;
  * returned with every 'save' reply, so autosave never reconstructs it from a snapshot.
  */
 export type CartridgeState = Pick<Cartridge, 'macros' | 'laws' | 'levels' | 'mutes' | 'key' | 'tempo'> & {
-  dimension: { slot: number };
+  dimension: { slot: number; overrides?: Record<string, number> };
   /** Ghosts (Cartridge format), Flight Plan and chips with pins. Optional so older callers still type-check. */
   ghosts?: CartridgeGhost[];
   flightPlan?: Cartridge['flightPlan'];
   chips?: Cartridge['chips'];
+  /** Chip panel edits (a Cartridge's `patchEdits`). */
+  patchEdits?: Cartridge['patchEdits'];
 };
 
 /** Optional Governor extras SimCore uses when present (see governor-like.ts). */
@@ -95,15 +100,24 @@ interface GovernorExtras {
   // ── Groovebox (Session 3): snapshot fields and Cartridge state ──
   readonly thresholdA?: number;
   readonly thresholdB?: number;
+  readonly thresholdVideoA?: number;
+  readonly thresholdVideoB?: number;
   readonly flightStep?: number;
   readonly kit?: number;
   readonly pinned?: number;
   readonly soundChips?: { soundA: number; soundB: number; video: number; splitA: number };
+  /** The sample the latest sound chip swap lands on. */
+  readonly soundSwapAt?: number;
   readonly flightPlanState?: Cartridge['flightPlan'];
   loadFlightPlan?: (fp: Cartridge['flightPlan']) => void;
   restoreChips?: (sound: ReadonlyArray<{ id: number; pinned: boolean }>, video: { id: number; pinned: boolean }, split: number, time: number) => void;
 }
 const CAPTURE_BARS = GHOST.historyBars;
+/** What a Dimension load writes besides laws and macros, which a Cartridge saves in their own right. */
+const OVERRIDE_RANGES: ReadonlyArray<readonly [number, number]> = [
+  [STYLE_A, STYLE_A + STYLE_RECORD_BYTES],
+  [GOV_BASE, GOV_END],
+];
 
 class NullRequests implements RequestWriter {
   claim(): void {}
@@ -137,6 +151,8 @@ export class SimCore {
   readonly ghosts: GhostBank;
   /** Corruption hook: damages Working Memory each step; scales healing by the Style; stage byte and snapshot fields. */
   readonly corruption: CorruptionEngine;
+  /** Chip panel edits: legitimate writes to the seated chips' tables, kept per chip across swaps. */
+  readonly chipEdits: ChipEdits;
   /** Visitors hook: the Visitor director (22 step 3). */
   readonly visitors: VisitorDirector;
   /** Samples per step (sampleRate / 60, not rounded: exact sample times are floats). */
@@ -192,6 +208,7 @@ export class SimCore {
     this.report = o.report ?? null;
     this.healPerStep = o.healPerStep ?? 23;
     this.videoChip = o.videoChip ?? -1;
+    this.chipEdits = new ChipEdits(this.wm, (time, addr, byte) => this.requests.system(time, SocketOp.chipByte, -1, addr, byte));
     this.corruption = new CorruptionEngine({ wm: this.wm, sampleRate: o.sampleRate, flash: this.flash, transport: this.transport, seed: o.seed ?? 23 }); // Corruption hook
     for (let i = 0; i < MAX_PENDING; i++) this.pending.push(new Float64Array(INTENT_SLOT));
     this.world = new World({ transport: this.transport, mem: this.wm.mem, w: o.w ?? 1, h: o.h ?? 1, seed: o.seed ?? 23 });
@@ -205,10 +222,12 @@ export class SimCore {
       onRequestAnchor: (time, x, y) => this.world.requestAnchor(time, x, y),
     });
     this.world.hooks = this.governor;
+    this.syncChipEdits();
     // Visitors hook: they act through queued Intents, at step 3 of each World step.
     this.visitors = new VisitorDirector({
       world: this.world,
       mem: this.wm.mem,
+      wm: this.wm,
       seed: o.seed ?? 23,
       push: (code, time, payload, source) => void this.intent(code, time, payload, source),
       chipA: () => (this.lastReport && this.lastReport.length >= REPORT_SIZE ? this.lastReport[RH.chipA] : 0),
@@ -326,6 +345,10 @@ export class SimCore {
     if (code === Intent.setLevel || code === Intent.setMute) this.mirrorLevel(code, num(0), num(1));
     if (code === Intent.stress) this.corruption.setStress(num(0) > 0); // Corruption hook (still routed on)
     if (code === Intent.captureBars || code === Intent.ghostControl) return this.ghostIntent(code, num(0), num(1), num(2), time);
+    if (code === Intent.chipEdit) {
+      if (source === 0) this.chipEdits.edit(rec[p], rec[p + 1]); // the player's own hand: Ghosts and Visitors don't edit chips
+      return;
+    }
 
     if (!this.started) {
       const startsIt = (code === Intent.contact && num(2) > 0) || (this.isMatter(code) && code !== Intent.cancelGesture) || code === Intent.createPulsar;
@@ -341,10 +364,15 @@ export class SimCore {
     const matter = this.isMatter(code);
     const ev0 = this.world.events.count;
     if (source === 0 && matter) {
-      this.capture.push(rec, off, time, this.transport.beatAt(time));
       const ref = code >= Intent.strikeObject && code <= Intent.deleteObject ? this.world.get(num(0)) : code === Intent.dialPulsar ? this.world.get(num(0)) : undefined;
-      if (ref && !ref.gone) this.capture.annotate(-1, ref.kind, ref.x, ref.y);
+      // Ghosts record matter gestures: a replayed drag must not take hold of a Visitor.
+      if (!ref || ref.kind !== Kind.Visitor) {
+        this.capture.push(rec, off, time, this.transport.beatAt(time));
+        if (ref && !ref.gone) this.capture.annotate(-1, ref.kind, ref.x, ref.y);
+      }
     }
+    // Panic: "Ghosts are muted but not deleted" (22).
+    if (code === Intent.panic) for (let id = 1; id <= GHOST.max; id++) this.ghostIntent(Intent.ghostControl, id, 0, 0, time);
 
     if (code === Intent.setMacro || code === Intent.setLaw) {
       this.controlIntent(code, rec, off, time);
@@ -521,8 +549,14 @@ export class SimCore {
         if (this.world.cancelPendingAnchor()) this.anchorOnStart = true;
       } else this.sendGov(Intent.loadDimension, t, slot);
     }
+    this.applyOverrides(s.dimension?.overrides);
     // Chips (and pins) after the Dimension, before the first touch only (later they'd need the downbeat).
     if (s.chips && !this.started && g.restoreChips) g.restoreChips(s.chips.sound, s.chips.video, s.chips.split, t);
+    this.syncChipEdits();
+    if (s.patchEdits) {
+      const seated = g.soundChips;
+      this.chipEdits.restore(s.patchEdits, s.chips ? [s.chips.sound[0]?.id ?? -1, s.chips.sound[1]?.id ?? -1] : [seated?.soundA ?? 0, seated?.soundB ?? -1], g.soundSwapAt ?? t);
+    }
     if (s.flightPlan !== undefined && g.loadFlightPlan) g.loadFlightPlan(s.flightPlan);
     if (s.ghosts) {
       const ids = this.ghosts.fromCartridge(s.ghosts);
@@ -574,7 +608,7 @@ export class SimCore {
     const mac = readMacros(c, newMacros());
     const r3 = (v: number) => Math.round(v * 1000) / 1000;
     return {
-      dimension: { slot: this.governor.dimension },
+      dimension: { slot: this.governor.dimension, overrides: this.overrides(c) },
       macros: { leash: r3(mac.leash), crunch: r3(mac.crunch), heat: r3(mac.heat), threshold: r3(mac.threshold), strangeness: r3(mac.strangeness) },
       laws: {
         gravity: laws.gravity,
@@ -590,10 +624,42 @@ export class SimCore {
       mutes: Array.from(this.roleMutes),
       key: { root: decKey(c[G.key]), scale: decScale(c[G.scale]) },
       tempo: { bpm: decBpm(c[G.bpm]), swing: decSwing(c[G.swing]) },
+      patchEdits: this.chipEdits.toCartridge(),
       ghosts: this.ghosts.toCartridge(),
       flightPlan: (this.governor as GovernorExtras).flightPlanState ?? null,
       ...this.chipsState(),
     };
+  }
+
+  /** Whichever sound chips are in the sockets now get their edits back (with no Governor to ask, socket A is chip 0). */
+  private syncChipEdits(): void {
+    const c = (this.governor as GovernorLike & GovernorExtras).soundChips;
+    if (c) this.chipEdits.sync(c.soundA, c.soundB, (this.governor as GovernorLike & GovernorExtras).soundSwapAt ?? this.simTime, this.started);
+    else this.chipEdits.sync(0, -1);
+  }
+
+  /**
+   * Doc 21's Dimension overrides: Clean Image bytes of the Style and music tables that differ from what the
+   * factory Dimension would write (a Dice roll, a Threshold blend). Key `b<address>`, value the byte.
+   */
+  private overrides(clean: Uint8Array): Record<string, number> {
+    const out: Record<string, number> = {};
+    const rom = this.wm.rom;
+    const slot = this.governor.dimension;
+    if (!rom || !(slot >= 1 && slot <= 23)) return out;
+    const factory = rom.slice();
+    applyLoadPlan(planDimensionLoad(slot, noPins(), true), (a, b) => (factory[a & 0xffff] = b & 255));
+    for (const [start, end] of OVERRIDE_RANGES) for (let a = start; a < end; a++) if (clean[a] !== factory[a]) out[`b${a}`] = clean[a];
+    return out;
+  }
+
+  /** Untrusted (a Cartridge): only those two tables, and every byte of them decodes safely (rule 8). */
+  private applyOverrides(o: Record<string, number> | undefined): void {
+    if (!o) return;
+    for (const k of Object.keys(o)) {
+      const a = Number(k.slice(1));
+      if (k[0] === 'b' && OVERRIDE_RANGES.some(([start, end]) => a >= start && a < end)) this.writeLegit(a, Math.round(o[k]) & 255);
+    }
   }
 
   /** Installed chips and pins, in Cartridge form (when the Governor knows them). */
@@ -689,6 +755,7 @@ export class SimCore {
     if (this.started) this.governor.tick(t1);
     w.flushDead(t1);
     if (this.started) this.capture.prune(t1 - CAPTURE_BARS * this.transport.samplesPerBar);
+    this.syncChipEdits();
     this.simTime = t1;
     this.seq++;
     if (this.seq % DELTA_EVERY === 0) this.writeSharedDelta();
@@ -837,6 +904,8 @@ export class SimCore {
     h[SH.ghostMuteMask] = this.ghosts.muteMask;
     h[SH.thresholdA] = gx.thresholdA ?? -1;
     h[SH.thresholdB] = gx.thresholdB ?? -1;
+    h[SH.thresholdChipA] = (gx.thresholdVideoA ?? -1) + 1;
+    h[SH.thresholdChipB] = (gx.thresholdVideoB ?? -1) + 1;
     h[SH.flightStep] = gx.flightStep ?? -1;
     h[SH.kit] = gx.kit ?? 0;
     h[SH.pinned] = gx.pinned ?? 0;

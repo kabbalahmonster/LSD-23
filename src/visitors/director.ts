@@ -23,6 +23,8 @@ import { VISITOR_TIER, VISITOR_UNIT_CAP, tierUnits } from '../governor/classify'
 import { Rng } from '../world/rng';
 import type { World } from '../world/world';
 import type { Body } from '../world/body';
+import type { WorkingMemory } from '../memory/working-memory';
+import { alterPatch, pickAlterSlot } from './alter';
 import { VisitorBase, type StepInfo, type VisitorHost } from './base';
 import { Saucer } from './saucer';
 import { Surveyor } from './surveyor';
@@ -38,6 +40,8 @@ export interface DirectorOptions {
   world: World;
   /** Working Memory (the Style's likely-Visitors mask). */
   mem: Uint8Array;
+  /** Working Memory itself, for the Saucer's altered patch bytes (without it, only the slot changes). */
+  wm?: WorkingMemory;
   seed?: number;
   /** Queue an Intent (SimCore.intent). */
   push: (code: number, time: number, payload: number[], source: number) => void;
@@ -59,6 +63,8 @@ interface Heal {
   prev: number;
   at: number;
   source: number;
+  /** The altered bytes in Working Memory (empty if the chip has no patch map). */
+  addrs: number[];
 }
 
 const DIED_SWALLOWED = 2; // world.ts DiedBy.swallowed
@@ -73,6 +79,8 @@ export class VisitorDirector implements VisitorHost {
   playedS: number;
 
   private readonly mem: Uint8Array;
+  private readonly wm: WorkingMemory | undefined;
+  private wasAlone = true;
   private readonly seed: number;
   private readonly rng: Rng;
   private readonly push: DirectorOptions['push'];
@@ -92,6 +100,7 @@ export class VisitorDirector implements VisitorHost {
   constructor(o: DirectorOptions) {
     this.world = o.world;
     this.mem = o.mem;
+    this.wm = o.wm;
     this.seed = (o.seed ?? 23) >>> 0;
     this.rng = new Rng((this.seed ^ 0x5a17) >>> 0);
     this.push = o.push;
@@ -155,8 +164,15 @@ export class VisitorDirector implements VisitorHost {
     this.lastBar = s.bar;
     this.playedS += s.dt;
 
+    // Turned down to Alone: no Visitors, no Corruption (12). The first-visit Saucer passes regardless.
+    const alone = bandOf(w.macros.strangeness).maxVisitors === 0;
+    const goneAlone = alone && !this.wasAlone;
+    this.wasAlone = alone;
+    if (goneAlone) for (const v of this.visitors) if (!(v instanceof Saucer && v.passThrough)) v.leave();
+
     if (s.newBar) {
       const band = bandOf(w.macros.strangeness);
+      this.overBand(band.maxVisitors);
       if (band.maxVisitors === 0) this.pendingType = -1;
       else if (s.bar > 0 && s.bar % VT.arrivalEveryBars === 0) this.rollArrival(t1);
       if (this.pendingType >= 0 && !s.calm) {
@@ -184,7 +200,7 @@ export class VisitorDirector implements VisitorHost {
     }
     this.carry();
     this.feeding(t1);
-    this.healing(t1);
+    this.healing(t1, goneAlone);
 
     // Departures.
     for (let i = this.visitors.length - 1; i >= 0; i--) {
@@ -195,6 +211,19 @@ export class VisitorDirector implements VisitorHost {
       const b = v.body;
       if (!b.gone && w.get(b.id) === b) w.kill(b, t1, DIED_DELETED, 0);
       w.events.push(Evt.visitorLeave, t1, b.id, -1, b.x, b.y, v.trapped ? 1 : 0, Kind.Visitor, v.type, v.trapped ? 1 : 0);
+    }
+  }
+
+  /** Strangeness turned down below the head count: the longest-staying leave, one per bar. */
+  private overBand(max: number): void {
+    if (max <= 0) return;
+    let here = 0;
+    for (const v of this.visitors) if (!v.leaving) here++;
+    if (here <= max) return;
+    for (const v of this.visitors) {
+      if (v.leaving || v.stays || (v instanceof Saucer && v.passThrough)) continue;
+      v.leave();
+      return;
     }
   }
 
@@ -287,7 +316,8 @@ export class VisitorDirector implements VisitorHost {
 
   /**
    * Put an abductee down at (x, y): it's let go as if by a finger (parks or floats free). With
-   * `alter`, its patch comes back altered (a scratch patch slot) and heals after `VT.healBars`.
+   * `alter`, it comes back on a patch slot whose bytes are damaged in Working Memory; both heal after
+   * `VT.healBars`.
    */
   private release(id: number, x: number, y: number, alter: boolean, time: number): void {
     const a = this.abductions.get(id);
@@ -317,24 +347,33 @@ export class VisitorDirector implements VisitorHost {
     w.applyIntent(Intent.releaseObject, r, 0, time);
     if (alter) {
       const prev = a.prevPatch;
-      let slot = Math.floor(a.saucer.rng.next() * 7);
-      if (slot >= prev && prev >= 0) slot++;
-      slot = Math.max(0, Math.min(7, slot));
+      const { slot, role } = pickAlterSlot(a.saucer.rng, prev);
+      const at = time + VT.healBars * w.transport.samplesPerBar;
+      const addrs = this.wm ? alterPatch(this.wm, this.chipA(), role, a.saucer.rng, at) : [];
       this.send(a.saucer.source, Intent.setObjectValue, time, [id, 6, slot]);
       for (let i = this.heals.length - 1; i >= 0; i--) if (this.heals[i].id === id) this.heals.splice(i, 1);
-      this.heals.push({ id, slot, prev, at: time + VT.healBars * w.transport.samplesPerBar, source: a.saucer.source });
+      m.flags |= Flag.Corrupted;
+      m.patchHealsTo = prev;
+      this.heals.push({ id, slot, prev, at, source: a.saucer.source, addrs });
     }
     w.events.push(Evt.returned, time, a.saucer.body.id, id, m.x, m.y, 1, Kind.Visitor, id, alter ? 0 : 2);
   }
 
-  /** Every alteration fades: the scratch patch heals back to what it was. */
-  private healing(t: number): void {
+  /**
+   * Every alteration fades: the bytes are unpinned at `at` (Working Memory's healer restores them) and
+   * the slot goes back. Reseat clears the pins, so it ends the alteration at once; so does `now`.
+   */
+  private healing(t: number, now: boolean): void {
     for (let i = this.heals.length - 1; i >= 0; i--) {
       const h = this.heals[i];
-      if (h.at > t) continue;
+      const reseated = h.addrs.length > 0 && this.wm !== undefined && !this.wm.pins.has(h.addrs[0]);
+      if (h.at > t && !reseated && !now) continue;
       this.heals.splice(i, 1);
+      if (now && this.wm) for (const a of h.addrs) this.wm.pins.delete(a);
       const m = this.world.get(h.id);
-      if (m && !m.gone && m.patchOverride === h.slot) this.send(h.source, Intent.setObjectValue, t, [h.id, 6, h.prev]);
+      if (!m || m.gone) continue;
+      m.flags &= ~Flag.Corrupted;
+      if (m.patchOverride === h.slot) this.send(h.source, Intent.setObjectValue, t, [h.id, 6, h.prev]);
     }
   }
 
@@ -379,6 +418,15 @@ export class VisitorDirector implements VisitorHost {
         }
         return false; // the Governor / UI may mirror it too
       }
+      case Intent.visitorControl: {
+        const id = f(0) | 0;
+        const v = this.visitors.find((x) => x.body.id === id);
+        if (v && !v.leaving) {
+          if ((f(1) | 0) === 1) v.rng.reseed(Math.floor(this.rng.next() * 0x100000000));
+          else v.body.flags ^= Flag.Immortal;
+        }
+        return true;
+      }
       case Intent.abductObject:
         if (source >= Source.VisitorBase) this.abduct(f(0) | 0, f(1) | 0, source, time);
         return true;
@@ -405,8 +453,9 @@ export class VisitorDirector implements VisitorHost {
       if (source >= Source.VisitorBase) return true;
       switch (code) {
         case Intent.strikeObject:
+          // A Visitor is strikeable (22): the World strikes it, and the Governor plays that as any strike.
           v.startle(this.contactX, this.contactY, time);
-          break;
+          return false;
         case Intent.moveObject:
           v.drag(f(1), f(2));
           break;

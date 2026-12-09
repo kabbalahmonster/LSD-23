@@ -20,7 +20,7 @@
  *  - holdChanged: a = 0 running, 1 hold, 2 stopped.  refused: kind = refused kind.
  */
 import type { Matter, WorldAccess, WorldEvent } from '../core/sim-contract';
-import { SettingId } from '../core/types';
+import { SettingId, Source } from '../core/types';
 import { Kind as KindNS, Flag as FlagNS, Gravity as GravityNS, Edges as EdgesNS, LIMITS as LIMITS_NS, PulsarRate as RateNS } from '../core/types';
 import type { Kind as KindT } from '../core/types';
 import type { Transport } from '../core/transport';
@@ -68,7 +68,7 @@ const ORBIT_BARS = [1, 2, 4, 8] as const;
 const hyp = (x: number, y: number): number => Math.sqrt(x * x + y * y);
 const MAX_SHOVES = 32;
 const TWO_PI = Math.PI * 2;
-const STRIKEABLE = (k: number) => k === Kind.Mass || k === Kind.String || k === Kind.Spark || k === Kind.Stream;
+const STRIKEABLE = (k: number) => k === Kind.Mass || k === Kind.String || k === Kind.Spark || k === Kind.Stream || k === Kind.Visitor;
 const GRABBABLE = (k: number) => k === Kind.Mass || k === Kind.Pulsar || k === Kind.String || k === Kind.Void;
 const PERSISTENT = (k: number) => k === Kind.Mass || k === Kind.Pulsar || k === Kind.String || k === Kind.Void;
 
@@ -103,6 +103,8 @@ export class World implements WorldAccess {
   // Hold
   holdState: number = HoldState.Running;
   private holdPressTime = -1e18;
+  /** Rings kept their place in the bar across a Hold: what they crossed before this time went by unheard. */
+  private staleBefore = -Infinity;
   private resumeAt = -1;
   private queued: Float64Array[] = [];
   private queuedTimes = new Float64Array(MAX_QUEUED);
@@ -1090,6 +1092,7 @@ export class World implements WorldAccess {
 
   private setHold(state: number, time: number): void {
     if (this.holdState === state) return;
+    if (state === HoldState.Running) this.staleBefore = time;
     this.holdState = state;
     this.resumeAt = -1;
     this.events.push(Evt.holdChanged, time, -1, -1, 0, 0, 0, 0, state, 0);
@@ -1867,6 +1870,7 @@ export class World implements WorldAccess {
       const b = bs[i];
       if (b.gone || !STRIKEABLE(b.kind) || b.id === p.sourceId) continue;
       if (b.kind === Kind.Spark && !(b.flags & Flag.Audible)) continue;
+      if (b.kind === Kind.Visitor && b.owner === p.owner) continue; // not by its own Pulsar's rings: those are its rhythm
       if ((lo ? b.struckLo : b.struckHi) & bit) continue;
       let x0 = b.px;
       let y0 = b.py;
@@ -1889,6 +1893,7 @@ export class World implements WorldAccess {
       const rr = r0 + f * (r1 - r0);
       if (lo) b.struckLo |= bit;
       else b.struckHi |= bit;
+      if (tt < this.staleBefore) continue; // crossed during a Hold: never played late (marked struck above)
       let s = this.pulseStrengthAt(p, rr);
       if (this.laws.interference && p.sourceId >= 0) s *= this.interference(p.sourceId, x1, y1);
       this.strike(b, p.id, s, tt, echo, 0, x1, y1);
@@ -1979,7 +1984,7 @@ export class World implements WorldAccess {
     for (let i = 0; i < n; i++) {
       const p = bs[i];
       if (p.gone || p.kind !== Kind.Pulsar) continue;
-      const from = Math.max(t0, p.activeFrom, this.quietUntil);
+      const from = Math.max(t0, p.activeFrom, this.quietUntil, this.staleBefore);
       if (from >= t1) continue;
       const b0 = tr.beatAt(from);
       const b1 = tr.beatAt(t1);
@@ -2476,8 +2481,10 @@ export class World implements WorldAccess {
     const list: Body[] = [];
     // Anchor first, so it stays the anchor (oldest) on load.
     const anchor = this.byId.get(this.anchor);
-    if (anchor && !anchor.gone) list.push(anchor);
-    for (const b of this.bodies) if (!b.gone && PERSISTENT(b.kind) && !(b.flags & Flag.Temporary) && b !== anchor) list.push(b);
+    // A Ghost's matter isn't saved: the Ghost is, and it recreates its matter on its next cycle (23).
+    const saved = (b: Body): boolean => !b.gone && PERSISTENT(b.kind) && !(b.flags & Flag.Temporary) && !(b.owner >= Source.GhostBase && b.owner < Source.VisitorBase);
+    if (anchor && saved(anchor)) list.push(anchor);
+    for (const b of this.bodies) if (saved(b) && b !== anchor) list.push(b);
     const index = new Map<number, number>();
     list.forEach((b, i) => index.set(b.id, i));
     const w = this.w;
@@ -2499,6 +2506,8 @@ export class World implements WorldAccess {
         ny2: b.kind === Kind.String ? clamp(b.y2 / h, -0.5, 0.5) : 0,
         tension: b.kind === Kind.String ? b.tension : 0.5,
         flags: b.flags & (Flag.Immortal | Flag.PitchLocked | Flag.Muted | Flag.Parked | Flag.Free | Flag.Anchor),
+        // Never the Saucer's altered slot: that's damage (rule 9), so the slot it heals back to.
+        patch: b.flags & Flag.Corrupted ? b.patchHealsTo : b.patchOverride,
       };
     });
     return { matter, shape: w / h };
@@ -2525,6 +2534,7 @@ export class World implements WorldAccess {
       b.rate = clamp(Math.round(o.rate), 0, 7);
       b.rateTrim = clamp(o.trim, -0.01, 0.01);
       b.flags |= o.flags & (Flag.Immortal | Flag.Muted);
+      b.patchOverride = clamp(o.patch ?? -1, -1, 7);
       b.activeFrom = time;
       b.birthTime = time + i * 1e-6; // keeps list order as age order
       made[i] = b;
@@ -2535,6 +2545,7 @@ export class World implements WorldAccess {
       if (o.kind === Kind.Pulsar || !PERSISTENT(o.kind)) return;
       const b = this.alloc(o.kind as Kind, time, 0);
       b.flags |= o.flags & (Flag.Immortal | Flag.PitchLocked | Flag.Muted);
+      b.patchOverride = clamp(o.patch ?? -1, -1, 7);
       if (o.kind === Kind.Mass) this.setRadius(b, clamp(o.radius, T.massMinR, T.fuseMaxR));
       if (o.kind === Kind.Void) {
         this.setVoidRadius(b, o.radius);
