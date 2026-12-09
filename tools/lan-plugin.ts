@@ -11,6 +11,7 @@ import type { Plugin } from 'vite';
 import { execFileSync } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import type { ServerResponse } from 'node:http';
 import { hostname, networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import type { Server, Socket } from 'node:net';
@@ -141,6 +142,12 @@ function attach(server: Server | null | undefined, port: number, log: (msg: stri
   });
 }
 
+/** Lets a share link made on localhost point at an address another device can reach. */
+function lanLookup(_req: unknown, res: ServerResponse): void {
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify({ addresses: lanAddresses() }));
+}
+
 export function lanServer(): Plugin {
   const hook = (s: { httpServer: unknown; config: { server: { port?: number }; preview: { port?: number }; logger: { info(m: string): void } } }, port?: number) => {
     attach(s.httpServer as Server | null, port ?? 5223, (m) => s.config.logger.info(m));
@@ -149,9 +156,11 @@ export function lanServer(): Plugin {
     name: 'lsd-lan-server',
     configureServer(s) {
       hook(s, s.config.server.port);
+      s.middlewares.use('/__lan', lanLookup);
     },
     configurePreviewServer(s) {
       hook(s, s.config.preview.port);
+      s.middlewares.use('/__lan', lanLookup);
     },
   };
 }
