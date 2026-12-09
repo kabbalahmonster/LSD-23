@@ -296,12 +296,21 @@ async function boot(): Promise<void> {
     c.chips = oneChip(c.chips);
     return c;
   }
+  // A reload or a closed tab ends the page before the Sim can answer, so the last thing written on the way out
+  // comes from a copy kept here: at most a few seconds old while the tab is showing.
+  let recent: Cartridge | null = null;
+  let recentAt = 0;
+  const keepRecent = (c: Cartridge): void => {
+    recent = c;
+    recentAt = Date.now();
+  };
   // A session that can't be kept says so, once, while there's still time to do something about it.
   let autosaveFailed = false;
   const autosave = async () => {
     let ok = true;
     try {
       const c = await buildCartridge();
+      if (c) keepRecent(c); // a hidden tab has no other way to refresh it
       if (c && !inserting) ok = await saveCartridge(AUTOSAVE_KEY, c);
     } catch {
       ok = false;
@@ -310,13 +319,10 @@ async function boot(): Promise<void> {
     autosaveFailed = !ok;
   };
   setInterval(() => void autosave(), AUTOSAVE_MS);
-  // A reload or a closed tab ends the page before the Sim can answer, so the last thing written on the way out
-  // comes from a copy kept here: at most a few seconds old.
-  let recent: Cartridge | null = null;
   setInterval(() => {
     if (document.hidden) return;
     void buildCartridge()
-      .then((c) => (recent = c ?? recent))
+      .then((c) => c && keepRecent(c))
       .catch(() => undefined); // too big: autosave reports it
   }, RECENT_MS);
   // Played time and the first Saucer, for the next visit.
@@ -342,7 +348,7 @@ async function boot(): Promise<void> {
     }
   });
   addEventListener('pagehide', () => {
-    if (recent && !inserting) parkSession(recent);
+    if (recent && !inserting) parkSession(recent, recentAt);
   });
 
   // Dev/test hooks (read-only views).
