@@ -6,7 +6,7 @@
  * No Style-specific code: Styles only differ by their bytes.
  */
 import { Evt, IF, Intent, Op } from '../core/protocol';
-import { installSoundChipTables } from '../chips/sound';
+import { installSoundChipClean, installSoundChipTables } from '../chips/sound';
 import type { FlashWriter, Matter, RequestWriter, WorldAccess, WorldEvent } from '../core/sim-contract';
 import { Flag, Kind, PulsarRate, Role, ROLE_COUNT, SettingId, Source, Tier, Leash as LeashPoint } from '../core/types';
 import { dbToGain, panFromX } from '../core/units';
@@ -37,6 +37,7 @@ import {
   decEpoch,
   decGrid,
   decKit,
+  decVideoChip,
   decKey,
   decScale,
   decMaxVoices,
@@ -65,6 +66,8 @@ import { abducteeGain, visitorGlide, visitorLevel, visitorPitchMul } from './vis
  * PROPOSED: the Sparrow / sound-host specialist owns the number in src/audio/ids.ts (≥ 36); keep in step.
  */
 export const OP_SET_KIT = 36;
+/** Op.busTone at or above this: the filter is open (identity). */
+const BUS_TONE_OPEN_HZ = 20000;
 /** Bits of the pin mask (SH.pinned): sound A, sound B, video. */
 export const PIN = { soundA: 1, soundB: 2, video: 4 } as const;
 
@@ -146,8 +149,8 @@ export const TUNING = {
   visitorPriority: 0.25,
   /** Collision strike strength scale. */
   collisionStrength: 1,
-  /** Slow Epoch "filter" drift, as a level drift on the bright roles (no bus filter op yet): depth at mid-arc. */
-  slowBrightDepth: 0.2,
+  /** Slow Epoch filter drift (Op.busTone): the master low-pass's cutoff at mid-arc, from open (see BUS_TONE_OPEN_HZ). */
+  slowToneLowHz: 2500,
   /** Flight Plan: numbers glide from the old Dimension to the new one over this many bars after the load. */
   flightCrossfadeBars: 1,
 } as const;
@@ -191,8 +194,6 @@ class Voice {
 
 const LAYER_ROLES: Role[] = [Role.Hat, Role.Pad, Role.Lead, Role.Pluck, Role.Bell, Role.Snare, Role.Clang, Role.Tom, Role.Bass];
 const DROP_ROLES: Role[] = [Role.Kick, Role.Bass, Role.Hat, Role.Snare, Role.Lead];
-/** Slow Epoch: the roles a closing filter would dim first. */
-const SLOW_BRIGHT: Role[] = [Role.Hat, Role.Bell, Role.Lead, Role.Pluck, Role.Clang];
 
 export interface GovernorOptions {
   world: WorldAccess;
@@ -312,6 +313,7 @@ export class Governor {
   /** SimCore leaves Hold/stop audio (holdAll, fadeAll) to us. */
   readonly handlesHoldAudio = true;
   private lastTick = -Infinity;
+  private sentTone = BUS_TONE_OPEN_HZ;
   private holdState = 0;
   private sentCrunch = NaN;
   /** noReverbTails: the reflections byte we zeroed, to restore when the Taboo lifts (−1 none). */
@@ -372,6 +374,8 @@ export class Governor {
   get soundChips(): StyleChips {
     return this.chips;
   }
+  /** The sample the latest sound chip swap lands on (the Sim times Chip panel edits to follow it). */
+  soundSwapAt = 0;
   /** Threshold pair (slots, −1 none), for the snapshot. */
   get thresholdA(): number {
     return this.pairA;
@@ -379,13 +383,20 @@ export class Governor {
   get thresholdB(): number {
     return this.pairB;
   }
+  /** The pair's video chips (−1 none), for the snapshot. From the Clean Image, so damage can't redirect the dissolve (rule 9). */
+  get thresholdVideoA(): number {
+    return this.pairA > 0 && this.pairB > 0 ? decVideoChip(this.cleanMem[STYLE_A + SR.video]) : -1;
+  }
+  get thresholdVideoB(): number {
+    return this.pairA > 0 && this.pairB > 0 ? decVideoChip(this.cleanMem[STYLE_B + SR.video]) : -1;
+  }
   /** Flight Plan step playing, or −1. */
   get flightStep(): number {
     return this.flight ? this.flight.index : -1;
   }
   /** The kit in force (0..2) on the active side. */
   get kit(): number {
-    return decKit(this.mem[this.activeStyleBase() + SR.kit]);
+    return decKit(this.cleanMem[this.activeStyleBase() + SR.kit]); // Clean Image: this goes into saved Cartridges (rule 9)
   }
   /** SH.pinned bits (all set when the whole chip group is pinned). */
   get pinned(): number {
@@ -671,6 +682,12 @@ export class Governor {
 
   /** Undo the last Dice roll (once). */
   undoRoll(time: number): boolean {
+    // A roll still waiting for its downbeat hasn't happened: Undo just cancels it, and the undo already stored
+    // (for the roll before it) stays available.
+    if (this.pendingRoll) {
+      this.pendingRoll = null;
+      return true;
+    }
     const u = this.undo;
     if (!u) return false;
     this.undo = null;
@@ -816,6 +833,7 @@ export class Governor {
     this.epochLevel.fill(1);
     this.epochMute.fill(0);
     this.epochDensity = 1;
+    let tone = BUS_TONE_OPEN_HZ;
     let type = decEpoch(this.mem[this.activeStyleBase() + SR.epoch]);
     if (this.tabooOn(Taboo.noInterruptions) && (type === Epoch.Layered || type === Epoch.Drop)) type = Epoch.Slow;
     this.ghostsPresent = false;
@@ -827,9 +845,8 @@ export class Governor {
       const arc = Math.floor(this.bar / arcLen);
       if (type === Epoch.Slow) {
         this.epochDensity = 1 + TUNING.slowDensityDepth * Math.sin((2 * Math.PI * k) / arcLen);
-        // "Filter" drift: the bright roles darken and return across the arc (a level drift; no bus filter op yet).
-        const dim = 1 - TUNING.slowBrightDepth * (0.5 - 0.5 * Math.cos((2 * Math.PI * k) / arcLen));
-        for (const r of SLOW_BRIGHT) this.epochLevel[r] = dim;
+        // Filter drift: the mix darkens and opens again across the arc, gliding from bar to bar.
+        tone = BUS_TONE_OPEN_HZ * Math.pow(TUNING.slowToneLowHz / BUS_TONE_OPEN_HZ, 0.5 - 0.5 * Math.cos((2 * Math.PI * k) / arcLen));
       }
       else if (type === Epoch.Layered) {
         this.shuffleOrder(arc);
@@ -840,6 +857,11 @@ export class Governor {
       } else if (type === Epoch.Drop && (k === 19 || k === 20)) {
         this.epochRemove(DROP_ROLES[Math.floor(hash01(this.seed, arc) * DROP_ROLES.length) % DROP_ROLES.length]);
       }
+    }
+    if (tone !== this.sentTone) {
+      this.sentTone = tone;
+      const tr = this.world.transport;
+      this.req.system(t, Op.busTone, -1, tone, (tr.beatsPerBar * 60) / Math.max(1, decBpm(this.mem[G.bpm])));
     }
     this.applyLevels(t);
   }
@@ -919,8 +941,16 @@ export class Governor {
     for (let i = 0; i < PALETTE_BYTES; i++) this.legit(PALETTE_BASE + i, src[from + i]);
   }
 
+  /** Threshold (06: morphs laws, kit and palette): palette 0 between the pair's palettes, read from the Clean Image (rule 9). */
+  private blendPalette(a: number, b: number, t: number): void {
+    const src = this.wm.clean ?? this.mem;
+    const fa = PALETTE_BASE + (a & 31) * PALETTE_BYTES;
+    const fb = PALETTE_BASE + (b & 31) * PALETTE_BYTES;
+    for (let i = 0; i < PALETTE_BYTES; i++) this.legit(PALETTE_BASE + i, Math.round(src[fa + i] + (src[fb + i] - src[fa + i]) * t));
+  }
+
   private sendKit(t: number): void {
-    this.req.system(t, OP_SET_KIT, -1, this.kit);
+    this.req.system(t, OP_SET_KIT, -1, 0, this.kit); // socket A, kit (src/audio/ids.ts)
   }
 
   /** Chip pins: a pinned socket keeps its chip whatever the target says. */
@@ -1017,6 +1047,7 @@ export class Governor {
       }
       encodeLaws(laws, this.legit);
     }
+    this.blendPalette(this.pairA, this.pairB, t);
   }
 
   private installChips(c: StyleChips, t: number): void {
@@ -1024,8 +1055,10 @@ export class Governor {
     const cur = this.chips;
     const soundChanged = r.soundA !== cur.soundA || r.soundB !== cur.soundB || (r.soundB >= 0 && r.splitA !== cur.splitA);
     if (soundChanged) {
-      // The incoming chip's tables must be in Working Memory (ROM, Clean Image and live) before it plays.
-      if (r.soundA !== cur.soundA) installSoundChipTables(this.wm, r.soundA, 0);
+      this.soundSwapAt = t;
+      // The incoming chip's tables go into ROM and the Clean Image here; once the world is running, the host
+      // writes them into live Working Memory on the swap's own sample, so the outgoing chip never reads them.
+      if (r.soundA !== cur.soundA) (this.started ? installSoundChipClean : installSoundChipTables)(this.wm, r.soundA, 0);
       if (r.soundB >= 0 && r.soundB !== cur.soundB) installSoundChipTables(this.wm, r.soundB, 1);
       this.req.system(t, Op.installChip, -1, 0, r.soundA, r.soundB < 0 ? 23 : r.splitA);
       if (r.soundB >= 0) this.req.system(t, Op.installChip, -1, 1, r.soundB, r.splitA);

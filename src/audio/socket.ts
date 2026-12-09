@@ -24,9 +24,27 @@ export interface ChipParameter {
   addr: number;
   min: number;
   max: number;
-  /** 'range' | 'exp' | 'enum' decoding of the byte. */
-  decode: 'range' | 'exp' | 'enum';
+  /** 'range' | 'exp' | 'enum' | 'signed' (two's complement, min..max across −128..127) decoding of the byte. */
+  decode: 'range' | 'exp' | 'enum' | 'signed';
   options?: string[];
+  /** The byte to write for each option, when the chip's read isn't simply `byte % options.length`. */
+  bytes?: number[];
+}
+
+/** One field of a patch, for the Chip panel. Everything but `addr` means what it does in ChipParameter. */
+export interface ChipPatchField extends Omit<ChipParameter, 'addr'> {
+  /** Offset inside one patch. */
+  offset: number;
+  /** Fields sharing a group are shown together ('' = the patch as a whole). */
+  group: string;
+}
+
+/** Where a chip keeps its patches and what can be edited in them (03: "algorithm, ratios, envelope"). */
+export interface ChipPatchTable {
+  /** Offset of the first patch from the start of the patch half. Patches are kit × 10 roles. */
+  base: number;
+  stride: number;
+  fields: ReadonlyArray<ChipPatchField>;
 }
 
 export interface SoundChipDescriptor {
@@ -44,6 +62,8 @@ export interface SoundChipDescriptor {
   aux: ReadonlyArray<'noise' | 'dac'>;
   kits: ReadonlyArray<string>; // default + 2 variants
   parameters: ReadonlyArray<ChipParameter>;
+  /** Optional: the patch fields the Chip panel may edit. */
+  patchTable?: ChipPatchTable;
   /** Byte (0..255) shaping the Contact Tick for this chip. */
   tickBrightness: number;
   /** One line each: what low/high Crunch mean on this chip (for the Chip panel). */
@@ -120,6 +140,12 @@ export interface SoundChip {
 
   /** Kill everything immediately and return all units (Reseat / chip reset / non-finite guard). */
   reset(): void;
+
+  /**
+   * Optional: read tables from `mem` instead of the Working Memory it was given at init() (same layout). A hot-swap
+   * uses it to let the outgoing chip play out its release on a private snapshot. A chip without it is cut at the swap.
+   */
+  setTables?(mem: Uint8Array): void;
 
   /** Optional: select kit 0..2 (default + 2 variants). */
   setKit?(kit: number): void;

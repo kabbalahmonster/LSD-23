@@ -3,7 +3,7 @@
  * rules end to end, Pressure 4 with the Keeper's kick, the Bang, rim memory, and a 23-Style smoke run.
  */
 import { describe, it, expect } from 'vitest';
-import { Harness, ScriptBuilder, standardScript, crowdedScript, runCombo, runCorrupted, CEILING, type HarnessResult } from './harness';
+import { Harness, ScriptBuilder, standardScript, crowdedScript, runCombo, runCorrupted, keeperVerdict, CEILING, type HarnessResult, type KickCheck } from './harness';
 import { Evt, Op, RF } from '../../src/core/protocol';
 import { Kind, Role, ROLE_COUNT, ROLE_NAMES, SoundChipId } from '../../src/core/types';
 import { DAC_BASE, DAC_PAGE } from '../../src/memory/map';
@@ -181,4 +181,25 @@ describe('Corruption rerun (real CorruptionEngine)', () => {
       expect(c.tailLufs).toBeGreaterThan(-50);
     }, 300000);
   }
+});
+
+describe('the Keeper verdict (24 Not silent; 13: "the Keeper can be shaken" at Drift)', () => {
+  const BAR = 96000;
+  const kicks = (heard: string, shakable: boolean): KickCheck[] =>
+    [...heard].map((c, i) => ({ t: (i * BAR) / 4, s: 1, crush: false, heard: c === 'H', keeper: true, shakable }));
+  it('where Corruption cannot reach the Keeper, one lost kick fails', () => {
+    expect(keeperVerdict(kicks('HHHH', false), BAR).ok).toBe(true);
+    expect(keeperVerdict(kicks('HH-H', false), BAR).ok).toBe(false);
+  });
+  it('shaken at Drift: a brief loss passes', () => {
+    expect(keeperVerdict(kicks('HHHHHH---HHHHHHHHHHH', true), BAR).ok).toBe(true);
+  });
+  it('the Session 3 failure still fails: nine kicks, then silence to the end', () => {
+    const v = keeperVerdict(kicks('H'.repeat(9) + '-'.repeat(67), true), BAR);
+    expect(v.ok).toBe(false);
+    expect(v.longestSilentBars).toBeGreaterThan(2);
+  });
+  it('a long silence fails even when most kicks are heard', () => {
+    expect(keeperVerdict(kicks('H'.repeat(60) + '-'.repeat(9) + 'H', true), BAR).ok).toBe(false);
+  });
 });

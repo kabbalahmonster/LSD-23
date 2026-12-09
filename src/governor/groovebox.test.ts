@@ -114,7 +114,7 @@ describe('Dimensions live', () => {
     const { core, gov, tr, rec, snap } = setup();
     core.intent(Intent.setKit, tr.sampleAtBeat(1.2), [2]);
     core.runUntil(tr.sampleAtBeat(2.1));
-    expect(rec.of(OP_SET_KIT).at(-1)).toMatchObject({ f: [2] });
+    expect(rec.of(OP_SET_KIT).at(-1)).toMatchObject({ f: [0, 2] }); // socket A, kit 2
     expect(rec.of(OP_SET_KIT).at(-1)!.time).toBeCloseTo(tr.sampleAtBeat(2), 0);
     expect(gov.kit).toBe(2);
     expect(snap()[SH.kit]).toBe(2);
@@ -237,17 +237,58 @@ describe('Cartridge chips', () => {
 });
 
 describe('Slow Epoch drift', () => {
-  it('dims the bright roles gently across the arc (a level drift standing in for the filter), then returns', () => {
+  it('closes the bus filter gently across the arc and opens it again; role levels are left alone', () => {
     const { core, tr, rec } = setup();
     core.intent(Intent.loadDimension, -1, [6]); // Techno: Slow
     core.runUntil(tr.sampleAtBeat(4.2));
     const bpb = tr.beatsPerBar;
     core.runUntil(tr.sampleAtBeat(bpb * (23 + 12)));
-    const hat = rec.levels.filter((l) => l.role === 2);
-    const low = Math.min(...hat.map((l) => l.level));
-    expect(low).toBeLessThan(0.85);
-    expect(low).toBeGreaterThanOrEqual(0.8 - 1e-9);
-    expect(rec.levels.filter((l) => l.role === 0).every((l) => l.level === 1)).toBe(true); // kick untouched
+    const hz = rec.of(Op.busTone).map((e) => e.f[0]);
+    expect(hz.length).toBeGreaterThan(5);
+    expect(Math.min(...hz)).toBeLessThan(3000); // mid-arc
+    expect(Math.min(...hz)).toBeGreaterThanOrEqual(2500);
+    for (let i = 1; i < hz.length; i++) expect(Math.abs(Math.log2(hz[i] / hz[i - 1]))).toBeLessThan(1); // gradual
+    expect(rec.levels.filter((l) => l.role === 2).every((l) => l.level === 1)).toBe(true);
+    core.runUntil(tr.sampleAtBeat(bpb * (23 * 2 + 1)));
+    expect(rec.of(Op.busTone).at(-1)!.f[0]).toBeGreaterThan(15000); // open again at the arc's end
+  }, 60_000);
+});
+
+describe('Dice Undo before the downbeat', () => {
+  it('cancels the pending roll: it never lands, and the undo of the roll before it stays available', () => {
+    const { core, gov, tr, wm } = setup();
+    const govBytes = () => wm.clean!.slice(0x1000, 0x1fff).join();
+    const before = govBytes();
+    core.intent(Intent.roll, tr.sampleAtBeat(0.5), [DiceScope.Scale]);
+    core.runUntil(tr.sampleAtBeat(4.2)); // landed: an undo is stored
+    const stored = (gov as unknown as { undo: unknown }).undo;
+    expect(stored).not.toBeNull();
+    const afterFirst = govBytes();
+    core.intent(Intent.roll, tr.sampleAtBeat(4.5), [DiceScope.Scale]);
+    core.intent(Intent.roll, tr.sampleAtBeat(4.6), [DiceScope.Undo]);
+    core.runUntil(tr.sampleAtBeat(8.2));
+    expect(govBytes()).toBe(afterFirst); // the second roll never landed
+    expect((gov as unknown as { undo: unknown }).undo).toBe(stored); // the first roll's undo wasn't spent
+    core.intent(Intent.roll, tr.sampleAtBeat(8.5), [DiceScope.Undo]);
+    core.runUntil(tr.sampleAtBeat(8.6));
+    expect(govBytes()).toBe(before);
+  }, 60_000);
+});
+
+describe('Threshold moves the palette', () => {
+  it('palette 0 blends the pair from the Clean Image, undamaged by Working Memory', () => {
+    const { core, tr, wm } = setup();
+    core.runUntil(tr.sampleAtBeat(1));
+    const pa = wm.clean!.slice(PALETTE_BASE + 5 * PALETTE_BYTES, PALETTE_BASE + 6 * PALETTE_BYTES);
+    const pb = wm.clean!.slice(PALETTE_BASE + 19 * PALETTE_BYTES, PALETTE_BASE + 20 * PALETTE_BYTES);
+    core.intent(Intent.setThresholdPair, tr.sampleAtBeat(1), [5, 19]);
+    core.intent(Intent.setMacro, tr.sampleAtBeat(1), [Macro.Threshold, 0.5]);
+    // Damage the source palettes in Working Memory only: the blend must not see it.
+    wm.mem.fill(255, PALETTE_BASE + 5 * PALETTE_BYTES, PALETTE_BASE + 6 * PALETTE_BYTES);
+    core.runUntil(tr.sampleAtBeat(1.5));
+    const t = decUnit(wm.clean![L.threshold]);
+    for (let i = 0; i < PALETTE_BYTES; i++) expect(wm.clean![PALETTE_BASE + i]).toBe(Math.round(pa[i] + (pb[i] - pa[i]) * t));
+    expect(wm.mem[PALETTE_BASE]).toBe(wm.clean![PALETTE_BASE]);
   }, 60_000);
 });
 

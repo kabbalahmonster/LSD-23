@@ -5,22 +5,29 @@
  *
  * Hot-swap and Working Memory: a chip reads its tables from its patch half and its recipes from the
  * half's ten program slots. Both are shared by whichever chip sits in that socket, so when the Sim
- * sends Op.installChip it must also write the new chip's tables into the ROM, Clean Image and Working
- * Memory with `installSoundChipTables` — at the swap time (the host applies the swap on its sample),
- * so the outgoing chip never plays the incoming chip's bytes for long.
+ * sends Op.installChip it writes the new chip's tables into the ROM and Clean Image with
+ * `installSoundChipClean`. The socket host writes the same bytes into live Working Memory on the swap's own
+ * sample (from images it built at start-up), and the outgoing chip plays out its tail on a private snapshot, so
+ * neither chip ever reads the other's tables. Before the world starts `installSoundChipTables` writes all three.
  */
-import type { SoundChipFactory } from '../../audio/socket';
+import type { SoundChipDescriptor, SoundChipFactory } from '../../audio/socket';
 import { SoundChipId } from '../../core/types';
 import { PATCH_A, PATCH_B, PATCH_HALF, programAddr, programSlotFor } from '../../memory/map';
 import type { WorkingMemory } from '../../memory/working-memory';
-import { createHalcyon } from './halcyon';
+import { createHalcyon, HALCYON_DESC } from './halcyon';
 import { installHalcyon } from './halcyon/kit';
-import { createSparrow } from './sparrow/sparrow';
+import { createSparrow, SPARROW_DESC } from './sparrow/sparrow';
 import { installSparrow } from './sparrow/kit';
 
 export const SOUND_CHIPS: Partial<Record<number, SoundChipFactory>> = {
   [SoundChipId.Halcyon]: createHalcyon,
   [SoundChipId.Sparrow]: createSparrow,
+};
+
+/** Descriptors per chip id: what the Chip panel builds a chip's controls from. */
+export const SOUND_CHIP_DESCS: Partial<Record<number, SoundChipDescriptor>> = {
+  [SoundChipId.Halcyon]: HALCYON_DESC,
+  [SoundChipId.Sparrow]: SPARROW_DESC,
 };
 
 /** ROM installers per chip id: (rom, half) → writes patches and recipes. */
@@ -51,6 +58,22 @@ export function installSoundChipTables(wm: WorkingMemory, id: number, half: 0 | 
       rom.fill(0, a, b);
       inst(rom, half);
     }, a, b);
+  }
+  return true;
+}
+
+/**
+ * Sim side, during play: ROM and Clean Image only. Live Working Memory is left to the host's swap (healing may
+ * land a few of the new bytes a moment early; they are the bytes the host is about to write anyway).
+ */
+export function installSoundChipClean(wm: WorkingMemory, id: number, half: 0 | 1): boolean {
+  const inst = SOUND_CHIP_INSTALLERS[id];
+  if (!inst || !wm.rom || !wm.clean) return false;
+  const scratch = new Uint8Array(wm.rom.length);
+  inst(scratch, half);
+  for (const [a, b] of soundChipRanges(half)) {
+    wm.rom.set(scratch.subarray(a, b), a);
+    wm.clean.set(scratch.subarray(a, b), a);
   }
   return true;
 }
