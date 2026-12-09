@@ -440,3 +440,31 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Crawl:** 46/46 before the review fixes; 8 representative rows (House, Techno, Glitch/IDM, Ambient on both chips) re-run after them, all pass. H6 WAVs regenerated with Style table damage on.
 - **Not verified:** anything on a real phone, by ear, or on a strong GPU. All checkpoints are PENDING.
 - **Owner:** network access stays explicit, through `dev:lan` and `phone`. `build/s3-finish` merged into `main` at the owner's request. Not pushed.
+
+### Owner decisions after the merge
+- **Ghost limit (conflict in 21 resolved):** 512 Intents per Ghost, keeping 64 KB. `capGhostIntents` fits a Ghost when it's built and when it's loaded: it thins one-shots and continuous updates evenly, and keeps begins and ends. Ghosts up to the old 4,096 limit are fitted on load, so older Cartridges still open; beyond that they're rejected, as 24 requires.
+- **Keyboard-only results (audit #18):** deferred until the owner's checkpoint feedback.
+- **Port 5223:** the owner opened it permanently.
+
+## 2026-12-09: Operator's Guide
+
+### Owner instructions
+- Add a full Operator's Guide in the voice of an excited intern at an understaffed dev house that maintains the hologram of reality, plus a guide to writing and maintaining it. Each update and feature going forward updates the guide, explicitly in the design guidance.
+- **Approved limits:** no imitating or naming the influences; keep the 24th-operator secret; keep the "reality" joke one the reader is in on (18).
+
+### Conflicts and resolutions
+- **Agent Guide "no text before first touch", Mission "read never":** kept. The guide is for after the first minute and is never required (D52).
+- **18's voice ("dry, slightly worried"):** stays for the Service Manual and lore channels. The owner set a different voice for this guide. 18 now says so.
+- **Service Manual versus guide:** the manual stays hidden lore (D29); the guide is plainly available. They're separate documents.
+
+### Design changes
+- New: [25](25-operators-guide-guide.md), D52, item 8 in the Definition of Done, a release checklist line, a feature index row, and rules in the Agent Guide and Build Plan.
+
+### Fact-check (independent reader) and lead's calls
+- **11 plain errors corrected** against the code. Examples: Corruption's real fault lines, Inspector items on Visitors, PIN ending at Alone, Drop Epochs turning a role down instead of removing it.
+- **Limits:** "smudge" on the extra-pip ticket came too close to the touch secret, now "count again". "Jumpsuits" came too close to an influence's iconography, now cardigans. Two lines that could read as being about the reader's real surroundings were changed.
+- **Bug found while checking:** under plain `npm run dev`, `/__lan` still gave an address the server wasn't listening on, so share links went dead. It now answers only when the server was opened with `--host`.
+- **Findings for the owner, written into the guide as tickets (Section 17):** MOVE THRESHOLD TO CROSS shows with no B chosen; Arcade Cathedral names an unfabricated socket B; Ghost capture is silent when it can't capture; the tempo slider stops at 60 and 180 while slots use 40 and 190; PATCH names are Halcyon's on Sparrow too; the rollback slot has no UI. When one's fixed, its ticket changes too.
+- **Doc-versus-code conflicts for the next pass:** Heat affects only cooling (06 says more; the Hack Library text mentions feedback); DISMISS sends away a whole type (12 reads as one Visitor); the Surveyor's marker is set by dropping the Surveyor (12 says drag markers); parking stops at Leash 0.95; Panic on the Strip and SERVICE MENU aren't in 02 or 06.
+- **Not verified:** the guide hasn't been walked on a device, and sound and look descriptions weren't heard or seen. Section 3 states that Safe Light hasn't been through an independent analyser, which is true today.
+

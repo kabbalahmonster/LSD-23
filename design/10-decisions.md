@@ -99,6 +99,7 @@
 | D49 | Placed objects park on their beat, ignoring gravity, except at Feral. Thrown ones are free. | Default |
 | D50 | Bus Faults, chip abduction, Overclock and time reversal are backlog, not v1. | Default |
 | D51 | Only a Pulsar's bar-start ring strikes matter by default, so that distance really is a position in the bar. Faster rates are a choice. | Default, to confirm |
+| D52 | **The design has an Operator's Guide, updated with every change a player can notice.** It's a full, accurate manual in the voice of an excited intern, kept separate from the hidden Service Manual ([25](25-operators-guide-guide.md)). It takes nothing away from the first minute: no text before first touch, and it's never required. Limits approved by the owner: no imitation or naming of its influences, the 24th-operator secret is kept, safety is written plainly, only built things are documented, and the joke never hides the instruction. | Owner |
 
 ## Accepted risks
 

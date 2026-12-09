@@ -29,11 +29,10 @@ A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md
 
 ## Waiting on the owner
 
-1. **Phone access.** Test the fixed server ([docs/PHONE-TESTING.md](../docs/PHONE-TESTING.md)). Port 5223 needs opening permanently; the command is in that doc.
-2. **Ghost limit.** Doc 21's 4,096 Intents per Ghost can't fit its own 64 KB limit. Proposal: 512 per Ghost, keep 64 KB. Then change `MAX_GHOST_INTENTS` and the doc.
-3. **Android test build.** Needs a public HTTPS deployment, `public/icon-512.png` and `public/.well-known/assetlinks.json` ([docs/ANDROID-TWA.md](../docs/ANDROID-TWA.md)). The isolation question stays open until then.
-4. **Possible keyboard-only results (rule 11).** Shift for no-snap and wheel for size. Not a clear breach. Does the owner want touch versions?
-5. **Shake to Reseat and the autosave rollback UI.** Unbuilt, possibly not required by Phase 3.
+1. **Phone access.** Test the fixed server ([docs/PHONE-TESTING.md](../docs/PHONE-TESTING.md)). Port 5223 is open permanently.
+2. **Android test build.** Needs a public HTTPS deployment, `public/icon-512.png` and `public/.well-known/assetlinks.json` ([docs/ANDROID-TWA.md](../docs/ANDROID-TWA.md)). The isolation question stays open until then.
+3. **Possible keyboard-only results (rule 11).** Shift for no-snap and wheel for size. Not a clear breach. Deferred until checkpoint feedback.
+4. **Shake to Reseat and the autosave rollback UI.** Unbuilt, possibly not required by Phase 3.
 
 ## Open issues
 
@@ -47,14 +46,19 @@ A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md
    - Surveyor markers can only be moved by dropping the Surveyor.
    - Chip panel body overflows 8 px in landscape, Time panel 2 px; a few small targets remain in the Hardware Bay sockets and Deck/Inspector internals.
 
+## Operator's Guide
+
+[docs/OPERATORS-GUIDE.md](../docs/OPERATORS-GUIDE.md) is written and fact-checked against the code, not yet walked on a device. It isn't linked from the app yet; that's the owner's call. Section 17 lists rough edges as in-voice tickets. Fixing one means updating its ticket. Rules: [25](25-operators-guide-guide.md).
+
 ## Next steps
 
-1. **Owner checkpoint feedback first.**
+1. **Owner's quick test, then the owner approves starting the next phase. Don't begin before that.** Checkpoint feedback steers it.
 2. **Session 4 (Phase 4a):** Tin Whisker, Mnemosyne, Marrow, Psalm, Dust, one at a time with kits; Consoles and boot chimes; Daughterboard; Cross-Bus; unit migration across Threshold.
 3. **Session 5 (Phase 4b):** Prism, Cathode, Copper, Horizon, Silt; the other seven Visitors and Attract Mode; Corruption 4–5 (Mutiny, Fake Crash); MIDI, gamepad, tilt; lore channels and the Service Manual; release checklist.
 
 ## Gotchas
 
+- **Every change a player can see, hear or do updates [the Operator's Guide](../docs/OPERATORS-GUIDE.md)** in the same work ([25](25-operators-guide-guide.md)).
 - Contracts live in `src/core/` and `src/memory/{map,decode,tables,working-memory}.ts`. Specialists don't edit them, or only additively with a report; the lead logs it.
 - **Vite 8 allows one dev and one preview process per project.** Browser tests use `tools/serve-dist.mjs` for `dist/`.
 - **On a loaded 4-core machine,** timing tests and SwiftShader screenshots are unreliable. Check `uptime`, and kill stray `tools/crawler/run.ts` processes. On a quiet machine the crowded-scene budget and fuzz tests pass.

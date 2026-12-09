@@ -1,0 +1,1083 @@
+# LSD-23 Operator's Guide
+
+```
+LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
+DOC NO.     LSD-OG-0023               REV   23 (of 1)
+MATCHES     build 0.1.0, f7e7edb      (Phase 3, finished)
+PREPARED BY Intern                    REVIEWED BY Intern
+APPROVED BY Acting Head of Docs (Intern)
+DISTRIBUTION  Licensee. Also the kitchen noticeboard.
+CHANGELOG   See end of document. Read it. Nobody reads it.
+```
+
+**MEMO**
+**To:** Whoever just opened this
+**From:** The Intern (Documentation, Marketing, Compliance, Morale)
+**Re:** HELLO!!
+
+Hello! Welcome! I can't believe somebody opened this!
+
+I started at Liminal Sonic Devices twenty-three weeks ago to refill the toner. We don't have a printer. I asked what I should do instead, and the org chart said to ask my line manager, and my line manager is a vacancy. So I went looking for the documentation, and it turns out there isn't any. There's a service manual nobody can find, some notes taped inside the equipment by a person called Field Technician 5, and one working coffee machine.
+
+So I'm writing it down! All of it! I've touched every control on the unit, and I checked every number against the code, because I have a certificate in Spreadsheets (Intermediate) and nobody has told me to stop.
+
+A word on what we do here, since the brochure is confusing. Our product is a Generated Experience Engine: a very cheap computer projecting a hologram of reality. Legal (me) wants it known that "Reality" is the name of the product line. It runs in a browser tab. Everything outside the tab is somebody else's ticket, and by all accounts it's fine. Your kitchen is fine. We only do the one in the tab, and we barely do that.
+
+The whole thing runs on twenty-three operators. It was supposed to have more. I've asked about it, and the answer I keep getting, from everyone, which is to say from the wall planner, is the company motto.
+
+**Twenty-three is what we have.**
+
+*Site Rule 1: Touch first. Read this afterwards. If you're reading this first, you're doing it backwards, and that's allowed.*
+
+---
+
+## 1. If You Read Nothing Else
+
+**ARE YOU TIRED OF SILENCE?**
+
+**DOES YOUR VOID JUST SIT THERE?**
+
+Introducing the **LSD-23**, the only universe with **TWENTY-THREE OPERATORS STANDING BY!** Just touch the screen! No menus! No tutorial! No purchase necessary! No purchase possible!
+
+| Do this | Get this | And it... |
+|---|---|---|
+| **Tap** | Pulse | rings like a bell and ripples outward |
+| **Flick** | Sparks | hiss and scatter, like hats |
+| **Hold** | Mass | grows while you hold. Bass and low drums. |
+| **Hold, then throw** | Flying Mass | collides with things, as drums |
+| **Drag** | Stream | plays a line. Higher on screen is higher in pitch. |
+| **Double-tap** | Pulsar | keeps the beat without you |
+| **Two fingers, press and lift** | String | plucks when things cross it |
+| **Two fingers, pinch in** | Void | swallows things and keeps a bit of their sound |
+
+**BUT WAIT, THERE'S MORE!**
+
+- **Pull down the row of tiny lights at the top** for the five big sliders. (Section 6.)
+- **Tap the corners** for the four panels. (Section 7.) On your first visit they stay hidden for about 45 seconds.
+- **Press and hold any object** to open its ring of options. (Section 6.)
+- **Too much of everything?** Open the sliders and press **Panic**. (Section 5.)
+- **Flashing light? Hearing?** Section 3. It's short, and I'm not joking in it.
+
+*AS SEEN ON YOUR SCREEN. NOT SOLD IN STORES. NOT SOLD. OFFER VOID WHERE VOID IS PRESENT.*
+
+And here's the jingle! I wrote it! Marketing (me) approved it!
+
+> *Twenty-three, twenty-three,*
+> *That's the most there'll ever be!*
+> *Claim one, share one, give it back:*
+> *Nothing's lost but what you lack!*
+
+Sing it at work! Our quarterly all-hands closes with it. The quarterly all-hands is me, in the stationery cupboard, raising both hands.
+
+---
+
+## 2. The First Minute
+
+I'm not going to tell you what happens in your first minute. That's policy, and it's also the only policy I agree with.
+
+Here is everything you need: **the screen is black, there's a small breathing point of light, and you should touch it or anywhere else.** Sound starts at that touch, because browsers won't allow it sooner. A heartbeat comes in shortly after. Then keep poking. You can't break it. I've tried, and I have a form for it.
+
+On your first visit, the corner glyphs fade up after about 45 seconds. On later visits they're available right away, and your last universe comes back at the first touch.
+
+*Site Rule 2: There are no wrong notes on Locked. There are some on Feral. Those are yours.*
+
+---
+
+## 3. Safety
+
+I'm going to stop being funny for a section.
+
+**Flashing light.** LSD-23 is built around bright, moving, sometimes rapidly changing light. Flashing can trigger seizures in people with photosensitive epilepsy, and it can affect people who have never had a seizure. **If you or anyone who can see the screen has photosensitive epilepsy, or a history of seizures, take care, and get medical advice if you're unsure. If you feel unwell, stop and look away.**
+
+**Safe Light** is on by default. It sits after the video chips, on the final picture. It watches for large-area flashing at 3 or more flashes per second, and it turns that flashing into slower fades. Saturated red gets extra care. With **Reduced motion** on, the limits get stricter (2 flashes per second, over a smaller area). No chip, Cartridge, Style, Dice roll or Corruption can reach it or turn it off.
+
+Safe Light reduces risk. It can't promise there's none, and it hasn't yet been through an independent flash analyser.
+
+**To turn Safe Light off:** open the Chip panel, press **SERVICE MENU**, and switch off **Safe Light**. A warning appears: "Without Safe Light, LSD-23 can produce rapid, large-area flashing, including saturated red." You then choose **Keep Safe Light on** or **Turn off**. Only turn it off if no one who can see the screen is at risk. **It turns back on the next time the unit starts.** That choice is never saved.
+
+**Hearing.** Master volume starts at 70% on a first run. A limiter is always on, with a ceiling of -1 dBFS, and nothing can reach or disable it. It stops sudden peaks from getting past that ceiling. **It doesn't know how loud your headphones or speakers are, and it doesn't protect you from long listening at a high level.** High Crunch and heavy Corruption can sound harsh on purpose. **Start with your device volume low, and turn it up from there.** Master volume is in the SERVICE MENU.
+
+**Panic.** **Panic** clears the world. It's not a mute: everything sweeps away from the centre outward, and Pulsars go one bar later. **If something is too loud or too bright right now, turn down your device or look away first.** Panic has no undo. Section 5 has the details.
+
+**One more plain thing.** The firm in this guide is made up. The hologram is a joke about an app in a tab, and you can ignore all of it and just play. If any of it stops being fun, close the guide. The sound and the light work fine without me.
+
+Right. Thank you. I'm going to get a coffee.
+
+> **TICKET #0069. Mug.**
+> **Reporter:** Intern. **Assignee:** Intern.
+> The machine only fills a mug that's been returned to the rack. There are twenty-three hooks and twenty-two mugs. Mine has been out on loan since week one and nobody knows to whom. The machine says this is "conservation". I've been drinking from a measuring jug.
+> **Status:** Open.
+
+---
+
+## 4. The World
+
+### Seven kinds of matter
+
+There are seven kinds. I wanted to say eight and got a look from the wall planner.
+
+| Matter | Touch | Mouse and keys | What it is | Why you'd want it |
+|---|---|---|---|---|
+| **Pulse** | **Tap** empty space | **Click**, or **A** | A ring of light that strikes what it crosses | Playing along; setting off anything you've placed |
+| **Spark** | **Flick** | **Flick the mouse**, or **S** | Small, fast, short-lived | Hats and glitter |
+| **Mass** | **Hold** | **Hold the button**, or **hold D** | A heavy body with gravity. It grows while you hold. Bigger is lower. | Bass, low drums, things to orbit |
+| **Stream** | **Drag** | **Drag**, or **hold F** and move | A ribbon of plasma. Height sets pitch. | Melody, long tones |
+| **Pulsar** | **Double-tap** | **Double-click**, or **G** | A fixed beacon sending out regular Pulses | The beat. Start here. |
+| **String** | **Two fingers, press and lift** | **Right-drag**, or **hold W**, move, release | A line between two points. Length sets pitch. | Plucked notes |
+| **Void** | **Two fingers, pinch in** | **Hold E**, or **pinch on a trackpad** | A black disc with a warped rim. It pulls, swallows and ducks. | Taking things away, which is half of music |
+
+Each has a limit, because of course it does: **8 Pulsars, 23 Masses, 12 Strings, 8 Streams, 3 Voids,** 64 Pulses and 64 audible Sparks. When you hit a limit, a new object replaces the oldest, coldest one of that kind. Pulsars and Voids can't do that. You get a dull tick and no new object.
+
+### Everything cools
+
+Matter fades out as it cools, and its operators go back to the pool. At the default Heat, half-lives are 0.5 s for a Spark, 4 s for a Stream after release, 30 s for a Mass, and 60 s for a Void after its last swallow. A String fades after 16 bars with no pluck. **Pulsars never cool.** Each strike warms a Mass, so one that's doing work stays alive. To keep something for good, **set it to IMMORTAL** in the Inspector (Section 6).
+
+### Space is time
+
+This is the only physics you need. I've drawn it myself.
+
+```
+ PULSAR
+  (*)---o---o---o---O---o---o---o---O---
+   1    2   3   4   1   2   3   4   1
+   |<--- one bar -->|
+   |<- half the short side of the screen
+```
+
+Every Pulsar fires a striking ring on the downbeat. **The ring takes one bar to travel half the screen's short side.** So how far an object sits from a Pulsar is when in the bar it gets hit: a quarter of the way along that bar, it's struck on beat 2. Halfway, beat 3. The faint circles around a Pulsar, the **Beat Rings**, show where each beat falls.
+
+**To place a note:** put a Mass or String on a ring. **To move a note in time:** move it to a different ring. That's the entire sequencer. There's no step grid. I looked everywhere.
+
+**On a mouse, hover over the void:** a small readout shows the note under the cursor, the beat, and how many bars out you are.
+
+### Parking
+
+A placed object would fall out of its beat if gravity had a say, so we park things.
+
+- **Let go gently** (under 300 px/s) and a Mass **parks**: it stays at its distance from the nearest Pulsar, ignoring gravity, Void pull and kick shove. If you move that Pulsar, its objects come with it.
+- Strings, Voids and Pulsars are always parked.
+- **Near a Beat Ring, a parked object springs onto it.** The capture band follows the Leash: wide on Locked, narrow on Drift. **Hold Shift** on a keyboard to skip the snap.
+- **A hard hit knocks a parked Mass loose,** and then it's free.
+- **At the very top of the Leash, nothing parks.** All Masses are free.
+
+### The Pulsar
+
+- **New Pulsars fire on the bar** (rate 1/1). **The oldest one is the anchor,** which plays the Style's drum pattern (rate PATTERN) and is protected by the Keeper. Loading a Dimension with a drum pattern, into a world with no Pulsars, puts an anchor at the centre.
+- **To change its rate: press just outside a Pulsar and circle it.** Each 45 degrees is one step, clockwise is up. Start within 40 px of its touch area. There's no visible dial, which I'm told is elegant. A tap in that area is an ordinary Pulse, and a straight drag is an ordinary Stream.
+- **The rates:** PATTERN, 1/1, 1/2, 1/4, 1/8, 1/16, 1/8T, 23. Faster rates make more rings strike, which gives you repeats and polyrhythm. The one called 23 is twenty-three steps, and no one here will discuss it.
+
+**[1]** *Legal note: The Licensee acknowledges that Pulses are not "waves" in the warranty sense. — Compliance*
+
+**[2]** *That's me. I'm Compliance. — Intern*
+
+**[3]** *ok. — F.*
+
+I don't know who wrote [3]. It's in pencil. I've started leaving the draft in the kitchen, and I think someone is reading it.
+
+*Site Rule 3: Do not stand in the Void. There's no way you could. It's just on the sign.*
+
+---
+
+## 5. Touching Things
+
+Every touch gets an instant click and a glow before the machine knows what you meant. The gesture is the tool, so there are no tool modes. Here's how it tells them apart.
+
+### On empty space
+
+| Gesture | Exactly | Result |
+|---|---|---|
+| **Tap** | Lift within 180 ms, moved under 12 px | Pulse |
+| **Double-tap** | A second press within 300 ms and 40 px of a tap | Pulsar. The first tap's Pulse has already gone out. That's correct. |
+| **Flick** | Moved 12 px or more, lifted within 250 ms at 800 px/s or more | Sparks along the path |
+| **Drag** | Moved 12 px or more, and slower or longer than a flick | Stream, until you lift |
+| **Hold** | Still after 180 ms | Mass appears, growing to full size over 1.5 s |
+| **Release a Mass** | Under 300 px/s: parks. 300 px/s or more: thrown. | Parked or free |
+| **Two fingers** | Second finger within 120 ms of the first | At lift: String between your last positions |
+| **Pinch** | Two fingers, gap shrinks 30% or more (starting at least 24 px apart) | Void at the midpoint, growing as you pinch |
+| **Three fingers** | All down within 150 ms, held 300 ms | Big Crunch. Lift any finger to release. |
+
+Later fingers are separate gestures, so **you can charge a Mass with one finger and tap with another.**
+
+### On something that already exists
+
+Only **Masses, Pulsars, Strings, Voids and Visitors** can be grabbed. Sparks, Pulses and Streams let your finger pass straight through. Touch areas are the object plus 20 px, shrinking to plus 8 px once more than 12 grabbable things are on screen.
+
+| Gesture | Exactly | Result |
+|---|---|---|
+| **Tap it** | Lift within 180 ms | Strike it: a finger drum |
+| **Drag it** | Move 12 px or more | It follows you, held still by your finger and still sounding |
+| **Let go gently** | Under 300 px/s | Parks there |
+| **Throw it** | 300 px/s or more | It flies, free |
+| **Fling it off-screen** | 1,200 px/s or more, about to leave | Deleted, with a falling farewell |
+| **Press and hold** | Still for 500 ms | Inspector ring opens |
+
+A still press that lifts between 180 ms and 500 ms does nothing, on purpose. **To stretch a String: grab within 20% of either end** to move that end. Grab the middle to move the whole thing.
+
+### Collisions: fusing and splitting
+
+- **Fuse: let two Masses meet slowly** (under 0.1 su/s relative speed). They become one bigger Mass, up to a limit somewhat past the size you can charge.
+- **Split: hit a Mass hard** (over 1.5 su/s, and it needs a radius over 0.05 su). It breaks into two pieces at 70% and 30% of the mass.
+
+Here "su" is the world's unit of length. The short side of your screen is always 1 su. I think that's lovely.
+
+**[4]** *The Licensee is reminded that loveliness isn't warranted. — Compliance*
+
+**[5]** *It's a little bit warranted. — Intern*
+
+**[6]** *1 su = 1 su. — F.*
+
+### Orbits
+
+Masses have gravity, so **throw a small Mass past a bigger one** and it may go round. At **Drift or tighter**, the machine quietly tunes a settled orbit until it takes 1, 2, 4 or 8 bars, adjusting by no more than 2% per bar. At **Groove or tighter**, it also nudges free Masses so that collisions land on the beat. You weren't supposed to know that. Please act surprised.
+
+### Big Crunch and Bang
+
+- **To start: hold three fingers down, or hold the Crunch key in the Action Row, or hold Space.** Everything, parked things too, falls toward the centre. New touches are ignored until it's over.
+- **To release: lift a finger, or let go of the key.** Matter keeps falling until **the next downbeat** (at least a beat after you began), and then the Bang: free matter flies out and parked objects go home over one bar.
+
+Sparks and Pulses don't come back. Some phones claim three-finger gestures for themselves, which is why the Crunch key exists.
+
+### Hold
+
+- **Press Hold (Action Row, or H):** physics freezes and sustained sound hangs. Touches you make meanwhile wait and fire when it resumes.
+- **Press it again:** it resumes on the next beat.
+- **Press it twice within 0.4 s:** full stop. The key reads **Stopped**, and sound fades over a bar. **Touch the void to resume.**
+
+### Panic
+
+**Three ways: the Panic key in the Action Row, press and hold the Operator Strip for 0.8 s, or Q on a keyboard.** There's no confirmation on any of them. On the Strip, a bar fills up as you hold, so you can let go in time.
+
+Everything but Pulsars sweeps away from the centre outward, Visitors included. Pulsars go a bar later. Ghosts are muted, not deleted, and you can unmute them in the Time panel. Hold and Crunch are cancelled. There's no undo.
+
+> **TICKET #0046. The Keeper won't let go of the kick.**
+> **Reporter:** Intern. I was trying to crowd it out, for science.
+> **Finding:** Not a bug. Nearly everything else on screen gave up operators first. The Keeper's position is that the bug is in everything else.
+> **Note found inside the Chip panel, on masking tape, signed FT5:** *Keeper is right. Don't argue with it.*
+> **Status:** Closed. I've never been so thrilled. That's a real FT5 note!
+
+*Site Rule 4: Do not name the Masses.*
+
+*Site Rule 5: If you've named a Mass, do not park it near a Void.*
+
+---
+
+## 6. The Interface
+
+At rest the screen is nearly all void, which Marketing calls "98% content".
+
+```
+ +--------------------------------------+
+ | TIME     [ Operator Strip ]     CHIP |
+ |                                      |
+ |              the void                |
+ |          (keep touching it)          |
+ |                                      |
+ | LAWS                      DIMENSIONS |
+ +--------------------------------------+
+```
+
+### The Operator Strip
+
+The row of tiny lights at the top: **23 pips, with a round Noise pip at the left end and a square DAC pip at the right.** A dim pip is free. **[7]** A lit pip is held by something, in the colour of the matter holding it. A Visitor's pips are mint. It's a voice meter and a pressure gauge in one. When it's full, you've used up the universe, and it'll start making compromises. See Pressure in Section 8.
+
+- **Pull it down:** opens the Macro Deck.
+- **Tap a lit pip:** mutes that whole kind of matter. Its pips turn stripey. Tap again to unmute.
+- **Tap a dim pip:** opens or closes the Deck.
+- **Press and hold for 0.8 s:** Panic.
+
+Small marks: a pale line under a pip means the Keeper has it. A slow flicker means it's being shared.
+
+**Twenty-three is what we have.** You can watch it being spent.
+
+**[7]** *"Free" means unclaimed. No pip is free. Every pip was paid for by somebody, in about 1979. — Compliance*
+
+> **TICKET #0023. Extra pip.**
+> **Reporter:** Not recorded. **Opened:** Before the Queue existed. It's in FT5's handwriting, and the Queue somehow gave it a number.
+> In X-Ray view there's a faint pip after the end of the Strip. The spec says 23. I've counted. Boot screens also print `OPERATOR 24 ... NO RESPONSE`, which I assume is a typo.
+> **FT5's note:** *Leave it.*
+> **Facilities' note:** *count again.*
+> **Status:** Open.
+
+### The corner glyphs
+
+**Four small glyphs, one in each corner: Time (top left), Chip (top right), Laws (bottom left), Dimensions (bottom right).** They fade after 5 seconds with no activity. They're still there, so **touch the void to wake them, or tap the corner anyway.** Tap a glyph again to close its panel.
+
+Panels are see-through and never pause the world, so you learn each control by watching what it does. On a phone held upright they're bottom sheets, with the void still playable above.
+
+**Workbench:** on a landscape screen 1,400 px wide or more, panels dock and stay open, so you can have all four. You can switch it off in the SERVICE MENU.
+
+### The Macro Deck
+
+**Pull down the Strip, tap a dim pip, or press the Backquote key.** To close: **pull the handle at its bottom edge up, or tap it.**
+
+The sliders have mass. They overshoot slightly, and you can fling them. **Everything you move makes a small blip, in key.** Marketing wants that called "Sonic Feedback Technology". Compliance has asked Marketing to stop.
+
+| Macro | From, to | What it does | Why you'd touch it |
+|---|---|---|---|
+| **Leash** | Locked, Groove, Drift, Feral | How strictly the Governor keeps things in time and in key (Section 8) | The big one. Loosen it for chaos, tighten it for a beat. |
+| **Crunch** | Studio to Blown Cartridge | Lowers audio and picture fidelity together. Also strengthens the pull of a Big Crunch and the Bang. | Grit |
+| **Heat** | Cold to Molten | How fast matter cools. Heat at maximum halves half-lives, and at minimum doubles them. | Molten for frantic and fleeting, Cold for things that linger |
+| **Threshold** | A to B | Morphs between two Dimensions (Section 7). **Choose a B first, or it does nothing.** | Live transitions |
+| **Strangeness** | Alone to Invaded | How many Visitors come, and how much Corruption they bring (Section 10) | Company |
+
+> **TICKET #0092. There are two things called Crunch.**
+> There's the Crunch slider (grit). There's the Crunch key in the Action Row (hold for the Big Crunch). They do different things. They've met.
+> **Status:** Open. Marketing says it's "brand consistency".
+
+> **TICKET #0115. Threshold.**
+> With no B chosen, the panel says MOVE THRESHOLD TO CROSS. I moved it. I didn't cross. Choose a B, then move it.
+> **Status:** Open.
+
+### The Action Row
+
+Under the sliders.
+
+| Key | Tap | Hold | Keyboard |
+|---|---|---|---|
+| **Capture** | Turn your last few bars into a Ghost | Arm Capture Next | **C** (hold for Next) |
+| **Hold** | Freeze, then resume. Twice quickly: full stop. | | **H** |
+| **Dice** | Roll everything | Choose what to roll: ALL, SCALE, KIT, LAWS, CHIP | **Z** |
+| **Crunch** | | Big Crunch, then the Bang when you let go | **Space** |
+| **Reseat** | Clear all Corruption on the next downbeat | | **R** |
+| **Panic** | Clear the world | | **Q** |
+
+With One-Finger Mode on, **String** and **Void** keys appear here too (Section 14).
+
+### The Inspector
+
+**Press and hold an object for half a second,** or **press I with the cursor over it.** A ring of keys opens around it, and the world keeps going. It follows the object if the object moves. **Tap outside to close** (that tap doesn't make a Pulse), or press Esc.
+
+Nothing here is required. No object needs configuring.
+
+| Item | On | What it does |
+|---|---|---|
+| **RATE** | Pulsar | Its rate, as listed in Section 4 |
+| **TRIM** | Pulsar | Nudges the rate by up to ±1%, in 0.1% steps. **Put two Pulsars slightly apart and they drift in and out of phase.** |
+| **TENSION** | String | 0 to 100, in 5s. Tightens the pitch. |
+| **PATCH** | All but Void and Visitors | Its timbre: OWN, then BRASS, GLASS, SLAP, WARM, PLUCK, METAL, TICK, DRUM |
+| **LOCK** | All but Void and Visitors | Pitch lock: it ignores its height |
+| **MUTE** | All but Void and Visitors | Silences it. On the anchor, it passes the job to the next oldest Pulsar. |
+| **IMMORTAL** | All but Visitors | Never cools |
+| **DELETE** | All but Visitors | **Tap twice.** It reads SURE? for about 2.6 s. |
+| **PIN** | Visitor | Stays until dismissed, or until Strangeness drops to Alone |
+| **SEED** | Visitor | Rerolls its chance, so it makes different choices |
+| **DISMISS** | Visitor | Sends it away. Any others of its type go too. |
+
+**Value items (RATE, TRIM, TENSION, PATCH):** tap the item to select it, then use the **arrow keys beside the readout** (hold to repeat), tap the item again to step up, or use the mouse wheel.
+
+*Site Rule 6: Every sound is also a light. Report any sound that isn't also a light to Facilities.*
+
+*Site Rule 7: The Keeper is right.*
+
+*Site Rule 8: Anything thrown must be caught, or forgiven.*
+
+---
+
+## 7. The Panels
+
+### Time (top left)
+
+| Control | What it does | Worth knowing |
+|---|---|---|
+| **SPEED OF LIGHT** | Tempo, 60 to 180 BPM on the slider | Changes land on the next bar line. Wave speed is tied to it, which is why it's called that. |
+| **Swing** | Straight to Heavy (50 to 70%) | Pushes every second 16th later |
+| **GRID** | A readout of the bar | Shows where you are, and the swing |
+| **Key, Scale** | 12 keys. MAJOR, MINOR, DORIAN, PHRYGIAN, MIXOLYDIAN, LYDIAN, MAJ PENT, MIN PENT, CHROMATIC. | CHROMATIC is the only one that's easy to get wrong |
+| **TIDE** | Readout: the root the chords have drifted to | Section 8 |
+
+**CAPTURE and GHOSTS.** **Choose a length (1, 2, 4 or 8 bars). Press Past** to turn the bars you just played into a Ghost, or **hold Next** to record that many bars from the next downbeat (it reads Armed, then Recording). The row of 23 lights counts your Ghosts. Each one in the list has a level slider, **M** to mute it and **×** to delete (tap twice).
+
+If there's nothing in those bars, nothing happens and there's no message. At 23 Ghosts, a new capture is dropped, also without a message. **If nothing appears in the list, that's why.** It's ticket #0230, and I've asked it to speak up.
+
+**FLIGHT PLAN** is a chain of Dimensions that plays by itself.
+
+- **+ Step** adds the current Dimension for 4 bars (up to 23 steps).
+- **The arrows on a step** change its Dimension. **Its bars button** cycles 1, 2, 4, 8, 16. **×** removes it.
+- **Once** plays it through. **Loop** repeats. **Stop** stops. **Clear** clears.
+
+It reads IN FLIGHT STEP n as it goes, or NO PLAN FILED if there isn't one. Swing and law values glide between steps.
+
+### Chip (top right)
+
+Brace yourself. This is my favourite one.
+
+**The Hardware Bay.** Three sockets: **SOUND A, SOUND B, VIDEO.** **Tap a socket, then tap a chip in the tray below.** It seats on the next downbeat (SEATING ON THE DOWNBEAT), with a clunk and a boot screen, and play carries on. The tray lists every chip by three letters. Only **HAL, SPA, NEB** and **GLY** are in stock. The others read **NOT FABRICATED**. They're backordered, along with the supplier.
+
+**Sound B** reads DAUGHTERBOARD NOT FABRICATED, so nothing seats in it yet.
+
+- **Pin** keeps that socket's chip when you change Dimension, so you can **play every Dimension on Sparrow** if you like.
+- **CONSOLE** shows the machine's name if the pairing has one. Halcyon on Nebula is MODEL 23. Everything else reads NO NAME ON THE CASE.
+- **UNITS, LOAD and PRESSURE** are live readings: how many of the 23 are held, how hard the audio is working, and the Pressure stage.
+- **Kit** chooses a drum and voice set for the seated chip, landing on the beat: Model 23, Glasshouse or Furnace on Halcyon; Playground, Arcade or Rumble on Sparrow.
+
+**ADJUSTMENTS.** The heading carries the chip's part number (LSD-FM23 ADJUSTMENTS, LSD-PN23 ADJUSTMENTS). They're the seated chip's own controls. Section 9 has what each one does.
+
+**BENCH WORK** is folded, and marked VOIDS WARRANTY. It does. It's also the best thing in the building. **Tap to open, choose a Voice** (kick, snare, hat, tom, clang, bass, lead, pad, pluck, bell), then:
+
+- **TICK MACRO:** the small program that plays that voice, one instruction per row. **Tap an instruction's name to change it. Use its arrows to change its value.** Instructions: Wait, Pitch, Slide, Level, Fade, Timbre, Harsh, Noise, Pan, Jump, Loop, Rand, Peek, Poke, Trig, End.
+- **PATCH:** the voice's settings. On Halcyon: Algorithm, Feedback, Drive, Strike decay, LFO depth, and Ratio, Level and envelope per operator. On Sparrow: Duty, Duty pushed, Octave, Strike decay, Vibrato, Sweep, Sweep ticks, Noise, Noise clock, Noise bed.
+
+Any change lights up **FACTORY SETTINGS**, which shows how many bytes you are "off the sheet". **Tap it to put that chip back.** Edits stay with the chip across swaps and save into Cartridges, as long as that chip is seated when you save (ticket #0299).
+
+**MIX.** Every role has a level slider and an **M**. Mutes land on the next grid point.
+
+**PATCH BY KIND.** Sets the patch for every Mass, Stream, String or Pulsar at once, using the arrows.
+
+**MACHINE.** **Speaker voicing** (keeps the bass audible on small speakers), **X-Ray**, **Bare**, and:
+
+- **Stress: press and hold.** It damages memory at stage 3's rate whatever the Strangeness, and stops when you let go. It's the fastest way to hear Corruption, within what the Leash allows.
+
+**HACK LIBRARY** is a folded, read-only list of old chip tricks and where this machine uses them.
+
+**SERVICE MENU** is at the very bottom, and it's where the settings live.
+
+> **Note on the inside of a socket cover, in pencil, signed FT5:** *Same universe on every chip. Different budget. You'll stop noticing the difference, and then you won't.*
+
+I've read this several times. I've put it on the fridge.
+
+### Laws (bottom left)
+
+| Law | Options | Effect |
+|---|---|---|
+| **Gravity** | None, Down, Well, Wind | Well pulls to the centre, Wind pushes sideways. Tilt is greyed out: TILT: SENSOR NOT FITTED. Backordered. |
+| **Strength** | 0 to 2x | How hard. Dimmed when Gravity is None. |
+| **Edges** | Reflect, Wrap, Absorb | What the screen edge does to free matter and Pulses |
+| **Reflections** | 0 to 8 | How many times a Pulse may bounce. Each bounce is a quieter, later echo. |
+| **Viscosity** | Thin to Thick | Slows moving things, and glides pitches |
+| **Elasticity** | Dead to Bouncy | Bounce, and how long things ring |
+| **Time** | Half, Normal, Double | Scales physics and wave speed. **The tempo doesn't change,** so Beat Rings move closer or further apart. |
+| **Interference** | Off, On | Where rings from two Pulsars at the same rate overlap, there are loud spots and silent spots. **Position becomes a gate.** |
+
+**Change Gravity and one test Spark falls through the scene to show you.** That was somebody's idea, years ago. It's the kindest thing in the codebase.
+
+### Dimensions (bottom right)
+
+**Slots.** The 23 Dimensions, named by Style. **Tap one to load it on the next downbeat.** Your matter stays. Macros and Laws go to that Dimension's defaults. So do chips, unless pinned. The world opens in slot 05, Nursery.
+
+**THRESHOLD.** **Tap the B end, then tap a slot.** (Tap A to change that end too; it starts as the current Dimension.) It reads PICK A SLOT FOR B while you choose. Now the Threshold slider morphs between them. Numbers like tempo and swing blend smoothly. Choices like key, pattern, kit and chips flip at the halfway point, on the next bar. Rules are off for a moment in the middle. Palette blends. **Loading a Dimension clears the pair.**
+
+**VISITOR CAST.** A switch each for the Saucer and the Surveyor. **Tap to invite or keep one out.** Keeping one out sends it away. The rest read NOT YET SEEN.
+
+**CARTRIDGES.** Section 11 covers them. **Type a TITLE, press Save.** Also **Share, To file** and **Open file.** Your shelf is listed below. **Tap a Cartridge to insert it.**
+
+**AUDIO EXPORT.** **Press Record, play, press Stop.** You get a WAV, up to 23 minutes, recorded after the limiter. It's real time, so a 23-minute recording takes 23 minutes. If the sound hasn't started, you'll see NO SOUND BUS YET. TOUCH THE VOID FIRST.
+
+### The Dice
+
+There isn't a panel. It's in the Action Row, and it deserves its own heading because I lost an afternoon to it.
+
+- **Tap Dice, or press Z:** a new, musically safe setup: a random Style as a base, with a new key and scale, and small changes to the rest. The sliders move by themselves on the next downbeat.
+- **Hold Dice for half a second:** choose **ALL, SCALE, KIT, LAWS** or **CHIP.**
+- **UNDO ROLL** appears for about 4 seconds, once. **Tap it** if you liked what you had.
+
+The Dice never touch the Leash, your safety settings or your saved Cartridges. Chromatic isn't on the Dice. Neither is Sound B.
+
+### SERVICE MENU
+
+**Chip panel, at the very bottom.** It took me nine weeks to find it. **[8]** It's a settings screen, and Compliance would like you to know that it's where the settings are.
+
+**[8]** *it's on the door. — F.*
+
+| Setting | Default | What it does |
+|---|---|---|
+| **Master volume** | 70% on first run | Overall level. WAV exports aren't affected by it. |
+| **Safe Light** | On | See Section 3. Returns to on at every start. |
+| **Reduced motion** | System | System, On or Off. Calms motion and tightens Safe Light. |
+| **Haptics** | On | Small buzzes, where the device has them |
+| **Speaker voicing** | On | For small speakers |
+| **Glyph size** | 1x | 1x, 1.5x, 2x |
+| **High contrast** | Off | Stronger pips, labels and lines |
+| **One-Finger Mode** | Off | Adds String and Void keys |
+| **Workbench** | On | Wide screens: panels stay open |
+| **INSTALL THIS UNIT** | | Appears when your browser offers it. WORKS OFFLINE. |
+
+Settings stay on this device and aren't in Cartridges, so nobody can send you their Safe Light. Or anything else.
+
+### Bare view (B)
+
+Everything vanishes but the world, and touches still play it. **Press B, or use the Bare switch in the Chip panel.** **To come back: press B, or tap the top edge of the screen where the Strip was.** There's nothing there to see. Trust me. I've just about got the hang of it myself.
+
+### X-Ray view (X)
+
+**Press X, or use the X-Ray switch in the Chip panel.** It reads X-RAY at the bottom while it's on. It's an overlay of the machine itself: Beat Rings at full strength, lines from each pip to what's holding it, the Governor's decisions, patch labels, a map of Working Memory with damage glowing, Visitor process names, chip and transport details, and some things around the edge of the screen I haven't got a ticket for yet.
+
+I'm not explaining X-Ray further. Nobody explained it to me. It's the best day of my internship every time.
+
+*Site Rule 9: A slider is not a suggestion. It has mass.*
+
+*Site Rule 10: Do not ask the Hack Library why.*
+
+---
+
+## 8. Music, in Plain Words
+
+Here's the org chart, since you'll need it.
+
+```
+             [ VACANT ]
+            /          \
+     [ VACANT ]     [ FACILITIES? ]
+      /      \
+  [ ME ]---[ ME ]---[ ME ]---[ ME ]
+     \_____ reports to ______/
+```
+
+There are twenty-three boxes. I'm in seventeen. I gave myself a performance review and it went badly, and then, on appeal, well. I've been Employee of the Month five months running, and the plaque has room for twenty-three. The chart is laminated and kept in an alcove by the lifts. Somebody leaves a biscuit there on Fridays. I've started leaving one too. I can't tell you why, and it seems to be going well.
+
+Facilities is a person. **[9]** It's on the lanyard. I've asked. They walk through once a week with a torch and don't speak, and they filed ticket #2323, which I'll come to.
+
+**[9]** *yes. — F.*
+
+### The Governor
+
+The invisible thing between physics and sound. Physics doesn't care about bar lines, and the Governor does. It snaps timing, chooses notes, thins crowds and keeps the groove. Your touch still gets an instant click and glow, even when the musical hit waits for the grid.
+
+### The Leash
+
+**How much the Governor is allowed to care.** Tighter towards Locked.
+
+| | **Locked** | **Groove** | **Drift** | **Feral** |
+|---|---|---|---|---|
+| **Timing** | Hard to the grid | To the grid, with feel | Loose pull | Free |
+| **Pitch** | Chord tones | Scale tones | Toward the scale | Any frequency |
+| **Crowds** | Tightly limited | Limited | Lightly limited | Only the chip's limits |
+| **Keeper** | Full | Full | Half | Off |
+| **Style's rules** | Enforced | Enforced | Half the time, per bar | Off |
+| **Beat Rings** | Clear | Faint | Barely there | Gone |
+| **Try it for** | First beats | Most things | Evolving, broken grooves | Drones and noise |
+
+It's continuous, so anywhere between those is fine. It sticks gently to the four names. Each Dimension starts it somewhere different.
+
+**[10]** *The Licensee is advised against Feral. — Compliance*
+
+**[11]** *You tried it on your lunch break. — Intern*
+
+**[12]** *I'm aware of what I did on my lunch break. — Compliance*
+
+### The Keeper
+
+**Reserves operators for the anchor,** so the downbeat survives even total overload. It costs 3 operators on Halcyon and 6 cells on Sparrow. A Style with an empty pattern reserves nothing. It's why chaos on top of a steady kick is still a track. **To make it stop: go to Feral, or mute the anchor** (which passes the job along). See ticket #0046.
+
+### Pressure
+
+What happens when you ask for more than twenty-three. Nothing fails. It degrades on purpose, in four stages you can see on the Strip, and in the Chip panel's PRESSURE meter.
+
+| Stage | What you hear and see |
+|---|---|
+| **1 Abundant** | Plenty free. Everything gets what it asked for. |
+| **2 Thin** | Voices drop to cheaper versions, Visitors first, then your quietest. A kick is still a kick, by decree. |
+| **3 Share** | Voices take turns on the same units, flickering. Real chords get faked, which is how they did it on old machines. |
+| **4 Crush** | The oldest, quietest voices are suspended and covered by noise. The palette collapses, and the phone may buzz on the beat. **Corruption goes up by one.** |
+
+**To back off: let things cool, delete some, or Panic.** To lean in: keep going. It's an instrument, not an error.
+
+**Twenty-three is what we have.** Everything clever in this machine is what it does about that.
+
+### Tides
+
+**Slow chord movement you get for free.** Every few bars, on a downbeat, the root moves along the Style's progression, and pitches follow. The TIDE readout shows it. Acid doesn't do Tides at all. It has its reasons.
+
+### Epochs
+
+**Long, slow shape, on 23-bar arcs.** So a world left alone still changes. Depending on the Style: **Slow** drifts filter and density, **Layered** brings roles in and out one at a time, **Drop** turns a role right down (about 12 dB) for 2 bars and brings it back on a downbeat, **None** does nothing. Off when the Leash is at Locked with no Ghosts.
+
+### Ghosts
+
+**A Ghost is a recorded gesture, not recorded sound.** It replays your touches in the live world, as pale fingerprints, every cycle, forever. So **change gravity and your loop changes shape.** Layer up to 23. A very busy Ghost gets thinned to fit, and keeps up to 512 recorded steps. They can run out of operators like anyone else.
+
+### Styles and Dimensions
+
+A **Style** is a genre rewritten as physics: tempo, scale, pattern, Laws and a list of **Taboos** (things the Governor blocks while the Leash is tight). A **Dimension** is a slot holding a Style with a palette and a kit. There's a one-to-one mapping of 23 to 23, which I've checked, because I check.
+
+Every Style names chips it would prefer. Most of those are backordered, so most Dimensions currently run on **Halcyon and Nebula**. The exceptions are **Coin Slot** (Sparrow), and **Battle Circle** and **Bad Sector** (Glyph). Slot tempos of 40 and 190 sit outside the slider's range. The readout is right, the slider just stops at the end (ticket #0253).
+
+| # | Dimension | Style | BPM | What it does | Intern's note |
+|---|---|---|---|---|---|
+| 01 | Coin Slot | Chiptune | 150 | C major, bouncy, no gravity. At most 4 sounding voices. No echo tails. **On Sparrow.** | Every note has two jobs. So do I. |
+| 02 | Arcade Cathedral | 16-Bit FM | 132 | E minor, gentle Well, syncopated kick, some swing | Metal out of math. Wants a Daughterboard that's backordered. |
+| 03 | Row Zero | Tracker | 125 | A minor pentatonic, gravity down, **edges wrap**. Timing stays strictly on grid. | Things fall off the bottom and land on your head again. |
+| 04 | Neon Tomorrow | Synthwave | 100 | A minor, thick Viscosity, swing forbidden | Nostalgia for a future we also failed to maintain. |
+| 05 | **Nursery** | House | 124 | A Dorian, swing, gentle Well, kick protected. Visitors stay away until you raise Strangeness. **The world opens here.** | Everyone's welcome. It says so on the rota. |
+| 06 | Accretion | Techno | 132 | F minor pentatonic, four on the floor, one chord, melody locked to root and fifth, strong Well | Change one thing, slowly. I changed a lightbulb. |
+| 07 | Squelch Orbit | Acid | 128 | A minor pentatonic. One lead at a time, no chords, no Tides. | One line and one knob. Try Bench Work. |
+| 08 | Event Horizon | Trance | 138 | F minor, no swing, 3 reflections, Drop Epochs | Everything serves the moment after the breakdown. I've had that week. |
+| 09 | Chrome Signal | Electro | 120 | D Phrygian, no gravity, bouncy, syncopated | The robot has funk. It's in my job description. |
+| 10 | Bounce Cellar | Jungle | 170 | G minor, strong Down, very bouncy, hot and crunchy | Throw things and let the floor write the breakbeat. |
+| 11 | Skip Protocol | UK Garage | 134 | C Dorian, heavy swing is compulsory | The groove is what's been left out. Like my contract. |
+| 12 | Deep Pressure | Dubstep | 140 | F Phrygian, strong Well, thick, sparse. Density halved. | The sub, and the silence round it. Bring a big Mass. |
+| 13 | Slow Collapse | Trap | 140 | F Phrygian, light Down, thick. Density halved. | Slow bass, fast hats. Try flicking. |
+| 14 | Battle Circle | Footwork | 160 | D minor pentatonic, no gravity, **edges absorb**, no tails. **On Glyph.** | Rhythm for feet. Whatever leaves the screen is gone. |
+| 15 | Dust Crate | Boom Bap | 80 | D Dorian, heavy swing, crunchy, loose Leash | It feels human because it's wrong. I felt seen. |
+| 16 | Cartridge Burn | Gabber | 180 | A minor pentatonic, strong Well, near-molten, near-blown. Visitors expected. Kick protected. | The kick is everything, including the threat. |
+| 17 | No Permission | Punk | 170 | E Mixolydian, I IV V, strong Down, hot, loud, loose | If it falls apart, keep going. I've laminated this. |
+| 18 | Iron Gallop | Thrash | 190 | E Phrygian, tight Leash, strictly on grid, strong Well | The chaos is under control. Whose, it doesn't say. |
+| 19 | Bad Sector | Glitch / IDM | 110 | Chromatic, edges wrap, loose Leash, **Corruption on by default, healing at a quarter speed. On Glyph.** | The error is the composition. It's also the department. |
+| 20 | Echo Chamber | Dub | 85 | G minor pentatonic, 6 reflections, swing, almost no pattern. Density halved. | Taking things away is the performance. **Use the Mix mutes.** |
+| 21 | Endless Road | Krautrock | 125 | E Mixolydian, **Wind**, edges wrap, no breaks or fills | A steady beat is a road that goes on. I've seen the road. |
+| 22 | Slow Phase | Minimalism | 120 | C major pentatonic, no gravity, edges absorb, no interruptions | Set it going. **Try TRIM on two Pulsars.** |
+| 23 | Deep Field | Ambient | 40 | C major pentatonic, edges wrap, very thick, nearly Feral. **No drum pattern, no anchor.** Healing at a tenth speed. | It doesn't ask for your attention. It brings no drums of its own. |
+
+I'd also point out that that's twenty-three.
+
+> **TICKET #2323. The void is the wrong black.**
+> **Reporter:** Facilities. **Assignee:** Intern. **Body, in full:** *wrong black.*
+> I've held up a colour card. It looks right to me. I told them so. They came back the following week. *still wrong.* The next week, standing in a different part of the building, *now right.* I don't know what they're looking at. Uniform Policy says cardigans must match the void. I've had three cardigans sent back.
+> **Status:** Open. Escalated to my line manager (vacant). Escalation denied (by me, acting).
+
+**[13]** *Compliance notes that 2323 is 23 × 101, that the Queue only issues multiples of 23, and that nobody configured it to. Compliance doesn't see the relevance. Compliance has moved its desk.*
+
+*Site Rule 11: The Dice never touch the Leash. Neither should you, after midnight.*
+
+*Site Rule 12: Taboos are between you and the Style.*
+
+---
+
+## 9. The Hardware
+
+**Every chip has exactly 23 of something, and that's what it runs out of.** It's the same universe on all of them. The physics doesn't change. The budget and accent do.
+
+### Halcyon (LSD-FM23): sound. *"Metal out of math."*
+
+Four-operator FM. **Its 23 are operators.** A full voice costs 4 and a Thin one costs 1. That's where the odd leftover pip comes from.
+
+**How to play it:** it's at its best when things hit each other. Throw big Masses for slap and clang. Pile on and listen to it thin out while each voice stays recognisable.
+
+| Adjustment | What it does |
+|---|---|
+| **Tick** | 60 Hz or 50 Hz: the rate tricks and macros run at |
+| **Ladder** | Low-level output grit. "Not a fault. Mostly." |
+| **Echo level** | Its echo. Reverb borrows operators here. |
+| **LFO rate** | One wobble speed, shared by all voices |
+
+**In Bench Work:** Algorithm (how the operators are wired) and Feedback change the most, per voice. Kits: **Model 23, Glasshouse, Furnace.**
+
+### Sparrow (LSD-PN23): sound. *"Bright, bouncy, plain."*
+
+Pulse and noise. **Its 23 are tone cells.** A full voice costs 6 and the Keeper takes 6, so it crowds up far sooner than Halcyon, and it sounds cheerful about it. **Try it with few objects and fast Pulsar rates.** Arpeggios fake the chords.
+
+| Adjustment | What it does |
+|---|---|
+| **Tick** | 60 Hz or 50 Hz |
+| **Arp speed** | 1 to 8: how fast it runs through a faked chord. Try it on a lead or a bell. |
+| **Echo level** | A quieter, later copy in a spare cell |
+| **Drift** | Pitch wander, more noticeable at high Crunch |
+
+**In Bench Work:** Duty (pulse width) and Sweep. Kits: **Playground, Arcade, Rumble.**
+
+### Nebula (LSD-FX23): video. *"A fluid that should not exist."*
+
+Liquid light. **Its 23 are fluid injectors:** points where matter pours light into the fluid. Past 23, objects share and their colours go muddy. Kicks shove the fluid. It's the default, and the most demanding of the two on your device. **Crunch turns it from smooth glow into hard, chunky pixels.**
+
+### Glyph (LSD-CR23): video. *"The world, typed."*
+
+The world as characters. **Its 23 are cells across the short side.** Each cell has one symbol and two colours, so when objects overlap they fight over colour. That's called attribute clash, and here it's a law. It costs very little to run, which makes it **the first thing to try on a hot phone.** Under Corruption the character set itself decays. Keep an eye on it. It may say things. I don't know why, and it isn't a bug, and I'm not filing it.
+
+The other chips in the tray are backordered. Marketing has prepared a very exciting announcement, for when they exist, and it's written on the back of my hand.
+
+*Site Rule 13: Do not blow on the contacts.*
+
+---
+
+## 10. Things That Go Wrong on Purpose
+
+### Corruption
+
+**Crunch makes the machine worse. Corruption makes it lose its mind.** Faults land in the unit's live memory, the tables and small programs everything reads from. They really do change what happens. It can't hurt anything that matters. It always heals.
+
+**Strangeness sets the stage.** Each Style caps it.
+
+| Strangeness | Stage shown | What happens | Damage |
+|---|---|---|---|
+| Under 0.3 | None | Nothing | |
+| 0.3 to 0.55 | **1 FLICKER** | Rare, brief bit flips. Was that a glitch? | 1 byte every 2 s |
+| 0.55 to about 0.68 | **2 SLIP** | Voices swap patches, colours bleed | 4 bytes/s |
+| About 0.68 and up | **3 ROT** | Tables scramble, drum programs mutate | 23 bytes/s |
+
+Stages 4 and 5 are backordered. **Under 0.1 (Alone) there's no Corruption from any cause, except the Stress button.** Pressure stage 4, or Heat and Crunch both at maximum, raises the stage by one, up to the cap.
+
+**The Leash contains it.** At Locked, only timbre and colour can go wrong, and rhythm and key stay perfect. Groove adds drum programs and short disruptions. Drift lets tables and Laws be hit. At Feral, the Governor's own memory would be next, but that needs a stage that's backordered. **To enjoy it safely: raise Strangeness with the Leash tight.**
+
+**Fault lines** appear at the bottom of the screen, such as `STAGE 2 SLIP` and `FAULT 0x17: CHECK THE WIRING`. They block nothing, and they fade by themselves. Some of them refer you to appendices. I've looked for the appendices.
+
+### Reseat, and healing
+
+- **Healing is automatic and constant.** Clean bytes get copied back all the time, so all damage fades unless something's still causing it. Bad Sector and Deep Field heal slowly on purpose.
+- **To clear it all: press Reseat** in the Action Row, or **R**. It lands on the next downbeat with a clunk and a boot screen: `CHIP RESEATED ... CONTACTS CLEAN`.
+- **Saved work is always clean.** Cartridges store the recipe, never the damage.
+
+Corruption **can't reach** the limiter, volume, Safe Light, touch response, Reseat, your settings or your saved Cartridges. That's by design and I've checked. The design docs say you can also shake the phone to Reseat. I shook the phone. It's backordered (ticket #0207).
+
+> **Note taped inside the Reseat key, signed FT5:** *Bad bits. Stuck values. I've seen worse on a good unit. Reseat it, then have a sandwich.*
+
+### Déjà vu
+
+From stage 2 up, at most once in 46 bars, the last bar plays again, with its light. Then the world carries on. Nothing's wrong, and there's nothing to do.
+
+From stage 2 up, at most once in 46 bars, the last bar plays again, with its light. Then the world carries on. Nothing's wrong, and there's nothing to do.
+
+### Visitors
+
+**You aren't alone in the void.** Visitors are small autonomous programs nobody remembers starting. They wander in, they follow the same rules you do, they hold real units from the 23 (mint pips, at most 7 between them), and they give those back first under Pressure. **You outrank them.** A touch is never blocked, and they can't delete your matter.
+
+**Strangeness decides how many.** Each Dimension prefers certain Visitors.
+
+| Strangeness | Band | At most | Chance every 8 bars |
+|---|---|---|---|
+| Under 0.1 | Alone | 0 | None. Any present leave. |
+| 0.1 to 0.3 | Sightings | 1 | 10% |
+| 0.3 to 0.55 | Residents | 3 | 50% |
+| 0.55 to 0.8 | Contact | 5 | 80% |
+| 0.8 and up | Invaded | 7 | 100% |
+
+**How to get on with any of them:**
+
+| Do | What happens |
+|---|---|
+| **Touch near it** | Startles it |
+| **Tap it** | Strikes it, and startles it once |
+| **Drag it** | Moves it, against its protests |
+| **Throw matter into it** | Feeds it: it gets busier and stays longer |
+| **Throw it hard, or fling it off-screen** | It leaves, and may come back |
+| **Hold it** | Inspector: **PIN**, **SEED**, **DISMISS** |
+| **Get it swallowed by a Void** | Traps it and captures its sound. It can't be swallowed mid-dart. |
+| **Turn it off in VISITOR CAST** | Keeps that type out |
+
+| Visitor | What it does | Sound | Working with it |
+|---|---|---|---|
+| **The Saucer** | Hovers, then darts at right angles. Scans a Mass with its beam for a bar, abducts it, holds it for 1 to 4 bars, then puts it back somewhere else with an altered patch. That wears off after 8 bars. Other voices using the same patch change too. | A gliding theremin. The beam is a rising sweep. | **Grab the Mass while it's being carried:** it's yours again, unaltered. **Reseat** ends an alteration early. It likes big Masses left alone for 8 bars, so touch them or don't. |
+| **The Surveyor** | Plants a temporary Pulsar firing a spaced-out rhythm of 3 to 7 hits in 16 steps, with markers lighting around it. It rechooses every 4 bars, and stays 8 to 16. | Clean ticks and tuned pings that interlock with your beat. | **Drag the Surveyor and drop it on its marker ring.** That step becomes fixed, and its rhythm works around it. Deleting its Pulsar sends it home. Your Pulsars outrank its one. |
+| | | | |
+
+The first Saucer has a special contract. **After five minutes of total play, one passes through, once, whatever the Strangeness.** It stays a few bars, abducts nothing and ignores PIN. Then you've met.
+
+The other Visitors are backordered. Six lights in the cast list read NOT YET SEEN.
+
+> **TICKET #0138. Blank row in the Visitor table above.**
+> **Reporter:** Compliance. It's in the master copy too. I've deleted it four times. I've stopped deleting it.
+> **F.:** *leave it.*
+> That's two people now who've told me to leave something. One of them is Facilities. I'm starting to feel we've got a real working relationship.
+> **Status:** Open.
+
+> **Note clipped to a return slip, signed FT5:** *It brings them back. Count them anyway.*
+
+*Site Rule 14: Never feed a Visitor you aren't prepared to watch get keener.*
+
+*Site Rule 15: Facilities has keys.*
+
+*Site Rule 16: If you hear that bar again, carry on.*
+
+---
+
+## 11. Saving
+
+A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masses, Strings and Voids, your Ghosts, Laws, macros, key, tempo, kit, the Threshold pair, patches by kind, chip edits and a seed. It doesn't hold Sparks, Pulses or Streams (they don't last), Corruption, or your settings. Each one gets its own label art, catalogue number and a line of warranty text, which I didn't write, and which I think about a lot.
+
+### How to save
+
+| To | Do this | Notes |
+|---|---|---|
+| **Save to the shelf** | Dimensions panel: **type a TITLE** (up to 32 characters, optional) and **press Save** | Up to 64 listed. It says SAVED AS and a catalogue number. |
+| **Load** | **Tap a Cartridge on the shelf** | The unit reboots into it. **Touch the screen to start,** as ever. |
+| **Delete** | **Tap its ×, twice** | |
+| **Share as a link** | **Press Share,** or the arrow on a shelf Cartridge | Up to about 8,000 characters. Too big, and it saves a file instead. |
+| **Save a file** | **Press To file** | A `.lsd23` file, up to 64 KB |
+| **Open a file** | **Press Open file** | Same as loading |
+
+### Autosave
+
+**Your session saves itself every 23 seconds, and when you leave the tab.** Your last world comes back at the next first touch. You don't need to do anything. Twenty-three seconds is the only thing around here that's on time.
+
+**[14]** *No service level should be inferred. — Compliance*
+
+**[15]** *it's on time. — F.*
+
+### Share links: same network, for now
+
+The link holds the whole universe, and opening it loads it. **The link only works where that address does.** When the unit is running from a computer on your local network, a link says **SAME NETWORK ONLY**, because that's how far it'll go. If you opened the unit as `localhost`, the link moves to the computer's network address when the server can name one, and says the same. If it can't, the link would only reach that one machine, so it tells you and shows you the link rather than send it off to fail. **Open the unit by its network address, or send the file.**
+
+Opening a link replaces your session, and the old autosave goes into a rollback slot. There's currently no handle on the slot (ticket #0184). **Save anything you love first.**
+
+### Messages you might see
+
+| Message | Meaning | What to do |
+|---|---|---|
+| **TOO MUCH UNIVERSE FOR ONE CARTRIDGE. REMOVE A GHOST.** | Over the size limit | **Delete a Ghost,** usually the busiest |
+| **AUTOSAVE REFUSED. THIS SESSION IS NOT ON TAPE.** | Autosave can't save: too big, or storage is blocked or full | **Press To file now.** Remove a Ghost, or free up browser storage. A private window can cause this. |
+| **THE SHELF REFUSED. USE TO FILE INSTEAD.** | Browser storage said no | **Press To file** |
+| **THE MACHINE DID NOT ANSWER. TRY AGAIN.** | It was busy | **Try again** |
+| **NO CARTRIDGE IN THE SLOT** | Nothing to save yet | **Touch the void first** |
+| **SAVED AS** and a catalogue number | It's on the shelf | Nothing |
+| **FILE SAVED**, **WAV SAVED** | Check your downloads | Nothing |
+| **INSERTED** and a title | That Cartridge is going in | **Touch the screen to start** |
+| **LINK COPIED** or **LINK SENT** | It worked. May add SAME NETWORK ONLY. | Paste it |
+| **TOO BIG FOR A LINK. FILE SAVED.** | Saved as a file instead | **Send the file** |
+| **TOO BIG TO SHIP** | Too big even for that | **Remove a Ghost** |
+| **NOT SENT** | You cancelled the share | Nothing |
+| **THIS ADDRESS ONLY REACHES THIS MACHINE...** | You opened it as `localhost`, and no network address is known | **Use To file,** or reopen by network address |
+| **THE CLIPBOARD REFUSED. COPY THE LINE BY HAND.** | The browser blocked copying | **Select the shown link and copy it,** or **To file.** DISMISS closes the box. |
+| **CARTRIDGE READ ERROR** | A bad link or file. **NO DATA WAS CHANGED.** | **Press CONTINUE.** Your session carries on. Clean the contacts if it helps you. |
+| **FAULT 0x05: NO AUDIO BUS** | This browser can't run the sound engine | **Open the unit in a current browser** |
+| **VIDEO BUS RESET** | The graphics context was lost and reloaded | Nothing. It clears itself, and the sound keeps going. |
+
+*Site Rule 17: What's on the shelf is clean. What's in the tab is anybody's guess.*
+
+*Site Rule 18: Mugs are conserved.*
+
+---
+
+## 12. Desktop Keys
+
+**The mouse says where. The keyboard says what.** Keys are physical positions, so they stay put on other keyboard layouts. Nothing needs Ctrl, Alt or function keys. Keys are ignored while you're typing in a box.
+
+| Key | Action |
+|---|---|
+| **A** | Pulse at the cursor |
+| **S** | Sparks at the cursor, thrown along mouse movement |
+| **D** (hold) | Mass that grows. Release while moving to throw. |
+| **F** (hold) | Stream following the cursor |
+| **G** | Pulsar at the cursor |
+| **W** (press, move, release) | String |
+| **E** (hold) | Void that grows, full size in 1.2 s |
+| **1 to 9, 0** | Strike your first ten grabbable objects, oldest first. A finger drum. |
+| **Space** (hold, release) | Big Crunch, then Bang |
+| **Shift** (hold) | Ignore Beat Ring snap |
+| **Backquote** | Macro Deck |
+| **C** | Capture Past. Hold 0.45 s to arm Capture Next. Bars from the Time panel. |
+| **H** | Hold. Twice quickly: full stop. |
+| **Z** | Dice (All) |
+| **R** | Reseat |
+| **Q** | Panic. **No confirmation.** |
+| **X** | X-Ray |
+| **B** | Bare |
+| **I** | Inspector on what's under the cursor |
+| **Esc** | Closes, in order: Inspector, SERVICE MENU, panel, docked panel, Deck |
+
+| Mouse | Action |
+|---|---|
+| **Left button** | Same as a finger: tap, flick, hold, throw, drag, double-tap |
+| **Right-drag** | String, from press to release |
+| **Wheel over an object** | Pulsar: rate. Mass or Void: size. String: tension. |
+| **Trackpad pinch** | Void |
+| **Hover** | Note, beat and bars out, under the cursor |
+
+**On a slider with keyboard focus:** arrow keys move it, Shift moves it further, Page Up and Page Down jump, Home and End go to the ends. **Tab** moves through panel controls. In the Inspector, arrow keys change the selected value, and Shift makes it five steps.
+
+*Site Rule 19: [Removed for servicing.]*
+
+---
+
+## 13. Twenty-Three, Running Count
+
+Compliance asked me to stop keeping this. So far, the things that are twenty-three:
+
+Operators. Tone cells. Fluid injectors. Cells across Glyph. Dimensions. Styles. Ghosts. Flight Plan steps. Minutes of WAV. Seconds between autosaves. Bars in an Epoch. Bytes per tick of healing. Masses. The default random seed. Ticks round the Inspector ring, which I counted with a ruler. Bytes per second at stage 3. The name of the product.
+
+I've also been here twenty-three weeks. I don't think that's anything.
+
+---
+
+## 14. Accessibility
+
+I'm a bit less funny here too, because these matter and they ought to be easy to find.
+
+- **One-Finger Mode: SERVICE MENU, One-Finger Mode.** **String** and **Void** keys appear in the Action Row. **For a String:** tap the key, then touch twice, once for each end. **For a Void:** tap the key, then press and hold. It reaches full size in 1.2 s, and you can move it as it grows. Each key disarms after one use, or tap it again to cancel. For the Big Crunch, hold the **Crunch** key, which needs one finger.
+- **Colour is never the only signal.** Each kind of matter has its own shape and motion: Pulse is an expanding ring, Spark a short streak, Mass a round body with orbiting motes, Stream a long flowing line, Pulsar a fixed core with pulses leaving it, String a straight vibrating line, Void a black disc with a warped rim. On the Strip, a muted pip is striped, a pip held by the Keeper has a line under it, and Noise is round where the DAC is square.
+- **Reduced motion: SERVICE MENU.** It follows your system setting by default, or set it to On or Off. It calms screen and control movement and fast flicker, and it tightens Safe Light.
+- **Glyph size** (1x, 1.5x, 2x) and **High contrast:** SERVICE MENU.
+- **Keyboard and screen readers.** Panels can be tabbed through, and controls have text names. The Strip has hidden buttons that appear on keyboard focus: **Macro Deck**, and a **Mute** for each kind in use. Safety warnings use plain readable type, not pixel font.
+- **Everything musical is reachable by one finger or one mouse.** A few things are quicker with keys: Shift for no snap, and the wheel for size.
+- **Haptics** are a bonus. Nothing depends on them.
+
+---
+
+## 15. Troubleshooting
+
+### No sound
+
+1. **Touch the void.** Sound can't start until you do. Reloading or inserting a Cartridge counts as starting again.
+2. **Check your device volume,** and any silent switch or mode. Then **Master volume** in the SERVICE MENU.
+3. **Is everything muted?** Striped pips on the Strip: **tap one.** Then look for lit **M**s in **Mix** (Chip panel) and in the **Ghost list** (Time panel). Panic mutes Ghosts.
+4. **Does Hold read Stopped? Touch the void.**
+5. **Are you on Deep Field?** It has no drums. **Tap something.**
+6. **Is there nothing left?** Everything cools. **Double-tap for a Pulsar.**
+7. **FAULT 0x05 on screen?** The browser can't run the sound engine. **Use a current browser.**
+
+### The phone can't reach it
+
+This applies when the unit runs from your own computer. It needs a secure connection, so the address starts `https://`. The full steps are in `docs/PHONE-TESTING.md`. **Start the server with `npm run dev:lan` or `npm run phone`.** Plain `npm run dev` stays on the computer, and no phone can reach it.
+
+1. **Use the Network address the server prints,** in the form `https://<your-LAN-IP>:5223/`.
+2. **Same network?** Turn off mobile data and any VPN. A guest wireless network often won't work.
+3. **Has the computer's address changed?** Use the one just printed.
+4. **Is port 5223 open** on the computer's firewall?
+5. **Certificate warning?** Install the dev certificate on the phone, as that doc describes.
+6. **Does the router isolate devices?** Look for "AP isolation" or "client isolation" in its settings.
+
+### It's chugging
+
+The picture adapts by itself: when frames run slow it lowers quality in steps, and it climbs back after a good stretch, which can take a minute or more. **Sound and physics aren't affected by it.** To help:
+
+1. **Seat Glyph** in the VIDEO socket. It's the lighter of the two by design.
+2. **Clear some matter,** especially long Streams and lots of Sparks. **Panic** if you're fed up.
+3. **Check LOAD** in the Chip panel. If it's high, the audio's working hard: **remove objects or Ghosts.**
+4. **Close other tabs.** They're somebody else's ticket.
+
+### It's getting hot
+
+Nebula is the most demanding thing on the unit. **Seat Glyph, and Pin it** so that Dimensions don't swap it back. **Take the phone out of the sun.** Nobody has yet measured this on your particular phone, including me.
+
+---
+
+## 16. Glossary
+
+| Word | Meaning |
+|---|---|
+| **Action Row** | Capture, Hold, Dice, Crunch, Reseat and Panic, in the Macro Deck |
+| **Anchor** | The oldest Pulsar. Plays the Style's pattern. Guarded by the Keeper. |
+| **Beat Rings** | Circles around a Pulsar showing where each beat falls |
+| **Bench Work** | Folded Chip panel section. Voids the warranty. |
+| **Big Crunch, Bang** | Everything falls to the centre, then flies out on a downbeat |
+| **Cartridge** | A saved universe: the recipe, not the audio |
+| **Console** | A named pairing of chips |
+| **Corruption** | Temporary damage to the machine's live data |
+| **Crunch** | (1) Fidelity macro. (2) The key for the Big Crunch. See #0092. |
+| **DAC** | The square pip. A lo-fi sample channel. |
+| **Dimension** | One of 23 slots: a Style, palette and kit |
+| **Epoch** | Slow change on a 23-bar arc |
+| **Facilities** | A person. I've asked. |
+| **Flight Plan** | A chain of Dimensions that plays itself |
+| **FM** | One oscillator bending another's pitch. Halcyon's whole deal. |
+| **FT5** | Field Technician 5. A legend. Writes on tape. |
+| **Generated Experience Engine** | The product. Legal prefers the full name. Legal is me. |
+| **Ghost** | A loop of gestures, replayed live |
+| **Glyph** | (1) A video chip. (2) A small corner icon. See Marketing. |
+| **Governor** | The invisible thing that makes physics musical |
+| **Heat** | How fast matter cools |
+| **Inspector** | Ring of options on a held object |
+| **Keeper** | Guards the anchor's operators |
+| **Kit** | A chip's set of drums and voices |
+| **Leash** | Strict to free. The main control. |
+| **Macro Deck** | The big sliders under the Strip |
+| **Operator** | One of the 23 on Halcyon. The budget. |
+| **Operator Strip** | The row of pips at the top |
+| **Panic** | Clears the world. No undo. |
+| **Parked, free** | Parked stays on its beat, ignoring gravity. Free obeys every Law. |
+| **Patch** | A set of timbre settings |
+| **Pressure** | How overloaded the pool is: Abundant, Thin, Share, Crush |
+| **Queue, the** | Our ticketing system. Only issues multiples of 23. I've asked. That was #0529. |
+| **Reseat** | Clears all Corruption on the next downbeat |
+| **Safe Light** | The flash limiter. See Section 3. |
+| **SERVICE MENU** | The settings. Bottom of the Chip panel. |
+| **Strangeness** | How many Visitors, and how much Corruption |
+| **su** | The short side of your screen is 1 su |
+| **Style** | A genre rewritten as physics |
+| **Taboo** | What a Style blocks under a tight Leash |
+| **Threshold** | Morphs between two Dimensions |
+| **Tick** | The chip's heartbeat: 60 or 50 times a second |
+| **Tide** | Slow chord movement |
+| **Unit** | A chip's word for one of its 23 |
+| **Visitor** | An autonomous thing in your void |
+| **Void** | (1) The black playfield. (2) A black hole you make. (3) What Bench Work does to the warranty. |
+| **X-Ray** | The view with the lid off |
+
+*Site Rule 20: You may not resign from a Tuesday.*
+
+*Site Rule 21: The org chart is not to be read aloud.*
+
+*Site Rule 22: Count again.*
+
+---
+
+## 17. Open Tickets, Closed Tickets
+
+I went through the Queue this week, since I've been told the contract's up for renewal. Nobody told me who by. It was on a sticky note.
+
+| Ticket | Subject | Status |
+|---|---|---|
+| **#0023** | Extra pip | Open. Leave it. |
+| **#0046** | Keeper won't let go of the kick | Closed: Keeper is right |
+| **#0069** | My mug | Open |
+| **#0092** | Two things called Crunch | Open |
+| **#0115** | Threshold says cross when there's no B | Open |
+| **#0138** | Blank row | Open. Leave it. |
+| **#0161** | Sound B reads NOT FABRICATED, but Arcade Cathedral's paperwork lists a Sparrow in it. It seems to play on Halcyon alone. | Open |
+| **#0184** | Rollback slot has no handle | Open |
+| **#0207** | Shake to Reseat | Backordered |
+| **#0230** | Ghost capture says nothing when it can't | Open |
+| **#0253** | Tempo slider stops at 60 and 180, and two Dimensions don't | Open |
+| **#0276** | PATCH names are Halcyon's, and show on Sparrow too | Open |
+| **#0299** | Edits on a chip that isn't seated when you save are lost | Open |
+| **#2323** | The void is the wrong black | See below |
+
+> **TICKET #2323, final entry.**
+> I worked it out. I was in the kitchen at 2 a.m. with the chip panel open and I loaded Accretion and then Nursery, and I was looking at the data table for something else, and there it was.
+> Every Dimension has its own void tint. There are twenty-three blacks. They're all in the palette table, and they all differ. Coin Slot's is nearly blue. Cartridge Burn's is nearly red. Facilities was never in a different part of the building. Facilities was looking at a different Dimension.
+> We've both been right for four months.
+> I left a note on the torch: *There are 23. You were right. So was I.*
+> The next morning there was one word on it, in pencil. *yes.*
+> **Status:** Closed. It's the best day of my life.
+
+---
+
+## 18. Warranty
+
+**LIMITED WARRANTY. PLEASE READ THIS. IT'S THE LAST PAGE AND I'VE MADE IT NICE.**
+
+Liminal Sonic Devices warrants the LSD-23 against defects in materials and workmanship for a period of twenty-three.
+
+**1.** The warranty doesn't cover Bench Work. It says so on the fold.
+
+**2.** The warranty doesn't cover Corruption, Déjà vu, Déjà vu, Visitors, or the opinions of the Keeper.
+
+**3.** Your universe is yours. We can't see it. It stays on your device, unless you send it to someone, and then it's theirs too. There's no account. There's no server for it to go to. Marketing asked. I said no, and I was also Marketing.
+
+**4.** There's nothing to win here. There's no score, no fail state and no levels. If you've been trying to win, you may stop. Thank you for your effort.
+
+**5.** The limiter and Safe Light aren't covered by this warranty because they're not jokes. See Section 3.
+
+**6.** This guide matches the build at the top of this document, and I've read it against the code. If the machine and the guide disagree, the machine is right, and you should file a ticket. Someone will read it. I don't know who, for reasons I'm coming to.
+
+**7.** No part of this warranty applies outside the tab. Outside the tab, you're fine. Have a nice day. Eat something.
+
+---
+
+**MEMO**
+**To:** The next intern
+**From:** The Intern
+**Re:** Handover
+
+They've sent me out to the field.
+
+It came on a sticky note, on the fridge, under FT5's bit about the budget, with an address on it and a van key taped to it. A new lanyard turned up as well. It says FIELD TECHNICIAN, and where the number goes it's blank. I said to Facilities, is this a promotion? Facilities looked at me for a long time, with the torch off. I've seen less expression on a Void.
+
+So this is yours now. The Queue's open. Please keep it up: **every time the machine changes, this guide changes, or it's wrong, and being wrong in a manual is worse than being absent.** I've left the rules for it in the design folder. They're much less fun than this. Everybody who ever worked here wrote their one bit of it down on masking tape and went away. I was the only one who thought of stapling it together, and that's the only clever thing I've done. Do leave the blank row alone. Do leave the pip alone. I don't know why. I asked everyone. They all said to leave it, and none of them would say so twice.
+
+Here's what I know after twenty-three weeks, and I've checked it.
+
+It runs on too little. It was always going to. They wanted more and they got what they got, and they stamped the number on the case and carried on. Everything good in here is what somebody thought of doing about that. A kick made from a falling tone. A chord made of one note, running very fast. A voice down to its last operator, and still recognisably a kick, by decree. People did that. Then they went away, and it's still running.
+
+I went to get my jug this morning and it wasn't there. There was a mug on the last hook. It was my mug, washed. I don't know where it's been. All twenty-three hooks were full, and I'd never seen that before. I stood there a while.
+
+Facilities came through with the torch, and stopped, which they don't do. They looked at the rack and they looked at this document, which I'd left out on the counter in a stack, and they tapped it twice with one finger.
+
+"You wrote it down," Facilities said.
+
+That's the most anyone has said to me here.
+
+I've closed the ticket on the mug. The machine's on. The unit's on. It's been on since a Friday nobody can agree about, and I don't suppose it needs me, but someone ought to go and see that it's all right.
+
+Twenty-three is what we have. I've counted, and I counted again.
+
+It's enough for a kick.
+
+*Site Rule 23: See above.*
+
+---
+
+### Guide changelog
+
+| Rev | Build | What changed |
+|---|---|---|
+| 23 (of 1) | 0.1.0, f7e7edb | First printing. Everything. |
+
+*Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*
