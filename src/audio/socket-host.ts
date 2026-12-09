@@ -577,10 +577,11 @@ export class SocketHost {
     if (!fresh && this.cHome[k] !== want) {
       this.chipOn(this.cHome[k]).release(id);
       this.cHome[k] = want;
-      // The Claim itself follows; its Sustain is the host's to bring across.
+      // The Claim itself follows; its patch and its Sustain are the host's to bring across.
+      const c = this.chipOn(want);
+      if (this.cSus[k] || this.cPatch[k] >= 0) c.claim(id, this.cTier[k] as Tier, this.cPri[k], this.cRole[k] as Role, this.cKeeper[k] === 1, this.cVisitor[k] === 1);
+      if (this.cPatch[k] >= 0 && c.setPatch) c.setPatch(id, this.cPatch[k]);
       if (this.cSus[k]) {
-        const c = this.chipOn(want);
-        c.claim(id, this.cTier[k] as Tier, this.cPri[k], this.cRole[k] as Role, this.cKeeper[k] === 1, this.cVisitor[k] === 1);
         const b = k * 5;
         const f = this.cSusF;
         c.sustain(id, f[b], f[b + 1], f[b + 2], f[b + 3], f[b + 4]);

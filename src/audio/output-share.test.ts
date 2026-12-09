@@ -43,6 +43,35 @@ const silence: Stage = (l, r, s, e) => {
 };
 const pass: Stage = () => {};
 
+describe('a voice moved by a re-claim', () => {
+  it('keeps its patch on the new chip, held or not', () => {
+    for (const held of [false, true]) {
+      const r = new OfflineRenderer({
+        sampleRate: 48000,
+        seed: 23,
+        installers: [installLawDefaults, (m) => installHalcyon(m, 0), (m) => installSparrow(m, 1)],
+        host: { chipId: SoundChipId.Halcyon },
+      });
+      r.host.applyNow(Op.installChip, -1, 1, SoundChipId.Sparrow, 12);
+      r.render(0.05);
+      const a = r.host.chip;
+      const got: number[] = [];
+      const real = a.setPatch!.bind(a);
+      a.setPatch = (id, slot) => {
+        got.push(slot);
+        real(id, slot);
+      };
+      // Patch slot 3 on socket B (route 1), then the same voice re-claimed as a Keeper: it belongs on the first chip.
+      const t = r.host.frame + 64;
+      r.writer.system(t, Op.claim, 9, Tier.Medium, 0.5, Role.Bell, 0, 0, 4, 1);
+      if (held) r.writer.sustain(t, 9, 220, 0.5, 0.2, 0, 0);
+      r.writer.system(t + 128, Op.claim, 9, Tier.Keeper, 1, Role.Kick, 1, 0, 0, 0);
+      r.render(0.05);
+      expect(got).toEqual([3]);
+    }
+  }, 30_000);
+});
+
 describe('a chip’s output stage follows its share', () => {
   it('one pip on Sparrow: its stage takes one twenty-third of the mix, not all of it', () => {
     const open = play(22, 1, pass).rms;
