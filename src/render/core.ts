@@ -51,6 +51,8 @@ export interface FlashRecording {
   outLum: Float32Array[];
   outRed: Float32Array[];
   dt: number[];
+  /** Safe Light's own reading per frame: [fraction of cells, engagement]. Recording only (it stalls). */
+  gpu: [number, number][];
 }
 
 export interface RenderStats {
@@ -420,7 +422,7 @@ export class RenderCore {
    * next `frames` frames (stalls the GPU; diagnostic only). Replay them through the JS analyser.
    */
   record(frames: number, done: (r: FlashRecording) => void): void {
-    this.rec = { left: frames, data: { inLum: [], inRed: [], outLum: [], outRed: [], dt: [] }, done };
+    this.rec = { left: frames, data: { inLum: [], inRed: [], outLum: [], outRed: [], dt: [], gpu: [] }, done };
   }
   private rec: { left: number; data: FlashRecording; done: (r: FlashRecording) => void } | null = null;
 
@@ -842,6 +844,7 @@ export class RenderCore {
     r.outLum.push(ol);
     r.outRed.push(or);
     r.dt.push(dt);
+    r.gpu.push(this.gl && this.safe ? this.safe.debugRead() : [-1, -1]);
     if (--this.rec.left <= 0) {
       const done = this.rec.done;
       this.rec = null;

@@ -164,7 +164,7 @@ export function updateCells(s: CellState, lum: ArrayLike<number>, red: ArrayLike
  * (seen on the Glyph fallback's strobe test). Engaging earlier is only ever stricter; the pass/fail
  * definition (24) stays at 25%.
  */
-export const ENGAGE_MARGIN = 0.8;
+export const ENGAGE_MARGIN = 0.6;
 
 /** Whether the limiter engages at this flashing fraction. */
 export function limiterEngaged(fraction: number, areaLimit = AREA_LIMIT): boolean {

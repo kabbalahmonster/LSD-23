@@ -78,7 +78,16 @@ renderer.debugSafeLight(true);
     }
     return { maxFraction: max, flaggedFrames: flagged, maxMeanLumStep: maxStep };
   };
-  return { frames: r.dt.length, input: judge(r.inLum, r.inRed), output: judge(r.outLum, r.outRed) };
+  // Frame-by-frame, around any output frame over the limit: what the analyser saw and what Safe Light itself read.
+  const ai = new FlashAnalyser();
+  const ao = new FlashAnalyser();
+  const rows = r.dt.map((dt, i) => {
+    const gpu = r.gpu?.[i] ?? [-1, -1];
+    return { i, dt, in: ai.pushCells(r.inLum[i], r.inRed[i], dt), out: ao.pushCells(r.outLum[i], r.outRed[i], dt), gpu: gpu[0], e: gpu[1] };
+  });
+  const over = rows.findIndex((x) => x.out > ao.areaLimit);
+  const trace = over < 0 ? [] : rows.slice(Math.max(0, over - 4), over + 5);
+  return { frames: r.dt.length, input: judge(r.inLum, r.inRed), output: judge(r.outLum, r.outRed), trace };
 };
 
 const ws = () => worldSize(innerWidth, innerHeight);
