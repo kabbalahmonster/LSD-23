@@ -1043,8 +1043,8 @@ export class SocketHost {
     const crush = this.scratchReport[RH.pressure] === 4 ? 0.2 : 0;
     const cr = this.frameInfo.crunch + crush;
     const crc = cr > 1 ? 1 : cr;
-    // Two chips: each one's output stage in turn, its Crunch weighted by its share, so a crossing's ends are exactly one chip.
-    if (cb) bus.process(n, f0, this.splitA > 0 ? c : null, (crc * this.splitA) / UNITS, this.splitA < UNITS ? cb : null, (crc * (UNITS - this.splitA)) / UNITS);
+    // Two chips: each one's output stage in turn, its Crunch and wet signal weighted by its share, so a crossing is gradual and its ends are exactly one chip.
+    if (cb) bus.process(n, f0, c, (crc * this.splitA) / UNITS, cb, (crc * (UNITS - this.splitA)) / UNITS, this.splitA / UNITS, (UNITS - this.splitA) / UNITS);
     else bus.process(n, f0, c, crc);
     const L = bus.mixL;
     const R = bus.mixR;
