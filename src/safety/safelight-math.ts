@@ -159,7 +159,8 @@ export function updateCells(s: CellState, lum: ArrayLike<number>, red: ArrayLike
 }
 
 /**
- * TUNED (logged, Session 2): the limiter engages at 80% of the area limit. A scene hovering right at
+ * TUNED (logged, Sessions 2 and 3): the limiter engages at 60% of the area limit (80% let a one-frame jump
+ * past 25% through about 1 run in 45, on a Nebula strobe under Corruption). A scene hovering right at
  * 25% otherwise flips the limiter on and off and lets the odd frame through just over the limit
  * (seen on the Glyph fallback's strobe test). Engaging earlier is only ever stricter; the pass/fail
  * definition (24) stays at 25%.

@@ -423,3 +423,7 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 
 ### Human checkpoints: PENDING (owner)
 - H6, H7, H8, H13, H15 and the Phase 3 gate are in `docs/CHECKPOINTS-SESSION-3.md`. Packs 1 and 2 are still pending too. None is marked passed.
+
+### Safe Light margin (lead)
+- **Found at integration:** one Nebula strobe run under Corruption flagged 1 output frame (0.307 of cells, limit 0.25). It's rare (1 in 45 runs at 80% margin; 0 of 10 under heavy CPU load), and output often reached 0.24. No trace of the failing frame was captured, so the mechanism is inferred: a one-frame jump past the engage level, before Safe Light reacts.
+- **Number changed:** `ENGAGE_MARGIN` 0.8 → 0.6, so it engages at 15% of cells. Only ever stricter; the pass/fail definition stays at 25%. Possible cost: more fades on legitimate flashing. Recordings now carry Safe Light's own reading, with a per-frame trace around any flagged frame.
