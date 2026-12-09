@@ -20,8 +20,8 @@ const https =
 
 export default defineConfig({
   plugins: [svelte(), serviceWorker(), lanServer()],
-  server: { headers: isolation, https, host: true, port: 5223, strictPort: true },
-  preview: { headers: isolation, https, host: true, port: 5223, strictPort: true },
+  server: { headers: isolation, https, port: 5223, strictPort: true },
+  preview: { headers: isolation, https, port: 5223, strictPort: true },
   worker: { format: 'es' },
   build: { target: 'es2022', sourcemap: true },
 });

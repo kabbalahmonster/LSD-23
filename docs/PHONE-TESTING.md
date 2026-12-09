@@ -1,11 +1,11 @@
 # Testing on a phone
 
-AudioWorklet and SharedArrayBuffer need a **secure context** (HTTPS) and **cross-origin isolation**. The dev server provides both, on port 5223, on every network interface.
+AudioWorklet and SharedArrayBuffer need a **secure context** (HTTPS) and **cross-origin isolation**. The server provides both, on port 5223. `npm run dev` stays on this computer; only the two commands below open it to your network, so use them on a network you trust.
 
 ## Every time
 
 ```sh
-npm run dev      # the live dev build
+npm run dev:lan  # the live dev build
 npm run phone    # the production build: use this for latency and performance checks (H2, H5, H11)
 ```
 

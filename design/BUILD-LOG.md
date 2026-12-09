@@ -379,7 +379,7 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 
 ### LAN server (lead)
 - **Causes found:** the committed `dev:lan` script crashed (`Unknown option --https`; the owner had already corrected it locally). The HTTPS port gave plain `http://` requests an empty reply. `npm run dev` bound localhost only. Port 5223 was open in the firewall's runtime rules but not its permanent ones (the owner has the command in `docs/PHONE-TESTING.md`). The certificate was valid and covered the LAN IP.
-- **Fix:** `tools/lan-plugin.ts` redirects plain HTTP to HTTPS on the same port, serves the public dev CA at `/ca.pem`, logs connections and certificate rejections, regenerates the certificate if the LAN IP changes, and answers `/__lan` so localhost share links can use a reachable address. `host: true` on dev and preview. New script: `npm run phone` (production build).
+- **Fix:** `tools/lan-plugin.ts` redirects plain HTTP to HTTPS on the same port, serves the public dev CA at `/ca.pem`, logs connections and certificate rejections, regenerates the certificate if the LAN IP changes, and answers `/__lan` so localhost share links can use a reachable address. Network access stays opt-in, through `dev:lan` and `npm run phone` (production build, new).
 - **Verified:** a Pixel 7 emulation over the LAN address, starting from `http://`, reached HTTPS with `crossOriginIsolated` true and HMR connected. **Not verified on a real phone.**
 
 ### Audit (independent, read-only)
