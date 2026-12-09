@@ -191,7 +191,8 @@ export class SocketHost {
   private readonly tailMem = new Uint8Array(MEM_SIZE);
   private readonly tailBufs: Float32Array[] = [];
   /** Per chip: its tables in socket A's half, in soundChipRanges(0) order. */
-  private readonly images = new Map<number, Uint8Array>();
+  /** Each chip's tables, one view per range of `tailRanges`: made here, so the swap doesn't allocate (rule 4). */
+  private readonly images = new Map<number, Uint8Array[]>();
   private readonly tailRanges: [number, number][];
 
   // boot chime
@@ -250,13 +251,7 @@ export class SocketHost {
         const rom = new Uint8Array(MEM_SIZE);
         inst(rom, 0);
         const ranges = soundChipRanges(0);
-        const img = new Uint8Array(ranges.reduce((s, [a, b]) => s + b - a, 0));
-        let p = 0;
-        for (const [a, b] of ranges) {
-          img.set(rom.subarray(a, b), p);
-          p += b - a;
-        }
-        this.images.set(id, img);
+        this.images.set(id, ranges.map(([a, b]) => rom.slice(a, b)));
       }
     }
     for (let i = 0; i < ROLE_COUNT * 2; i++) this.tailBufs.push(new Float32Array(QUANTUM));
@@ -580,12 +575,10 @@ export class SocketHost {
   private installImage(cid: number): void {
     const img = this.images.get(cid);
     if (!img) return; // a chip without a built-in image brings its own tables (tests)
-    let p = 0;
     for (let i = 0; i < this.tailRanges.length; i++) {
       const a = this.tailRanges[i][0];
       const b = this.tailRanges[i][1];
-      this.mem.set(img.subarray(p, p + b - a), a);
-      p += b - a;
+      this.mem.set(img[i], a);
       // Marks on those bytes were the outgoing chip's.
       if (a >= PROGRAM_BASE) this.poked.fill(0, a >> 3, (b + 7) >> 3);
     }
