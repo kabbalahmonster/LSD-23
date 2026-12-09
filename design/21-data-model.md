@@ -212,6 +212,7 @@ A Cartridge is the **recipe for a universe**, never its audio or its damage.
 | `matter` | Persistent objects only: Pulsars, Masses, Strings, Voids |
 | `ghosts` | Ghost list |
 | `flightPlan` | If any |
+| `kit`, `threshold`, `kindPatch` | The chip's kit, the Threshold pair, and the Chip panel's patch per matter kind |
 | `seed` | Random seed (default 23) |
 | `shape` | Aspect ratio it was made on |
 | `label` | Title text and generated catalogue number |

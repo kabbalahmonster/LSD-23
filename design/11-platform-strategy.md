@@ -59,6 +59,8 @@ The mouse works just like a finger for tap, flick, hold, throw, drag and double-
 | **R** | Reseat |
 | **Q** | Panic |
 | **X** | X-Ray view |
+| **B** | Bare view |
+| **I** | Inspector on the object under the cursor |
 
 This table is the canonical key map.
 

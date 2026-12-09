@@ -371,3 +371,55 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Unit tests:** 626/628 pass. The two failures are the load-sensitive crowded-scene budget and a fuzz timeout; `main` reads the same under the same load.
 - **Browser tests:** the fallback and offline tests pass. `app.spec` fails: after the first touch the page main thread starves under SwiftShader on a loaded machine. Unresolved; it's the top item in `STATE-REPORT.md`.
 - `design/STATE-REPORT.md` was added and linked from `AGENTS.md`. `build/s3` was merged into `main` at the owner's request.
+
+## 2026-12-09: Session 3, finishing Phase 3
+
+### Owner instructions
+- "Run a team to finish the current phase." Fix phone access to the dev server. Keep depth and quality, but be efficient. Commit and merge into `main` when done. Work is on `build/s3-finish`.
+
+### LAN server (lead)
+- **Causes found:** the committed `dev:lan` script crashed (`Unknown option --https`; the owner had already corrected it locally). The HTTPS port gave plain `http://` requests an empty reply. `npm run dev` bound localhost only. Port 5223 was open in the firewall's runtime rules but not its permanent ones (the owner has the command in `docs/PHONE-TESTING.md`). The certificate was valid and covered the LAN IP.
+- **Fix:** `tools/lan-plugin.ts` redirects plain HTTP to HTTPS on the same port, serves the public dev CA at `/ca.pem`, logs connections and certificate rejections, regenerates the certificate if the LAN IP changes, and answers `/__lan` so localhost share links can use a reachable address. `host: true` on dev and preview. New script: `npm run phone` (production build).
+- **Verified:** a Pixel 7 emulation over the LAN address, starting from `http://`, reached HTTPS with `crossOriginIsolated` true and HMR connected. **Not verified on a real phone.**
+
+### Audit (independent, read-only)
+- 19 gaps against the pack. Disposition is below. Left open: #8 Android build (needs a public deployment, owner's decision), #16 recording `postMessage` in the worklet (below), #17 shake to Reseat and the rollback UI, #18 possible keyboard-only results (owner's call).
+
+### Video (specialist report)
+- **Main-thread starvation fixed.** The render worker had no GPU back-pressure, so submitted frames queued in the GPU process and input waited behind them. Timer queries gave up and hid it, and frames ≥ 0.5 s were never counted by adaptive quality. Under SwiftShader: first click 3411 → 163 ms; rAF 4433 → 25–40 ms (load 4–9, noisy). HD 4400 never starved, before or after.
+- **Added:** `src/render/pacer.ts` (fences; up to 3 frames in flight, 2 above 66 ms, 1 above 150 ms; 4 s watchdog). Adaptive fast step-down: `slowMs` 50 (one level per 2 s), `crawlMs` 150 (straight to level 4). Fluid: one sub-step at level 3 and up. Spec 20 §5 updated.
+- **Also:** the Saucer's beam drawn (rule 1), Canvas 2D Déjà vu, Threshold pair chips as snapshot fields (`SH.thresholdChipA/B` 59, 60). The 2D path has no dissolve, on purpose: it only has Glyph.
+- **Not cut:** per-pass overhead. The evidence points at `SHAPE_FS` shape instances instead. The "60 fps at levels 1–4" figure needs a quiet re-check.
+- **Risk:** the pacer can't shorten one long GPU frame. Fast step-down also reacts to machine load, and climbing back takes 60 s or more.
+
+### Sound & Governor (specialist report)
+- **Glitch/IDM kick loss was a rule 9 bug.** A rotted POKE wrote 0 over a kick's level; the poked bitmap made healing skip it "until the voice ends", `clearPoked` had no caller, and a Keeper voice never ends. Sparrow seed 23: 9/82 → 79/82. The tick machine now lifts POKE marks when the run ends.
+- **Crawler criterion changed:** where Corruption can reach the Keeper (doc 13: "the Keeper can be shaken"), at least 75% heard and no silence of 2 bars or more. Everywhere else, every kick. Crowded runs now fail with no kicks under Crush. Pinned rows no longer install the Dimension's chip tables. `--resume` and `--report` added.
+- **Audit #1 kits:** `sendKit` and the host disagreed on arguments, so kits 1 and 2 never reached a chip. Fixed, with a test on the real path. **Non-default kits now sound different.**
+- **Swaps:** the old chip keeps a private table snapshot and rings out (`TAIL_HOLD_S` .25, `TAIL_END_S` .6, quiet 1e-4 for 50 ms). The host writes incoming tables on the swap's sample. Spec 20 and 15 updated.
+- **Also:** Dice Undo cancels a pending roll; palette moves with Threshold (from the Clean Image); `Op.busTone` 38 gives the Slow Epoch a real filter (`slowToneLowHz` 2500).
+- **Deferred to Session 4:** audit #16, the worklet's `postMessage` while recording, needs a shared ring and an export browser test.
+- **Listening notes** are in `docs/CHECKPOINTS-SESSION-3.md`. The first swap of a session measured 1.4× real time cold, under load (budget 2×).
+
+### World & Visitors (specialist report)
+- **Fixed:** Surveyor markers; Visitors strikeable; Saucer alters real patch bytes (pinned 8 bars, then healed; Reseat ends it); stale strikes after Hold (mutation-checked); Ghost matter no longer saved, so it doesn't duplicate; Ghost records rounded and thinned (a synthetic busy 8-bar Ghost: 3782 Intents → 344 records, 15.9 KB); Dice overrides and per-object `patch` saved; `HDR.videoGlitch` driven (0, 0, 48, 96, 160, 160 by stage).
+- **`STYLE_TABLE_DAMAGE` is now on.** The stated reason was stale. Every `legit` call reads clean or input values, and the one leak (`kit` getter) is fixed. Re-run H6 WAVs.
+- **Conflict:** 21's 4,096 Intents per Ghost can't fit its own 64 KB limit (at 46 B a record, about 1,400 records in total). **Owner to decide.** Proposal: 512 per Ghost, keep 64 KB.
+- **Conflict resolved:** 12 says altered patch bytes, 13 said a scratch slot. Chips can't read a private scratch patch, so 12 stands and 13 is corrected. Other voices using that patch change too.
+- **Open:** versioning (an unbuilt chip falls back silently; needed before any chip reaches revision 2). Markers can only be moved by dropping the Surveyor.
+
+### Chip Controls (specialist report)
+- `<PART> ADJUSTMENTS` per declared parameter, and a folded `BENCH WORK` for tick macros and patch fields, generated from descriptors as data. `Intent.chipEdit` 55, `SocketOp.chipByte` 60. Edits are kept per chip, survive swaps, and save to `patchEdits`.
+- **Decisions:** Hack Library stays read-only (03 describes tricks as patch behaviour; 06, 13 and 23 require nothing more). Tick is a threshold read, so the parameter declares `bytes: [0, 128]`.
+- **Lead:** out-of-range `patchEdits` numbers clamp, as 21 says; only rows without a number are dropped.
+- **Gaps:** edits on an unseated chip are lost on save; no adding instructions; fallback mode untested.
+
+### Groovebox & Interface (specialist report)
+- **Gate spec:** `tests/e2e/groovebox.spec.ts` covers make, save, reload, share to a fresh context, file round trip, WAV (Canvas 2D path).
+- **Found and fixed:** a failed clipboard saved a surprise file; localhost links handed out silently; no To-file button; a bad `#c=` link let the next autosave overwrite the session; reload lost up to 23 s of work (pagehide writes abort, so a copy is parked in localStorage); same catalogue number on every Cartridge; kit, Threshold pair and patch-by-kind unsaved; save could hang; **Bare view wasn't built**; touch targets of 22–34 px, now 44 on coarse pointers.
+- **Also:** save failures surface in voice; Sound B reads NOT FABRICATED; Inspector key **I**; X-Ray Clean Image and `patchOf`.
+- **Lead:** Visitor pin and seed (`Intent.visitorControl` 56; a pinned Visitor shows `Flag.Immortal` and doesn't leave by itself). Sparrow's kit names in `bay.ts` now match the chip.
+- **Gaps:** panel screenshots seen on the 2D path, as a sample. Chip panel body overflows 8 px in landscape, Time panel 2 px. The flash quantize offset stays derived. `android/` needs an icon and `assetlinks.json` from the owner.
+
+### Human checkpoints: PENDING (owner)
+- H6, H7, H8, H13, H15 and the Phase 3 gate are in `docs/CHECKPOINTS-SESSION-3.md`. Packs 1 and 2 are still pending too. None is marked passed.

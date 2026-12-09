@@ -108,7 +108,7 @@ For video, the two images dissolve into each other in a region that follows the 
 
 ### Hot-swap
 
-Change a chip during play in the **Hardware Bay**, in the Chip panel. The change lands on the next downbeat with a clunk and a short boot chime. The world keeps running throughout.
+Change a chip during play in the **Hardware Bay**, in the Chip panel. The change lands on the next downbeat with a clunk and a short boot chime. The old chip's voices ring out under it for up to 0.6 s, reading their own copy of its tables. The world keeps running throughout.
 
 ## Crunch on each chip
 
