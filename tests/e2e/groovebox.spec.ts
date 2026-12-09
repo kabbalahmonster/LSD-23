@@ -135,7 +135,7 @@ test('save a Cartridge, reload, insert it: the world comes back', async ({ page 
 
   await page.getByRole('textbox', { name: 'Cartridge title' }).fill('gate test');
   await page.getByRole('button', { name: 'Save this universe as a Cartridge' }).click();
-  await expect(page.getByRole('status')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Dimensions' }).getByRole('status')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Saved Cartridges' }).getByRole('listitem')).toHaveCount(1);
 
   await page.reload();
@@ -196,7 +196,7 @@ test('a link from localhost moves to the LAN address when the server knows it', 
   await wake(page);
   await openPanel(page, 'Dimensions');
   await page.getByRole('button', { name: 'Share this universe as a link' }).click();
-  await expect(page.getByRole('status')).toContainText('SAME NETWORK ONLY');
+  await expect(page.getByRole('dialog', { name: 'Dimensions' }).getByRole('status')).toContainText('SAME NETWORK ONLY');
   const link: string = await page.evaluate(() => navigator.clipboard.readText());
   expect(link.startsWith(`https://192.168.1.23:${new URL(BASE).port}/#c=`)).toBe(true);
 });
