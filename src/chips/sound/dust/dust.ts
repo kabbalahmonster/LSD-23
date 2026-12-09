@@ -847,8 +847,10 @@ export class Dust implements SoundChip {
       }
     } else {
       // DAC pages or any memory, as 8-bit values. Every address below is masked to the map when it's read.
-      const span = cross ? D_WAVE_BYTES : dSpan(mem[e + 3]);
-      const wander = cross ? this.cbEnd - this.cbStart : dWander(mem[e + 4]);
+      // A Cross-Bus grain stays inside its range, span included.
+      const cbLen = this.cbEnd - this.cbStart;
+      const span = cross ? (D_WAVE_BYTES < cbLen ? D_WAVE_BYTES : cbLen) : dSpan(mem[e + 3]);
+      const wander = cross ? cbLen - span + 1 : dWander(mem[e + 4]);
       const off = Math.floor((this.vHead[v] + this.vJitter[v] * this.rand()) * wander);
       const a = cross
         ? (this.cbStart + off % wander) & 0xffff

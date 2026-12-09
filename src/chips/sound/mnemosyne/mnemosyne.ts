@@ -90,6 +90,7 @@ export const MNEMOSYNE_DESC: SoundChipDescriptor = {
   permanentUnits: PERM_PAGES,
   singleWire: false,
   aux: ['dac'],
+  ownsDacPages: true,
   kits: KIT_NAMES,
   patchNames: ['WAVE', 'GLASS', 'SUB', 'HOLLOW', 'PLUCK', 'CLANG', 'TICK', 'THUD'],
   parameters: [
