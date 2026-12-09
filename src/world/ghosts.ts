@@ -14,6 +14,7 @@
  * For object-reference Intents: p0 = local creator handle (> 0) or ref group (< 0); p9 kind, p10 nx, p11 ny.
  * Nothing here allocates per step except Map bookkeeping when objects are born.
  */
+import { capGhostIntents } from '../storage/cartridge';
 import { Evt, IF, INTENT_SLOT, Intent } from '../core/protocol';
 import { Flag, Kind } from '../core/types';
 import type { Transport } from '../core/transport';
@@ -330,7 +331,7 @@ export function buildGhost(list: readonly CapturedIntent[], startBeat: number, e
   for (let k = 0; k < 8; k++) if (kinds[k] > kinds[colour]) colour = k;
   let kept = thinRecords(out, GHOST.thinBeats);
   for (let gap = GHOST.thinBeats * 2; kept.length > GHOST.maxRecords && gap <= len; gap *= 2) kept = thinRecords(out, gap);
-  return { intents: kept.flat(), colour };
+  return { intents: capGhostIntents(kept.flat()), colour };
 }
 
 function fin(v: number): number {
