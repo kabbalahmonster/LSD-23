@@ -38,7 +38,7 @@ When documents disagree, the higher one wins. **Record any conflict you find in 
 | 3 | This guide | Rules and process |
 | 4 | Specs: [20](20-system-spec.md), [21](21-data-model.md), [22](22-input-and-physics-spec.md), [23](23-music-and-audio-spec.md), [24](24-test-plan.md) | Exact behaviour and numbers |
 | 5 | [09 Roadmap](09-roadmap-and-experiments.md) | Order and scope |
-| 6 | Reference data: [14 Styles](14-style-encyclopedia.md), [16 Sound Chips](16-sound-chips.md), [17 Video Chips](17-video-chips.md), [15 Hardware Bay](15-hardware-bay.md), [12 Visitors](12-visitors.md), [13 Corruption](13-corruption.md) | What each thing is and does |
+| 6 | Reference data: [14 Styles](14-style-encyclopedia.md), [16 Sound Chips](16-sound-chips.md), [17 Video Chips](17-video-chips.md), [15 Hardware Bay](15-hardware-bay.md), [12 Visitors](12-visitors.md), [13 Corruption](13-corruption.md), [25 Operator's Guide rules](25-operators-guide-guide.md) | What each thing is and does |
 | 7 | Concept: [00](00-mission.md) to [08](08-architecture-and-stack.md), [11](11-platform-strategy.md), [18 Lore](18-lore.md) | Intent, feel and reasoning |
 | 8 | Images | Illustrations. If an image disagrees with text, the text wins. |
 | Not binding | [19 Brainstorm](19-brainstorm.md), [Wild Ideas](wild-ideas.md) | Backlog. **Don't build these unless they appear in the roadmap, or the owner asks.** |
@@ -72,6 +72,7 @@ When documents disagree, the higher one wins. **Record any conflict you find in 
 | Corruption, Tick Programs | [13](13-corruption.md), [23](23-music-and-audio-spec.md), [18](18-lore.md) |
 | Cartridges, saving | [21](21-data-model.md), [22](22-input-and-physics-spec.md) |
 | Any text a player will see | [18](18-lore.md), for voice |
+| Anything a player can see, hear or do | [25](25-operators-guide-guide.md), and update the [Operator's Guide](../docs/OPERATORS-GUIDE.md) |
 | Testing | [24](24-test-plan.md) |
 
 ## How to work
@@ -93,6 +94,10 @@ Create and maintain `design/BUILD-LOG.md`. Add a dated entry for:
 - Each experiment's outcome
 
 Keep it brief. When a decision changes the design, **update the relevant doc too**. The pack must stay true.
+
+### Keep the Operator's Guide true
+
+The [Operator's Guide](../docs/OPERATORS-GUIDE.md) is how a player learns the instrument after the first minute. **Every change a player can see, hear or do updates the guide in the same work, or the work isn't done.** That includes new features, changed behaviour, renamed labels, changed keys and thresholds, and removals. [25](25-operators-guide-guide.md) holds the voice, the limits, templates and the coverage table. Specialists update it too, or report exactly what needs changing, so the lead can.
 
 ### When the specs are silent
 
@@ -132,7 +137,8 @@ AudioWorklet and shared memory need a secure context, so testing over a local ne
 |---|---|
 | Emulate real chips, or copy code from emulators | The chips are fictional, and many emulator cores are copyleft. This repo is MIT. Study behaviour, not source. |
 | Use real game audio, samples, console trademarks or game names in the product | Non-goal, and a legal risk. "Genesis" appears in the docs only as a design reference. |
-| Add a tutorial, splash screen or text before the first touch | Breaks the first-minute design |
+| Add a tutorial, splash screen or text before the first touch | Breaks the first-minute design. The Operator's Guide is for after it, and is never required. |
+| Ship a change a player would notice without updating the Operator's Guide | The interface needs context after the first minute, and a wrong manual is worse than none |
 | Put musical logic in chips, or chip logic in the Governor | Breaks the socket agreement |
 | Write Style-specific or combination-specific code paths | 1,127 combinations can't be hand-tuned. Styles are data. |
 | Add a timeline editor, accounts, unlocks, or a big effects rack | Against the mission ([19](19-brainstorm.md)) |

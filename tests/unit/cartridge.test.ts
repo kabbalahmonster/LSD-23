@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { Intent } from '../../src/core/protocol';
+import { capGhostIntents, MAX_GHOST_INTENTS } from '../../src/storage/cartridge';
 import { validateCartridge, parseCartridge, serializeCartridge, encodeShareFragment, decodeShareFragment, CartridgeError, catalogueNumber } from '../../src/storage/cartridge';
 
 const base = () => validateCartridge({ format: 1 });
@@ -57,5 +59,30 @@ describe('cartridges', () => {
   it('catalogue numbers are stable per seed', () => {
     expect(catalogueNumber(23)).toBe(catalogueNumber(23));
     expect(catalogueNumber(23)).toMatch(/^LSD-\d{4}-[A-W]23$/);
+  });
+});
+
+describe('Ghost length limit', () => {
+  const rec = (beat: number, code: number) => [beat, code, ...new Array(13).fill(0)];
+  const count = (flat: number[]) => flat.length / 15;
+  it('leaves a Ghost within the limit alone', () => {
+    const flat = Array.from({ length: 100 }, (_, i) => rec(i, Intent.createPulse)).flat();
+    expect(capGhostIntents(flat)).toEqual(flat);
+  });
+  it('thins what a Ghost can lose, evenly, and keeps begins and ends', () => {
+    const list: number[][] = [rec(0, Intent.beginMass)];
+    for (let i = 0; i < 2000; i++) list.push(rec(0.001 * i, Intent.createPulse));
+    list.push(rec(3, Intent.releaseMass));
+    const out = capGhostIntents(list.flat());
+    expect(count(out)).toBe(MAX_GHOST_INTENTS);
+    expect(out[1]).toBe(Intent.beginMass);
+    expect(out[(count(out) - 1) * 15 + 1]).toBe(Intent.releaseMass);
+    const beats = Array.from({ length: count(out) - 2 }, (_, i) => out[(i + 1) * 15]);
+    expect(Math.max(...beats)).toBeGreaterThan(1.9); // spread over the whole Ghost, not just its start
+  });
+  it('an older Cartridge with a longer Ghost still loads, fitted to the limit', () => {
+    const intents = Array.from({ length: 650 }, (_, i) => rec(i / 100, Intent.createSparks)).flat();
+    const c = validateCartridge({ format: 1, ghosts: [{ lengthBars: 4, intents }] });
+    expect(count(c.ghosts[0].intents)).toBe(MAX_GHOST_INTENTS);
   });
 });

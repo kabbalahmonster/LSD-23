@@ -5,6 +5,7 @@
  * rejects malformed or oversized data and clamps every number to its legal range. Text is plain text only.
  * Never stored: Working Memory damage, Corruption state, audio, Safe Light settings, personal data.
  */
+import { Intent } from '../core/protocol';
 import { Kind, LIMITS } from '../core/types';
 import { isChipEditable } from '../memory/chip-edits';
 
@@ -12,7 +13,44 @@ export const CARTRIDGE_FORMAT = 1;
 export const APP_VERSION = '0.1.0';
 export const MAX_CARTRIDGE_BYTES = 64 * 1024;
 export const MAX_GHOSTS = 23;
-export const MAX_GHOST_INTENTS = 4096;
+export const MAX_GHOST_INTENTS = 512;
+const GHOST_REC_NUMBERS = 15;
+/** The older limit. Past it, a Ghost is rejected; between the two, it's fitted, so older Cartridges still open. */
+const GHOST_READ_LIMIT = 4096;
+/** One-shots and continuous updates: a Ghost survives losing some of these. Begins and ends stay paired. */
+const THINNABLE = new Set<number>([
+  Intent.createPulse,
+  Intent.createSparks,
+  Intent.strikeObject,
+  Intent.growMass,
+  Intent.extendStream,
+  Intent.growVoid,
+  Intent.moveObject,
+]);
+
+/**
+ * Fits a Ghost's flat records (15 numbers each: beat, code, ...) to MAX_GHOST_INTENTS, evenly thinning what it can
+ * lose, then dropping the latest records if it's somehow still over. Used when a Ghost is built, and on load so that
+ * older Cartridges with longer Ghosts still open.
+ */
+export function capGhostIntents(flat: readonly number[]): number[] {
+  const count = Math.floor(flat.length / GHOST_REC_NUMBERS);
+  if (count <= MAX_GHOST_INTENTS) return flat.slice(0, count * GHOST_REC_NUMBERS);
+  const thinnable: number[] = [];
+  for (let i = 0; i < count; i++) if (THINNABLE.has(flat[i * GHOST_REC_NUMBERS + 1] | 0)) thinnable.push(i);
+  const excess = count - MAX_GHOST_INTENTS;
+  const drop = new Set<number>();
+  const n = Math.min(excess, thinnable.length);
+  for (let k = 0; k < n; k++) drop.add(thinnable[Math.floor(((k + 0.5) * thinnable.length) / n)]);
+  const out: number[] = [];
+  let kept = 0;
+  for (let i = 0; i < count && kept < MAX_GHOST_INTENTS; i++) {
+    if (drop.has(i)) continue;
+    for (let j = 0; j < GHOST_REC_NUMBERS; j++) out.push(flat[i * GHOST_REC_NUMBERS + j]);
+    kept++;
+  }
+  return out;
+}
 /** Share links carry the Cartridge in the URL fragment if its encoded form is under ~8 KB. */
 export const MAX_LINK_CHARS = 8 * 1024;
 
@@ -161,9 +199,10 @@ export function validateCartridge(raw: unknown): Cartridge {
   for (const g of arr(r.ghosts).slice(0, MAX_GHOSTS)) {
     const o = obj(g);
     const raw = arr(o.intents);
-    if (raw.length > MAX_GHOST_INTENTS * 15) throw new CartridgeError('ghost too long');
-    const intents: number[] = new Array(raw.length - (raw.length % 15));
-    for (let i = 0; i < intents.length; i++) intents[i] = num(raw[i], -1e6, 1e6, 0);
+    if (raw.length > GHOST_READ_LIMIT * GHOST_REC_NUMBERS) throw new CartridgeError('ghost too long');
+    const clean: number[] = new Array(raw.length - (raw.length % GHOST_REC_NUMBERS));
+    for (let i = 0; i < clean.length; i++) clean[i] = num(raw[i], -1e6, 1e6, 0);
+    const intents = capGhostIntents(clean);
     ghosts.push({ lengthBars: int(o.lengthBars, 1, 16, 4), muted: bool(o.muted), level: num(o.level, 0, 1, 1), colour: int(o.colour, 0, 7, 0), intents });
   }
 

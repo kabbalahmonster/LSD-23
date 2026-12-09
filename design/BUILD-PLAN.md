@@ -106,4 +106,5 @@ Prism, Cathode, Copper, Horizon, Silt; the full Visitor cast and Attract Mode; C
 - **The 12 rules** in the Agent Guide are never broken.
 - **Low-spec first:** this dev machine (4 cores, 7 GB) is the stand-in for a weak device. Adaptive quality must keep it at 60 fps; a strong GPU gets level 0 with the full fluid and bloom.
 - **Art direction:** the void is pure black at rest; light is additive and caused; nothing animates without a physical cause; text is rare and pixel-set.
-- **Definition of Done** from [24](24-test-plan.md) applies to every feature.
+- **Definition of Done** from [24](24-test-plan.md) applies to every feature, including updating the Operator's Guide ([25](25-operators-guide-guide.md)).
+- **Each session** ends with the guide's document control block, changelog and coverage table matching the build.

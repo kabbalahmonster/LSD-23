@@ -110,6 +110,7 @@ Each answers one question, independently. Code here can be discarded, but lesson
 - [ ] Safety tests pass, and worst-case scenes checked with a flash analyser
 - [ ] Combo Crawler clean on all 161 combinations
 - [ ] Accessibility commitments checked ([06](06-interface.md), [07](07-visual-language.md))
+- [ ] Operator's Guide checked against the release build ([25](25-operators-guide-guide.md))
 - [ ] Licences of all dependencies reviewed
 - [ ] Owner sign-off
 
@@ -170,6 +171,7 @@ Every v1 feature, where it's specified and when it's built. If it's not here, it
 | MIDI, gamepad, tilt | 4 | [11](11-platform-strategy.md) |
 | Lore channels, Service Manual | 3, 4 | [18](18-lore.md) |
 | Combo Crawler | 3 | [24](24-test-plan.md) |
+| Operator's Guide | 3, then every phase | [25](25-operators-guide-guide.md) |
 
 ## Backlog
 

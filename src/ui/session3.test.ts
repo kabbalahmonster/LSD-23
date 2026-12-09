@@ -281,14 +281,14 @@ describe('share links: how far they reach', () => {
 });
 
 describe('Cartridge size', () => {
-  const big = (records: number): Cartridge => validateCartridge({ format: 1, ghosts: [{ lengthBars: 4, intents: Array.from({ length: records * 15 }, (_, i) => i / 7) }] });
+  const big = (records: number, ghosts = 1): Cartridge => validateCartridge({ format: 1, ghosts: Array.from({ length: ghosts }, () => ({ lengthBars: 4, intents: Array.from({ length: records * 15 }, (_, i) => i / 7) })) });
   it('rounds Ghost records, so a real track fits', () => {
     const json = serializeCartridge(big(100));
     expect(JSON.parse(json).ghosts[0].intents[1]).toBe(0.1429);
     expect(cartridgeFits(big(100))).toBe(true);
   });
   it('says so when it does not fit, rather than throwing at the caller', () => {
-    expect(cartridgeFits(big(4000))).toBe(false);
+    expect(cartridgeFits(big(512, 23))).toBe(false); // each Ghost is within its own limit; together they aren't
   });
 });
 

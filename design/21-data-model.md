@@ -221,7 +221,7 @@ A Cartridge is the **recipe for a universe**, never its audio or its damage.
 
 - **Never stored:** Working Memory damage, Corruption state, audio, Safe Light settings, personal data.
 - **Versioning:** old chip revisions stay playable. A Cartridge uses the revision it records. If that's unavailable, it uses the nearest and notes it in X-Ray view.
-- **Untrusted input:** every Cartridge gets strict validation. Limits are 64 KB uncompressed, 23 Ghosts, and 4,096 Intents per Ghost. Numbers get clamped to legal ranges. Text is treated as plain text only. Anything invalid gets rejected with a `CARTRIDGE READ ERROR` screen, never a crash.
+- **Untrusted input:** every Cartridge gets strict validation. Limits are 64 KB uncompressed, 23 Ghosts, and 512 Intents per Ghost. On load, a Ghost of up to 4,096 is fitted to that limit, so older Cartridges still open; a longer one is rejected. Numbers get clamped to legal ranges. Text is treated as plain text only. Anything invalid gets rejected with a `CARTRIDGE READ ERROR` screen, never a crash.
 - **Share links:** a compressed Cartridge in the URL fragment, if it's under about 8 KB. Larger ones are shared as a `.lsd23` file.
 - **Reflow:** see [22](22-input-and-physics-spec.md).
 

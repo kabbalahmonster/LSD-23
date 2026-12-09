@@ -166,6 +166,8 @@ And a cheeky footnote: **LSD-23** was design number 23 at Liminal Sonic Devices.
 - **Don't:** portentous sci-fi narration, chosen-one storylines, explaining the joke, or lore that interrupts play.
 - **Never answer:** who built it, whether FT5 is reliable, or what's Outside.
 
+This voice is for the Service Manual and the other lore channels. The [Operator's Guide](../docs/OPERATORS-GUIDE.md) has its own voice, an excited intern ([25](25-operators-guide-guide.md)), and follows the rules on this page.
+
 **Keep it a joke you're in on.** A "reality is fake" theme can be unsettling, especially for anyone already struggling with feeling unreal. The lore never addresses the player as though it's sincerely claiming their life isn't real. The Service Manual is always plainly a piece of fiction, and it's always possible to ignore it.
 
 ## New design hooks

@@ -147,10 +147,17 @@ function attach(server: Server | null | undefined, port: number, log: (msg: stri
   });
 }
 
+/** Is the server open to the network? Without `--host` it's on this computer only, and no other address would answer. */
+export function listensOnLan(host: unknown): boolean {
+  return host === true || (typeof host === 'string' && host !== 'localhost' && !host.startsWith('127.') && host !== '::1');
+}
+
 /** Lets a share link made on localhost point at an address another device can reach. */
-function lanLookup(_req: unknown, res: ServerResponse): void {
-  res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify({ addresses: lanAddresses() }));
+function lanLookup(host: unknown) {
+  return (_req: unknown, res: ServerResponse): void => {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ addresses: listensOnLan(host) ? lanAddresses() : [] }));
+  };
 }
 
 export function lanServer(): Plugin {
@@ -161,11 +168,11 @@ export function lanServer(): Plugin {
     name: 'lsd-lan-server',
     configureServer(s) {
       hook(s, s.config.server.port);
-      s.middlewares.use('/__lan', lanLookup);
+      s.middlewares.use('/__lan', lanLookup(s.config.server.host));
     },
     configurePreviewServer(s) {
       hook(s, s.config.preview.port);
-      s.middlewares.use('/__lan', lanLookup);
+      s.middlewares.use('/__lan', lanLookup(s.config.preview.host));
     },
   };
 }

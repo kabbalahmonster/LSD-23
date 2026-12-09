@@ -121,3 +121,4 @@ A feature is done when all of these are true:
 5. Both senses respond, unless it's a panel or setting.
 6. Screen shapes are checked: portrait phone, landscape phone, desktop, ultrawide.
 7. The docs still match. If the design changed, the doc changed.
+8. **The [Operator's Guide](../docs/OPERATORS-GUIDE.md) is updated,** along with its coverage table, if a player can see, hear or do anything different ([25](25-operators-guide-guide.md)).
