@@ -105,7 +105,7 @@ async function boot(): Promise<void> {
     type: 'init',
     channels: inits,
     sampleRate: context?.sampleRate ?? 48000,
-    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, reducedMotion: effectiveReducedMotion(settings), restore, firstSaucerDone: vstate.firstSaucerDone, playedS: vstate.playedS, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo, ghosts: cart.ghosts, flightPlan: cart.flightPlan, chips: oneChip(cart.chips), patchEdits: cart.patchEdits } : undefined },
+    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, reducedMotion: effectiveReducedMotion(settings), restore, firstSaucerDone: vstate.firstSaucerDone, playedS: vstate.playedS, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo, ghosts: cart.ghosts, flightPlan: cart.flightPlan, chips: oneChip(cart.chips), patchEdits: cart.patchEdits, threshold: cart.threshold } : undefined },
   });
 
   type Saved = { matter: CartridgeObject[]; shape: number; state: Record<string, unknown> };
@@ -216,11 +216,8 @@ async function boot(): Promise<void> {
     },
   });
   if (cartError) ui.showFault('cartridge');
-  // What the Sim doesn't take at init: the Chip panel and Dimensions panel's picks, through the same Intents they send.
-  if (cart) {
-    if (cart.kit >= 0) ui.send(Intent.setKit, cart.kit);
-    if (cart.threshold.b > 0) ui.send(Intent.setThresholdPair, cart.threshold.a || cart.dimension.slot, cart.threshold.b);
-  }
+  // What the Sim doesn't take at init: the Chip panel's pick, through the same Intent it sends.
+  if (cart && cart.kit >= 0) ui.send(Intent.setKit, cart.kit);
 
   // X-Ray (06 Modes of view): toggled by X or the Chip panel.
   let memView: Uint8Array | null = null;
@@ -290,7 +287,6 @@ async function boot(): Promise<void> {
       format: 1,
       ...state,
       kit: snap[SH.kit],
-      threshold: { a: snap[SH.thresholdA], b: snap[SH.thresholdB] },
       kindPatch: ui?.state.kindPatch,
       matter,
       seed: cart?.seed ?? 23,

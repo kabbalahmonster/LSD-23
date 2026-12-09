@@ -1,14 +1,14 @@
 /** Session 3 Governor: Dimensions live, pins, Threshold, kits, the Dice and the Flight Plan (through SimCore). */
 import { describe, it, expect } from 'vitest';
 import { Evt, Intent, Op, SH, SNAP_SIZE } from '../core/protocol';
-import { Macro, SoundChipId, VideoChipId } from '../core/types';
+import { Gravity, Law, Macro, SoundChipId, VideoChipId } from '../core/types';
 import type { FlashWriter, RequestWriter } from '../core/sim-contract';
 import { WorkingMemory } from '../memory/working-memory';
 import { installLawDefaults, L } from '../memory/tables';
 import { decUnit } from '../memory/decode';
 import { PALETTE_BASE, PALETTE_BYTES } from '../memory/map';
 import { installPalettes } from '../chips/video/palette';
-import { SimCore } from '../world/sim-core';
+import { SimCore, type CartridgeState } from '../world/sim-core';
 import { dimensionBySlot } from '../data/dimensions';
 import { Governor, OP_SET_KIT, PIN } from './governor';
 import { romInstallers } from './rom';
@@ -333,5 +333,80 @@ describe('rule 9: damage never reaches the Clean Image', () => {
     const hit = run(true);
     expect(hit.damaged).toBeGreaterThan(1000); // the damage was really there
     expect(hit.clean).toEqual(ok.clean); // …and none of it was laundered into the Clean Image
+  }, 60_000);
+});
+
+describe('A saved Threshold pair on restore', () => {
+  /** A session with a pair, then everything a player can change on top of it. */
+  function played(threshold = 0.25) {
+    const a = setup(allChips);
+    a.core.intent(Intent.setThresholdPair, -1, [5, 9]);
+    a.core.intent(Intent.setMacro, -1, [Macro.Threshold, threshold]);
+    a.core.runUntil(a.tr.sampleAtBeat(4.5)); // the pair's bar line has passed
+    a.core.intent(Intent.roll, -1, [DiceScope.All]);
+    a.core.runUntil(a.tr.sampleAtBeat(8.5));
+    a.core.intent(Intent.installChip, -1, [0, SoundChipId.Sparrow]); // hand-seated, not pinned
+    a.core.runUntil(a.tr.sampleAtBeat(12.5));
+    a.core.intent(Intent.setTempo, -1, [140]);
+    a.core.intent(Intent.setSwing, -1, [61]);
+    a.core.intent(Intent.setLaw, -1, [Law.Gravity, Gravity.Well]);
+    a.core.intent(Intent.setLaw, -1, [Law.Viscosity, 0.77]);
+    a.core.intent(Intent.setKey, -1, [7, 3]);
+    a.core.runUntil(a.tr.sampleAtBeat(16.5));
+    return a;
+  }
+  function reopen(st: CartridgeState) {
+    const wm = WorkingMemory.create([installLawDefaults, ...romInstallers(), installPalettes], false);
+    const rec = new Rec();
+    const core = new SimCore({ sampleRate: SR, wm, requests: rec, flash: rec, governor: (o) => new Governor({ ...o, chipAvailable: allChips }), w: 16 / 9, h: 1, firstVisit: false });
+    core.restoreState(st);
+    core.intent(Intent.contact, 0, [0, 0, 1, 0]);
+    core.runUntil(SR * 0.05);
+    return { wm, rec, core, gov: core.governor as Governor, tr: core.transport };
+  }
+  const kept = (s: CartridgeState) => ({ ...s, ghosts: undefined, flightPlan: undefined, patchEdits: undefined });
+
+  it.each([0.25, 0.75])('survives several bars untouched at Threshold %f: tempo, law, rolled Style, key, chip, palette', (threshold) => {
+    const a = played(threshold);
+    const st = a.core.saveState();
+    const palette = a.wm.clean!.slice(PALETTE_BASE, PALETTE_BASE + PALETTE_BYTES);
+    expect(st.tempo!.bpm).toBe(140);
+    const b = reopen(st);
+    b.core.runUntil(b.tr.sampleAtBeat(b.tr.beatsPerBar * 4 + 0.5));
+    expect(kept(b.core.saveState())).toEqual(kept(st));
+    expect(b.gov.soundChips.soundA).toBe(SoundChipId.Sparrow);
+    expect(b.gov.thresholdA).toBe(5);
+    expect(b.gov.thresholdB).toBe(9);
+    expect(b.wm.clean!.slice(PALETTE_BASE, PALETTE_BASE + PALETTE_BYTES)).toEqual(palette);
+  }, 60_000);
+
+  it('moving Threshold afterwards morphs from the restored Styles, exactly as the live session does', () => {
+    const a = played();
+    const b = reopen(a.core.saveState());
+    const clean = (wm: WorkingMemory) => wm.clean!.slice(0x1000, 0x1fff).join();
+    for (const core of [a.core, b.core]) {
+      core.intent(Intent.setMacro, -1, [Macro.Threshold, 0.4]);
+      core.runUntil(core.simTime + SR / 10);
+    }
+    expect(clean(b.wm)).toBe(clean(a.wm)); // numbers moved, and to the same place
+    expect(readMusic(b.wm.clean!).bpm).not.toBe(140);
+    expect(b.wm.clean!.slice(PALETTE_BASE, PALETTE_BASE + PALETTE_BYTES)).toEqual(a.wm.clean!.slice(PALETTE_BASE, PALETTE_BASE + PALETTE_BYTES));
+    // Past the flip: B's choices and chips land on the next bar line, for both.
+    for (const s of [a, b]) {
+      s.core.intent(Intent.setMacro, -1, [Macro.Threshold, 0.9]);
+      s.core.runUntil(s.tr.sampleAtBeat(Math.floor(s.tr.beatAt(s.core.simTime) / s.tr.beatsPerBar + 1) * s.tr.beatsPerBar + 0.5));
+    }
+    expect(clean(b.wm)).toBe(clean(a.wm));
+    expect(b.gov.soundChips).toEqual(a.gov.soundChips);
+  }, 60_000);
+
+  it('an old Cartridge with a pair and no overrides still loads and morphs from its own Style A', () => {
+    const live = setup(allChips);
+    live.core.intent(Intent.setThresholdPair, -1, [3, 9]);
+    live.core.runUntil(live.tr.sampleAtBeat(4.5));
+    const st = live.core.saveState();
+    const b = reopen({ ...st, dimension: { slot: st.dimension.slot } });
+    expect(b.gov.thresholdA).toBe(3);
+    expect(b.wm.clean!.slice(0x100, 0x100 + 64)).toEqual(live.wm.clean!.slice(0x100, 0x100 + 64));
   }, 60_000);
 });

@@ -1021,6 +1021,24 @@ export class Governor {
     this.lastThreshold = NaN;
   }
 
+  /**
+   * A saved pair coming back (before the first touch, after the Cartridge's own state): nothing re-applies, so
+   * what the player left stays until Threshold next moves, and then morphs as it would have. Style A came back
+   * with the overrides; Style B isn't saved, and only a pair's own load ever writes it. `encodeA` is for a
+   * Cartridge with no Style A overrides whose pair doesn't start at its Dimension. Reads are Clean Image (rule 9).
+   */
+  restoreThresholdPair(a: number, b: number, encodeA: boolean): void {
+    if (!(a >= 1 && a <= 23 && b >= 1 && b <= 23)) return;
+    this.pairA = a;
+    this.pairB = b;
+    if (encodeA) encodeStyle({ ...STYLES[dimensionBySlot(a).styleId], kit: dimensionBySlot(a).kit }, STYLE_A, this.legit);
+    encodeStyle({ ...STYLES[dimensionBySlot(b).styleId], kit: dimensionBySlot(b).kit }, STYLE_B, this.legit);
+    const t = decUnit(this.cleanMem[L.threshold]);
+    this.side = thresholdSide(t);
+    this.lastThreshold = t;
+    this.blendPalette(a, b, t); // palette 0 isn't saved: it's only ever the pair's blend
+  }
+
   /** Numbers follow Threshold continuously (tempo still waits for the bar line). */
   private updateThresholdNumbers(): void {
     if (!(this.pairA > 0 && this.pairB > 0)) return;
