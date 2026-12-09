@@ -15,7 +15,8 @@ import type { VideoFrame } from '../types';
 import { GlyphCells } from './cells';
 import { GP, CH } from './raster';
 import { installGlyphRom, readGlyphRom, romDamage, GLYPH_ROM_BASE, GLYPH_ROM_BYTES } from './rom';
-import { GLYPH_WORDS, FNORD, WORD_RATE } from './words';
+import { GLYPH_WORDS, FNORD, WORD_RATE, PsalmMutter } from './words';
+import { CROSS_TEXT_BASE, CROSS_TEXT_BYTES, MUTTER_CONSONANTS, MUTTER_VOWELS, PHONEME_TEXT, PHONEME_VOWELS, phonemeFragment } from '../../../data/cross-bus';
 import { GlyphPixels } from './canvas2d';
 import { GLYPH_DESCRIPTOR } from './index';
 import { createVideoChip, hasVideoChip } from '../registry';
@@ -308,5 +309,80 @@ describe('Corruption reaches the picture through HDR.videoGlitch', () => {
     const s4 = wrongAt(VIDEO_GLITCH[4]);
     expect(s2).toBeGreaterThan(0);
     expect(s4).toBeGreaterThan(s2);
+  });
+});
+
+describe('Psalm + Glyph: phonemes appear as text, never as a word', () => {
+  const write = (mem: Uint8Array, ph: number) => {
+    const p = mem[CROSS_TEXT_BASE] || 1;
+    mem[CROSS_TEXT_BASE + p] = ph + 1;
+    mem[CROSS_TEXT_BASE] = p + 1 < CROSS_TEXT_BYTES ? p + 1 : 1;
+  };
+  const CONSONANTS = PHONEME_TEXT.map((_, i) => i).slice(PHONEME_VOWELS);
+  const VOWELS = PHONEME_TEXT.map((_, i) => i).slice(0, PHONEME_VOWELS);
+
+  it('fragments have one kind of sound, four consonants or three vowels, and fire at most once every 0.7 s', () => {
+    const mem = new Uint8Array(MEM_SIZE);
+    const m = new PsalmMutter();
+    expect(m.read(mem, 0)).toBe(null);
+    for (const p of [21, 0, 22, 1, 17]) write(mem, p);
+    expect(m.read(mem, 1)).toBe(null);
+    write(mem, 2);
+    expect(m.read(mem, 1)).toBe('OO.OH.AW');
+    for (const p of [18, 3, 4, 5]) write(mem, p);
+    expect(m.read(mem, 1.1), 'too soon: dropped').toBe(null);
+    for (const p of [18, 21, 22, 20]) write(mem, p);
+    expect(m.read(mem, 2)).toBe('D.T.K.P');
+  });
+
+  it('starts by ignoring what is already there, and says nothing when nothing moves', () => {
+    const mem = new Uint8Array(MEM_SIZE);
+    for (let i = 0; i < 20; i++) write(mem, 21 + (i % 2));
+    const m = new PsalmMutter();
+    for (let t = 0; t < 20; t++) expect(m.read(mem, t)).toBe(null);
+  });
+
+  it('every byte the ring can hold decodes to a phoneme or nothing', () => {
+    let x = 99;
+    for (let trial = 0; trial < 2000; trial++) {
+      const mem = new Uint8Array(MEM_SIZE);
+      const m = new PsalmMutter();
+      m.read(mem, 0);
+      for (let i = 0; i < CROSS_TEXT_BYTES; i++) mem[CROSS_TEXT_BASE + i] = (x = (x * 1664525 + 1013904223) >>> 0) >>> 24;
+      const t = m.read(mem, 10);
+      if (t === null) continue;
+      for (const tok of t.split('.')) expect(PHONEME_TEXT).toContain(tok);
+    }
+  });
+
+  it('no fragment that can exist is a word, a listed word, a hidden name or the operator', () => {
+    const forbidden = [...GLYPH_WORDS, FNORD, 'FT5', 'FIELD', 'TECHNICIAN', 'LIMEN', 'OPERATOR', '24', 'YOU'];
+    const check = (list: number[]) => {
+      const s = phonemeFragment(list);
+      expect(s.includes('.')).toBe(true);
+      const bare = s.replaceAll('.', '');
+      for (const w of forbidden) if (bare.includes(w.replaceAll(' ', ''))) throw new Error(`${s} spells ${w}`);
+      return bare;
+    };
+    let n = 0;
+    for (const a of CONSONANTS) for (const b of CONSONANTS) for (const c of CONSONANTS) for (const d of CONSONANTS) {
+      // Words have vowels; none of these has one.
+      if (/[AEIOU]/.test(check([a, b, c, d]))) throw new Error('a vowel in a consonant fragment');
+      n++;
+    }
+    for (const a of VOWELS) for (const b of VOWELS) for (const c of VOWELS) {
+      // Words have consonants; these are digraphs of vowel sounds only, three of them.
+      const s = phonemeFragment([a, b, c]);
+      for (const tok of s.split('.')) expect(tok.length).toBe(2);
+      check([a, b, c]);
+      n++;
+    }
+    expect(n).toBe(CONSONANTS.length ** MUTTER_CONSONANTS + VOWELS.length ** MUTTER_VOWELS);
+  }, 120000);
+
+  it('the table is Psalm’s, in Psalm’s order', async () => {
+    const { Ph } = await import('../../sound/psalm/layout');
+    for (const [name, i] of Object.entries(Ph)) expect(PHONEME_TEXT[i as number].replace(/(.)\1/, '$1$1')).toBe(name);
+    expect(PHONEME_TEXT.length).toBe(23);
   });
 });

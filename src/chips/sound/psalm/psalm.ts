@@ -115,6 +115,9 @@ export class Psalm implements SoundChip {
 
   private sr = 48000;
   private mem!: Uint8Array;
+  /** Cross-Bus: the text ring the seated video chip reads (src/data/cross-bus.ts), or −1. */
+  private textAt = -1;
+  private textLen = 0;
   private base = PATCH_A;
   private half: 0 | 1 = 0;
   private unitOffset = 0;
@@ -689,6 +692,7 @@ export class Psalm implements SoundChip {
       this.vBurst[v] = 1;
       onset = cls === CLS_PLOSIVE;
       if (kind === K_NORMAL) {
+        if (this.textAt >= 0) this.writeText(shown);
         const r = this.vRole[v] % 10;
         if (cls === CLS_VOWEL) {
           this.rOnset[r] = this.rPending[r];
@@ -1285,6 +1289,25 @@ export class Psalm implements SoundChip {
 
   setHold(on: boolean): void {
     this.hold = on;
+  }
+
+  /** Cross-Bus: phonemes go to the text ring at [start, end). start < 0 closes it. Psalm writes only that ring. */
+  setCrossBus(start: number, end: number, _amount: number): void {
+    const a = Math.floor(start);
+    const b = Math.min(Math.floor(end), 0x10000);
+    this.textAt = a >= 0 && b - a >= 2 ? a : -1;
+    this.textLen = this.textAt >= 0 ? b - a : 0;
+  }
+
+  private writeText(phoneme: number): void {
+    const mem = this.mem;
+    const at = this.textAt;
+    // Byte 0 can hold anything by now: Corruption reaches scratch.
+    const p = mem[at];
+    const w = p >= 1 && p < this.textLen ? p : 1;
+    mem[at + w] = phoneme + 1;
+    const n = w + 1;
+    mem[at] = n < this.textLen ? n : 1;
   }
 
   reset(): void {

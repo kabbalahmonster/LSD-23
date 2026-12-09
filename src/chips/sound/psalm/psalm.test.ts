@@ -1,3 +1,5 @@
+import { CROSS_TEXT_BASE, CROSS_TEXT_BYTES } from '../../../data/cross-bus';
+import { VideoChipId } from '../../../core/types';
 import { describe, it, expect } from 'vitest';
 import { installPsalm, RECIPES, KITS_DATA } from './kit';
 import { S_HEADER, S_LADDER, S_ROLEMAP, S_ROWS, S_FRAMES, S_FRAME_BYTES, S_ROW_STEPS, S_PATCHES, S_PATCH_BYTES, PHH, PPF, PFF, Ph, PHONEMES, ROWS_DEFAULT, FRAMES_DEFAULT, ROWS_OPEN_BYTE, CLS_VOWEL, dRows, dRowStep } from './layout';
@@ -1002,4 +1004,47 @@ describe('Psalm through the socket host', () => {
     expect(scan(left, right).nonFinite).toBe(0);
     expect(factor).toBeGreaterThan(2);
   }, 60000);
+});
+
+describe('Psalm: the Cross-Bus text ring, through the real path', () => {
+  const play = async (video: number, sound = SoundChipId.Psalm) => {
+    const { Harness, standardScript } = await import('../../../../tools/crawler/harness');
+    const h = new Harness({ slot: 6, chip: sound, log: true });
+    h.gov.restoreChips([{ id: sound, pinned: true }], { id: video, pinned: true }, 23, 0);
+    const before = h.renderer.wm.mem.slice(CROSS_TEXT_BASE, CROSS_TEXT_BASE + CROSS_TEXT_BYTES);
+    h.run(standardScript(4), 4, 0);
+    return { after: h.renderer.wm.mem.slice(CROSS_TEXT_BASE, CROSS_TEXT_BASE + CROSS_TEXT_BYTES), before, h };
+  };
+  it('Glyph seated: phonemes land in the ring, each a phoneme number', async () => {
+    const { after } = await play(VideoChipId.Glyph);
+    expect(after[0]).toBeGreaterThan(0);
+    let written = 0;
+    for (let i = 1; i < after.length; i++) {
+      if (!after[i]) continue;
+      written++;
+      expect(after[i]).toBeLessThanOrEqual(23);
+    }
+    expect(written).toBeGreaterThan(8);
+  }, 120000);
+  it('Nebula seated: the ring stays shut', async () => {
+    const { after, before } = await play(VideoChipId.Nebula);
+    expect(Array.from(after)).toEqual(Array.from(before));
+  }, 120000);
+  it('writes only the ring: a wild range closes it, and the head stays inside whatever byte 0 holds', () => {
+    const c = new Psalm();
+    const mem = new Uint8Array(MEM_SIZE);
+    const chip = c as unknown as { mem: Uint8Array; setCrossBus: (a: number, b: number, n: number) => void; writeText: (p: number) => void; textAt: number };
+    chip.mem = mem;
+    for (const [a, b] of [[-1, 0], [Number.NaN, 5], [10, 10], [10, 11]]) {
+      chip.setCrossBus(a, b, 1);
+      expect(chip.textAt).toBe(-1);
+    }
+    chip.setCrossBus(CROSS_TEXT_BASE, CROSS_TEXT_BASE + CROSS_TEXT_BYTES, 1);
+    for (let h = 0; h < 256; h++) {
+      mem[CROSS_TEXT_BASE] = h;
+      chip.writeText(22);
+      expect(mem[CROSS_TEXT_BASE]).toBeGreaterThanOrEqual(1);
+    }
+    for (let i = 0; i < MEM_SIZE; i++) if (i < CROSS_TEXT_BASE || i >= CROSS_TEXT_BASE + CROSS_TEXT_BYTES) expect(mem[i]).toBe(0);
+  });
 });
