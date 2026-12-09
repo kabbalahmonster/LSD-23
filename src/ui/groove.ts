@@ -139,3 +139,24 @@ export function clock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`;
 }
+
+/** How long Save gives a tapped Dimension: the Sim's usual answer time, or a whole bar at a slow tempo. */
+export function landingWaitMs(bpm: number, beatsPerBar: number): number {
+  const barMs = bpm > 0 && beatsPerBar > 0 ? (beatsPerBar * 60_000) / bpm : 0;
+  return Math.max(3000, barMs + 500);
+}
+
+/** Resolves once the Sim has the Dimension the player last tapped (true), or at the timeout (false). */
+export function dimensionLanded(loaded: () => number, wanted: () => number, timeoutMs: number, pollMs = 50): Promise<boolean> {
+  const here = () => !(wanted() > 0) || loaded() === wanted();
+  if (here()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const until = Date.now() + timeoutMs;
+    const timer = setInterval(() => {
+      const ok = here();
+      if (!ok && Date.now() < until) return;
+      clearInterval(timer);
+      resolve(ok);
+    }, pollMs);
+  });
+}

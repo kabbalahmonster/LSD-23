@@ -31,7 +31,7 @@ import type { InputController } from '../input/pointer';
 import { IntentWriter } from '../input/intents';
 import { createHaptics, HEAVY_IMPULSE, HAPTIC, type Haptics } from '../input/haptics';
 import { ui, actions, wake, panelOpen, PIP_COUNT, type FaultKind, type Pip } from './state.svelte';
-import { ghostsFromMasks, workbenchActive, shouldShowBoot, UndoOffer, ROLL_UNDO, UNDO_OFFER_MS } from './groove';
+import { ghostsFromMasks, workbenchActive, shouldShowBoot, UndoOffer, ROLL_UNDO, UNDO_OFFER_MS, dimensionLanded, landingWaitMs } from './groove';
 import { bootText, faultText } from './bay';
 import { labelled } from './cartridges';
 import { loadPanelEdits } from './chip-controls-state.svelte';
@@ -193,12 +193,14 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
   };
   actions.chipAvailable = (kind, id) => (deps.chipAvailable ?? dataChipAvailable)(kind, id);
   actions.saveCart = async (title) => {
+    // A Dimension just tapped is what the player means to save, but its laws, tempo and chips only exist once its
+    // bar line has landed it, so Save waits for that. If it never lands, the Cartridge is what's actually loaded.
+    const s = channels.snapMain.read();
+    if (s[SH.started] > 0) await dimensionLanded(() => channels.snapMain.read()[SH.dimension], () => ui.dimension, landingWaitMs(s[SH.bpm], s[SH.beatsPerBar]));
     const c = await deps.onSave?.(title);
     if (!c) return null;
-    // What the player asked for: a Dimension just tapped is saved, even before its bar line lands it.
-    const recipe = { ...c, dimension: { ...c.dimension, slot: ui.dimension || c.dimension.slot } };
     // Each recipe gets its own catalogue number (the seed alone would number them all the same).
-    return labelled({ ...recipe, label: { title: '', catalogue: catalogueNumber(cartHash(recipe) & 0x7fffffff) } }, title);
+    return labelled({ ...c, label: { title: '', catalogue: catalogueNumber(cartHash(c) & 0x7fffffff) } }, title);
   };
   actions.loadCart = (c) => deps.onLoad?.(c);
   actions.record = async (on) => {
