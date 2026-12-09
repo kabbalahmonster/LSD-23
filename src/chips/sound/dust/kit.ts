@@ -13,6 +13,8 @@
  *    end, and the chip's level follows how many grains are sounding.
  *  - History grains are never transposed by the note (`histOct` is octaves only): what's in the ring is already in key.
  *  - Memory grains play one span as one cycle of the note, so the machine's insides come out pitched.
+ *  - The master trim is make-up gain. Windows, per-grain overlap gain and the level-follower all take level away, and
+ *    on a sparse Style the bus's loudness trim is already at its +10 dB limit, so nothing downstream gives it back.
  */
 import { Role } from '../../../core/types';
 import { programAddr, programSlotFor, PATCH_A, PATCH_B } from '../../../memory/map';
@@ -37,7 +39,7 @@ const P = (o: Partial<DustPatch> & Pick<DustPatch, 'src' | 'lenMs' | 'density'>)
 /** Default kit, "Silica". Index = Role. */
 export const KIT_DEFAULT: DustPatch[] = [
   // Kick: a dense burst of low sine grains on one phase. Keeper's beat: nothing here is left to chance.
-  P({ src: Src.Sine, src2: Src.Rasp, lenMs: 24, density: 150, lenSpeed: 0, winLo: TAPERED, winHi: HARD, winAt: 0.9, densSpeed: 0, densHeat: 0, overlap: 3, trim: 0.95, fixedHz: 55, crunchClick: 0.22, burst: 2, burstMs: 3, strikeDecay: 0.7 }),
+  P({ src: Src.Sine, src2: Src.Rasp, lenMs: 24, density: 150, lenSpeed: 0, winLo: TAPERED, winHi: HARD, winAt: 0.9, densSpeed: 0, densHeat: 0, overlap: 3, trim: 1, fixedHz: 55, crunchClick: 0.22, burst: 2, burstMs: 3, strikeDecay: 0.7 }),
   // Snare: a rasp blip, then a noisy burst of gravel grains scattered wide.
   P({ src: Src.Rasp, src2: Src.Gravel, fallback: 2, lenMs: 15, density: 230, overlap: 4, scatter: 520, panSpread: 0.25, sync: 0, trim: 0.8, fixedHz: 190, hpHz: 170, burst: 2, burstMs: 2, winLo: TAPERED, winHi: STRUCK, crunchClick: 0.7 }),
   // Hat: one short grain per hit: mostly gravel, sometimes the patch tables, so no two Sparks quite match.
@@ -228,7 +230,7 @@ export function installDust(rom: Uint8Array, half: 0 | 1 = 0): void {
   rom[h + DHH.reads] = Src.Programs;
   rom[h + DHH.memory] = 0;
   rom[h + DHH.freezeAt] = encUnit(0.98);
-  rom[h + DHH.trim] = encRange(1, 0, 2);
+  rom[h + DHH.trim] = encRange(1.8, 0, 2);
   rom[h + DHH.bitsClean] = encRange(16, 4, 16);
   rom[h + DHH.bitsCrushed] = encRange(7, 4, 16);
   rom[h + DHH.dcHz] = encExp(16, 5, 200);
@@ -237,7 +239,7 @@ export function installDust(rom: Uint8Array, half: 0 | 1 = 0): void {
   rom[h + DHH.swapDepth] = encUnit(0.12);
   rom[h + DHH.blipLevel] = encUnit(0.6);
   rom[h + DHH.duckDepth] = encUnit(0.72);
-  rom[h + DHH.duckMs] = encExp(110, 10, 300);
+  rom[h + DHH.duckMs] = encExp(150, 10, 300);
   rom[h + DHH.histFresh] = encUnit(0.3);
   for (let r = 0; r < 10; r++) rom[base + D_ROLEMAP + r] = r;
   for (let s = 0; s < SOURCES_DEFAULT.length; s++) for (let k = 0; k < D_SOURCE_BYTES; k++) rom[base + D_SOURCES + s * D_SOURCE_BYTES + k] = SOURCES_DEFAULT[s][k];

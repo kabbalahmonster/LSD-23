@@ -28,7 +28,8 @@ import type { UnitPool } from '../../src/audio/pool';
 import type { SoundChip } from '../../src/audio/socket';
 import type { RomInstaller } from '../../src/memory/working-memory';
 import { LIMITER_CEILING } from '../../src/safety/limiter';
-import { chipAvailable, dimensionBySlot } from '../../src/data/dimensions';
+import { LOUDNESS_TARGET } from '../../src/audio/bus';
+import { dimensionBySlot, session4Chips } from '../../src/data/dimensions';
 import { STYLES } from '../../src/data/styles';
 import { G, decBpm, patternHasSteps, readStep } from '../../src/governor/tables';
 import { LeashLevel } from '../../src/memory/corruption';
@@ -449,7 +450,7 @@ export class Harness {
       requests: this.tee,
       flash: this.fx,
       report: this.renderer.channels.reportSim,
-      governor: (g) => (gov = new Governor({ ...g, chipAvailable: (kind, id) => (kind === 'sound' ? isSoundChipBuilt(id) : chipAvailable(kind, id)) })),
+      governor: (g) => (gov = new Governor({ ...g, chipAvailable: (kind, id) => (kind === 'sound' ? isSoundChipBuilt(id) : session4Chips(kind, id)) })),
       seed: o.seed ?? 23,
       w: o.w ?? 16 / 9,
       h: o.h ?? 1,
@@ -758,6 +759,9 @@ export function runCorrupted(slot: number, chip: number, stage: number, bars = 8
 }
 
 export const CEILING = LIMITER_CEILING;
+/** 24: "Loudness: within 3 LU of target across a session". The target is the bus's own (23 §Loudness target). */
+export const LOUDNESS_TOLERANCE_LU = 3;
+export const loudnessInSpec = (lufs: number): boolean => Math.abs(lufs - LOUDNESS_TARGET) <= LOUDNESS_TOLERANCE_LU;
 
 // ───────────────────────────── Daughterboard samples (24 "plus Daughterboard samples") ─────────────────────────────
 

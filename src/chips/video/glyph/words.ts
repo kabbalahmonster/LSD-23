@@ -11,6 +11,7 @@
  * Clean memory (stage 0, no glitch): no words at all, so a newcomer never sees one.
  */
 import type { VideoFrame } from '../types';
+import { CROSS_TEXT_BASE, CROSS_TEXT_BYTES, MUTTER_CONSONANTS, MUTTER_VOWELS, PHONEME_TEXT, PHONEME_VOWELS, phonemeFragment } from '../../../data/cross-bus';
 import { GP } from './raster';
 
 /** Small deterministic RNG (mulberry32), so screenshots and tests repeat. */
@@ -81,6 +82,50 @@ interface CellsView {
   inkI: Float32Array;
   glitch: number;
   stage: number;
+}
+
+/**
+ * Psalm + Glyph (15 §The Cross-Bus): the phonemes Psalm has just started, gathered into fragments of one kind of sound.
+ * It reads the ring only for phoneme numbers, so what it returns can only be their letters. Nothing moves in fallback mode,
+ * where this copy of memory doesn't get the audio thread's writes, and so nothing shows.
+ */
+export class PsalmMutter {
+  private at = -1;
+  private readonly vowels: number[] = [];
+  private readonly consonants: number[] = [];
+  private nextAt = 0;
+
+  /** Read what's new. A finished fragment, at most one every 0.7 s, or null. */
+  read(mem: Uint8Array, wall: number): string | null {
+    const head = mem[CROSS_TEXT_BASE];
+    const n = CROSS_TEXT_BYTES;
+    // First look: what's already there is old news.
+    if (this.at < 0) {
+      this.at = head;
+      return null;
+    }
+    let done: string | null = null;
+    for (let guard = 0; this.at !== head && guard < n; guard++) {
+      if (this.at < 1 || this.at >= n) this.at = 1;
+      if (this.at === head) break;
+      const b = mem[CROSS_TEXT_BASE + this.at];
+      this.at = this.at + 1 < n ? this.at + 1 : 1;
+      if (b === 0) continue;
+      const ph = (b - 1) % PHONEME_TEXT.length;
+      const vowel = ph < PHONEME_VOWELS;
+      const list = vowel ? this.vowels : this.consonants;
+      if (list[list.length - 1] === ph) continue;
+      list.push(ph);
+      if (list.length >= (vowel ? MUTTER_VOWELS : MUTTER_CONSONANTS)) {
+        if (wall >= this.nextAt) {
+          done = phonemeFragment(list);
+          this.nextAt = wall + 0.7;
+        }
+        list.length = 0;
+      }
+    }
+    return done;
+  }
 }
 
 export class GlyphWords {

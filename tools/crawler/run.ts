@@ -17,7 +17,7 @@
  * filtered runs add to the table instead of replacing it. A plain `npm run crawl` starts by clearing the rows.
  *
  * Checks (24): runs (no exception) · audio valid (finite, under the limiter ceiling) · not silent
- * (≥ −50 LUFS) · the Keeper's kick (below) · not a wall (short-term loudness range ≥ 1 LU) · conservation
+ * (≥ −50 LUFS) · loudness (the standard run within 3 LU of the −16 target) · the Keeper's kick (below) · not a wall (short-term loudness range ≥ 1 LU) · conservation
  * (units never exceed 23: the pool's own audit every quantum) · under Pressure (crowded: stage 4 reached, the
  * Keeper's kick present and heard under Crush) · under Corruption (valid at each stage, clean again after a
  * Reseat, and sounding after it).
@@ -27,7 +27,7 @@
  * more. At Feral there's no Keeper, and a lost kick is only counted (the F in the Kick column; S = shaken).
  */
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { auditDaughterboard, daughterboardSamples, runCombo, runCorrupted, standardScript, crowdedScript, CEILING, type HarnessResult, type CorruptionRow } from './harness';
+import { auditDaughterboard, daughterboardSamples, runCombo, runCorrupted, standardScript, crowdedScript, loudnessInSpec, CEILING, type HarnessResult, type CorruptionRow } from './harness';
 import { SOUND_CHIP_KEYS } from '../../src/core/types';
 import { SOUND_CHIPS } from '../../src/chips/sound';
 import { IMPLEMENTED_MAX_STAGE } from '../../src/memory/corruption';
@@ -91,6 +91,7 @@ function check(r: HarnessResult, crowd: HarnessResult, corr: CorruptionRow[]): s
     if (x.unitsAtEnd || x.governorVoicesAtEnd) f.push('leak');
   }
   if (r.lufs < -50) f.push('silent');
+  if (!loudnessInSpec(r.lufs)) f.push('loudness');
   if (r.patternHasKick && !r.keeper.ok) f.push('kick-missing');
   if (r.loudnessRange < 1) f.push('wall');
   if (crowd.maxPressure < 4) f.push('no-crush');

@@ -418,12 +418,13 @@ export class SocketHost {
         return;
       }
       case Op.captureVoid: {
-        const c = this.lead();
+        const c = this.dacChip();
         if (c.captureInto) c.captureInto(d[a + 1] | 0, d[a + 2] | 0, ((d[a] >>> 0) % 10) as Role);
         return;
       }
       case Op.playDac: {
-        const c = this.chipFor(id) as SoundChip & { playDac?: (id: number, p: number, n: number, rate: number, lvl: number) => void };
+        const home = this.dacChip();
+        const c = (home.desc.ownsDacPages ? home : this.chipFor(id)) as SoundChip & { playDac?: (id: number, p: number, n: number, rate: number, lvl: number) => void };
         if (c.playDac && Number.isFinite(id)) c.playDac(id, d[a] | 0, d[a + 1] | 0, d[a + 2], d[a + 3]);
         return;
       }
@@ -606,6 +607,18 @@ export class SocketHost {
   }
 
   /** The chip that plays what isn't any voice's (one-shots, Wake Chord, Void capture): the first one with units. */
+  /**
+   * Who takes a Void capture, and plays rim memory back. A chip that holds pages of its own, so the capture lands in its
+   * share and can't write over its kit; otherwise the lead, writing the pages the Void names, which no other chip claims.
+   */
+  private dacChip(): SoundChip {
+    const b = this.chipB;
+    if (!b) return this.chip;
+    if (this.chip.desc.ownsDacPages && this.splitA > 0) return this.chip;
+    if (b.desc.ownsDacPages && this.splitA < 23) return b;
+    return this.lead();
+  }
+
   private lead(): SoundChip {
     return this.chipB && this.splitA === 0 ? this.chipB : this.chip;
   }

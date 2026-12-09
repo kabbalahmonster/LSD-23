@@ -33,10 +33,22 @@ export interface CrossBusRow {
 
 /**
  * Psalm's phoneme text (Psalm + Glyph): a small ring in scratch (13: live, exempt from healing). Byte 0 is the next write
- * position (1..255), the rest are character codes in Glyph's ROM. Psalm writes a code when a phoneme starts; Glyph reads it.
+ * position (1..255), the rest are phoneme numbers + 1 (0 = nothing yet). Psalm writes one when a phoneme starts; Glyph
+ * reads them. Numbers, not characters: whatever lands in this ring, Corruption included, can only show a phoneme's letters.
  */
 export const CROSS_TEXT_BASE = 0xfe00;
 export const CROSS_TEXT_BYTES = 256;
+
+/** Each of Psalm's 23 phonemes as its letters, in its ROM's order (its layout's `Ph`). Vowels come first. */
+export const PHONEME_TEXT = ['OO', 'OH', 'AW', 'AH', 'UH', 'ER', 'AE', 'EH', 'IH', 'EE', 'MM', 'NN', 'F', 'SH', 'S', 'HH', 'ZZ', 'B', 'D', 'G', 'P', 'T', 'K'] as const;
+export const PHONEME_VOWELS = 10;
+/**
+ * A muttered fragment holds one kind of sound, and enough of it: four consonants, or three vowels. So it is never a word,
+ * however the phonemes fall: words need both kinds, and the letters come from the table above, with no way to spell anything else.
+ */
+export const MUTTER_CONSONANTS = 4;
+export const MUTTER_VOWELS = 3;
+export const phonemeFragment = (phonemes: readonly number[]): string => phonemes.map((p) => PHONEME_TEXT[p]).join('.');
 
 export const CROSS_BUS: readonly CrossBusRow[] = [
   { sound: SoundChipId.Mnemosyne, video: ANY, kind: 'read', amount: 0.5 },

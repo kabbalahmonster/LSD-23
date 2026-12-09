@@ -60,6 +60,8 @@ export interface SoundChipDescriptor {
   permanentUnits: number;
   singleWire: boolean;
   aux: ReadonlyArray<'noise' | 'dac'>;
+  /** Holds DAC pages of its own and maps captures onto them: Void capture and rim memory go to this chip, whichever socket it's in. */
+  ownsDacPages?: boolean;
   kits: ReadonlyArray<string>; // default + 2 variants
   parameters: ReadonlyArray<ChipParameter>;
   /**

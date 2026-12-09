@@ -518,3 +518,10 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - `session4Chips` in `src/data/dimensions`, explicit ids so that worker bundles don't import chip code.
 - **Budget caveat:** phone start-up and two-chip load are unmeasured.
 - **Eggs (D53, recorded so nobody "fixes" them):** in the guide, ticket #0552 is 23 × 24, footnote [16] mentions 0x18, and the first letters of the seven closed-ticket lines in Section 17 spell LEAVE IT.
+## Session 4 integration leftovers
+
+- **Dust numbers changed:** master trim 1 → 1.8, kick trim 0.95 → 1, duck 110 → 150 ms, and a crowd now deepens the duck (`CROWD_DUCK` 0.35). Dust's reported voice amp leaves out the master trim. All are starting values for H15; none has been heard.
+- **Crawler:** a row now fails if its standard run is over 3 LU from the −16 target. Daughterboard samples don't have this check yet.
+- **Decision:** the Cross-Bus text ring at $FE00 holds phoneme numbers, not character codes, so any byte in it can only show a phoneme's letters. A fragment is four consonants or three vowels, never mixed.
+- **Decision:** `ownsDacPages` on a chip's descriptor sends Void capture and rim playback to that chip, in either socket.
+- **Harness:** it now uses the app's video chip list, so slots 14 and 19 seat Glyph as they do in the app.

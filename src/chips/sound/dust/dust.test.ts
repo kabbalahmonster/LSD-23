@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { installDust, RECIPES, KITS_DATA } from './kit';
-import { D_HEADER, D_PATCHES, D_PATCH_BYTES, D_ROLEMAP, D_SOURCES, D_SOURCE_COUNT, D_SOURCE_BYTES, DHH, DPF, Src, SrcKind } from './layout';
+import { D_HEADER, D_PATCHES, D_PATCH_BYTES, D_ROLEMAP, D_SOURCES, D_SOURCE_COUNT, D_SOURCE_BYTES, D_WINDOWS, D_WINDOW_BYTES, D_WINDOW_COUNT, DHH, DPF, Src, SrcKind } from './layout';
 import { Dust, DUST_DESC } from './dust';
 import { DUST_PATCH_TABLE } from './panel';
-import { MEM_SIZE, PATCH_A, PATCH_B, HDR, DAC_BASE, programAddr, programSlotFor } from '../../../memory/map';
+import { MEM_SIZE, PATCH_A, PATCH_B, HDR, DAC_BASE, DAC_PAGE, DAC_PAGES, programAddr, programSlotFor } from '../../../memory/map';
 import { L, installLawDefaults } from '../../../memory/tables';
 import { TickMachine, TState } from '../../../memory/tick-machine';
 import { Role, Tier, ROLE_NAMES, SoundChipId, Pressure } from '../../../core/types';
@@ -178,21 +178,41 @@ describe('Dust: the 23 grain generators', () => {
   });
 
   it('a crowded chip shares (stage 3+), grains get stolen, every unit is conserved and the Keeper keeps its 3', () => {
-    const { chip, run } = makeChip();
+    const { chip, run, priv } = makeChip();
     chip.claim(100, Tier.Keeper, 1, Role.Kick, true, false);
     for (let i = 0; i < 30; i++) {
       chip.claim(i, Tier.Full, 0, i % 2 ? Role.Lead : Role.Pad, false, false);
       chip.sustain(i, 220 * (1 + (i % 5) * 0.25), 0.4, 0.3, 0, 0);
     }
     let max = 0;
+    // A stolen grain: still sounding on a generator another voice now owns, and fading. Checked each quantum.
+    let stolen = 0;
+    let keptSounding = 0;
+    const wasFading = new Uint8Array(23);
     for (let k = 0; k < 120; k++) {
-      run(4);
+      for (let q = 0; q < 4; q++) {
+        run(1);
+        for (let u = 0; u < 23; u++) {
+          const fading = priv.gOn[u] === 1 && priv.gDF[u] > 0;
+          if (fading && !wasFading[u]) {
+            stolen++;
+            expect(chip.pool.owner[u]).not.toBe(priv.gVoice[u]);
+          }
+          // One quantum is well over the 48-sample fade: a stolen grain doesn't sound on into the next one.
+          if (fading && wasFading[u]) keptSounding++;
+          wasFading[u] = fading ? 1 : 0;
+        }
+      }
       expect(chip.pool.conserved()).toBe(true);
       max = Math.max(max, chip.pool.stage);
       if (k % 30 === 0) chip.strike(100, Role.Kick, 55, 1, 0, false, 1, 0);
     }
     expect(max).toBeGreaterThanOrEqual(Pressure.Share);
-    expect(chip.pool.keeper.some((k, v) => k === 1 && chip.pool.units[v] >= 1)).toBe(true);
+    expect(stolen).toBeGreaterThan(0);
+    expect(keptSounding).toBe(0);
+    const kv = chip.pool.keeper.findIndex((k) => k === 1);
+    expect(kv).toBeGreaterThanOrEqual(0);
+    expect(chip.pool.units[kv]).toBe(3);
   });
 
   it('the report shows owners and which generators really are sounding', () => {
@@ -423,19 +443,48 @@ describe('Dust: Freezing', () => {
   });
 
   it('a frozen cloud keeps sounding, and a memory cloud frozen plays one still spot', () => {
-    const { chip, run, mem } = cloud((m) => {
+    const { chip, run, mem, priv } = cloud((m) => {
       for (let i = 0x4000; i < 0x6000; i++) m[i] = ((i * 37) ^ (i >> 3)) & 255;
       installDust(m, 0);
-      m[PATCH_A + D_PATCHES + Role.Pad * D_PATCH_BYTES + DPF.src] = Src.Programs;
-      m[PATCH_A + D_PATCHES + Role.Pad * D_PATCH_BYTES + DPF.srcMix] = 0;
-      m[PATCH_A + D_PATCHES + Role.Pad * D_PATCH_BYTES + DPF.octScatter] = 0;
+      const pad = PATCH_A + D_PATCHES + Role.Pad * D_PATCH_BYTES;
+      m[pad + DPF.src] = Src.Programs;
+      m[pad + DPF.srcMix] = 0;
+      m[pad + DPF.octScatter] = 0;
     });
-    run(quantaFor(0.8));
+    const gens = 23;
+    /** Where each new grain starts reading (memory grains only), over this much time. */
+    const reads = (quanta: number) => {
+      const out: number[] = [];
+      const last = new Float64Array(gens).fill(-1);
+      for (let q = 0; q < quanta; q++) {
+        run(1);
+        for (let u = 0; u < gens; u++) {
+          if (!priv.gOn[u] || priv.gLerp[u] !== 0) continue;
+          if (priv.gBase[u] !== last[u]) {
+            last[u] = priv.gBase[u];
+            out.push(priv.gBase[u]);
+          }
+        }
+      }
+      return out;
+    };
+    const spread = (x: number[]) => Math.max(...x) - Math.min(...x);
+    const moving = reads(quantaFor(1.2));
     mem[L.viscosity] = 255;
     run(quantaFor(0.2));
-    const a = run(quantaFor(0.5), true).mono!;
-    expect(rms(a)).toBeGreaterThan(0.01);
     expect(chip.frozen).toBe(true);
+    const first = reads(quantaFor(0.6));
+    const a = run(quantaFor(0.1), true).mono!;
+    const second = reads(quantaFor(0.6));
+    expect(rms(a)).toBeGreaterThan(0.01);
+    expect(moving.length).toBeGreaterThan(5);
+    expect(first.length).toBeGreaterThan(5);
+    expect(second.length).toBeGreaterThan(5);
+    // A still spot: frozen grains land within a sliver of what the same cloud covers moving, and it doesn't drift.
+    const still = spread([...first, ...second]);
+    expect(still).toBeLessThan(spread(moving) / 8);
+    const mid = (x: number[]) => x.reduce((p, c) => p + c, 0) / x.length;
+    expect(Math.abs(mid(first) - mid(second))).toBeLessThanOrEqual(Math.max(8, still));
   });
 
   it('the real Law path: setting Viscosity through encodeLaws reaches the chip through the Working Memory it shares', async () => {
@@ -593,19 +642,43 @@ describe('Dust: the universal laws and Crunch', () => {
   });
 
   it('density control: more generators do not mean louder mush; a cloud at 23 grains stays within reach of one at 4', () => {
-    const level = (voices: number) => {
-      const { chip, run } = makeChip(0);
+    const cloudOf = (voices: number) => {
+      const { chip, run, priv } = makeChip(0);
       for (let i = 0; i < voices; i++) {
         chip.claim(i + 1, Tier.Full, 0, Role.Pad, false, false);
         chip.sustain(i + 1, 220, 0.5, 0.3, 0, 0);
       }
-      const { mono } = run(quantaFor(1.5), true);
-      return rms(mono!, Math.round(0.8 * SR));
+      run(quantaFor(0.8));
+      let most = 0;
+      let perVoice = 0;
+      const n = quantaFor(0.7);
+      const mono = new Float32Array(n * QUANTUM);
+      for (let q = 0; q < n; q++) {
+        mono.set(run(1, true).mono!, q * QUANTUM);
+        most = Math.max(most, chip.grainsActive());
+        const counts = new Map<number, number>();
+        for (let u = 0; u < 23; u++) if (priv.gOn[u]) counts.set(priv.gVoice[u], (counts.get(priv.gVoice[u]) ?? 0) + 1);
+        for (const c of counts.values()) perVoice = Math.max(perVoice, c);
+      }
+      const level = rms(mono);
+      return { most, perVoice, level, low: lowRms(mono, 0, mono.length), normG: (chip as unknown as { normG: number }).normG };
     };
-    const one = level(1);
-    const many = level(6);
-    expect(many).toBeLessThan(one * 3.2);
-    expect(one).toBeGreaterThan(0.01);
+    const one = cloudOf(1);
+    const many = cloudOf(6);
+    // The claim's own terms: one Full cloud plays about 4 grains, six of them play about 23.
+    expect(one.most).toBeLessThanOrEqual(4);
+    expect(one.most).toBeGreaterThanOrEqual(3);
+    expect(many.most).toBeGreaterThanOrEqual(20);
+    // The patch's overlap cap holds, however many generators are about.
+    expect(many.perVoice).toBeLessThanOrEqual(4);
+    // Six times the grains, well under six times the level (√6 alone would be 2.45×); the follower is doing that.
+    expect(one.level).toBeGreaterThan(0.01);
+    expect(many.level).toBeLessThan(one.level * 3.2);
+    expect(many.normG).toBeLessThan(0.75);
+    expect(one.normG).toBeGreaterThan(0.95);
+    // Mush lives in the low end, and clouds stay out of it: the high-pass holds at 23 grains as it does at 4.
+    expect(many.low).toBeLessThan(many.level * 0.35);
+    expect(many.low / many.level).toBeLessThan((one.low / one.level) * 1.5 + 0.02);
   });
 
   it('density follows Heat and speed', () => {
@@ -699,33 +772,76 @@ describe('Dust: Corruption-proof', () => {
   }, 120000);
 
   it('every value of every patch, header and window byte decodes safely', () => {
-    const { chip, mem, run, bufs } = makeChip();
+    const { chip, mem, bufs, frame } = makeChip();
     const pb = PATCH_A + D_PATCHES + Role.Lead * D_PATCH_BYTES;
+    const pb2 = PATCH_A + D_PATCHES + Role.Pad * D_PATCH_BYTES;
     chip.claim(1, Tier.Full, 0, Role.Lead, false, false);
     chip.sustain(1, 440, 0.5, 0.5, 0, 0);
     chip.claim(2, Tier.Full, 0, Role.Pad, false, false);
     chip.sustain(2, 220, 0.5, 0.5, 0, 0);
-    const check = () => {
-      run(2);
-      for (const b of bufs) for (const s of b) expect(Number.isFinite(s)).toBe(true);
+    // Bytes are read on the voice and global ticks (every 800 samples): a byte has to be there for a whole tick.
+    const TICK_QUANTA = Math.ceil(800 / QUANTUM);
+    const hold = (where: string) => {
+      for (let q = 0; q < TICK_QUANTA; q++) {
+        for (const x of bufs) x.fill(0);
+        chip.render(bufs, 0, QUANTUM, frame);
+        let sum = 0;
+        let peak = 0;
+        for (const x of bufs) {
+          for (let i = 0; i < QUANTUM; i++) {
+            const v = x[i];
+            sum += v;
+            if (v > peak) peak = v;
+            else if (-v > peak) peak = -v;
+          }
+        }
+        if (!(sum - sum === 0)) throw new Error(`non-finite sample at ${where}`);
+        if (peak > 256) throw new Error(`runaway sample ${peak} at ${where}`);
+      }
     };
     const orig = mem.slice();
+    let visited = 0;
+    const sweep = (addr: number) => {
+      for (let b = 0; b < 256; b++) {
+        mem[addr] = b;
+        hold(`0x${addr.toString(16)}=${b}`);
+        visited++;
+      }
+      mem[addr] = orig[addr];
+    };
     for (let f = 0; f < D_PATCH_BYTES; f++) {
-      for (let b = 0; b < 256; b += 15) {
-        mem[pb + f] = b;
-        check();
-      }
-      mem[pb + f] = orig[pb + f];
+      sweep(pb + f);
+      sweep(pb2 + f);
     }
-    for (let f = 0; f < 32; f++) {
-      for (let b = 0; b < 256; b += 15) {
-        mem[PATCH_A + f] = b;
-        check();
+    for (let f = 0; f < 32; f++) sweep(PATCH_A + f);
+    expect(visited).toBe((2 * D_PATCH_BYTES + 32) * 256);
+    expect(chip.pool.conserved()).toBe(true);
+
+    // Windows: a grain reads each byte only as it passes it, so a whole window at each value makes every grain read it…
+    for (let w = 0; w < D_WINDOW_COUNT; w++) {
+      const at = PATCH_A + D_WINDOWS + w * D_WINDOW_BYTES;
+      for (let b = 0; b < 256; b++) {
+        mem.fill(b, at, at + D_WINDOW_BYTES);
+        hold(`window ${w}=${b}`);
       }
-      mem[PATCH_A + f] = orig[PATCH_A + f];
+      mem.set(orig.subarray(at, at + D_WINDOW_BYTES), at);
+    }
+    // …and each byte, at each value, decodes in range wherever the read lands, the end of the table included.
+    const win = chip as unknown as { windowAt(wa: number, t: number): number };
+    const wa = PATCH_A + D_WINDOWS;
+    for (let i = 0; i < D_WINDOW_BYTES; i++) {
+      for (let b = 0; b < 256; b++) {
+        mem[wa + i] = b;
+        for (const t of [i - 0.5, i, i + 0.5]) {
+          if (t < 0) continue;
+          const y = win.windowAt(wa, t);
+          if (!(y >= 0 && y <= 1)) throw new Error(`window byte ${i}=${b} at t=${t} reads ${y}`);
+        }
+      }
+      mem[wa + i] = orig[wa + i];
     }
     expect(chip.pool.conserved()).toBe(true);
-  }, 120000);
+  }, 240000);
 
   it('random bytes in its whole patch half, its programs and the header never make a non-finite or runaway sample', () => {
     let seed = 7;
@@ -868,6 +984,57 @@ describe('Dust: Keeper’s kick under Crush', () => {
     expect(r.kick).toBeGreaterThan(r.none * 2.5);
     expect(r.kick).toBeGreaterThan(0.15);
   });
+  /**
+   * A fairer read than the low band alone against a crowd of high-passed clouds: the kick's own bus against every other
+   * bus in the same run, 0..140 ms from the strike, across the full band and the low band, for crowds with bass in.
+   */
+  const overCrowd = (roles: readonly number[]) => {
+    const { chip, bufs, frame } = makeChip(0.3);
+    chip.claim(100, Tier.Keeper, 1, Role.Kick, true, false);
+    for (let i = 0; i < 60; i++) {
+      chip.claim(i + 1, Tier.Full, 0, roles[i % roles.length] as Role, false, false);
+      chip.sustain(i + 1, 110 * (1 + (i % 7) * 0.25), 0.6, 0.5, 0, 0);
+    }
+    const render = (quanta: number) => {
+      const k = new Float32Array(quanta * QUANTUM);
+      const c = new Float32Array(quanta * QUANTUM);
+      for (let q = 0; q < quanta; q++) {
+        for (const b of bufs) b.fill(0);
+        chip.render(bufs, 0, QUANTUM, frame);
+        for (let i = 0; i < QUANTUM; i++) {
+          k[q * QUANTUM + i] = bufs[0][i] + bufs[1][i];
+          let s = 0;
+          for (let r = 1; r < 10; r++) s += bufs[r * 2][i] + bufs[r * 2 + 1][i];
+          c[q * QUANTUM + i] = s;
+        }
+      }
+      return { k, c };
+    };
+    render(quantaFor(1));
+    const stage = chip.pool.stage;
+    const w = Math.round(0.14 * SR);
+    let full = Infinity;
+    let low = Infinity;
+    for (let b = 0; b < 4; b++) {
+      chip.strike(100, Role.Kick, 55, 1, 0, false, 1, 0);
+      const { k, c } = render(quantaFor(0.5));
+      full = Math.min(full, rms(k, 0, w) / rms(c, 0, w));
+      low = Math.min(low, lowRms(k, 0, w) / lowRms(c, 0, w));
+    }
+    return { stage, full, low };
+  };
+  for (const [name, roles] of [
+    ['clouds', [Role.Lead, Role.Pad]],
+    ['every melodic role', [Role.Lead, Role.Pad, Role.Bass, Role.Bell, Role.Clang, Role.Pluck]],
+    ['all bass', [Role.Bass]],
+  ] as const) {
+    it(`reads over a dense crowd of ${name}: 3 dB clear across the full band, 6 dB in the low band`, () => {
+      const r = overCrowd(roles);
+      expect(r.stage).toBe(Pressure.Crush);
+      expect(r.full).toBeGreaterThan(Math.SQRT2);
+      expect(r.low).toBeGreaterThan(2);
+    });
+  }
   it('and it holds at full Crunch', () => {
     const { chip, run } = makeChip(1);
     chip.claim(100, Tier.Keeper, 1, Role.Kick, true, false);
@@ -1099,6 +1266,269 @@ describe('Dust over the real Sim → Governor → ring → host path', () => {
 });
 
 // Source table sanity: the names and the table agree in length.
+describe('Dust: DAC pages', () => {
+  const page = (p: number) => DAC_BASE + p * DAC_PAGE;
+  /** Fill DAC pages with something loud enough to hear, so grains don't read flat bytes. */
+  const fill = (mem: Uint8Array) => {
+    for (let i = DAC_BASE; i < DAC_BASE + DAC_PAGES * DAC_PAGE; i++) mem[i] = 128 + Math.round(100 * Math.sin(i * 0.05));
+  };
+  const reads = (priv: ReturnType<typeof makeChip>['priv'], lo: number, hi: number, out: { n: number; out: number }) => {
+    for (let u = 0; u < 23; u++) {
+      if (!priv.gOn[u]) continue;
+      out.n++;
+      if (priv.gBase[u] < lo || priv.gBase[u] + priv.gSpan[u] > hi) out.out++;
+    }
+  };
+
+  it('playDac on its own: two generators, in the pages asked for, audible, reported, then every unit back', () => {
+    const { chip, run, mem, priv } = makeChip(0);
+    fill(mem);
+    chip.playDac(55, 3, 2, 8000, 0.8);
+    expect(chip.unitsInUse()).toBe(2);
+    const seen = { n: 0, out: 0 };
+    let heard = 0;
+    for (let q = 0; q < quantaFor(0.04); q++) {
+      heard = Math.max(heard, run(1).peak[Role.Pad]);
+      reads(priv, page(3), page(5), seen);
+      expect(chip.pool.conserved()).toBe(true);
+    }
+    expect(seen.n).toBeGreaterThan(0);
+    expect(seen.out).toBe(0);
+    expect(heard).toBeGreaterThan(0.1);
+    const report = new Float64Array(REPORT_SIZE);
+    chip.writeReport(report, REPORT_VOICES_BASE, 16);
+    expect(report[RH.dacOwner]).toBe(55);
+    // 2 pages at 8 kHz is 64 ms.
+    run(quantaFor(0.3));
+    expect(chip.unitsInUse()).toBe(0);
+    expect(chip.voiceCount()).toBe(0);
+    expect(chip.pool.conserved()).toBe(true);
+  });
+
+  it('playDac through a live voice uses that voice’s generators and role, claims nothing, and leaves the voice alive', () => {
+    const { chip, run, mem, priv } = makeChip(0);
+    fill(mem);
+    chip.claim(9, Tier.Medium, 0, Role.Bell, false, false);
+    chip.sustain(9, 880, 0, 0, 0, 0);
+    run(4);
+    const before = chip.unitsInUse();
+    chip.playDac(9, 0, 1, 8000, 0.8);
+    expect(chip.unitsInUse()).toBe(before);
+    let bell = 0;
+    for (let q = 0; q < quantaFor(0.06); q++) {
+      bell = Math.max(bell, run(1).peak[Role.Bell]);
+      for (let u = 0; u < 23; u++) if (priv.gOn[u] && priv.gSrc[u] === Src.Dac) expect(priv.gRole[u]).toBe(Role.Bell);
+    }
+    expect(bell).toBeGreaterThan(0.05);
+    run(quantaFor(0.2));
+    expect(chip.has(9)).toBe(true);
+    expect(chip.pool.conserved()).toBe(true);
+  });
+
+  it('playDac stays in the DAC region whatever it is asked, and a second one takes over without losing a unit', () => {
+    const asks = [[22, 23], [-1, 3], [1e9, 1], [0, -5], [Number.NaN, Number.NaN], [40, 1e9], [Infinity, 1]];
+    for (const [p, n] of asks) {
+      const { chip, run, mem, priv } = makeChip(0);
+      fill(mem);
+      chip.playDac(5, p, n, 8000, 0.8);
+      const seen = { n: 0, out: 0 };
+      for (let q = 0; q < 12; q++) {
+        const { peak } = run(1);
+        for (const x of peak) expect(Number.isFinite(x)).toBe(true);
+        reads(priv, DAC_BASE, DAC_BASE + DAC_PAGES * DAC_PAGE, seen);
+      }
+      expect(seen.n, `${p} ${n}`).toBeGreaterThan(0);
+      expect(seen.out, `${p} ${n}`).toBe(0);
+      chip.playDac(6, 2, 1, 8000, 0.5);
+      run(4);
+      expect(chip.unitsInUse()).toBe(2);
+      expect(chip.pool.conserved()).toBe(true);
+    }
+  });
+
+  it('captureInto writes only the pages asked for, wraps at the end of the region, and then stops', () => {
+    for (const [half, start, count, want] of [
+      [0, 4, 2, [4, 5]],
+      [0, 22, 3, [22, 0, 1]],
+      [1, 22, 3, [22, 0, 1]],
+      [0, -1, 1, [22]],
+      [0, 23, 1, [0]],
+      [0, 7, 0, [7]],
+      [0, 7, -3, [7]],
+      [0, Number.NaN, Number.NaN, [0]],
+    ] as const) {
+      const { chip, run, mem } = makeChip(0, { half });
+      chip.claim(1, Tier.Full, 0, Role.Lead, false, false);
+      chip.sustain(1, 440, 0.6, 0.3, 0, 0);
+      chip.strike(1, Role.Lead, 440, 1, 0, false, 1, 0);
+      run(8);
+      const before = mem.slice();
+      chip.captureInto(start, count, Role.Lead);
+      // 12 samples a byte: 3,072 samples a page. Long enough to overrun, if it were going to.
+      run(quantaFor(0.1 * (want.length + 2)));
+      const pages = new Set<number>(want.map((p) => DAC_BASE + p * DAC_PAGE));
+      let touched = 0;
+      for (let i = 0; i < MEM_SIZE; i++) {
+        if (mem[i] === before[i]) continue;
+        const pg = i - ((i - DAC_BASE) & 255);
+        const inside = i >= DAC_BASE && i < DAC_BASE + DAC_PAGES * DAC_PAGE && pages.has(pg);
+        if (!inside) throw new Error(`capture ${start},${count} wrote 0x${i.toString(16)}`);
+        touched++;
+      }
+      expect(touched, `${start},${count}`).toBeGreaterThan(want.length * 100);
+      // Finished: more sound writes nothing more.
+      const done = mem.slice();
+      run(quantaFor(0.1));
+      let later = 0;
+      for (let i = DAC_BASE; i < DAC_BASE + DAC_PAGES * DAC_PAGE; i++) if (mem[i] !== done[i]) later++;
+      expect(later).toBe(0);
+    }
+  });
+
+  it('a capture that asks for more than the region writes only the DAC, and stops at 23 pages', () => {
+    const { chip, run, mem } = makeChip(0);
+    chip.claim(1, Tier.Full, 0, Role.Lead, false, false);
+    chip.sustain(1, 440, 0.6, 0.3, 0, 0);
+    chip.strike(1, Role.Lead, 440, 1, 0, false, 1, 0);
+    run(8);
+    const before = mem.slice();
+    chip.captureInto(5, 9999, Role.Lead);
+    run(quantaFor(1.7));
+    for (let i = 0; i < MEM_SIZE; i++) {
+      if (i >= DAC_BASE && i < DAC_BASE + DAC_PAGES * DAC_PAGE) continue;
+      if (mem[i] !== before[i]) throw new Error(`wrote 0x${i.toString(16)}`);
+    }
+    expect((chip as unknown as { capRole: number }).capRole).toBe(-1);
+  });
+});
+
+describe('Dust: setPatch and kits in socket B', () => {
+  it('setPatch plays the Inspector patch of that slot, clears on −1, and ignores what is not a slot', () => {
+    const hits = (slot: number | null, src: number) => {
+      const { chip, run } = makeChip(0);
+      chip.claim(1, Tier.Full, 0, Role.Lead, false, false);
+      chip.sustain(1, 440, 0.6, 0.2, 0, 0);
+      if (slot !== null) chip.setPatch(1, slot);
+      run(quantaFor(0.4));
+      return chip.sourceHits[src];
+    };
+    // Lead reads Glass by default; slot 4 is the Pluck patch, which reads Rasp.
+    expect(hits(null, Src.Rasp)).toBe(0);
+    expect(hits(4, Src.Rasp)).toBeGreaterThan(5);
+    // Slot 2 is the Bass patch: sine.
+    expect(hits(2, Src.Sine)).toBeGreaterThan(hits(null, Src.Sine) + 5);
+    for (const wild of [-1, 8, 99, Number.NaN]) {
+      const { priv, chip } = makeChip(0);
+      chip.claim(1, Tier.Full, 0, Role.Lead, false, false);
+      chip.setPatch(1, 3);
+      expect(priv.vPatch[0]).toBe(3);
+      chip.setPatch(1, wild);
+      expect(priv.vPatch[0]).toBe(-1);
+    }
+    // No such voice: nothing happens.
+    const { chip } = makeChip(0);
+    chip.setPatch(1234, 1);
+    expect(chip.voiceCount()).toBe(0);
+  });
+
+  it('setPatch through the host: the claim’s patch field reaches the chip', () => {
+    const r = new OfflineRenderer({ installers: [installLawDefaults, (rom) => installDust(rom, 0)], host: { chipId: SoundChipId.Dust } });
+    r.host.applyNow(Op.claim, 41, Tier.Full, 0, Role.Lead, 0, 0, 6); // 1-based: slot 5, the Clang patch
+    const w = r.writer;
+    w.sustain(0.01 * SR, 41, 440, 0.6, 0.2, 0, 0);
+    r.render(0.5);
+    expect((r.host.chip as Dust).sourceHits[Src.Laws]).toBeGreaterThan(5);
+  });
+
+  for (const [kit, src] of [[1, Src.Programs], [2, Src.History]] as const) {
+    it(`kit ${kit} in socket B through the host: every role sounds, on the kit’s sources, from B’s own tables`, () => {
+      const r = new OfflineRenderer({ installers: [installLawDefaults, (rom) => installDust(rom, 0)], host: { chipId: SoundChipId.Dust } });
+      installSoundChipTables(r.wm, SoundChipId.Dust, 1);
+      r.host.applyNow(Op.installChip, -1, 1, SoundChipId.Dust, 12);
+      r.host.applyNow(36, -1, 1, kit);
+      const w = r.writer;
+      for (let i = 0; i < 10; i++) {
+        const t = 0.02 * SR + i * 0.1 * SR;
+        const id = 40 + i;
+        w.claim(t, id, Tier.Medium, 0, i as Role, false, false, 1);
+        if (i >= Role.Bass) w.sustain(t, id, PITCH[i], 0.6, 0.2, 0, 0);
+        w.strike(t, id, i as Role, PITCH[i], 1, 0, false);
+      }
+      const peak = new Array<number>(10).fill(0);
+      r.onQuantum = (o) => {
+        for (let i = 0; i < 10; i++) {
+          const b = o.host.bus.roleBufs[i * 2];
+          for (let k = 0; k < QUANTUM; k++) peak[i] = Math.max(peak[i], Math.abs(b[k]));
+        }
+      };
+      const { left, right } = r.render(2.5);
+      const s = scan(left, right);
+      expect(s.nonFinite).toBe(0);
+      expect(s.peak).toBeLessThanOrEqual(LIMITER_CEILING + 1e-6);
+      for (let i = 0; i < 10; i++) expect(peak[i], ROLE_NAMES[i]).toBeGreaterThan(0.003);
+      const b = r.host.chipB as Dust;
+      expect(b.has(40 + Role.Pad)).toBe(true);
+      expect(b.sourceHits[src]).toBeGreaterThan(0);
+      expect(b.pool.conserved()).toBe(true);
+      expect((r.host.chip as Dust).pool.n + b.pool.n).toBe(23);
+    }, 60000);
+  }
+});
+
+describe('Dust: fusion doesn’t misfire', () => {
+  it('a release even one tick back is not a fusion; the same tick is, and it only counts once', () => {
+    const merged = (ticksBetween: number) => {
+      const { chip, run, priv } = makeChip(0);
+      chip.claim(1, Tier.Medium, 0, Role.Bass, false, false);
+      chip.claim(2, Tier.Medium, 0, Role.Bell, false, false);
+      chip.sustain(1, 110, 0.6, 0.2, 0, 0);
+      chip.sustain(2, 440, 0.6, 0.2, 0, 0);
+      run(quantaFor(0.1));
+      chip.release(2);
+      if (ticksBetween) run(Math.ceil((ticksBetween * 800) / QUANTUM));
+      chip.claim(1, Tier.Full, 0, Role.Bass, false, false);
+      return priv.vMerge[0];
+    };
+    expect(merged(0)).toBe(Src.Glass);
+    expect(merged(1)).toBe(-1);
+    expect(merged(2)).toBe(-1);
+    const { chip, run, priv } = makeChip(0);
+    chip.claim(1, Tier.Medium, 0, Role.Bass, false, false);
+    chip.claim(3, Tier.Medium, 0, Role.Pluck, false, false);
+    chip.claim(2, Tier.Medium, 0, Role.Bell, false, false);
+    run(4);
+    chip.release(2);
+    chip.claim(1, Tier.Full, 0, Role.Bass, false, false);
+    expect(priv.vMerge[0]).toBe(Src.Glass);
+    chip.claim(3, Tier.Full, 0, Role.Pluck, false, false);
+    expect(priv.vMerge[1]).toBe(-1);
+  });
+
+  it('however releases and re-claims interleave, every generator is conserved and all come back', () => {
+    const { chip, run } = makeChip(0);
+    let x = 12345;
+    const rnd = (n: number) => ((x = (x * 1664525 + 1013904223) >>> 0) >>> 8) % n;
+    const live = new Set<number>();
+    for (let i = 0; i < 4000; i++) {
+      const id = 1 + rnd(30);
+      if (rnd(3) === 0 && live.has(id)) {
+        chip.release(id);
+        live.delete(id);
+      } else {
+        chip.claim(id, [Tier.Thin, Tier.Medium, Tier.Full][rnd(3)], 0, rnd(10) as Role, false, false);
+        chip.sustain(id, 110 + rnd(800), 0.5, 0.3, 0, 0);
+        live.add(id);
+      }
+      if (rnd(4) === 0) run(1 + rnd(8));
+      expect(chip.pool.conserved()).toBe(true);
+    }
+    for (const id of live) chip.release(id);
+    run(quantaFor(3));
+    expect(chip.pool.conserved()).toBe(true);
+    expect(chip.unitsInUse()).toBe(0);
+  });
+});
+
 describe('Dust source table', () => {
   it('has 16 sources', () => {
     expect(D_SOURCE_COUNT).toBe(16);
