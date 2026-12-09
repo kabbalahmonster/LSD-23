@@ -427,3 +427,10 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 ### Safe Light margin (lead)
 - **Found at integration:** one Nebula strobe run under Corruption flagged 1 output frame (0.307 of cells, limit 0.25). It's rare (1 in 45 runs at 80% margin; 0 of 10 under heavy CPU load), and output often reached 0.24. No trace of the failing frame was captured, so the mechanism is inferred: a one-frame jump past the engage level, before Safe Light reacts.
 - **Number changed:** `ENGAGE_MARGIN` 0.8 → 0.6, so it engages at 15% of cells. Only ever stricter; the pass/fail definition stays at 25%. Possible cost: more fades on legitimate flashing. Recordings now carry Safe Light's own reading, with a per-frame trace around any flagged frame.
+
+### Code-review fixes before merge (specialist report)
+- **Threshold pair on restore:** the pair now travels in the Sim's Cartridge state and comes back without re-applying anything. Style A stays as the overrides left it; Style B and palette 0 aren't saved, so they're rebuilt. The next Threshold move morphs exactly as a live session would.
+- **Save after tapping a Dimension (decision):** the two goals conflict, so Save waits for the bar line: at least 3 s, or a bar plus 0.5 s at slow tempos. If it never lands, the Cartridge is what's actually loaded. Save can take up to a bar longer in that window.
+- **Parked session:** the autosave slot now stores its write time, and a parked copy stores when it was taken; the newer wins. A parked copy is removed only after the commit. Database writes now report success on commit, not on the request.
+- **First-visit Saucer (decision):** PIN does nothing on it, and it never shows as pinned. Spec 12 says Hold offers pin; this one passes through regardless.
+- **Without shared memory:** a swap writes new tables and edits to the Sim's live memory at once, so the host's copy can get them up to one memory sync before the swap's sample.
