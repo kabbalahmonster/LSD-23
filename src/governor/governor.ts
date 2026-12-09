@@ -1076,7 +1076,8 @@ export class Governor {
       this.soundSwapAt = t;
       // The incoming chip's tables go into ROM and the Clean Image here; once the world is running, the host
       // writes them into live Working Memory on the swap's own sample, so the outgoing chip never reads them.
-      if (r.soundA !== cur.soundA) (this.started ? installSoundChipClean : installSoundChipTables)(this.wm, r.soundA, 0);
+      // Without shared memory the host's copy is overwritten by the Sim's on every sync, so the Sim's must change too.
+      if (r.soundA !== cur.soundA) (this.started && this.wm.shared ? installSoundChipClean : installSoundChipTables)(this.wm, r.soundA, 0);
       if (r.soundB >= 0 && r.soundB !== cur.soundB) installSoundChipTables(this.wm, r.soundB, 1);
       this.req.system(t, Op.installChip, -1, 0, r.soundA, r.soundB < 0 ? 23 : r.splitA);
       if (r.soundB >= 0) this.req.system(t, Op.installChip, -1, 1, r.soundB, r.splitA);

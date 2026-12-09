@@ -75,7 +75,8 @@ export class ChipEdits {
     if (!edits) return;
     for (const [key, byte] of edits) {
       const addr = addrOf(half, key);
-      if (!running) this.wm.writeLegit(addr, byte);
+      // Without shared memory the host's copy is overwritten by the Sim's on every sync, so the Sim's must change too.
+      if (!running || !this.wm.shared) this.wm.writeLegit(addr, byte);
       else if (this.wm.clean) this.wm.clean[addr] = byte;
       this.live?.(swapAt, addr, byte);
     }

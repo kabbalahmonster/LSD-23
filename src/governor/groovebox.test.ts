@@ -14,6 +14,8 @@ import { Governor, OP_SET_KIT, PIN } from './governor';
 import { romInstallers } from './rom';
 import { readMusic } from './tables';
 import { DiceScope } from './dice';
+import { soundChipRanges } from '../chips/sound';
+import { PATCH_A } from '../memory/map';
 
 const SR = 48000;
 
@@ -334,6 +336,33 @@ describe('rule 9: damage never reaches the Clean Image', () => {
     expect(hit.damaged).toBeGreaterThan(1000); // the damage was really there
     expect(hit.clean).toEqual(ok.clean); // …and none of it was laundered into the Clean Image
   }, 60_000);
+});
+
+describe('A sound chip swap without shared memory', () => {
+  it("the Sim's own live memory takes the new tables and the chip's edits: its memorySync is what the host ends up with", () => {
+    const { core, wm, tr } = setup(allChips);
+    core.intent(Intent.installChip, -1, [0, SoundChipId.Sparrow]);
+    core.runUntil(tr.sampleAtBeat(4.5));
+    core.intent(Intent.chipEdit, -1, [PATCH_A + 1, 77]);
+    core.intent(Intent.installChip, -1, [0, SoundChipId.Halcyon]);
+    core.runUntil(tr.sampleAtBeat(8.5));
+    core.intent(Intent.installChip, -1, [0, SoundChipId.Sparrow]);
+    core.runUntil(tr.sampleAtBeat(12.5));
+    expect(wm.mem[PATCH_A + 1]).toBe(77);
+    const clean = wm.clean!;
+    for (const [a, b] of soundChipRanges(0)) expect(wm.mem.slice(a, b).join()).toBe(clean.slice(a, b).join());
+  });
+  it('with shared memory the Sim still leaves live memory to the host', () => {
+    const wm = WorkingMemory.create([installLawDefaults, ...romInstallers(), installPalettes], true);
+    const core = new SimCore({ sampleRate: SR, wm, governor: (o) => new Governor({ ...o, chipAvailable: allChips }), w: 16 / 9, h: 1, firstVisit: false });
+    core.intent(Intent.contact, 0, [0, 0, 1, 0]);
+    core.runUntil(SR * 0.05);
+    core.intent(Intent.installChip, -1, [0, SoundChipId.Sparrow]);
+    core.runUntil(core.transport.sampleAtBeat(4.01));
+    let differ = 0; // healing may land a few of the new bytes early
+    for (const [a, b] of soundChipRanges(0)) for (let i = a; i < b; i++) if (wm.mem[i] !== wm.clean![i]) differ++;
+    expect(differ).toBeGreaterThan(100);
+  });
 });
 
 describe('A saved Threshold pair on restore', () => {
