@@ -356,7 +356,8 @@ export class SimCore {
     const source = rec[off + IF.source] | 0;
     const p = off + IF.p0;
     const num = (i: number) => (Number.isFinite(rec[p + i]) ? rec[p + i] : 0);
-    this.visitors.noteInput(code, rec, off, time); // Visitors hook: Attract Mode's idle count, the finger, the Hive's cells
+    this.visitors.noteInput(code, rec, off, time); // Visitors hook: Attract Mode's idle count, the finger, the Hive's cells; a Panic's clean slate
+    if (this.visitors.drops(code, rec, off, time)) return; // Visitors hook: nothing from them during a Panic's sweep, no planting once they've left
 
     // First touch starts everything (22 §Startup): bar 1 at the touch, Governor start, a Pulse there.
     if (code === Intent.setLevel || code === Intent.setMute) this.mirrorLevel(code, num(0), num(1));

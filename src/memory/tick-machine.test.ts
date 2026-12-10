@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TickMachine, TState, MAX_STEPS, CODE_START, assemble, TOp } from './tick-machine';
+import { TickMachine, TState, MAX_STEPS, CODE_START, RELEASE_MAX_TICKS, RELEASE_FADE_TICKS, assemble, TOp } from './tick-machine';
 import { MEM_SIZE, PROGRAM_BASE, PROGRAM_SLOT_BYTES, PROGRAM_SLOTS } from './map';
 
 function setup(cap = 4) {
@@ -200,5 +200,42 @@ describe('tick machine', () => {
     // A restart ends a run too (a Keeper voice never ends, it's only struck again).
     tm.start(1, slot, 100);
     expect(marked()).toBe(false);
+  });
+
+  it('a release that never ends (damage jumped it back into the hold code) fades out, so its units come back', () => {
+    const { mem, tm } = setup();
+    // Hold: LEVEL then a WAIT/JUMP loop. Release section at byte 20: a jump straight back into the hold loop,
+    // as a rotted byte (or a run copied over it) can leave it, and as it stays once the bytes heal.
+    const img = assemble([['LEVEL', 200], ['WAIT', 3], ['JUMP', -2]]);
+    img[0] = 20;
+    img[20] = TOp.JUMP;
+    img[21] = 256 - 10; // back to code start
+    load(mem, 0, img);
+    tm.start(0, 0);
+    for (let i = 0; i < 20; i++) tm.tick(0);
+    tm.release(0);
+    let n = 0;
+    while (tm.state[0] === TState.Running || tm.state[0] === TState.Fading) {
+      tm.tick(0);
+      if (++n > 2 * RELEASE_MAX_TICKS) break;
+    }
+    expect(tm.state[0]).toBe(TState.Ended);
+    expect(tm.ended[0]).toBe(1);
+    expect(n).toBeLessThanOrEqual(RELEASE_MAX_TICKS + RELEASE_FADE_TICKS + 1);
+    expect(n).toBeGreaterThan(RELEASE_MAX_TICKS);
+  });
+
+  it('a clean release is untouched by that cap, and a restart resets it', () => {
+    const { mem, tm } = setup();
+    load(mem, 0, assemble([['LEVEL', 255], ['WAIT', 255]], [['FADE', -2], ['WAIT', 200], ['END', 0]]));
+    tm.start(0, 0);
+    tm.tick(0);
+    tm.release(0);
+    for (let i = 0; i < 150; i++) tm.tick(0);
+    expect(tm.state[0]).toBe(TState.Running); // still fading by its own FADE, well inside the cap
+    expect(tm.releaseTicks[0]).toBe(150);
+    tm.start(0, 0);
+    expect(tm.releaseTicks[0]).toBe(0);
+    expect(tm.released[0]).toBe(0);
   });
 });
