@@ -46,9 +46,9 @@ import { ARRIVING_MASK, ATTRACT_MASK, IMPLEMENTED_MASK, VT, Visitor, bandOf } fr
  */
 export const SNAP_FIRST_SAUCER_DONE = 58;
 /** Snapshot header slot: 1 while Attract Mode runs (requested as `SH.attract = 61`). */
-export const SNAP_ATTRACT = 61;
+export const SNAP_ATTRACT = SH.attract;
 /** Snapshot header slot: Oracle changes UNDO can still put back (requested as `SH.oracleUndo = 62`). */
-export const SNAP_ORACLE_UNDO = 62;
+export const SNAP_ORACLE_UNDO = SH.oracleUndo;
 /** Fnord's Intent source: a process with no parent. */
 export const FNORD_SOURCE = Source.VisitorBase + 899;
 /** Attract Mode's likely cast, beside the Style's: the ones that make a piece by themselves. */

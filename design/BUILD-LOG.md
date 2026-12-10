@@ -580,3 +580,11 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Lead wiring:** the Fake Crash boot passes `crash` to `bootText`, so its WARM START lines show.
 - **Tilt** only while Gravity is Tilt, permission asked inside a tap. **Gamepad:** sticks are two virtual fingers through the real Recogniser. **MIDI:** off by default, SERVICE MENU toggle; notes 36–58 strike objects, others make Pulses; CC64 Hold, CC70–78 macros and laws. Every output is an Intent touch can already send (rule 11).
 - **Unverified:** none of it ran in a browser or on a device.
+
+### Visitors on screen (specialist report, merged)
+- X-Ray's 24th pip goes dark while `SH.attract` is 1 (the 90 s idle guess is gone). Laws panel UNDO appears only while `SH.oracleUndo` > 0, sends `Intent.undoOracle`, with marks counting what's left.
+- Cast lights remembered per device (`lsd23.seen.v1`, never in a Cartridge); Fnord can never get one.
+- Swarm motes and Hive cells drawn in Nebula, Glyph (GPU and 2D) and Horizon. Horizon keeps 23 polygons: the Swarm is an 8-polygon core plus 15 flying.
+- **Changed behaviour:** in Glyph, punctuation is exempt from the Visitor blink (otherwise dozens of motes would flash as solid cells); a Visitor's orbiting dot no longer blinks.
+- **Contract (lead):** `SH.attract = 61` and `SH.oracleUndo = 62` named in `protocol.ts`; the director and UI now read them from there.
+- **Open:** a Hive with no Pulsar has no centre in the snapshot, so no chip can draw its cells then.
