@@ -19,7 +19,7 @@ function run(d: ShakeDetector, ms: number, accel: (t: number) => [number, number
 const sideToSide = (hz: number, peak: number) => (t: number): [number, number, number] => [peak * Math.sin((2 * Math.PI * hz * t) / 1000), 0, 0];
 
 describe('ShakeDetector', () => {
-  it('three firm shakes within a second are one Reseat', () => {
+  it('two firm shakes within a second are one Reseat', () => {
     // 2.5 Hz back and forth at 2.5 g: a jolt every 200 ms, four alternating jolts inside 1 s.
     const hits = run(new ShakeDetector(), 1000, sideToSide(2.5, 25));
     expect(hits.length).toBe(1);
@@ -42,11 +42,11 @@ describe('ShakeDetector', () => {
     expect(run(new ShakeDetector(), 3000, sideToSide(3, SHAKE.jolt * 0.9)).length).toBe(0);
   });
 
-  it('two shakes do nothing', () => {
-    // Three alternating jolts (two reversals), then stillness.
+  it('one shake does nothing', () => {
+    // Two alternating jolts (one reversal), then stillness.
     const d = new ShakeDetector();
-    const motion = (t: number): [number, number, number] => (t < 500 ? sideToSide(3, 25)(t) : [0, 0, 0]);
-    // sin at 3 Hz: peaks at ~83 ms (+), ~250 ms (−), ~417 ms (+): three jolts before 500 ms.
+    const motion = (t: number): [number, number, number] => (t < 333 ? sideToSide(3, 25)(t) : [0, 0, 0]);
+    // sin at 3 Hz: peaks at ~83 ms (+), ~250 ms (−): two jolts before 333 ms.
     expect(run(d, 3000, motion).length).toBe(0);
   });
 

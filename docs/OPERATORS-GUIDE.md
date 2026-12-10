@@ -520,7 +520,7 @@ There isn't a panel. It's in the Action Row, and it deserves its own heading bec
 | **One-Finger Mode** | Off | Adds String and Void keys |
 | **Workbench** | On | Wide screens: panels stay open |
 | **MIDI in** | Off | Notes and knobs from a MIDI controller (Section 12). Turning it on asks the browser. The note reads Listening, No device yet, Access refused or Not in this browser. |
-| **Shake to Reseat** | Off | Three firm shakes, back and forth, within a second: a Reseat, on the next downbeat. Some phones ask first whether the unit may read the motion sensor. The note reads Listening, Waiting for the sensor, Motion refused or Not on this device. Shakes don't count while Gravity is Tilt. |
+| **Shake to Reseat** | Off | Two firm shakes, back and forth, within a second: a Reseat, on the next downbeat. Some phones ask first whether the unit may read the motion sensor. The note reads Listening (with how hard your last shake was against what it needs, so SHAKE 15 OF 13 counts), Waiting for the sensor, Motion refused or Not on this device. Shakes don't count while Gravity is Tilt. |
 | **ROLLBACK** | | Appears only when a share link has replaced your session (Section 11). Swaps your old universe back in. |
 | **INSTALL THIS UNIT** | | Appears when your browser offers it. WORKS OFFLINE. |
 | **OPERATOR'S GUIDE** | | Above the Service Manual, marked LSD-OG-0023. Opens this document in its own tab. Works offline. |
@@ -1022,7 +1022,7 @@ The boot screen afterwards starts `WARM START ... NOTHING HAPPENED`. **[17]**
 
 - **Healing is automatic and constant.** Clean bytes get copied back all the time, so all damage fades unless something's still causing it. Bad Sector and Deep Field heal slowly on purpose.
 - **To clear it all: press Reseat** in the Action Row, or **R**. It lands on the next downbeat with a clunk and a boot screen: `CHIP RESEATED ... CONTACTS CLEAN`.
-- **Or shake it:** turn on **Shake to Reseat** in the SERVICE MENU, then give the phone three firm shakes, back and forth, within a second. Not while Gravity is Tilt, because then you're shaking the snow globe, and that's allowed.
+- **Or shake it:** turn on **Shake to Reseat** in the SERVICE MENU, then give the phone two firm shakes, back and forth, within a second. Not while Gravity is Tilt, because then you're shaking the snow globe, and that's allowed.
 - **Saved work is always clean.** Cartridges store the recipe, never the damage.
 
 Corruption **can't reach** the limiter, volume, Safe Light, touch response, Reseat, your settings or your saved Cartridges. That's by design and I've checked. Shaking works now, if you switch it on (ticket #0207).
@@ -1357,7 +1357,7 @@ That's the Fake Crash (Section 10). Nothing is broken.
 1. **Is Shake to Reseat on** in the SERVICE MENU? Read its note.
 2. **Motion refused?** Allow motion access for this page in your browser's site settings, then switch it off and on again.
 3. **Is Gravity set to Tilt?** Then shakes are the snow globe's, not the Reseat's.
-4. **Shake harder, and back and forth:** three times within a second. Taps on the table don't count, on purpose. The Reseat key and **R** always work.
+4. **Shake harder, and back and forth:** twice within a second. Taps on the table don't count, on purpose. The Reseat key and **R** always work.
 
 ### MIDI does nothing
 
@@ -1438,7 +1438,7 @@ Your video chip may be doing what it does.
 | **Scanline** | One row of Prism's picture. There are 224 along the short side. |
 | **Service Manual** | The other document. SERVICE MENU, at the bottom. |
 | **SERVICE MENU** | The settings. Bottom of the Chip panel. |
-| **Shake to Reseat** | Three firm shakes, a Reseat. SERVICE MENU, off by default. |
+| **Shake to Reseat** | Two firm shakes, a Reseat. SERVICE MENU, off by default. |
 | **Silicon** | Marrow's filter curve: one per browser, on each device |
 | **Split** | How the 23 divide between two sound chips. Each keeps at least 1. |
 | **Sprite** | On Prism, a small stamped picture on top of the layers. 23 to a line. |
@@ -1484,7 +1484,7 @@ After the boxes came, the Queue let me close seven in a single sitting. Here's w
 - **The Dice** used to take Sound B away on a CHIP roll. Now Sound B gets a new chip instead, unless it's pinned, and then it stays.
 - **Swap** moves the two sound chips between sockets in one go. It used to take an Eject and three taps, and I lost my place every time.
 - **#0184.** The rollback slot has a handle. SERVICE MENU, ROLLBACK. It only shows up when there's something in the slot, which is the most considerate thing anything here has ever done.
-- **#0207.** Shake to Reseat came in. Off unless you turn it on, in the SERVICE MENU. Three firm shakes in a second. I tested it on the bus and it didn't go off, which is the point. I tested it in the kitchen and it did, which is also the point.
+- **#0207.** Shake to Reseat came in. Off unless you turn it on, in the SERVICE MENU. Two firm shakes in a second. I tested it on the bus and it didn't go off, which is the point. I tested it in the kitchen and it did, which is also the point.
 
 | Ticket | Subject | Status |
 |---|---|---|

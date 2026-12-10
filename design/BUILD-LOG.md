@@ -716,3 +716,7 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Rule 11 audit:** wheel-for-size and Shift-for-no-snap had no touch path. 22 was silent, so **decision:** Inspector **SIZE** (Mass 0.02–0.14, Void 0.02–0.10, 0.01 steps) and **SNAP** (Mass, String; `Flag.NoSnap = 65536`, not saved; the position is).
 - **Space focus (owner report):** Space/Enter go to a focused control only if the keyboard put focus there (`src/input/focus.ts`, capture-phase tracking; `:focus-visible` can't decide at keydown in Chrome). A press on the void blurs UI focus. Also fixed: the world swallowed Space's keyup, so Tab-then-Space never clicked a button.
 - **Merge:** `ActionKey.svelte` conflict between press-hold and focus imports; kept both. Type fix in `tools/guide-plugin.test.ts`.
+
+### Shake to Reseat retuned (owner report: nothing happened)
+- A good shake did nothing on the owner's phone. Changed: jolt 20 → 13 m/s² (~1.3 g), re-arm 10 → 6, two shakes (three alternating jolts) instead of three, window 1000 → 1200 ms, longest gap 400 → 500 ms. **Bug found:** at 60 Hz a fast shake can swing through the re-arm zone between samples, so it never re-armed; a hard reading pointing the other way now re-arms at once.
+- The SERVICE MENU note shows the last second's strongest reading against the threshold (`Listening. Shake N of 13`), so the owner can see what the phone reports. Walking test (≈1 g) still passes.

@@ -137,6 +137,8 @@ export const ui = $state({
   tiltStatus: 'off' as 'off' | 'waiting' | 'live' | 'absent' | 'denied',
   /** Shake to Reseat sensor (src/app/shake.ts): off, waiting, live, absent (no sensor), denied. */
   shakeStatus: 'off' as 'off' | 'waiting' | 'live' | 'absent' | 'denied',
+  /** Strongest motion reading of the last second (m/s²), shown in the Shake to Reseat note. */
+  shakePeak: 0,
   /** The rollback slot (ticket #0184): the universe a shared link replaced, if one is kept. */
   rollback: null as { title: string; catalogue: string } | null,
 });

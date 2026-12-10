@@ -181,6 +181,7 @@ async function boot(): Promise<void> {
   const shake = new ShakeSensor(
     () => ui?.send(Intent.reseat),
     () => !ui?.state.started || ui.state.laws.gravity === Gravity.Tilt,
+    (m) => ui && (ui.state.shakePeak = Math.round(m)),
   );
 
   const input = attachInput(canvas, channels, {

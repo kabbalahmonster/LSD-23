@@ -20,18 +20,21 @@
  */
 
 export const SHAKE = {
-  /** A jolt: the phone's own acceleration at or above this (m/s², about 2 g). Walking stays well under it. */
-  jolt: 20,
+  /**
+   * A jolt: the phone's own acceleration at or above this (m/s², about 1.3 g). Walking stays under it.
+   * TUNED (owner, 2026-12-10): 20 (2 g) never fired on the owner's phone; phones low-pass their readings.
+   */
+  jolt: 13,
   /** Re-armed once the acceleration falls back under this (m/s²). */
-  rearm: 10,
+  rearm: 6,
   /** Opposite directions: unit vectors whose dot product is under this. */
   reverse: -0.3,
-  /** Shakes (direction reversals) needed: four alternating jolts. */
-  shakes: 3,
-  /** First jolt to last, at most (ms): "within a second". */
-  windowMs: 1000,
+  /** Shakes (direction reversals) needed: three alternating jolts (TUNED, owner: was 3). */
+  shakes: 2,
+  /** First jolt to last, at most (ms). */
+  windowMs: 1200,
   /** Longest gap between two jolts of one shake (ms). */
-  maxGapMs: 400,
+  maxGapMs: 500,
   /** Two jolts closer than this are one (ms). */
   minGapMs: 60,
   /** Rest after a Reseat (ms). */
@@ -61,8 +64,12 @@ export class ShakeDetector {
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z) || !Number.isFinite(t)) return false;
     const m = Math.hypot(x, y, z);
     if (!this.armed) {
+      // Re-arm when the reading falls back, or at once when a hard reading points the other way: a fast shake can
+      // swing through the low part between samples (60 Hz), and phones low-pass their readings.
+      const flipped = m >= SHAKE.jolt && this.run.length > 0 && (x * this.dx + y * this.dy + z * this.dz) / m < SHAKE.reverse;
       if (m < SHAKE.rearm) this.armed = true;
-      return false;
+      if (!flipped) return false;
+      this.armed = true;
     }
     if (m < SHAKE.jolt) return false;
     this.armed = false;
@@ -132,10 +139,15 @@ export class ShakeSensor {
   private readonly listeners = new Set<(s: ShakeStatus) => void>();
 
   /** `onShake`: do the Reseat. `ignore`: true while shakes mean something else (Gravity: Tilt) or shouldn't count. */
+  /** `onPeak`: the strongest reading of the last second (m/s²), about 4 times a second, for the SERVICE MENU note. */
   constructor(
     private readonly onShake: () => void,
     private readonly ignore: () => boolean = () => false,
+    private readonly onPeak?: (ms2: number) => void,
   ) {}
+  private peak = 0;
+  private peakAt = 0;
+  private peakSent = 0;
 
   static available(): boolean {
     return typeof window !== 'undefined' && 'DeviceMotionEvent' in window;
@@ -223,6 +235,17 @@ export class ShakeSensor {
     if (typeof document !== 'undefined' && document.hidden) return this.detector.reset();
     if (this.ignore()) return this.detector.reset();
     const t = e.timeStamp || performance.now();
+    if (this.onPeak) {
+      const m = own ? Math.hypot(a!.x!, a!.y!, a!.z!) : Math.abs(Math.hypot(g!.x!, g!.y!, g!.z!) - 9.81);
+      if (m >= this.peak || t - this.peakAt > 1000) {
+        this.peak = m;
+        this.peakAt = t;
+      }
+      if (t - this.peakSent > 250) {
+        this.peakSent = t;
+        this.onPeak(this.peak);
+      }
+    }
     const hit = own ? this.detector.push(a!.x!, a!.y!, a!.z!, t) : this.detector.pushWithGravity(g!.x!, g!.y!, g!.z!, t);
     if (hit) this.onShake();
   };

@@ -10,15 +10,16 @@
   import PixelText from './font/PixelText.svelte';
   import { ICON } from './font/charrom';
   import { SERVICE_MANUAL } from '../data/lore';
+  import { SHAKE } from '../app/shake';
 
   /** The Operator's Guide (docs/OPERATORS-GUIDE.md), rendered to HTML at build time (tools/guide-plugin.ts). */
   const GUIDE = { path: 'operators-guide.html', label: "OPERATOR'S GUIDE", part: 'LSD-OG-0023' } as const;
 
   const shakeNote = $derived(
     !ui.settings.shakeReseat
-      ? 'Three firm shakes'
+      ? 'Two firm shakes'
       : ui.shakeStatus === 'live'
-        ? 'Listening'
+        ? `Listening. Shake ${ui.shakePeak} of ${SHAKE.jolt}`
         : ui.shakeStatus === 'absent'
           ? 'Not on this device'
           : ui.shakeStatus === 'denied'
