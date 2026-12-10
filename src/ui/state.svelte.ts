@@ -135,6 +135,10 @@ export const ui = $state({
   midiStatus: 'off' as 'off' | 'waiting' | 'live' | 'absent' | 'denied',
   /** Tilt sensor (src/input/tilt.ts): off, waiting, live, absent (no sensor), denied. */
   tiltStatus: 'off' as 'off' | 'waiting' | 'live' | 'absent' | 'denied',
+  /** Shake to Reseat sensor (src/app/shake.ts): off, waiting, live, absent (no sensor), denied. */
+  shakeStatus: 'off' as 'off' | 'waiting' | 'live' | 'absent' | 'denied',
+  /** The rollback slot (ticket #0184): the universe a shared link replaced, if one is kept. */
+  rollback: null as { title: string; catalogue: string } | null,
 });
 
 /** Functions the bridge installs (kept out of $state). */
@@ -162,6 +166,8 @@ export const actions = {
   patchKind: (_kind: number, _slot: number): void => {},
   chipAvailable: (_kind: 'sound' | 'video', _id: number): boolean => _id === 0,
   showFault: (_kind: FaultKind, _detail?: string): void => {},
+  /** Swap the rollback slot back in (wired by main). */
+  rollback: (): void => {},
 };
 
 /** Is this panel open (single corner panel, or docked on the Workbench)? */

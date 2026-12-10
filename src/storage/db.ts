@@ -130,3 +130,35 @@ export async function stashAutosaveForRollback(): Promise<void> {
   const cur = await loadCartridge(AUTOSAVE_KEY);
   if (cur) await saveCartridge(ROLLBACK_KEY, cur);
 }
+
+/** What's in the rollback slot (re-validated, like every read), or null. */
+export function peekRollback(): Promise<Cartridge | null> {
+  return loadCartridge(ROLLBACK_KEY);
+}
+
+/**
+ * Swap the rollback slot back in (ticket #0184): the slot's Cartridge becomes the autosave, and `current` (the
+ * session being left, built from the Clean Image so damage is never saved) takes its place in the slot, so the swap
+ * can itself be undone. Both writes are one transaction: either both land or neither does. With no `current`, the
+ * slot is emptied. Resolves the Cartridge now in the autosave, or null if the slot was empty, unreadable, or the
+ * write was refused (then nothing has changed).
+ */
+export async function swapRollback(current: Cartridge | null): Promise<Cartridge | null> {
+  const back = await peekRollback();
+  if (!back) return null;
+  let out: string;
+  let keep: string | null;
+  try {
+    out = serializeCartridge(back);
+    keep = current ? serializeCartridge(current) : null; // too big throws, before anything is written
+  } catch {
+    return null;
+  }
+  const res = await tx('readwrite', (s) => {
+    s.put(Date.now(), AUTOSAVE_AT_KEY);
+    if (keep === null) s.delete(ROLLBACK_KEY);
+    else s.put(keep, ROLLBACK_KEY);
+    return s.put(out, AUTOSAVE_KEY);
+  });
+  return res === null ? null : back;
+}
