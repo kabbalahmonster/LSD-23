@@ -23,7 +23,10 @@ export function check(r: HarnessResult, crowd: HarnessResult, corr: CorruptionRo
     valid(x, f);
     if (x.sustainViolations) f.push('sustain-order');
     if (x.lostVoices) f.push('lost-voice');
-    if (x.unitsAtEnd || x.governorVoicesAtEnd) f.push('leak');
+    // A leak is sound left behind by something gone. Voices of living matter (a Visitor arriving after the
+    // Panic's quiet window) are fair; units with no voice at all are not.
+    const orphans = x.governorVoicesAtEnd - (x.ownedVoicesAtEnd ?? 0);
+    if (orphans > 0 || (x.unitsAtEnd > 0 && x.governorVoicesAtEnd === 0)) f.push('leak');
   }
   if (r.lufs < SILENT_LUFS) f.push('silent');
   if (!loudnessInSpec(r.lufs)) f.push('loudness');

@@ -778,3 +778,10 @@ Owner, 2026-12-10 (outranks 22/23 numbers): "Holding Big Crunch sent them to the
 - `experiments/N-camera/` (throwaway, own `vite.config.ts`; no `src/` changes): real SimCore/Governor/audio in a 3 × 3 Wrap field; camera 0.33×–3× with 1× snap, momentum, eased Home; Map mode (MAP / M) with a made-matter counter (0 in the headless check); desktop right/middle-drag and wheel; camera-relative pan (identical to `panFromX` at Home) and a distance gain on strike/sustain levels (approximate dB); edge glints sized by Chip Report amplitude, slew-limited, drawn after Safe Light (lab only; N1 draws them before). 16 unit tests.
 - **Lab-only limits:** Nebula dye stays in screen space when panning; wavefront rings not drawn across the seam; Glyph characters don't zoom.
 - Checkpoint pack `docs/CHECKPOINT-N0.md`, **PENDING** with the owner.
+
+### End of Session 6 (lead)
+- **Results:** unit 1,681 passed + 2 skipped (full run); svelte-check 0 errors; browser 108 passed, 62 skipped by design (full run, 18.8 min); **crawl 161/161** with Corruption stages 1–5.
+- **Crawl verdict fix:** 4 rows (19 Glitch/IDM on Sparrow, Tin Whisker, Mnemosyne, Psalm) failed "leak". Instrumented: the one voice left was a live Visitor's Bell (Glitch/IDM invites every Visitor) that arrived after the Panic's one-bar quiet window. Not a leak. `leak` now counts voices whose object is gone, or units with no voice at all (`ownedVoicesAtEnd`, verdict test added). Rows re-run: pass.
+- **PARK-off crawl:** 106/107 ok when the process was killed (machine at ~570 MB free; the dev server segfaulted too). Its one fail is the same pre-fix verdict. Finish with `npm run crawl -- --park off --stages none --resume`.
+- **Stream energies (D60):** E1 and E2 built by a specialist on `worktree-agent-a3011fdc77cd1fac7`, not yet merged: needs the full suites and crawl first (Cartridge format 2, a new Corruption zone, snapshot +144 floats). Next session starts there.
+- `build/s6` merged into `main` at the owner's request. Not pushed.

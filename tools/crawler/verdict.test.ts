@@ -85,4 +85,9 @@ describe('Combo Crawler verdict (24)', () => {
     expect(run({ lostVoices: 1 })).toContain('lost-voice');
     expect(run({ sustainViolations: 1 })).toContain('sustain-order');
   });
+
+  it('a voice whose object is gone is a leak; a living Visitor\'s voice is not', () => {
+    expect(run({ unitsAtEnd: 1, governorVoicesAtEnd: 1, ownedVoicesAtEnd: 0 })).toContain('leak');
+    expect(run({ unitsAtEnd: 1, governorVoicesAtEnd: 1, ownedVoicesAtEnd: 1 })).not.toContain('leak');
+  });
 });

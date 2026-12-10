@@ -111,11 +111,11 @@ Run as five parallel specialists on worktrees, integrated on `build/s6` (2026-12
 - [x] **Interface & accessibility:** audit 06/07 commitments (`docs/ACCESSIBILITY-AUDIT.md`); press-and-hold keys vs swipe; datasheet Escape; Bay row on narrow phones
 - [x] **Systems:** Hive centre without a Pulsar; transferable buffers for fallback recording; findings on shared patch bytes and Surveyor markers
 - [x] **Release docs:** licence review (`docs/LICENCES.md`); H14/H16 pack and pending-checkpoint index (`docs/CHECKPOINTS-SESSION-6.md`); Operator's Guide against the code; Play Store and privacy drafts (prepare only)
-- [ ] **Lead:** integrate, full unit/browser suites, full crawl, log, state report
+- [x] **Lead:** integrate, full unit/browser suites, full crawl, log, state report
 - [x] **N0 lab** (D58, [26](26-navigable-space.md)): `experiments/N-camera/`, after the Session 6 merge; owner checkpoint on the feel
 - [x] **Owner-directed additions:** Surveyor drag, SIZE/SNAP, Shake (Reseat or Panic), ROLLBACK, guide in the app, desktop resolution floor, Space focus, the Bang, annihilation, PARK law off by default (D59)
 
-**Session 6 result (2026-12-10):** agent-side release checklist done; see the state report. Unit 1,681 passed, browser 108 passed (62 skipped by design), crawl CRAWL_RESULTS. Checkpoints PENDING.
+**Session 6 result (2026-12-10):** agent-side release checklist done; see the state report. Unit 1,681 passed, browser 108 passed (62 skipped by design), crawl 161/161 (standard with Corruption stages 1–5, after a verdict fix: a living Visitor that arrives after the Panic's quiet window is not a leak); PARK off 106/107 before the run was killed by memory pressure (the one fail, 19 Glitch/IDM halcyon "leak", is the pre-fix verdict), rest to finish with `--park off --resume`. Checkpoints PENDING.
 
 - **Owner-only:** checkpoint verdicts, PEAT run, phone budgets, public deployment, Play Store, sign-off
 

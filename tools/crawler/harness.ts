@@ -421,6 +421,8 @@ export interface HarnessResult {
   unitsAtEnd: number;
   chipVoicesAtEnd: number;
   governorVoicesAtEnd: number;
+  /** Governor voices at the end whose object is still alive (e.g. a Visitor that arrived after the Panic's quiet window): not a leak. */
+  ownedVoicesAtEnd: number;
   dropped: number;
   late: number;
   events: Map<number, number>;
@@ -681,7 +683,12 @@ export class Harness {
     }
     const chip = host.chip;
     let gv = 0;
-    gov.forEachVoice(() => gv++);
+    let ownedVoices = 0;
+    gov.forEachVoice((id) => {
+      gv++;
+      const b = this.core.world.get(id);
+      if (b && !b.gone) ownedVoices++;
+    });
     const dim = dimensionBySlot(gov.dimension);
     const mem = renderer.wm.mem;
     let patternHasKick = false;
@@ -717,6 +724,7 @@ export class Harness {
       unitsAtEnd: auditable(chip) ? chip.unitsInUse() + (host.chipB && auditable(host.chipB) ? host.chipB.unitsInUse() : 0) : -1,
       chipVoicesAtEnd: auditable(chip) ? chip.voiceCount() + (host.chipB && auditable(host.chipB) ? host.chipB.voiceCount() : 0) : -1,
       governorVoicesAtEnd: gv,
+      ownedVoicesAtEnd: ownedVoices,
       dropped: tee.ring.dropped,
       late: tee.late,
       events: this.fx.counts,
