@@ -2236,7 +2236,9 @@ export class World implements WorldAccess {
       sp.temperature = Math.max(sp.temperature, m.temperature);
       this.born(sp, time);
     }
-    this.kill(m, time, DiedBy.annihilated, T.fadeS);
+    // Dies at the step's end, not the contact time: a Pulse strike computed earlier in this step may land
+    // after the contact, and must reach the Governor before the death (else it would claim a dead voice).
+    this.kill(m, this.t1, DiedBy.annihilated, T.fadeS);
   }
 
   private fuse(a: Body, b: Body): void {
