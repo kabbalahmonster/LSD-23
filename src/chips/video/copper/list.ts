@@ -22,7 +22,7 @@ import { Kind, Flag } from '../../../core/types';
 import { VState, Visitor } from '../../../visitors/types';
 import type { Palette } from '../palette';
 import type { VideoFrame } from '../types';
-import { harshStep, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED } from '../shared';
+import { harshStep, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { FrameSignals, hash01, SIGNAL_HITS } from '../signals';
 import { CP_LINE_SLOTS, progProfile, progSine, type CopperProgram } from './program';
 
@@ -152,6 +152,9 @@ export class CopperList {
   private crunch = 0;
   private collapse = 0;
   private interfA = [0, 0, 0, 0, 0];
+  /** The Swarm's motes churn on their own clock, which stops in Hold (motion 0) and slows for reduced motion. */
+  private moteClock = 0;
+  private readonly vp = { x: 0, y: 0 };
 
   resize(worldW: number, worldH: number): void {
     const w = Math.max(1, Math.ceil(worldW * this.k - 1e-6));
@@ -197,6 +200,7 @@ export class CopperList {
     const s = f.snap;
     const n = sig.n;
     const motion = (f.reducedMotion ? 0.3 : 1) * sig.holdMotion;
+    this.moteClock = (this.moteClock + Math.max(0, f.dt) * motion) % 3600;
     this.crunch = Math.max(0, Math.min(1, f.crunch));
     this.collapse = sig.crush;
 
@@ -1016,10 +1020,68 @@ export class CopperList {
             }
           }
         }
+        const vt = s[o + OE.visitor.type];
+        if (vt === Visitor.Swarm) this.swarmMotes(s, o, i, I, amp, cr, cg, cb);
+        else if (vt === Visitor.Hive) this.hiveCells(s, o, i, I, amp, cr, cg, cb, spacing, sig);
         break;
       }
       default:
         break;
+    }
+  }
+
+  /**
+   * The Swarm's silent boids (e4 flock size; e5 of them are real Sparks, drawn as Sparks): a one-line tick of mint per
+   * boid, brighter while its hat cloud plays (rule 1: caused by a sound). Decoration: each tick is two writes on its
+   * line, taken only from what's left once the sound, the bars and the Beat Rings have theirs, so a crowded line
+   * simply loses some motes. They never bleed and never crowd out anything audible.
+   */
+  private swarmMotes(s: Float64Array, o: number, i: number, I: number, amp: number, cr: number, cg: number, cb: number): void {
+    const flock = Math.max(0, Math.min(64, s[o + OF.e4] | 0));
+    const silent = Math.max(0, flock - Math.max(0, s[o + OF.e5] | 0));
+    if (silent <= 0) return;
+    const x = s[o + OF.x];
+    const y = s[o + OF.y];
+    const t = this.moteClock;
+    const p = this.vp;
+    const Im = Math.min(1, I * 0.35 + amp * 0.6);
+    for (let m = 0; m < silent; m++) {
+      swarmMote(m, flock, x, y, t, p);
+      const mx = this.px(p.x);
+      const k = Im * (0.7 + 0.3 * (((m * 7) % 4) / 3));
+      this.span(Math.floor(this.ln(p.y)), mx - 0.6, mx + 0.6, cr * k, cg * k, cb * k, PRIO_DECOR, DECOR, 2e6 + i * 128 + m);
+    }
+  }
+
+  /**
+   * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells; ring r step s = bit 16r + s):
+   * a short mint span per live cell where it sits on its ring, two lines tall, wider and brighter as the once-a-bar
+   * sweep crosses it (when it ticks). Decoration like the Beat Rings they sit on: leftover writes only. No cells, or no
+   * Pulsar in the snapshot: nothing.
+   */
+  private hiveCells(s: Float64Array, o: number, i: number, I: number, amp: number, cr: number, cg: number, cb: number, spacing: number, sig: FrameSignals): void {
+    const ci = sig.idIndex.get(s[o + OE.visitor.target]);
+    const cells = s[o + OF.e4];
+    if (ci === undefined || !(cells > 0)) return;
+    const co = SNAP_HEADER + ci * OBJ_STRIDE;
+    const cx = s[co + OF.x];
+    const cy = s[co + OF.y];
+    const bars = s[SH.beat] / (s[SH.beatsPerBar] || 4);
+    const cur = Math.floor((bars - Math.floor(bars)) * 16) % 16;
+    const p = this.vp;
+    for (let ring = 0; ring < 3; ring++) {
+      for (let st = 0; st < 16; st++) {
+        if (!hiveLive(cells, ring, st)) continue;
+        hiveCellPos(cx, cy, spacing, ring, st, p);
+        const on = st === cur;
+        const k = on ? Math.min(1.2, I * 0.9 + amp * 0.5) : I * (0.55 - ring * 0.08);
+        const hw = on ? 2.2 : 1.4;
+        const mx = this.px(p.x);
+        const l = Math.floor(this.ln(p.y) - 0.5);
+        const tag = 3e6 + i * 64 + ring * 16 + st;
+        this.span(l, mx - hw, mx + hw, cr * k, cg * k, cb * k, PRIO_DECOR, DECOR, tag);
+        this.span(l + 1, mx - hw, mx + hw, cr * k, cg * k, cb * k, PRIO_DECOR, DECOR, tag);
+      }
     }
   }
 
