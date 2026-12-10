@@ -46,6 +46,21 @@ void main() {
   o = vec4(max(cur, prev), 1.0);
 }`;
 
+/**
+ * The glow's tap offsets (low-res pixels) for `taps` taps: a ring at 1.6 and 3.2 px alternately,
+ * squashed vertically. Static per quality level, so computed once instead of per pixel on the GPU.
+ */
+export function glowTaps(taps: number, out = new Float32Array(24)): Float32Array {
+  out.fill(0);
+  for (let k = 0; k < Math.min(12, taps); k++) {
+    const a = (k * 6.2831853) / taps + 0.3;
+    const r = (k & 1) === 0 ? 1.6 : 3.2;
+    out[k * 2] = Math.cos(a) * r;
+    out[k * 2 + 1] = Math.sin(a) * 0.6 * r;
+  }
+  return out;
+}
+
 export const COPPER_PRESENT_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uImg;   // low-res picture (linear filter for the glow; crisp reads use texelFetch)
@@ -55,6 +70,7 @@ uniform float uPx;        // target pixels per low-res pixel
 uniform float uScan;      // 0..1 beam shaping
 uniform float uGlow;      // 0..1
 uniform int uGlowTaps;    // 0, 6 or 12
+uniform vec2 uTaps[12];   // glow tap offsets in low-res pixels (glowTaps() on the CPU, once per level)
 uniform float uSplit;     // 0..1 clipping split
 out vec4 o;
 
@@ -83,9 +99,7 @@ void main() {
     vec2 inv = 1.0 / uGrid;
     for (int k = 0; k < 12; k++) {
       if (k >= uGlowTaps) break;
-      float a = float(k) * 6.2831853 / float(uGlowTaps) + 0.3;
-      float r = (k & 1) == 0 ? 1.6 : 3.2;
-      g += texture(uImg, (q + vec2(cos(a), sin(a) * 0.6) * r) * inv).rgb;
+      g += texture(uImg, (q + uTaps[k]) * inv).rgb;
     }
     c += g / float(uGlowTaps) * uGlow;
   }

@@ -17,7 +17,7 @@ import type { VideoChip, VideoChipContext, VideoChipDescriptor, VideoFrame, Vide
 import { FrameSignals } from '../signals';
 import { CopperList, COPPER_LINES, COPPER_WRITES, LIST_STRIDE } from './list';
 import { COPPER_BASE, COPPER_BYTES, newCopperProgram, readCopperProgram } from './program';
-import { COPPER_LIST_FS, COPPER_TRAIL_FS, COPPER_PRESENT_FS } from './shaders';
+import { COPPER_LIST_FS, COPPER_TRAIL_FS, COPPER_PRESENT_FS, glowTaps } from './shaders';
 
 export const COPPER_DESCRIPTOR: VideoChipDescriptor = {
   id: VideoChipId.Copper,
@@ -99,6 +99,7 @@ export class CopperChip implements VideoChip {
   private texLines = 0;
   private trailOn = true;
   private glowTaps = 6;
+  private readonly taps = new Float32Array(24);
   private glow = 0.35;
   private scan = 0.6;
   private trailClean = true;
@@ -135,6 +136,7 @@ export class CopperChip implements VideoChip {
   setQuality(q: QualityProfile): void {
     const l = q.level;
     this.glowTaps = l === 0 ? 12 : l === 1 ? 6 : 0;
+    glowTaps(this.glowTaps, this.taps);
     this.glow = l === 0 ? 0.42 : 0.32;
     this.trailOn = l <= 2;
     this.scan = l >= 4 ? 0 : 0.6;
@@ -221,8 +223,9 @@ export class CopperChip implements VideoChip {
     gl.viewport(0, 0, target.width, target.height);
     const short = Math.min(target.width, target.height);
     const pxPer = short / COPPER_LINES;
-    this.pPresent!.use()
-      .tex('uImg', 0, src)
+    const pp = this.pPresent!.use();
+    gl.uniform2fv(pp.u('uTaps'), this.taps);
+    pp.tex('uImg', 0, src)
       .f2('uRes', target.width, target.height)
       .f2('uGrid', W, L)
       .f1('uPx', pxPer)
