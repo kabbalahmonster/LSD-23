@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>LSD-23 Service Manual</title>
+<!--
+  LSD-23 Service Manual, part no. LSD-23-SM, revision C. A work of fiction that comes with LSD-23 (MIT licence).
+  Self-contained on purpose: no scripts, no fonts, no images, nothing fetched. It prints.
+-->
+<style>
+  :root { --paper: #f3efe4; --ink: #1d1c19; --faint: #6d685c; --rule: #b9b2a1; --stamp: #9a2c1f; }
+  * { box-sizing: border-box; }
+  html { background: #d8d3c6; }
+  body { margin: 0 auto; max-width: 46rem; padding: 2.5rem 1rem 4rem; background: var(--paper); color: var(--ink);
+    font: 15px/1.55 "Courier New", Courier, ui-monospace, monospace; }
+  h1, h2, h3 { font-weight: bold; letter-spacing: 0.06em; text-transform: uppercase; }
+  h1 { font-size: 1.6rem; margin: 0.2rem 0; }
+  h2 { font-size: 1.05rem; margin: 2.6rem 0 0.8rem; padding-bottom: 0.3rem; border-bottom: 2px solid var(--ink); }
+  h3 { font-size: 0.95rem; margin: 1.6rem 0 0.4rem; }
+  p, li { margin: 0.5rem 0; }
+  table { width: 100%; border-collapse: collapse; margin: 0.8rem 0; font-size: 0.9rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.3rem 0.5rem 0.3rem 0; border-bottom: 1px solid var(--rule); }
+  th { font-size: 0.8rem; letter-spacing: 0.05em; text-transform: uppercase; }
+  code { font: inherit; background: #e6e0d0; padding: 0 0.2em; }
+  .cover { text-align: center; padding: 3rem 0 2rem; border: 3px double var(--ink); margin-bottom: 2rem; }
+  .cover .co { letter-spacing: 0.3em; font-size: 0.85rem; }
+  .small, .fn { font-size: 0.82rem; color: var(--faint); }
+  .fn { border-top: 1px solid var(--rule); margin-top: 1rem; padding-top: 0.3rem; }
+  .stamp { display: inline-block; border: 2px solid var(--stamp); color: var(--stamp); padding: 0.1rem 0.5rem;
+    letter-spacing: 0.15em; font-weight: bold; transform: rotate(-2deg); margin: 0.6rem 0; }
+  .toc { list-style: none; padding: 0; }
+  .toc li { display: flex; gap: 0.5rem; }
+  .toc li span:nth-child(2) { flex: 1; border-bottom: 1px dotted var(--faint); margin-bottom: 0.4rem; }
+  .plain { border: 2px solid var(--ink); padding: 0.2rem 1rem 0.6rem; background: #fffdf6; }
+  .note { border-left: 3px solid var(--rule); padding-left: 0.8rem; font-style: italic; }
+  .blank { text-align: center; color: var(--faint); padding: 5rem 0; border-top: 1px dashed var(--rule); margin-top: 3rem; }
+  .appz { margin-top: 3rem; }
+  .appz p { font-family: Georgia, "Times New Roman", serif; font-size: 1rem; }
+  .colophon { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.8rem; font-size: 0.85rem; }
+  @media print {
+    html, body { background: #fff; }
+    body { max-width: none; padding: 0; font-size: 11pt; }
+    h2 { break-before: page; }
+    .blank { break-before: page; break-after: page; padding: 40vh 0; border: 0; }
+    .appz, .colophon { break-before: page; }
+  }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="co">LIMINAL SONIC DEVICES</div>
+  <h1>LSD-23 Model 23</h1>
+  <div>SERVICE MANUAL</div>
+  <p class="small">Part no. LSD-23-SM &middot; Revision C &middot; Covers all sound and video chips</p>
+  <div class="stamp">FOR SERVICE PERSONNEL</div>
+  <p class="small">Licensees may read it. Nobody has found a way to stop them.</p>
+</div>
+
+<p class="small">This printing: C. Printings A and B were withdrawn, for the reasons given in printing D.</p>
+
+<h2 id="contents">Contents</h2>
+<ul class="toc">
+  <li><span>1. About this manual</span><span></span><span>1</span></li>
+  <li><span>2. Specifications</span><span></span><span>3</span></li>
+  <li><span>3. Safety</span><span></span><span>7</span></li>
+  <li><span>4. The Bay and its sockets</span><span></span><span>11</span></li>
+  <li><span>5. Fault codes</span><span></span><span>15</span></li>
+  <li><span>6. Healing, Reseat and the Clean Image</span><span></span><span>23</span></li>
+  <li><span>7. Cartridges</span><span></span><span>25</span></li>
+  <li><span>8. Field service notes</span><span></span><span>29</span></li>
+  <li><span>9. Warranty and returns</span><span></span><span>35</span></li>
+  <li><span>Appendix A. Parts list</span><span></span><span>37</span></li>
+  <li><span>Appendix B. Production history</span><span></span><span>41</span></li>
+</ul>
+
+<h2 id="s1">1. About this manual</h2>
+<p>This manual covers the LSD-23 Model 23, its two sound sockets, its video socket and the chips that fit them. It is written for service personnel. It assumes you have already played the unit, since everyone does, before they read anything.</p>
+<p>It is not the Operator's Guide. The Operator's Guide is friendlier, and more up to date. Where the two disagree, believe the Guide, and send this manual a memo.</p>
+<p>Specifications are correct at the time of printing. The time of printing is not recorded.</p>
+
+<h2 id="s2">2. Specifications</h2>
+<table>
+  <tr><th>Item</th><th>Value</th><th>Notes</th></tr>
+  <tr><td>Units per chip</td><td>23</td><td>Operators, cells, slots, pages and so on, by chip. Claimed, shared and returned. Never made or destroyed.</td></tr>
+  <tr><td>Units, two chips seated</td><td>23</td><td>Shared by the Daughterboard split. Two chips do not make 46.</td></tr>
+  <tr><td>Operator 24</td><td>&mdash;</td><td>See 2.4.</td></tr>
+  <tr><td>Sockets</td><td>Sound A, Sound B, Video</td><td>See Section 4 for the third kind.</td></tr>
+  <tr><td>Working Memory</td><td>64 KB</td><td>Tables and small programs. Heals continuously.</td></tr>
+  <tr><td>Master clock</td><td>Audio</td><td>The picture follows the sound, never the reverse.</td></tr>
+  <tr><td>Tempo</td><td>40 to 190 BPM</td><td>The unit's speed of light. Do not exceed.</td></tr>
+  <tr><td>Wavefront speed</td><td>0.5 su per bar</td><td>Distance from a Pulsar is a position in the bar.</td></tr>
+  <tr><td>Dimensions</td><td>23</td><td>Saved universes on the one machine.</td></tr>
+  <tr><td>Ghost storage</td><td>23</td><td>Delete one first.</td></tr>
+  <tr><td>Output ceiling</td><td>&minus;1 dBFS</td><td>Limiter. Not adjustable. See Section 3.</td></tr>
+</table>
+
+<h3>2.4 Operator 24</h3>
+<p>The self-test table has 23 entries. At the end of every boot, the unit checks a 24th position and prints <code>OPERATOR 24 ... NO RESPONSE</code>. This is normal, and has been normal on every unit shipped.</p>
+<p>Do not attempt to fit an operator in this position. There is no part number for one. Orders placed for it are returned unopened, from an address we don't have.<sup>1</sup></p>
+<p class="fn">1. Technical Publications has filed for the 24th entry four times. Each time, Engineering has sent back a fresh copy of the 23.</p>
+
+<h2 id="s3">3. Safety</h2>
+<div class="plain">
+<p><strong>This section is plain on purpose. Everything in it is true.</strong></p>
+<p><strong>Flashing light.</strong> LSD-23 produces bright, moving and sometimes rapidly changing light. Flashing can trigger seizures in people with photosensitive epilepsy, and can affect people who have never had a seizure. If you, or anyone who can see the screen, has photosensitive epilepsy or a history of seizures, take care, and get medical advice if you're unsure. If you feel unwell, stop and look away.</p>
+<p><strong>Safe Light</strong> is on by default. It works on the final picture, after the video chips, and turns large-area flashing at 3 or more flashes per second into slower fades. Saturated red gets extra care. With Reduced motion on, its limits are stricter. No chip, Cartridge, Style, Dice roll or Corruption can reach it or turn it off. It reduces risk; it can't promise there is none, and it hasn't yet been through an independent flash analyser.</p>
+<p>It can only be turned off in the SERVICE MENU, after a warning. It turns back on the next time the app starts, and that choice is never saved.</p>
+<p><strong>Hearing.</strong> A limiter is always on, with a ceiling of &minus;1 dBFS, and nothing can reach or disable it. It stops sudden peaks. It doesn't know how loud your headphones or speakers are, and it doesn't protect against long listening at a high level. Start with your device volume low, and turn it up from there.</p>
+<p><strong>If something is too loud or too bright right now,</strong> turn your device down or look away first.</p>
+</div>
+
+<h2 id="s4">4. The Bay and its sockets</h2>
+<h3>4.1 Sound sockets</h3>
+<p>Sound A takes any sound chip. Sound B is the Daughterboard: a second chip, which shares the same 23 with the first. One chip can't sit in both at once.</p>
+<h3>4.2 Video socket</h3>
+<p>One video chip at a time. Changing it changes how the universe looks, never what it does.</p>
+<p>Certain pairings of sound and video chip are sold as named Consoles, with their own boot chime and boot screen. The chips are the same chips. The name on the case is the difference, and it is a bigger difference than Engineering expected.</p>
+<h3>4.3 The third socket</h3>
+<p>With the lid off (X-Ray view), a third socket is visible on the board. It has no label and no part number, and nothing has ever been fitted in it. One trace leaves it and runs off the edge of the board.</p>
+<p>Do not solder to it. Do not probe it. Do not record a reading from it on the service sheet; there is no box for one.<sup>2</sup></p>
+<p class="fn">2. The board has been redrawn three times to move the trace. It is still there on all three drawings.</p>
+
+<h2 id="s5">5. Fault codes</h2>
+<p>Faults are shown on the service monitor in capitals. Real faults stop something from working, and say so. Corruption faults are routine wear in Working Memory: they block nothing, and they fade by themselves.</p>
+<h3>5.1 Real faults</h3>
+<table>
+  <tr><th>Display</th><th>Meaning</th><th>Action</th></tr>
+  <tr><td><code>FAULT 0x05: NO AUDIO BUS</code></td><td>This browser can't run the sound engine (it provides no AudioWorklet).</td><td>Open the unit in a current browser.</td></tr>
+  <tr><td><code>CARTRIDGE READ ERROR</code></td><td>The file couldn't be read as a Cartridge. No data was changed.</td><td>Try the file again, or a fresh copy of it.</td></tr>
+  <tr><td><code>VIDEO BUS RESET</code></td><td>The browser dropped the graphics context, and the video chip was reloaded.</td><td>None. It clears itself.</td></tr>
+</table>
+<p>Real faults use codes below 0x10. Corruption never does.</p>
+<h3>5.2 Corruption faults</h3>
+<table>
+  <tr><th>Code</th><th>Display</th><th>Cause</th></tr>
+  <tr><td>0x17</td><td><code>FAULT 0x17: CHECK THE WIRING</code></td><td>Bit flip</td></tr>
+  <tr><td>0x18</td><td><code>FAULT 0x18: REFER TO APPENDIX Z</code></td><td>Table scramble</td></tr>
+  <tr><td>0x1A</td><td><code>VOICE MAP SLIP AT $hhhh</code></td><td>Address slip</td></tr>
+  <tr><td>0x1B</td><td><code>BIT STUCK AT $hhhh. WAIT</code></td><td>Stuck bit</td></tr>
+  <tr><td>0x1C</td><td><code>PROGRAM ROT IN SLOT nn</code></td><td>Tick Program rot</td></tr>
+  <tr><td>0x1D</td><td><code>CLOCK OUT OF SPEC</code></td><td>Clock slip</td></tr>
+  <tr><td>0x1E</td><td><code>LAW CONSTANT LEAKING</code></td><td>Law leak</td></tr>
+  <tr><td>0x1F</td><td><code>GOVERNOR FAULT. DO NOT ADJUST</code></td><td>Governor fault</td></tr>
+</table>
+<p><strong>Action, for all of the above:</strong> none. They heal. To clear everything at once, Reseat (Section 6).</p>
+<p>Codes 0x20 and above are not documented in this printing.</p>
+<h3>5.3 TABLE FAULT AT $0018</h3>
+<p>Now and then a table scramble reports itself at <code>$0018</code>, which is the register the unit reports faults in. The unit has found a fault in the place where it keeps its faults. Note it on the service sheet and carry on.<sup>3</sup></p>
+<p class="fn">3. $0018 is 24 in decimal. Technical Publications would like it known that this is a coincidence, and that it has checked.</p>
+
+<h2 id="s6">6. Healing, Reseat and the Clean Image</h2>
+<p>Corruption only ever reaches Working Memory. The program itself is never written to, and damage is never saved.</p>
+<p>Healing is constant. Clean bytes are copied back from the Clean Image all the time, so all damage fades unless something is still causing it. Some Dimensions heal slowly, on purpose.</p>
+<p><strong>Reseat</strong> (the Action Row, or R) restores everything on the next downbeat, with a clunk and a boot screen reading <code>CHIP RESEATED ... CONTACTS CLEAN</code>. The contacts were clean already. It makes everyone feel better.</p>
+
+<h2 id="s7">7. Cartridges</h2>
+<p>A Cartridge holds the recipe for a universe, never its audio and never its damage. Each one is stamped with a catalogue number and a line of small print.</p>
+<h3>7.1 Catalogue numbers</h3>
+<p>Format: <code>LSD-nnnn-r23</code>, where <code>nnnn</code> is the serial and <code>r</code> is the revision letter. Revision letters run from A to W, twenty-three in all.</p>
+<p>Revision X has not been issued. If you find a Cartridge marked revision X, do not return it to us.</p>
+<h3>7.2 Small print</h3>
+<p>Small print is chosen from the approved lines by the Cartridge's own contents, so the same Cartridge always carries the same line. Some lines are rarer than others. All of them are approved. We have the form.</p>
+
+<h2 id="s8">8. Field service notes</h2>
+<p>Collected from service sheets, socket covers and the backs of envelopes. Printed as received.</p>
+<ul>
+  <li class="note">Unit returned for playing the last bar twice. No fault found. Returned to customer. Customer says they've had it back before. &mdash; FT5</li>
+  <li class="note">Healing goes faster if you leave it alone. Most things do. &mdash; FT5</li>
+  <li class="note">Process table lists one fewer process than the process count. Within tolerance. Don't go looking. &mdash; FT5</li>
+  <li class="note">If the speech chip says something, write it down. Don't send it to us. &mdash; FT5</li>
+  <li class="note">Same fault on every chip in the van. Different chips. Same fault. &mdash; FT5</li>
+  <li class="note">Do not blow on the contacts. &mdash; FT5</li>
+</ul>
+
+<h2 id="s9">9. Warranty and returns</h2>
+<p>The warranty covers operators 1 to 23, for the life of the universe or ninety days, whichever comes first.</p>
+<p>It does not cover Bench Work, Corruption, Visitors, d&eacute;j&agrave; vu, or units that have been opened to see where the depth is kept.</p>
+<p>The limiter and Safe Light are not covered by this warranty, because they are not covered by jokes. See Section 3.</p>
+<p>Returns: pack the unit in its original void. Do not include a covering letter. Nobody here is allowed to read them.</p>
+
+<h2 id="appa">Appendix A. Parts list</h2>
+<table>
+  <tr><th>Part no.</th><th>Name</th><th>Its 23</th></tr>
+  <tr><td>LSD-FM23</td><td>Halcyon</td><td>FM operators</td></tr>
+  <tr><td>LSD-PN23</td><td>Sparrow</td><td>Tone cells</td></tr>
+  <tr><td>LSD-1B23</td><td>Tin Whisker</td><td>Time slots on one wire</td></tr>
+  <tr><td>LSD-WT23</td><td>Mnemosyne</td><td>Memory pages</td></tr>
+  <tr><td>LSD-SB23</td><td>Marrow</td><td>Circuit units</td></tr>
+  <tr><td>LSD-FR23</td><td>Psalm</td><td>Formant resonators</td></tr>
+  <tr><td>LSD-GR23</td><td>Dust</td><td>Grain generators</td></tr>
+  <tr><td>LSD-FX23</td><td>Nebula</td><td>Fluid injectors</td></tr>
+  <tr><td>LSD-SP23</td><td>Prism</td><td>Sprites per scanline</td></tr>
+  <tr><td>LSD-VB23</td><td>Cathode</td><td>Screen-lengths of beam</td></tr>
+  <tr><td>LSD-CR23</td><td>Glyph</td><td>Character cells across</td></tr>
+  <tr><td>LSD-RL23</td><td>Copper</td><td>Register writes per line</td></tr>
+  <tr><td>LSD-PG23</td><td>Horizon</td><td>Polygons per object</td></tr>
+  <tr><td>LSD-LC23</td><td>Silt</td><td>Rows refreshed per tick</td></tr>
+  <tr><td>&mdash;</td><td>Operator 24</td><td>Not stocked. See 2.4.</td></tr>
+</table>
+<p class="small">Not every chip is fabricated in every printing. The Bay shows which.</p>
+
+<h2 id="appb">Appendix B. Production history</h2>
+<p>Dates are as supplied by the company, and some of them disagree with each other. They are printed as supplied.</p>
+<table>
+  <tr><th>When</th><th>Machine</th><th>Official description</th></tr>
+  <tr><td>1977?</td><td>First 22 prototypes</td><td>No description supplied.</td></tr>
+  <tr><td>1979</td><td>Terminal</td><td>An office computer. Someone noticed the speaker could play music.</td></tr>
+  <tr><td>1981</td><td>Cabinet</td><td>A vector arcade cabinet with no objective, which players refused to leave.</td></tr>
+  <tr><td>1983</td><td>Sixteen</td><td>The living-room console. Sold well, though nobody's sure how many.</td></tr>
+  <tr><td>1984</td><td>Pocket</td><td>A handheld. Reports said it ran for years on flat batteries.</td></tr>
+  <tr><td>1986</td><td>Demo Machine</td><td>Got to do things the hardware can't do. Nobody denied it.</td></tr>
+  <tr><td>1991</td><td>Deluxe</td><td>An arcade cockpit that talked. Withdrawn after complaints that it knew things.</td></tr>
+  <tr><td>Unknown</td><td>Observatory</td><td>Not a product. Serial numbers are still rising.</td></tr>
+  <tr><td>Now</td><td>Model 23</td><td>The original machine, running in a browser. Installation not recorded.</td></tr>
+</table>
+<p class="small">The company's design number for this unit is 23. There is no record of an LSD-24.</p>
+
+<div class="blank">THIS PAGE INTENTIONALLY LEFT BLANK</div>
+<div class="blank">THIS PAGE INTENTIONALLY LEFT BLANK</div>
+
+<section class="appz" id="appz">
+<h2>Appendix Z</h2>
+<p class="small">Not included in all printings. Written by the person listed only as Field Technician 5.</p>
+
+<p>In the late 1970s, a small firm called Liminal Sonic Devices set out to build a cheap home console. Nobody agrees on the city. The company's records list several, and two of them don't exist.</p>
+<p>The sound chip was meant to have 24 operators. Twenty-three of them passed testing. The twenty-fourth never responded on any unit. It wasn't broken; there was simply nothing there to test. Rather than scrap the run, they stamped it <strong>Model 23</strong> and carried on. It was the 23rd design they'd tried. They'd had no luck with the first 22.</p>
+<p>To demonstrate the chip, an engineer wrote a little physics toy. You pressed a button, a ripple of light rolled across the screen, and it made a noise. On the Friday before a trade show, they left it running over the weekend.</p>
+<p>On Monday, it was still running, and it had more in it than they'd written. There was matter nobody had programmed, moving in orbits nobody had calculated. Something small and bright kept darting around the picture in right angles.</p>
+<p>So they did what engineers do, and pulled parts out to see what would happen. They removed half the memory board, and the picture stayed whole. It only got coarser. They removed most of what remained, and it was still whole, just a smear with the same shapes in it. The whole picture was in every piece.</p>
+<p>Then they noticed the edges. The bytes along the border of the display weren't random. Everything inside the picture could be reconstructed from the edge alone. The volume wasn't stored anywhere. There was only the surface, and the depth was something the surface was doing.</p>
+<p>One engineer did the sums and stopped coming to work.</p>
+<p>The company kept going for a while, as these things do. They shipped other machines with other chips, and the same thing happened on all of them. The sound and the picture would change, but it was always the same universe underneath, seen through different hardware.</p>
+<p>That's where my part starts. They sent me out to repair the units, and I kept finding the same faults. Bad bits. Stuck values. Moments where the machine would play the last bar again, and for a second you'd swear you'd heard it before. I started seeing faults like that elsewhere. I'd rather not put those in a service manual.</p>
+<p>Here's what I eventually wrote in my log, and it's why they stopped returning my calls:</p>
+<p><em>We didn't build a machine that simulates a universe. We built a small copy of the machine we're on.</em></p>
+<p>Limits, you see. There's a smallest possible distance out there. There's a top speed. Things out at the edge of what instruments can measure get grainy. I'm a repair technician, not a physicist. But I know what a budget looks like when I see one.</p>
+<p>I never did find the missing operator. I've gone over the schematics more times than I can count. There's a trace on the board that leads to the place where it should be, and then it runs off the edge of the board, out towards the glass.</p>
+<p>It doesn't come back. It only ever goes live when someone's touching the screen.</p>
+<p><em>Check the wiring on your unit. Then check who's touching it.</em></p>
+<p><strong>&mdash; FT5</strong></p>
+</section>
+
+<div class="colophon">
+<p><strong>About this document.</strong> The LSD-23 Service Manual is a piece of fiction. It comes with LSD-23, a light-and-sound toy, and is released with it under the MIT licence (&copy; 2026 Nicky Fuzzbox). Liminal Sonic Devices, its machines, its staff and FT5 are all invented.</p>
+<p>The holographic principle is real physics, and unproven for our universe. It doesn't say that anybody is running anything. The computer is made up, and so is the rest of it. Your own world is fine.</p>
+</div>
+
+</body>
+</html>

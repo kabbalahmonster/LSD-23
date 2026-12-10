@@ -121,6 +121,8 @@
       {#if pinned(s.socket)}<span class="pin" aria-hidden="true"></span>{/if}
     </button>
   {/each}
+  <!-- Socket 24 (15): under X-Ray, a third kind of socket, unlabelled. Nothing fits in it. Not a control. -->
+  {#if ui.xray}<span class="s24" aria-hidden="true"><span class="s24-trace"></span></span>{/if}
 </div>
 
 <div class="tray" role="group" aria-label="{cur.label} chips">
@@ -348,6 +350,26 @@
     box-shadow:
       inset 0 0 0 1px rgba(120, 200, 160, 0.12),
       inset 0 2px 8px rgba(0, 0, 0, 0.8);
+    position: relative;
+  }
+  /* Socket 24: a faint empty footprint in the right margin, and one trace that leaves the board. */
+  .s24 {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    width: 5px;
+    height: 9px;
+    margin-top: -5px;
+    box-shadow: inset 0 0 0 1px rgba(169, 200, 255, 0.18);
+    pointer-events: none;
+  }
+  .s24-trace {
+    position: absolute;
+    left: 5px;
+    top: 6px;
+    width: 12px;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(169, 200, 255, 0.16), rgba(169, 200, 255, 0));
   }
   .socket {
     all: unset;

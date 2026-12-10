@@ -42,6 +42,7 @@ import { chipForObject, patchNamesOf } from '../chip-controls';
 import { TextCache } from './text';
 import { MemMap, MAP_SIDE } from './memmap';
 import { Boundary } from './boundary';
+import { XRAY_LORE_ROWS } from '../../data/lore';
 
 const CLEAN_MS = 2000;
 
@@ -626,6 +627,7 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
       const held = 23 - Math.max(0, Math.min(23, rep[RH.free] | 0));
       row('UNITS', `${held}/23 V${rep[RH.voiceCount] | 0}`);
     }
+    for (const [k, v] of XRAY_LORE_ROWS) row(k, v, FAINT);
     // Process list: Visitors as daemons. One of them is never listed.
     const n = Math.min(snap[SH.objectCount] | 0, SNAP_MAX_OBJECTS);
     let listed = 0;

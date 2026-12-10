@@ -9,6 +9,7 @@
   import Segmented from './controls/Segmented.svelte';
   import PixelText from './font/PixelText.svelte';
   import { ICON } from './font/charrom';
+  import { SERVICE_MANUAL } from '../data/lore';
 
   let confirming = $state(false);
   let keepBtn: HTMLButtonElement | undefined = $state();
@@ -85,6 +86,11 @@
           <PixelText text="WORKS OFFLINE" size={1} color="var(--faint)" decorative />
         </button>
       {/if}
+      <!-- The Service Manual (D29, 18): a real document, quietly at the very bottom. Downloads; never opens over play. -->
+      <a class="manual" href="{import.meta.env.BASE_URL}{SERVICE_MANUAL.path}" download={SERVICE_MANUAL.fileName} aria-label="Service Manual (download)">
+        <PixelText text={SERVICE_MANUAL.label} size={1} color="var(--faint)" decorative />
+        <PixelText text={SERVICE_MANUAL.part} size={1} color="var(--dim)" decorative />
+      </a>
     </div>
 
     {#if confirming}
@@ -197,6 +203,20 @@
     margin-left: auto;
   }
   .install:focus-visible {
+    outline: 1px dashed var(--focus);
+  }
+  .manual {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    min-height: 44px;
+    padding: 0 10px;
+    margin-top: 6px;
+    text-decoration: none;
+    opacity: 0.8;
+  }
+  .manual:focus-visible {
     outline: 1px dashed var(--focus);
   }
   .confirm {
