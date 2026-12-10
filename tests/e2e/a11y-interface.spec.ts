@@ -184,6 +184,7 @@ test('panels: every control has an accessible name, and touch targets are 44 px'
   test.skip(info.project.name !== 'phone', 'touch target sizes');
   await boot(page);
   const report: string[] = [];
+  const counted: string[] = [];
   for (const name of ['Time', 'Laws', 'Chip', 'Dimensions']) {
     const btn = page.getByRole('button', { name, exact: true });
     if (!(await btn.count())) continue;
@@ -198,13 +199,18 @@ test('panels: every control has an accessible name, and touch targets are 44 px'
       }
       return out;
     });
+    counted.push(`${name} ${found.length}`);
     for (const f of found) {
       if (!f.name) report.push(`${name}: unnamed ${f.what}`);
-      if (Math.min(f.w, f.h) < 44 && Math.max(f.w, f.h) < 44) report.push(`${name}: small ${f.what} "${f.name}" ${f.w}x${f.h}`);
+      // WCAG 2.5.8 (AA) asks 24 px; the design asks 44 px for a finger. Report anything under 44 on either side.
+      if (Math.min(f.w, f.h) < 44) report.push(`${name}: ${Math.min(f.w, f.h) < 24 ? 'UNDER 24' : 'under 44'} ${f.what} "${f.name.slice(0, 40)}" ${f.w}x${f.h}`);
     }
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name })).toHaveCount(0);
   }
-  console.log(report.join('\n') || 'all named, all targets >= 44 px on one side');
+  console.log('controls checked:', counted.join(', '));
+  console.log(report.join('\n') || 'all named, all targets >= 44 px');
+  expect(counted.length).toBe(4);
   expect(report.filter((r) => r.includes('unnamed'))).toEqual([]);
+  expect(report.filter((r) => r.includes('UNDER 24'))).toEqual([]);
 });
