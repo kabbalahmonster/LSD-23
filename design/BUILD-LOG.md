@@ -735,3 +735,6 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **PEAT kit:** `tools/peat/record.mjs`, 8 chips × 4 worst-case scenes × 6 s at a stepped 1/60 s; 0 frames over on our analyser (worst 0.118 vs 0.25); Safe Light off control: Nebula 155/180 over in strobe. `docs/PEAT-RUN.md`. Independent run is the owner's.
 - **Rule 10 (QA F2) closed:** Canvas 2D Safe Light moved from Glyph into `src/render/safelight-2d.ts`; no chip imports `src/safety`. Isolation test tightened by the lead. Video crawl now covers Copper, Silt and a desktop shape (lead).
 - **Not the renderer:** the boot message is a CSS overlay (`BootScreen.svelte`) sized in CSS px × glyph scale.
+
+### Proposal: navigable space (2026-12-10)
+- Owner asked whether the world could be a navigable map (pan, zoom, rotate). Drafted `design/26-navigable-space.md` (proposal, not binding): a 3 × 3 field, camera with Map mode, camera-relative audio with distance fade and off-screen glints, per-chip camera capabilities, phases N0–N3. Recommended for v1.1. Five questions for the owner.
