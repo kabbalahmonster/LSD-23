@@ -522,7 +522,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
         case Evt.fault: {
           const code = d[off + EF.a];
           if (code === 5) showFault('audio');
-          else if (ui.started) pushFault(faultText(code));
+          else if (ui.started) pushFault(faultText(code, d[off + EF.b]));
           break;
         }
         case Evt.objectBorn: {

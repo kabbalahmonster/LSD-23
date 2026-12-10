@@ -80,3 +80,36 @@ export function readFault(mem: Uint8Array): string | null {
   if (c < FICTIONAL_FAULT_BASE) return null;
   return faultMessage(c, mem[HDR.faultB] << 8);
 }
+
+/**
+ * Rare second readings of some faults (18 "Easter eggs", D53). Operator 24 turns up as a fault nobody can account
+ * for: never connected to anything, never explained. A fault reads this way about one time in ASIDE_ONE_IN, picked
+ * from its address, so the same fault always reads the same. Same templates as FAULT_CODES. Do not "fix" these.
+ */
+export const ASIDE_ONE_IN = 23;
+export const FAULT_ASIDES: Readonly<Record<number, string>> = {
+  0x17: 'FAULT 0x17: OPERATOR 24 NOT IN TABLE',
+  0x1a: 'VOICE MAP SLIP AT $ADDR. ENTRY 24 SKIPPED',
+  0x1b: 'BIT 24 STUCK AT $ADDR. BYTE HAS 8',
+  0x1d: 'CLOCK OUT OF SPEC. COUNTED TO 24',
+  0x1e: 'LAW CONSTANT 24 UNDEFINED',
+};
+
+/** Whether the fault at this address takes its aside (deterministic, about 1 in ASIDE_ONE_IN). */
+export function takesAside(addr: number): boolean {
+  return (Math.imul(((addr & 0xffff) + 0x17) ^ 0x5eed, 0x9e3779b1) >>> 0) % ASIDE_ONE_IN === 0;
+}
+
+/**
+ * The line the fault strip shows for a Corruption fault when its address changes it: the rare self-report
+ * (`TABLE FAULT AT $0018`, a Table Scramble naming its own fault register) or an aside. Otherwise null, and the
+ * caller shows the code's usual line.
+ */
+export function faultAside(code: number, addr: number): string | null {
+  const c = code & 255;
+  const a = addr & 0xffff;
+  if (c === 0x18 && a === SELF_FAULT_ADDR) return faultMessage(c, a);
+  const t = FAULT_ASIDES[c];
+  if (!t || !takesAside(a)) return null;
+  return t.replace('$ADDR', () => '$' + hex(a, 4));
+}

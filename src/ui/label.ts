@@ -8,7 +8,7 @@ import { catalogueNumber } from '../storage/cartridge';
 import { dimensionBySlot } from '../data/dimensions';
 import { HOME_HUES, Kind } from '../core/types';
 
-const WARRANTY = [
+export const WARRANTY = [
   'WARRANTY VOID IF UNIVERSE IS OPENED.',
   'DO NOT STORE NEAR OTHER REALITIES.',
   'CONTENTS MAY SETTLE DURING PLAY.',
@@ -57,8 +57,22 @@ export function cartHash(c: Cartridge): number {
   return h >>> 0;
 }
 
+/**
+ * Printed on about one label in 23 instead (18 "Easter eggs", D53): Operator 24 as a line in the small print that
+ * nobody has accounted for. A separate pick, so the common lines above stay where they were. Never explained.
+ */
+export const WARRANTY_RARE = [
+  'OPERATOR 24 NOT INCLUDED.',
+  'COVERS OPERATORS 1 TO 23 ONLY.',
+  'FOR OPERATOR 24, SEE APPENDIX Z.',
+] as const;
+export const RARE_WARRANTY_ONE_IN = 23;
+
 export function warrantyLine(c: Cartridge): string {
-  return WARRANTY[cartHash(c) % WARRANTY.length];
+  const h = cartHash(c);
+  const r = Math.imul(h ^ 0x18, 0x9e3779b1) >>> 0;
+  if (r % RARE_WARRANTY_ONE_IN === 0) return WARRANTY_RARE[(r >>> 8) % WARRANTY_RARE.length];
+  return WARRANTY[h % WARRANTY.length];
 }
 
 export function catalogueOf(c: Cartridge): string {
