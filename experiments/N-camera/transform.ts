@@ -73,11 +73,11 @@ export function transformSnap(src: Float64Array, dst: Float64Array, cam: Camera,
 }
 
 /** Translate x, y fields of event records in place (10 f64 each, x at 2, y at 3). */
-export function transformEvents(data: Float64Array, count: number, stride: number, cam: Camera): void {
+export function transformEvents(data: Float64Array, count: number, stride: number, cam: Camera, scale = 1): void {
   for (let i = 0; i < count; i++) {
     const o = i * stride;
-    data[o + 2] = wrap(data[o + 2] - cam.x, cam.fieldW);
-    data[o + 3] = wrap(data[o + 3] - cam.y, cam.fieldH);
+    data[o + 2] = wrap(data[o + 2] - cam.x, cam.fieldW) * scale;
+    data[o + 3] = wrap(data[o + 3] - cam.y, cam.fieldH) * scale;
   }
 }
 

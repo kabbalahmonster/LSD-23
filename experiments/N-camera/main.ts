@@ -94,20 +94,33 @@ const core = new RenderCore(canvas, inits, {
   quality: qParam === 'auto' ? 'auto' : Number(qParam),
   chip: chipId,
 });
-core.enableSafeLightDebug(true);
+// Safe Light runs regardless; its debug readback (a GPU stall) is only switched on with ?sl=1.
+if (qs.get('sl') === '1') core.enableSafeLightDebug(true);
+(window as unknown as { __core: RenderCore }).__core = core;
 type Patchable = {
   screen(): ScreenInfo;
   history: { interpolate(sample: number, out: Float64Array): boolean };
   events: { fire(now: number, wall: number): { data: Float64Array; count: number } };
   ch: { touchState: { read(): Float64Array } };
   chips: Map<number, { chip: object }>;
+  chipId: number;
 };
 const pc = core as unknown as Patchable;
+/**
+ * Two ways to put the camera into a chip:
+ *  - Nebula (and any chip that draws su → px from the screen info): the screen info says how much world is
+ *    visible, so everything zooms, rings included. Positions are only moved (scale 1).
+ *  - Glyph: its cells are a fixed 1/23 su at short/23 px whatever the screen info says, so it gets positions and
+ *    radii scaled into screen su instead (scale = zoom) and its cells keep their size (the pixel-chip rule, at
+ *    scale 1 always). Time-based Glyph effects don't zoom.
+ */
+const glyphMode = () => pc.chipId === VideoChipId.Glyph;
+const frameScale = () => (glyphMode() ? cam.zoom : 1);
 {
-  // How much world is on screen: chips draw su → px from this, so the zoom reaches every chip (rings too).
   const screen = pc.screen.bind(core);
   pc.screen = () => {
     const s = screen();
+    if (glyphMode()) return s;
     s.worldW = cam.visW;
     s.worldH = cam.visH;
     s.pxPerSu *= cam.zoom;
@@ -125,13 +138,13 @@ const pc = core as unknown as Patchable;
   const interp = pc.history.interpolate.bind(pc.history);
   pc.history.interpolate = (sample, out) => {
     const ok = interp(sample, out);
-    if (ok) transformSnap(out, out, cam, 1);
+    if (ok) transformSnap(out, out, cam, frameScale());
     return ok;
   };
   const fire = pc.events.fire.bind(pc.events);
   pc.events.fire = (now, wall) => {
     const f = fire(now, wall);
-    transformEvents(f.data, f.count, EVT_SLOT, cam);
+    transformEvents(f.data, f.count, EVT_SLOT, cam, frameScale());
     return f;
   };
   // Fingers arrive in screen su; the frame speaks view su (screen su ÷ zoom).
@@ -140,7 +153,7 @@ const pc = core as unknown as Patchable;
   pc.ch.touchState.read = () => {
     const src = tsRead();
     tsBuf.set(src.subarray(0, TOUCH_STATE_SIZE));
-    const n = Math.min(10, tsBuf[TS.count] | 0);
+    const n = glyphMode() ? 0 : Math.min(10, tsBuf[TS.count] | 0);
     for (let k = 0; k < n; k++) {
       const o = TS.base + k * TS.stride;
       tsBuf[o + TS.x] /= cam.zoom;
@@ -519,7 +532,7 @@ function frame(): void {
       `field ${cam.fieldW.toFixed(2)} × ${cam.fieldH.toFixed(2)} su  wrap  ${mapMode ? 'MAP' : 'play'}\n` +
       `top-left cluster: ${g > 0 ? (20 * Math.log10(g)).toFixed(1) + ' dB' : 'silent'}  pan ${pan.toFixed(2)}\n` +
       `off-screen glints ${audibleOff}  matter in Map mode ${accidental}\n` +
-      `${engine ? engine.context.state : 'audio …'}  fps ${st.fps.toFixed(0)}  q ${st.quality}  safe ${(st.safeLightFraction * 100).toFixed(0)}%`;
+      `${engine ? engine.context.state : 'audio …'}  fps ${st.fps.toFixed(0)}  q ${st.quality}${qs.get('sl') === '1' ? `  safe ${(st.safeLightFraction * 100).toFixed(0)}%` : ''}`;
   }
   requestAnimationFrame(frame);
 }
