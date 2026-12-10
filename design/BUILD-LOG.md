@@ -619,3 +619,13 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 ### Owner decisions (2026-12-10)
 - **D55:** Cathode's phosphor and scope registers get a Chip panel control. Built by a specialist (below, when merged).
 - **D56:** Silt is the calm, low-stimulation option in guide Section 14. Worded without a battery claim, since power hasn't been measured.
+
+### D55 built: Cathode adjustments (specialist report, merged)
+- Chip panel shows **LSD-VB23 ADJUSTMENTS** while Cathode is in VIDEO: PHOSPHOR (Auto, Green, Amber, White, Duo) and SCOPE (Off, Overlay, Scope only). Auto and Off are factory. Closes the Prism/Cathode "Open" note.
+- `VideoChipDescriptor.controls?` (additive); `src/chips/video/controls.ts` allowlists only $8802 and $8803. Edits go through `Intent.chipEdit` → `ChipEdits` → `wm.writeLegit`: Corruption heals back to the pick, Reseat keeps it. Only the player's hand can edit. New dependency: `src/memory/chip-edits.ts` imports `src/chips/video/controls.ts`.
+- **Cartridge (additive, format stays 1):** `videoEdits: Array<[address, byte]>`, validated against the allowlist; older Cartridges load with `[]`.
+- **For the owner:** SCOPE ONLY hides the whole world (Visitors, the Bang, the Panic sweep): only the trace and finger crosses remain. That may stretch rule 1 and "the world always fills the screen". It already existed in the register; D55 puts it a tap away.
+
+### Session 5 crawl (lead)
+- Fresh crawl of all 161 combinations (old rows moved aside). **149/161 pass.** All 12 failures are in slots 19 (Bad Sector) and 23 (Deep Field): 'leak' on 12 rows, plus loudness on 0-19 and keeper-lost on 3-19.
+- Reproduced on Marrow slot 23: a Visitor (the Gardener) can plant a String after a Panic, before the sweep removes it, and in another run a Governor voice outlived its object. Handed to a specialist with the repro.
