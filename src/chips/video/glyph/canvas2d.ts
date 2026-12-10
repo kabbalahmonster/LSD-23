@@ -17,6 +17,7 @@ import type { VideoFrame, VideoChipStats } from '../types';
 import { Kind } from '../../../core/types';
 import { GlyphRaster, GLYPH_PX, GP, CH, inkLevel } from './raster';
 import { GlyphCells } from './cells';
+import type { FakeCrashLayer } from '../../../render/fake-crash';
 
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -67,6 +68,8 @@ export class GlyphPixels {
   private ghostFrame: VideoFrame | null = null;
   private ghostK = 0;
   private particleScale = 1;
+  /** The Fake Crash picture (render/fake-crash.ts), laid over the cells before Safe Light. Set by the render core. */
+  crash: FakeCrashLayer | null = null;
 
   /** Set each frame the ghost shows; (null, 0) when it doesn't. `k` is the host's strength 0..1. */
   setGhost(f: VideoFrame | null, k: number): void {
@@ -154,6 +157,7 @@ export class GlyphPixels {
     this.resized = this.ensureBuffer();
     this.paint(this.gc, this.cur);
     this.addGhost();
+    if (this.crash && this.crash.update(f.snap, f.hasWorld, f.sample, f.sampleRate, f.reducedMotion, this.raster.cols, this.raster.rows, f.memory, f.palette, f.touches)) this.crash.paintRGBA(this.cur, this.bw, this.bh);
     // Safe Light: analyse the chip image (with the glow it will carry), then blend per pixel.
     this.cells(this.cur, this.lum, this.red, 1 + this.glowK);
     this.safe.analyseCells(this.lum, this.red, fr.dt);

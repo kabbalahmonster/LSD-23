@@ -7,6 +7,9 @@
  * - Gestures become Intents in the `intents` ring (layout IF; time = audio frame or −1).
  * - Hit-tests use the latest `snapMain` snapshot.
  * - Desktop keys (keys.ts) and wheel are attached here too; right-drag makes a String.
+ * - Gamepad (gamepad.ts): polled each frame once a pad connects; its two fingers go through the same recogniser.
+ * - MIDI in (midi.ts): off until `setOptions({ midi: true })` (the Settings toggle), which asks the browser.
+ * - Tilt (tilt.ts): listens while the Gravity law is Tilt; iOS permission on the next user gesture.
  */
 import type { Channels } from '../app/channels';
 import { Intent, SH, TS, TOUCH_STATE_MAX } from '../core/protocol';
@@ -16,6 +19,10 @@ import { KeyController, type HoverInfo } from './keys';
 import { hitTestSnapshot, type Hit } from './hittest';
 import { IntentWriter } from './intents';
 import { createHaptics, type Haptics } from './haptics';
+import { GamepadInput } from './gamepad';
+import { MidiInput } from './midi';
+import { tilt } from './tilt';
+import { Gravity } from '../core/types';
 
 /** Optional hooks. Every member may also be added later with `subscribe`. */
 export interface InputListener {
@@ -53,13 +60,15 @@ export interface InputController {
   readonly recognizer: Recognizer;
   readonly keys: KeyController;
   readonly haptics: Haptics;
+  readonly gamepad: GamepadInput;
+  readonly midi: MidiInput;
   /** Send an Intent from UI code: send(Intent.setMacro, macroId, value). */
   send(code: number, ...payload: number[]): void;
   /** One-Finger Mode: arm the next touch(es). 1 String, 2 Void, 0 disarm. */
   arm(kind: 0 | 1 | 2): void;
   /** Action Row Crunch button: hold/release. */
   setCrunchHeld(held: boolean): void;
-  setOptions(o: { oneFinger?: boolean; haptics?: boolean; captureBars?: () => number }): void;
+  setOptions(o: { oneFinger?: boolean; haptics?: boolean; captureBars?: () => number; midi?: boolean }): void;
   subscribe(l: InputListener): () => void;
   /** Latest snapshot frame, or null before the Sim has published one. */
   snapshot(): Float64Array | null;
@@ -126,6 +135,36 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     },
   );
   let buttonCrunch = false;
+
+  // ── external controllers (all Intents a finger can already send: rule 11) ──
+  const activityAt = (): void => {
+    first(-1, -1);
+    call('activity', -1, -1);
+  };
+  const gamepad = new GamepadInput(
+    rec,
+    {
+      intent: (code, h, a, b, c, d, e, f) => void writer.write(code, h, a, b, c, d, e, f),
+      nextHandle: writer.nextHandle,
+      snapshot,
+      captureBars: () => captureFn(),
+      toggleDeck: () => call('toggleDeck'),
+      crunch: (h) => (rec.externalCrunch = h || buttonCrunch),
+      activity: activityAt,
+    },
+    cssW,
+    cssH,
+    canvas.parentElement,
+  );
+  const midi = new MidiInput({
+    intent: (code, h, a, b, c, d, e, f) => void writer.write(code, h, a, b, c, d, e, f),
+    nextHandle: writer.nextHandle,
+    snapshot,
+    world: () => world,
+    activity: activityAt,
+  });
+  tilt.attach({ intent: (code, h, a, b, c) => void writer.write(code, h, a, b, c) });
+  let tiltCheck = 0;
 
   // ── touch state (Main → Render) ──
   let tsSeq = 0;
@@ -215,6 +254,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     }
     rec.up(e.pointerId, x, y, e.timeStamp);
     writeTouchState();
+    tilt.activation();
     call('activation');
   };
 
@@ -255,6 +295,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
         first(-1, -1);
       }
     }
+    tilt.activation();
     call('activation');
     writeTouchState();
   };
@@ -265,6 +306,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
   };
   const onBlur = (): void => {
     keys.releaseAll(performance.now());
+    gamepad.releaseAll(performance.now());
     writeTouchState();
   };
 
@@ -305,6 +347,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     world = worldSize(cssW, cssH);
     rec.setView(cssW, cssH);
     keys.setView(cssW, cssH);
+    gamepad.mapper.setView(cssW, cssH);
   };
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
   ro?.observe(canvas);
@@ -315,8 +358,14 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
   let raf = 0;
   const frame = (): void => {
     const t = performance.now();
+    gamepad.poll(t);
     rec.tick(t);
     keys.tick(t);
+    // Tilt listens only while the Gravity law is Tilt (from the panel, a Cartridge, the Dice or a Dimension).
+    if ((++tiltCheck & 15) === 0) {
+      const s = snapshot();
+      if (s) tilt.want((s[SH.gravity] | 0) === Gravity.Tilt);
+    }
     if (rec.activeCount() > 0 || rightDrag || lastCount > 0) writeTouchState();
     raf = requestAnimationFrame(frame);
   };
@@ -327,6 +376,8 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     recognizer: rec,
     keys,
     haptics,
+    gamepad,
+    midi,
     send: (code, ...payload) => void writer.send(code, writer.nextHandle(), ...payload),
     arm: (kind) => rec.arm(kind),
     setCrunchHeld: (held) => {
@@ -338,6 +389,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
       if (o.haptics !== undefined) haptics.enabled = o.haptics;
       if (o.captureBars) captureFn = o.captureBars;
       if (o.oneFinger === false && rec.armed) rec.arm(0);
+      if (o.midi !== undefined) midi.enable(o.midi);
     },
     subscribe: (l) => {
       listeners.push(l);
@@ -351,6 +403,10 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     detach: () => {
       cancelAnimationFrame(raf);
       ro?.disconnect();
+      gamepad.detach();
+      midi.detach();
+      tilt.want(false);
+      tilt.attach(null);
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerup', onUp);

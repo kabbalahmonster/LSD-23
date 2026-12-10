@@ -139,6 +139,17 @@ export class World implements WorldAccess {
   /** Tilt gravity vector (Phase 4 fills it from device orientation; defaults to down). */
   tiltX = 0;
   tiltY = -1;
+  /** Device tilt in g on screen (length ≤ 1); anything non-finite keeps plain Down. */
+  setTilt(x: number, y: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      x = 0;
+      y = -1;
+    }
+    const len = Math.hypot(x, y);
+    const k = len > 1 ? 1 / len : 1;
+    this.tiltX = x * k;
+    this.tiltY = y * k;
+  }
   /** Reduced motion: halves kick shoves. */
   reducedMotion = false;
   /**
@@ -843,6 +854,7 @@ export class World implements WorldAccess {
       }
       case Intent.setSetting:
         if ((f(0) | 0) === SettingId.reducedMotion) this.reducedMotion = f(1) > 0;
+        else if ((f(0) | 0) === SettingId.tilt) this.setTilt(f(1), f(2)); // Input hook: device tilt (src/input/tilt.ts)
         return false; // the Governor may want it too
     }
 

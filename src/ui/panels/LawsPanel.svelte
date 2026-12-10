@@ -1,7 +1,8 @@
 <!--
   Laws (06, 22 "Laws"): gravity, edges, reflections, viscosity, elasticity, time, interference.
   Self-demonstrating: the World drops one test Spark when Gravity changes (World-owned), so the
-  panel only sends the law. Tilt needs the motion sensor (Phase 4) and is shown, but not fitted.
+  panel only sends the law. Tilt follows the motion sensor (src/input/tilt.ts): choosing it asks for the
+  sensor inside this tap (iOS needs that); with no sensor the World keeps plain Down and the note says so.
 -->
 <script lang="ts">
   import { ui, actions } from '../state.svelte';
@@ -11,11 +12,14 @@
   import PhysSlider from '../controls/PhysSlider.svelte';
   import Toggle from '../controls/Toggle.svelte';
   import PixelText from '../font/PixelText.svelte';
+  import { tilt, TiltSensor } from '../../input/tilt';
+  const tiltOffered = TiltSensor.available();
 
   const set = (law: number, v: number): void => actions.send(Intent.setLaw, law, v);
 
   function gravity(v: number): void {
     ui.laws.gravity = v;
+    if (v === Gravity.Tilt) tilt.request(); // inside the tap: iOS asks permission only from a user gesture
     set(Law.Gravity, v);
   }
   const noGravity = $derived(ui.laws.gravity === Gravity.None);
@@ -30,11 +34,13 @@
     { value: Gravity.Down, label: 'Down' },
     { value: Gravity.Well, label: 'Well' },
     { value: Gravity.Wind, label: 'Wind' },
-    { value: Gravity.Tilt, label: 'Tilt', disabled: true },
+    { value: Gravity.Tilt, label: 'Tilt', disabled: !tiltOffered },
   ]}
   onchange={gravity}
 />
-<div class="note" aria-hidden="true"><PixelText text="TILT: SENSOR NOT FITTED" size={1} color="var(--faint)" decorative /></div>
+{#if !tiltOffered || (ui.laws.gravity === Gravity.Tilt && (ui.tiltStatus === 'absent' || ui.tiltStatus === 'denied'))}
+<div class="note" aria-hidden="true"><PixelText text={ui.tiltStatus === 'denied' ? 'TILT: SENSOR REFUSED. DOWN INSTEAD' : 'TILT: SENSOR NOT FITTED'} size={1} color="var(--faint)" decorative /></div>
+{/if}
 <div class="dimmable" class:off={noGravity}>
 <PhysSlider
   label="Strength"

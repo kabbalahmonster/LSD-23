@@ -21,6 +21,7 @@ import { SafeLightGpu } from '../safety/safelight';
 import { SL_CELLS } from '../safety/safelight-math';
 import { ChipPlan, WEAK_LEVEL } from './chip-plan';
 import { DejaVuRing } from './dejavu';
+import { FakeCrashLayer, CRASH_CELLS_SHORT } from './fake-crash';
 import { COMPOSE_FS } from './compose';
 import { GpuPacer } from './pacer';
 
@@ -129,6 +130,8 @@ export class RenderCore {
   private mixT = 0;
   /** Déjà vu: the last bar, replayed through a second instance of the installed chip. */
   private dejaVu = new DejaVuRing();
+  /** Corruption stage 5: the Fake Crash picture, over the chip and under Safe Light. */
+  private crash = new FakeCrashLayer();
   private ghost: VideoChip | null = null;
   private ghostId = -1;
   private ghostUsed = 0;
@@ -243,6 +246,7 @@ export class RenderCore {
     const ctx = c.getContext('2d', { alpha: false }) as CanvasRenderingContext2D | null;
     if (ctx) {
       this.fallback = new Glyph2D(ctx);
+      this.fallback.px.crash = this.crash;
       this.fallback.setQuality(this.profile);
       this.fallback.setSettings(this.settings);
       this.mode = '2d';
@@ -276,6 +280,7 @@ export class RenderCore {
     this.safe.setSettings({ enabled: this.settings.safeLight, reducedMotion: this.settings.reducedMotion });
     this.bootProg = new Program(gl, FULLSCREEN_VS, BOOT_FS, 'boot');
     this.composeProg = new Program(gl, FULLSCREEN_VS, COMPOSE_FS, 'compose');
+    this.crash.initGl(gl);
     this.bootVao = gl.createVertexArray();
     this.chips.clear();
     this.chip = null;
@@ -350,6 +355,7 @@ export class RenderCore {
     this.ghostId = -1;
     this.tA = this.tB = this.tG = null;
     this.composeProg = null;
+    this.crash.lost();
     this.safe = null;
     this.target = null;
     this.bootProg = null;
@@ -797,6 +803,15 @@ export class RenderCore {
         }
         this.compose(target, dissolve, ghostOn ? gs : 0);
       }
+    }
+    // Fake Crash (13, stage 5): garbage tiles over everything the chip drew, holes where fingers are. Before Safe Light.
+    const short = Math.max(1, Math.min(target.width, target.height));
+    const cols = Math.ceil((CRASH_CELLS_SHORT * target.width) / short) + 1;
+    const rows = Math.ceil((CRASH_CELLS_SHORT * target.height) / short) + 1;
+    if (this.crash.update(f.snap, f.hasWorld, f.sample, f.sampleRate, f.reducedMotion, cols, rows, f.memory, f.palette, f.touches)) {
+      target.bind();
+      gl.bindVertexArray(this.bootVao);
+      this.crash.drawGl(target.width, target.height);
     }
     // Safety sits after the socket. Always.
     this.safe.run(target.tex, dt, this.pxW, this.pxH);

@@ -159,4 +159,6 @@ export const SettingId = {
   glyphScale: 5,
   highContrast: 6,
   oneFinger: 7,
+  /** Device tilt (src/input/tilt.ts): value = gravity x on screen, third field = y, in g (length ≤ 1). Used by Gravity: Tilt. */
+  tilt: 8,
 } as const;
