@@ -6,6 +6,7 @@
  *   const input = attachInput(canvas, channels, { firstTouch: ... });
  *   const handle = mountUI(overlayElement, { channels, input, onSettings });
  */
+import { tilt } from '../input/tilt';
 import { mount, unmount } from 'svelte';
 import type { Channels } from '../app/channels';
 import {
@@ -109,7 +110,9 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
   ui.settings = { ...settings };
   ui.hapticsAvailable = haptics.available;
   haptics.enabled = settings.haptics;
-  deps.input?.setOptions({ haptics: settings.haptics, oneFinger: settings.oneFinger, captureBars: () => ui.captureBars });
+  deps.input?.setOptions({ haptics: settings.haptics, oneFinger: settings.oneFinger, captureBars: () => ui.captureBars, midi: settings.midi });
+  deps.input?.midi?.subscribe((st) => (ui.midiStatus = st));
+  tilt.subscribe((st) => (ui.tiltStatus = st));
 
   const send = (code: number, ...payload: number[]): void => void writer.send(code, writer.nextHandle(), ...payload);
 
@@ -123,7 +126,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     ui.settings = { ...settings };
     save(settings);
     haptics.enabled = settings.haptics;
-    deps.input?.setOptions({ haptics: settings.haptics, oneFinger: settings.oneFinger });
+    deps.input?.setOptions({ haptics: settings.haptics, oneFinger: settings.oneFinger, ...('midi' in changed ? { midi: settings.midi } : {}) });
     if (changed.oneFinger === false && ui.oneFingerArm) actions.arm(0);
     ui.reducedMotion = effectiveReducedMotion(settings);
     for (const [k, v] of Object.entries(changed)) {
@@ -571,8 +574,12 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
         }
         case Evt.boot: {
           // a = chip id, b = socket (0 sound, 2 video). A Reseat boots socket 0 with the same chip.
+          // A chip id below 0 boots the installed chip: −2 (BOOT_FAKE_CRASH) is a Fake Crash reboot, −1 the
+          // Corruption engine's own Reseat. MERGE: pass `crash` to bootText({ ..., crash }) in showBoot (src/ui/bay.ts on build/s5).
           const socket = d[off + EF.b] | 0;
-          const chip = d[off + EF.a] | 0;
+          const crash = (d[off + EF.a] | 0) === -2;
+          const chip = (d[off + EF.a] | 0) < 0 ? ui.chipA : d[off + EF.a] | 0;
+          void crash;
           const reseat = socket === 0 && chip === ui.chipA && now - ui.seatedAt[0] > 600;
           showBoot(socket, chip, reseat, now);
           break;

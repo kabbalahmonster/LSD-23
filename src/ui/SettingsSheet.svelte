@@ -79,6 +79,12 @@
       <Toggle label="High contrast" on={ui.settings.highContrast} onchange={(v) => actions.setSettings({ highContrast: v })} />
       <Toggle label="One-Finger Mode" note="String and Void keys" on={ui.settings.oneFinger} onchange={(v) => actions.setSettings({ oneFinger: v })} />
       <Toggle label="Workbench" note="Wide screens: panels stay open" on={ui.settings.workbench} onchange={(v) => actions.setSettings({ workbench: v })} />
+      <Toggle
+        label="MIDI in"
+        note={!ui.settings.midi ? 'Notes and knobs' : ui.midiStatus === 'live' ? 'Listening' : ui.midiStatus === 'absent' ? 'Not in this browser' : ui.midiStatus === 'denied' ? 'Access refused' : 'No device yet'}
+        on={ui.settings.midi}
+        onchange={(v) => actions.setSettings({ midi: v })}
+      />
       {#if ui.installable}
         <button type="button" class="install" onclick={() => actions.install()}>
           <PixelText text={String.fromCharCode(ICON.down)} size={1} color="var(--gold)" decorative />

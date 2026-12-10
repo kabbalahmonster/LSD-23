@@ -22,6 +22,8 @@ export interface Settings {
   workbench: boolean;
   /** Seen the world before (skips the 45 s glyph delay). */
   visited: boolean;
+  /** MIDI in (11): off by default; turning it on asks the browser for MIDI access. */
+  midi: boolean;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   oneFinger: false,
   workbench: true,
   visited: false,
+  midi: false,
 });
 
 export { SettingId } from '../core/types';
@@ -72,6 +75,7 @@ export function sanitize(raw: unknown): Settings {
     oneFinger: bool(r.oneFinger, d.oneFinger),
     workbench: bool(r.workbench, d.workbench),
     visited: bool(r.visited, d.visited),
+    midi: bool(r.midi, d.midi),
   };
 }
 

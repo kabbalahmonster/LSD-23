@@ -359,6 +359,7 @@ export class SimCore {
     // First touch starts everything (22 §Startup): bar 1 at the touch, Governor start, a Pulse there.
     if (code === Intent.setLevel || code === Intent.setMute) this.mirrorLevel(code, num(0), num(1));
     if (code === Intent.stress) this.corruption.setStress(num(0) > 0); // Corruption hook (still routed on)
+    if (code === Intent.reseat) this.corruption.onReseat(time); // Corruption hook: a Reseat ends a Fake Crash (still routed on)
     if (code === Intent.captureBars || code === Intent.ghostControl) return this.ghostIntent(code, num(0), num(1), num(2), time);
     if (code === Intent.chipEdit) {
       if (source === 0) this.chipEdits.edit(rec[p], rec[p + 1]); // the player's own hand: Ghosts and Visitors don't edit chips
@@ -769,6 +770,7 @@ export class SimCore {
     this.corruption.step(t1, this.started && w.holdState === 0, this.lastReport); // Corruption hook: damage, stage, Déjà vu
     // Déjà vu sound: the socket replays its last bar from that downbeat (the renderer replays the light).
     if (this.corruption.dejaVuTime !== dv && this.requests) this.requests.system(this.corruption.dejaVuTime, Op.dejaVu, -1, this.transport.samplesPerBar, 1);
+    this.corruption.drainRequests(this.requests); // Corruption hook: Fake Crash buzz and reboot chime
     w.beginStep(t0, t1);
     this.drainRing();
     if (this.started && this.ghosts.busy) {

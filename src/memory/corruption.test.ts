@@ -94,7 +94,7 @@ describe('stage selection (12 §Strangeness, 13 §Five stages)', () => {
     expect(selectStage({ ...base, nearParasite: true })).toBe(2);
     expect(selectStage({ ...base, pressure: 4, heat: 1, crunch: 1, nearParasite: true })).toBe(2);
   });
-  it("capped by the Style's maximum and by this build (stages 4–5 are Phase 4)", () => {
+  it("capped by the Style's maximum (all five stages are built)", () => {
     expect(selectStage({ ...base, strangeness: 0.7, styleMax: 2 })).toBe(2);
     expect(selectStage({ ...base, strangeness: 0.7, styleMax: 2, pressure: 4 })).toBe(2);
     expect(selectStage({ ...base, strangeness: 1, styleMax: 5, pressure: 4 })).toBe(IMPLEMENTED_MAX_STAGE);
@@ -270,7 +270,7 @@ describe('pins, healing and Reseat', () => {
     const wm = mk({ leash: 1 });
     const fx = new Rec();
     const e = new CorruptionEngine({ wm, sampleRate: RATE, flash: fx });
-    e.setStage(5);
+    e.setStage(4);
     const t = run(e, 20);
     expect(healingEqualsClean(wm)).toBeGreaterThan(500);
     expect(wm.pins.size).toBeGreaterThan(0);

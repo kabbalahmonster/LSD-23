@@ -128,6 +128,10 @@ export const ui = $state({
   hover: null as HoverInfo | null,
   settings: { ...DEFAULT_SETTINGS } as Settings,
   hapticsAvailable: false,
+  /** MIDI in (src/input/midi.ts): off, waiting (asking, or no device yet), live, absent (no Web MIDI), denied. */
+  midiStatus: 'off' as 'off' | 'waiting' | 'live' | 'absent' | 'denied',
+  /** Tilt sensor (src/input/tilt.ts): off, waiting, live, absent (no sensor), denied. */
+  tiltStatus: 'off' as 'off' | 'waiting' | 'live' | 'absent' | 'denied',
 });
 
 /** Functions the bridge installs (kept out of $state). */
