@@ -607,3 +607,8 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 ### All seven video chips in stock (lead)
 - `session5Chips` and `BUILT_CHIPS`: every chip in the design is now built. Video revisions 1 for all seven; `VIDEO_MEMORY` rows for Copper, Horizon, Silt; all six table installers in `ROM_INSTALLERS`. New test `src/app/video-rom-ranges.test.ts`: each installer writes only inside its own range in the video region, and no ranges overlap.
 - Crawler harness now takes availability from `BUILT_CHIPS`, so it can't fall behind the app again. The Dimension test now checks each Dimension opens on its catalogue video chip.
+
+### Operator's Guide, Session 5 (two editor passes, merged)
+- Guide at REV 23 (of 4), matching d8afffa; design/25 coverage table has rows for everything Session 5 added. Fact-checks fixed 17 draft-vs-code errors across both passes (e.g. Fake Crash also needs Strangeness ≥ 0.8; only four Dimensions reach stage 5; Psalm ticks at 40 Hz, not 50/60).
+- **Gap documented in the guide:** Prism, Cathode, Copper and Silt don't draw the Swarm's flock or the Hive's cells (only Nebula, Glyph, Horizon do).
+- **For the owner:** whether Silt belongs under accessibility (17 says "once tested"); Cathode's phosphor/scope control.
