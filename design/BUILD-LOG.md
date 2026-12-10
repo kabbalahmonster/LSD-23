@@ -662,3 +662,8 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - Copper XORs each high line's lit writes with `CP.wireMask` (+$080, clean 0x02, blue's top bit only, so a fast wire reads as hue shimmer, not a strobe). Black stays black; the 23 writes per line are unchanged. Active only when the pair is seated, the magic byte is present and the head moved in the last 0.25 s.
 - FlashAnalyser on every line flipping on alternate frames: 0 flagged. **Unverified:** the look on a phone; stripes lead the sound by the output latency.
 - Every Cross-Bus pairing in the design is now built.
+
+### Panel scrolling over sliders (owner's phone report, fixed)
+- **Cause:** PhysSlider had `touch-action: none` on the track and its whole wrapper, captured the pointer and set the value on pointerdown, so every touch was claimed before the browser could scroll.
+- **Fix:** `src/ui/controls/axis-drag.ts`: on touch nothing is captured or changed on pointerdown; after 8 px, mostly along the axis starts the drag from where the finger landed, mostly across lets the panel scroll. Tap-to-jump moves to pointerup, only if no scroll started; a cancel mid-drag puts the value back. Mouse and pen grab at once as before. Applied to every horizontal PhysSlider, the SPLIT row and the swap-drag sockets. PadButton and ActionKey use `touch-action: manipulation`; press-and-hold keys (Stress, Big Crunch) keep `none`, so a swipe starting on them still presses them. Vertical faders (landscape Deck) grab at once.
+- Tests: 11 unit, plus `tests/e2e/panel-scroll.spec.ts` (phone, real CDP touch): it failed on the old slider and passes on the new one.
