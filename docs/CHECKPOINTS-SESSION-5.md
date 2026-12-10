@@ -22,7 +22,7 @@ Open **Chip panel → Hardware Bay**, tap **VIDEO**, and tap the chip. Or open a
 ### Cathode (CAT): vector beam
 *Try 06 Accretion, 07 Squelch Orbit, 09 Chrome Signal or 22 Slow Phase.*
 - Pile things on until the beam runs short. The picture dims and redraws in a roll. **Does that read as the machine straining, or as broken?**
-- **Decision for you:** its phosphor colour and its scope mode have no touch control yet. Do you want a control in the Chip panel?
+- **Chip panel → tap VIDEO → LSD-VB23 ADJUSTMENTS:** try each PHOSPHOR colour, and SCOPE: Off, Overlay, and Scope (the sound's trace bright, the world faint behind it at 20%). **Is 20% too faint or too strong?**
 
 ### Copper (COP): raster bars
 *Try 03 Row Zero or 16 Cartridge Burn.*
@@ -37,7 +37,7 @@ Open **Chip panel → Hardware Bay**, tap **VIDEO**, and tap the chip. Or open a
 ### Silt (SIL): slow LCD
 *Try 01 Coin Slot, 15 Dust Crate or 17 No Permission.*
 - Move things fast. They smear and tear, because it can only redraw 23 rows per tick. **Lovely or muddy?**
-- **Decision for you:** doc 17 suggests offering Silt as a low-stimulation and battery-saver option "once tested". Does it feel calmer to you? Should the guide say so?
+- The guide now presents Silt as the calm, low-stimulation option (D56). **Does it feel calmer to you?**
 
 ## The Visitors (Ten-Minute Test per Visitor, 12)
 
@@ -65,6 +65,17 @@ Only Arcade Cathedral (02), Cartridge Burn (16), No Permission (17) and Bad Sect
 - **Tilt:** Laws panel → Gravity → Tilt. Tilt the phone. Does gravity go the right way in portrait **and** landscape?
 - **Gamepad** (if you have one): sticks are two fingers; A or LB is one finger, RB the other. X Sparks, Y Pulsar, hold B for a Void.
 - **MIDI** (if you have a keyboard): SERVICE MENU → MIDI in. Notes 36–58 strike your objects; other notes make Pulses.
+
+## Added later this session
+
+- **Panels scroll** on a vertical swipe, even starting on a slider. A sideways drag moves the slider; a tap jumps it. Try the Chip panel, Laws, Time, Settings, and the Macro Deck in portrait. (Restart the dev server with `--force` if it still behaves the old way.)
+- **Datasheets:** Hardware Bay → DATASHEET. Browse all 14 chips with < and >. Does it read like a real spec sheet? Do the four buttons in that row fit on your phone?
+- **Swap:** with two sound chips seated, tap **Swap**, or drag one socket's chip onto the other. Each keeps its share and pin. Expect a double clunk.
+- **Kit row** names the chip it's showing (KIT: SPARROW). **Dice CHIP** no longer empties Sound B.
+- **Tin Whisker + Copper:** seat both (Cartridge Burn opens on them) and watch for a blue shimmer on the bars from the wire.
+- **Safe Light** now holds back anything about to flash, cell by cell, from the first frame. On very busy scenes you may see small patches freeze for a frame. **Is that noticeable or distracting?**
+- **Panic** now clears Visitors too: they leave and take what they planted.
+- **Export** says TAPE DROPOUT if it ever loses audio, instead of losing it silently.
 
 ## Small things to notice
 

@@ -679,3 +679,8 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Recording (rule 4):** `PcmRing` (additive contract in `src/core/channels.ts`), 2^19 frames, drained every 50 ms; the worklet never posts while recording when isolated. Fallback uses a preallocated pool (the browser still clones). Dropouts are reported: `TAPE DROPOUT: N.NN S LOST. WAV SAVED ANYWAY.`
 - **Outside its folders:** Glyph's 2D path calls `protect()` with the reference sampler (the old sampler read ~25% bright).
 - **Audit:** the harness flagged a possible destructive action. Its own list shows only deletions of its scratch files and builds into its own `dist/`; nothing outside its worktree and the scratchpad. Checked independently: main checkout, branches, other worktrees and the owner's dev server untouched.
+
+### End of Session 5 (lead)
+- **Results:** unit 1,497 + 2 skipped on the full run (one timing test passed alone), then 629 on every area changed after it; browser 72 passed and 34 skipped by design, then 38 on the changed areas (video crawl with Safe Light, panel scroll, export, first touch); **crawl 161/161** on the final code; svelte-check 0 errors. Main script 259 KB gzipped.
+- **Not verified:** nothing has been checked on the owner's phone or a strong GPU, and no independent flash analyser has been run. All checkpoints are PENDING.
+- `build/s5` merged into `main` at the owner's request. Not pushed.

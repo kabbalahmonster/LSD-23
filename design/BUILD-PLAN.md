@@ -101,6 +101,8 @@ Tin Whisker, Mnemosyne, Marrow, Psalm, Dust, one at a time with their kits; Cons
 
 Prism, Cathode, Copper, Horizon, Silt; the full Visitor cast and Attract Mode; Corruption stages 4–5 (Mutiny, Fake Crash); MIDI, gamepad, tilt; lore channels, Socket 24, Service Manual with Appendix Z; performance tuning across devices; chip datasheets with an explorer (low priority, late: D54); release checklist; Play Store preparation. **Checkpoints:** H14, H15, H16.
 
+**Session 5 result (2026-12-10):** Phase 4b built and merged into `main` at the owner's request, run as parallel specialist agents on `build/s5`. Every chip, Visitor, Corruption stage and Cross-Bus pairing now exists, plus the datasheets, the Service Manual and the lore channels. The crawl found and fixed real bugs: Visitors outliving a Panic, endless releases in damaged code, Keeper kicks lost to damage, a stuck loudness rider, and Safe Light letting flashes through. Unit and browser suites pass; crawl 161/161. The checkpoint pack is in `docs/CHECKPOINTS-SESSION-5.md`. **Remaining for v1.0:** the release checklist (PEAT, budgets on the owner's phone, accessibility, licences, the guide against the release build), phone performance tuning, Play Store preparation (needs a public deployment), and the owner's H14, H15 and H16.
+
 ## Quality bar (every session)
 
 - **The 12 rules** in the Agent Guide are never broken.
