@@ -46,23 +46,15 @@ test('the void and the Strip have no serious accessibility violations', async ({
 
 test('every Strip panel has no serious accessibility violations', async ({ page }) => {
   await boot(page);
-  const names: string[] = await page.evaluate(() =>
-    [...document.querySelectorAll('button[aria-haspopup="dialog"], button[aria-controls]')]
-      .map((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim())
-      .filter(Boolean),
-  );
-  test.skip(names.length === 0, 'no panel buttons found');
+  const names = ['Time', 'Laws', 'Chip', 'Dimensions'];
   const failures: string[] = [];
   for (const name of names) {
-    const btn = page.getByRole('button', { name, exact: true }).first();
-    if (!(await btn.isVisible().catch(() => false))) continue;
-    await btn.click();
-    const dialog = page.getByRole('dialog').first();
-    if (!(await dialog.isVisible().catch(() => false))) continue;
-    await page.waitForTimeout(600);
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(page.getByRole('dialog', { name })).toBeVisible();
+    await page.waitForTimeout(800);
     for (const v of await scan(page, '[role="dialog"]')) failures.push(`${name}: ${v}`);
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(400);
+    await expect(page.getByRole('dialog', { name })).toHaveCount(0);
   }
   expect(failures).toEqual([]);
 });
