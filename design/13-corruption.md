@@ -52,7 +52,7 @@ Patches and palettes **share memory**, as they might on a real console. A damage
 ## Healing: why it's never permanent
 
 - **Constant repair.** A background process copies clean bytes from the **Clean Image** back into Working Memory, so a player's gravity change is never undone by healing. All damage fades unless something keeps causing it.
-- **Exempt from healing:** live data, namely DAC captures and scratch. (The Copper List is expanded each frame in the renderer's own memory from the Copper program, which heals; Session 5.) Only their own Corruption effects damage them, and they renew themselves or get overwritten.
+- **Exempt from healing:** live data, namely DAC captures and scratch (including the Cross-Bus rings: Tin Whisker's wire at $FD00, Psalm's text at $FE00). (The Copper List is expanded each frame in the renderer's own memory from the Copper program, which heals; Session 5.) Only their own Corruption effects damage them, and they renew themselves or get overwritten.
 - **Saved work is always clean.** Cartridges store the clean recipe and never the damage. Reloading the app always brings everything back.
 - **Reseat the cartridge.** A deliberate full reset, using the Reseat button in the Action Row, or R on the keyboard. Shaking the phone also works, if enabled in settings (three firm shakes within a second, to avoid false triggers while drumming). Everything snaps back, with a satisfying clunk and boot chime on the next downbeat.
 

@@ -656,3 +656,9 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Cause 2 (slot 19 crowded, 6 chips; predates Session 5):** a damaged Tick Program sent a released voice past byte 255, and the pc wrapped into hold code that loops forever, even after healing. **Fix:** `RELEASE_MAX_TICKS = 255` in `src/memory/tick-machine.ts`: a voice still running 255 ticks after Release fades out over 6 ticks. Clean releases on all 7 chips finish within 62 ticks, so normal sound is untouched.
 - **The "voice outlived its object" variant** wasn't reproducible: instrumented, every leftover voice belonged to the living orphan String.
 - **Crawl, slots 19 and 23 × 7 chips: 12/14 now pass.** Left: 0-19 loudness −20.8 LUFS (Corruption on Glitch/IDM; −16.6 with Corruption off; −16.5 on Session 4's code) and 3-19 keeper-lost, 1 Crush kick in 32 (Mutiny reached via the Pressure-4 raise). Handed to a Corruption specialist.
+
+### Tin Whisker + Copper Cross-Bus (specialist report, merged)
+- Psalm + Glyph pattern: a 256-byte wire ring at **$FD00–$FDFF** in scratch (live, never healed), defined in `cross-bus.ts`. One bit per Copper line at 14.4 kHz (240 lines × 60), majority-sampled. Tin Whisker only writes it; its audio is identical whether the ring is closed, open or overwritten with garbage (rule 5).
+- Copper XORs each high line's lit writes with `CP.wireMask` (+$080, clean 0x02, blue's top bit only, so a fast wire reads as hue shimmer, not a strobe). Black stays black; the 23 writes per line are unchanged. Active only when the pair is seated, the magic byte is present and the head moved in the last 0.25 s.
+- FlashAnalyser on every line flipping on alternate frames: 0 flagged. **Unverified:** the look on a phone; stripes lead the sound by the output latency.
+- Every Cross-Bus pairing in the design is now built.
