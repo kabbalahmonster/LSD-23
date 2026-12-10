@@ -9,7 +9,7 @@
  * URL params:
  *   chip=nebula|prism|cathode|glyph|copper|horizon|silt   force2d=1 (the Canvas 2D fallback, Glyph)
  *   scene=strobe|bang|crash|dense    q=0..4 (quality, fixed)    safe=0 (Safe Light off: a control run only)
- *   dim=1..23 (Dimension palette, default 5)
+ *   dim=1..23 (Dimension palette, default 5). The device pixel ratio is the browser's (record.mjs --dpr).
  *
  * Scenes (the worst cases of 24 §Safe Light):
  *   strobe  8 Hz full-screen white Pulses (FakeScene strobe) over a crowd: the analyser's stress test.
@@ -39,7 +39,7 @@ const channels = createChannels();
 const renderer = createRenderer(canvas, toInits(channels), {
   cssW: innerWidth,
   cssH: innerHeight,
-  dpr: 1,
+  dpr: devicePixelRatio || 1,
   quality,
   worker: false,
   force2d: qs.get('force2d') === '1',
@@ -201,6 +201,8 @@ function summary() {
     mode: s?.mode,
     quality: s?.quality,
     size: s ? `${s.width}x${s.height}` : '',
+    css: `${innerWidth}x${innerHeight}`,
+    dpr: devicePixelRatio,
     skippedFrames: s?.skippedFrames ?? -1,
   };
 }

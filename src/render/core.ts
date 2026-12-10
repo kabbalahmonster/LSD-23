@@ -11,7 +11,7 @@ import { worldSize } from '../core/units';
 import { AudibleClock, perfAbsNow } from './clock';
 import { SnapshotHistory } from './snapshots';
 import { EventQueue, VoiceMap } from './events';
-import { AdaptiveQuality, profileFor, probeStartLevel, type QualityProfile } from './quality';
+import { AdaptiveQuality, profileFor, probeStartLevel, effectiveScale, type QualityProfile } from './quality';
 import { detectCaps, FULLSCREEN_VS, Program, Target, type GlCaps } from './gl';
 import { createVideoChip, hasVideoChip } from '../chips/video/registry';
 import type { VideoChip, VideoFrame, ScreenInfo } from '../chips/video/types';
@@ -77,8 +77,11 @@ export interface RenderStats {
   /** GPU back-pressure: fence latency (ms) and ticks skipped so far. */
   fenceMs: number;
   skippedFrames: number;
-  /** Fraction of native (DPR ≤ 2) resolution the quality level renders at. */
+  /** Fraction of native (DPR ≤ 2) resolution actually rendered (the level's scale, floored by MIN_CSS_DENSITY). */
   renderScale: number;
+  /** The canvas's CSS size (compare with width × height: canvas px per CSS px). */
+  cssW: number;
+  cssH: number;
 }
 
 const BOOT_FS = `#version 300 es
@@ -488,7 +491,9 @@ export class RenderCore {
       contextLost: this.lostCtx,
       fenceMs: this.pacer.fenceMs,
       skippedFrames: this.skippedTotal,
-      renderScale: this.mode === '2d' ? 1 : this.profile.renderScale,
+      renderScale: this.mode === '2d' ? Math.min(1, 1.25 / Math.min(2, this.dpr)) : effectiveScale(this.profile.renderScale, this.dpr),
+      cssW: this.cssW,
+      cssH: this.cssH,
     };
   }
 
@@ -524,7 +529,7 @@ export class RenderCore {
 
   private applySize(): void {
     const dpr = Math.min(2, this.dpr);
-    const scale = this.mode === '2d' ? Math.min(1, 1.25 / dpr) : this.profile.renderScale;
+    const scale = this.mode === '2d' ? Math.min(1, 1.25 / dpr) : effectiveScale(this.profile.renderScale, dpr);
     const w = Math.max(1, Math.round(this.cssW * dpr * scale));
     const h = Math.max(1, Math.round(this.cssH * dpr * scale));
     if (w !== this.pxW || h !== this.pxH || this.canvas.width !== w || this.canvas.height !== h) {

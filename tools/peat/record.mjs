@@ -7,6 +7,7 @@
  *   node tools/peat/record.mjs --chips copper,horizon --scenes strobe,crash --seconds 8
  *   node tools/peat/record.mjs --size 1280x720 --q 0 --format avi   # uncompressed AVI as well as MP4
  *   node tools/peat/record.mjs --no-video                     # analyse only (no PNGs, no ffmpeg)
+ *   node tools/peat/record.mjs --dpr 2.6 --shot 20            # device pixel ratio; a page screenshot at frame 20
  *
  * Output (default tools/peat/out/, ignored by git; --out <dir> to change):
  *   <chip>-<scene>.mp4 (H.264, 60 fps, near-lossless), frames/<chip>-<scene>/00000.png …,
@@ -36,6 +37,8 @@ const scenes = opt('scenes', ALL_SCENES.join(',')).split(',');
 const seconds = Number(opt('seconds', 6));
 const [W, H] = opt('size', '854x480').split('x').map(Number);
 const quality = Number(opt('q', 2));
+const dpr = Number(opt('dpr', 1));
+const shotAt = Number(opt('shot', -1));
 const dim = Number(opt('dim', 5));
 const safe = opt('safe', '1');
 const out = resolve(opt('out', process.env.PEAT_OUT ?? 'tools/peat/out'));
@@ -100,7 +103,7 @@ try {
     for (const scene of scenes) {
       const name = `${chip}-${scene}`;
       const t0 = Date.now();
-      const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+      const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dpr });
       await ctx.addInitScript(VIRTUAL_TIME);
       const page = await ctx.newPage();
       const errors = [];
@@ -119,6 +122,7 @@ try {
         const r = await page.evaluate((enc) => window.__peat.frame(enc), video);
         if (r.png) writeFileSync(join(dir, `${String(k).padStart(5, '0')}.png`), Buffer.from(r.png, 'base64'));
         perFrame.push(+r.fraction.toFixed(4));
+        if (k === shotAt) await page.screenshot({ path: join(out, `${name}-q${quality}-dpr${dpr}-f${k}.png`) });
       }
       const sum = await page.evaluate(() => window.__peat.summary());
       sum.errors = errors.slice(0, 5);
