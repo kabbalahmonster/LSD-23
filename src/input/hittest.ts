@@ -5,6 +5,9 @@
 import { SH, OF, OE, SNAP_HEADER, OBJ_STRIDE, SNAP_MAX_OBJECTS } from '../core/protocol';
 import { Kind, Flag } from '../core/types';
 import { G } from './params';
+import { Visitor } from '../governor/vocab';
+import { VT } from '../visitors/types';
+import { STEPS, markerAngle } from '../visitors/euclid';
 
 export interface Hit {
   /** Object id (or the Pulsar id for a dial band hit). */
@@ -22,10 +25,12 @@ export interface Hit {
   cy: number;
   /** Visible radius in px (Mass size etc). */
   radiusPx: number;
+  /** Surveyor marker step (0..15) when this is a marker grab (id = the Surveyor), else −1. */
+  marker: number;
 }
 
 export function newHit(): Hit {
-  return { id: -1, kind: -1, part: 0, refX: 0, refY: 0, dial: false, cx: 0, cy: 0, radiusPx: 0 };
+  return { id: -1, kind: -1, part: 0, refX: 0, refY: 0, dial: false, cx: 0, cy: 0, radiusPx: 0, marker: -1 };
 }
 
 export function copyHit(src: Hit, dst: Hit): Hit {
@@ -38,6 +43,7 @@ export function copyHit(src: Hit, dst: Hit): Hit {
   dst.cx = src.cx;
   dst.cy = src.cy;
   dst.radiusPx = src.radiusPx;
+  dst.marker = src.marker;
   return dst;
 }
 
@@ -83,6 +89,7 @@ const tmpU = { u: 0 };
  */
 export function hitTestSnapshot(snap: Float64Array, xPx: number, yPx: number, cssW: number, cssH: number, out: Hit): boolean {
   out.id = -1;
+  out.marker = -1;
   const n = Math.min(snap[SH.objectCount] | 0, SNAP_MAX_OBJECTS);
   if (n <= 0) return false;
   const short = Math.max(1, Math.min(cssW, cssH));
@@ -113,6 +120,7 @@ export function hitTestSnapshot(snap: Float64Array, xPx: number, yPx: number, cs
       const reach = pad === G.hitPadPx ? G.stringHitPx : G.hitPadCrowdedPx;
       if (d <= reach && d < best) {
         best = d;
+        out.marker = -1;
         const u = tmpU.u;
         const part: 0 | 1 | 2 = u <= G.stringEndFrac ? 1 : u >= 1 - G.stringEndFrac ? 2 : 0;
         out.id = id;
@@ -128,6 +136,11 @@ export function hitTestSnapshot(snap: Float64Array, xPx: number, yPx: number, cs
       continue;
     }
 
+    if (kind === Kind.Visitor && (snap[o + OE.visitor.type] | 0) === Visitor.Surveyor) {
+      const s = markerHit(snap, o, xPx, yPx, short, hw, hh, pad, best, out);
+      if (s < best) best = s;
+    }
+
     let visR: number;
     if (kind === Kind.Pulsar) visR = G.pulsarCoreSu * short;
     else if (kind === Kind.Visitor) visR = (snap[o + OF.radius] || G.visitorDefaultSu) * short;
@@ -140,6 +153,7 @@ export function hitTestSnapshot(snap: Float64Array, xPx: number, yPx: number, cs
       // Distance to the visible edge (0 inside); tie-break toward the closer centre.
       const score = Math.max(0, d - visR) + d * 0.001;
       if (score < best) {
+        out.marker = -1;
         best = score;
         out.id = id;
         out.kind = kind;
@@ -177,6 +191,53 @@ export function hitTestSnapshot(snap: Float64Array, xPx: number, yPx: number, cs
     return true;
   }
   return false;
+}
+
+/**
+ * Surveyor markers (12 "Drag its markers"): one target per drawn marker (its onsets and the
+ * player's placed ones), on the ring VT.markerSu around its Pulsar. Reach is the marker's visible
+ * radius plus the hit pad, but never more than half the chord to the nearest other marker, so
+ * neighbours never overlap, and a press away from the markers stays an ordinary gesture or a dial. A marker loses a tie to
+ * any other object (+0.5 px), so the Surveyor sitting on a marker is still grabbed as itself.
+ * Writes `out` and returns the score when it beats `best`; else returns Infinity.
+ */
+function markerHit(snap: Float64Array, o: number, xPx: number, yPx: number, short: number, hw: number, hh: number, pad: number, best: number, out: Hit): number {
+  const marks = ((snap[o + OF.e4] | 0) | (snap[o + OF.e5] | 0)) & 0xffff;
+  if (!marks) return Infinity;
+  const po = findObject(snap, snap[o + OE.visitor.target]);
+  if (po < 0 || snap[po + OF.kind] !== Kind.Pulsar || (snap[po + OF.flags] | 0) & Flag.Dying) return Infinity;
+  const pcx = snap[po + OF.x] * short + hw;
+  const pcy = hh - snap[po + OF.y] * short;
+  const ringPx = VT.markerSu * short;
+  const visR = VT.markerVisSu * short;
+  let won = Infinity;
+  for (let st = 0; st < STEPS; st++) {
+    if (!((marks >> st) & 1)) continue;
+    // Steps to the nearest other drawn marker; reach stops at half the chord to it.
+    let gap = STEPS / 2;
+    for (let g = 1; g < gap; g++) if ((marks >> ((st + g) % STEPS)) & 1 || (marks >> ((st - g + STEPS) % STEPS)) & 1) gap = g;
+    const reach = Math.max(visR, Math.min(visR + pad, ringPx * Math.sin((Math.PI * gap) / STEPS)));
+    const a = markerAngle(st);
+    const mx = pcx + Math.cos(a) * ringPx;
+    const my = pcy - Math.sin(a) * ringPx;
+    const d = Math.hypot(xPx - mx, yPx - my);
+    if (d > reach) continue;
+    const score = Math.max(0, d - visR) + d * 0.001 + 0.5;
+    if (score < best && score < won) {
+      won = score;
+      out.id = snap[o + OF.id];
+      out.kind = Kind.Visitor;
+      out.part = 0;
+      out.refX = mx;
+      out.refY = my;
+      out.dial = false;
+      out.cx = pcx;
+      out.cy = pcy;
+      out.radiusPx = visR;
+      out.marker = st;
+    }
+  }
+  return won;
 }
 
 /** Find an object's record offset in a snapshot by id, or −1. */

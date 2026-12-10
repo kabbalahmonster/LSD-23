@@ -770,8 +770,18 @@ export class VisitorDirector implements VisitorHost {
       case Intent.visitorControl: {
         const id = f(0) | 0;
         const v = this.visitors.find((x) => x.body.id === id);
+        const op = f(1) | 0;
+        if (op >= 2) {
+          // Surveyor markers (12 "Drag its markers"): 2 grab, 3 drop at (x, y), 4 cancel. Player only.
+          if (v instanceof Surveyor && source < Source.VisitorBase) {
+            if (op === 2) v.markerGrab(f(2));
+            else if (op === 3) v.markerDrop(f(2), f(3), f(4), time);
+            else if (op === 4) v.markerCancel();
+          }
+          return true;
+        }
         if (v && !v.leaving) {
-          if ((f(1) | 0) === 1) v.rng.reseed(Math.floor(this.rng.next() * 0x100000000));
+          if (op === 1) v.rng.reseed(Math.floor(this.rng.next() * 0x100000000));
           // The first-visit Saucer is only passing through: its stay check is the only way it leaves.
           else if (!(v instanceof Saucer && v.passThrough)) v.body.flags ^= Flag.Immortal;
         }

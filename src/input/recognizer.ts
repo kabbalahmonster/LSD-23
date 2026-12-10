@@ -38,6 +38,8 @@ export const Phase = {
   Ignored: 10,
   ArmedString: 11,
   ArmedVoid: 12,
+  /** Holding a Surveyor marker (12 "Drag its markers"): picked up at press, dropped at lift. */
+  Marker: 13,
 } as const;
 export type Phase = (typeof Phase)[keyof typeof Phase];
 
@@ -102,6 +104,7 @@ export class Ptr {
     this.r = 0;
     this.sentR = 0;
     this.hit.id = -1;
+    this.hit.marker = -1;
   }
 
   addSample(x: number, y: number, t: number): void {
@@ -323,7 +326,13 @@ export class Recognizer {
 
     if (this.hitTest && this.hitTest(x, y, tmpHit)) {
       copyHit(tmpHit, p.hit);
-      if (tmpHit.dial) {
+      if (tmpHit.marker >= 0) {
+        // Picked up at once (rule 2): the Surveyor shows it held from the next sim step.
+        p.phase = Phase.Marker;
+        p.offX = tmpHit.refX - x;
+        p.offY = tmpHit.refY - y;
+        this.emit(Intent.visitorControl, p.handle, tmpHit.id, 2, tmpHit.marker);
+      } else if (tmpHit.dial) {
         p.hasDial = true;
         p.phase = Phase.Pending;
       } else {
@@ -482,6 +491,10 @@ export class Recognizer {
         }
         break;
       }
+      case Phase.Marker:
+        // Dropped where the marker is under the finger: on its ring it moves there, off it it's removed.
+        this.emit(Intent.visitorControl, p.handle, p.hit.id, 3, p.hit.marker, this.sx(x + p.offX), this.sy(y + p.offY));
+        break;
       case Phase.ArmedString: {
         if (!this.armedA) this.armedA = { x: sx, y: sy };
         else {
@@ -521,6 +534,9 @@ export class Recognizer {
         break;
       case Phase.ArmedVoid:
         this.emit(Intent.endVoid, p.handle, this.sx(p.x), this.sy(p.y), p.r);
+        break;
+      case Phase.Marker:
+        this.emit(Intent.visitorControl, p.handle, p.hit.id, 4, p.hit.marker);
         break;
       case Phase.Two:
       case Phase.Three:
@@ -781,6 +797,7 @@ export class Recognizer {
       case Phase.ObjPending:
       case Phase.ObjMove:
       case Phase.Inspecting:
+      case Phase.Marker:
         return TouchVis.object;
       case Phase.Dial:
         return TouchVis.dial;

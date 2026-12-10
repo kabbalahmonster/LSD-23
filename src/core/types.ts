@@ -70,6 +70,11 @@ export const Flag = {
   Dying: 16384,
   /** Shared: voice is time-sharing (mirrored from Chip Report). */
   Sharing: 32768,
+  /**
+   * Mass or String: ignore Beat Ring capture when parked (the Inspector's SNAP toggle, off). The touch
+   * equivalent of holding Shift (rule 11). Session 6. Not saved in Cartridges (only the position is).
+   */
+  NoSnap: 65536,
 } as const;
 
 /** Leash named points (23-music-and-audio-spec.md). */

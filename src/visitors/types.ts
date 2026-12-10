@@ -182,6 +182,10 @@ export const VT = {
   markerSu: 0.085,
   /** A Surveyor dropped this near its Pulsar places a marker. */
   markerGrabSu: 0.17,
+  /** A dragged marker dropped within this of the ring snaps to its nearest step there; farther out (or in) removes it. */
+  markerBandSu: 0.055,
+  /** A marker's touch target: this visible radius plus the hit pad (22), never reaching the next marker. */
+  markerVisSu: 0.01,
   hopS: 0.06,
   /** Keep its Pulsar this far from other Pulsars. */
   plantClear: 0.15,

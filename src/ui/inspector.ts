@@ -30,8 +30,13 @@ export const PATCH_MAX = 7;
 export const TRIM_STEP = 0.001;
 export const TRIM_MAX = 0.01;
 export const TENSION_STEP = 0.05;
+/** SIZE (Mass, Void): radius steps in su, between the sizes a hold or a pinch makes (22). Rule 11: the touch way to do wheel-over-object. */
+export const SIZE_STEP = 0.01;
+export const SIZE_MIN = 0.02;
+export const SIZE_MAX_MASS = 0.14;
+export const SIZE_MAX_VOID = 0.1;
 
-export type ItemId = 'patch' | 'lock' | 'mute' | 'immortal' | 'rate' | 'trim' | 'tension' | 'delete' | 'undo' | 'dismiss' | 'pin' | 'seed';
+export type ItemId = 'patch' | 'lock' | 'mute' | 'immortal' | 'rate' | 'trim' | 'tension' | 'radius' | 'snap' | 'delete' | 'undo' | 'dismiss' | 'pin' | 'seed';
 export type ItemType = 'toggle' | 'step' | 'action';
 
 export interface RingItem {
@@ -126,6 +131,14 @@ export function ringItems(t: InspectTarget, armedDelete = false, patchNames: rea
     const v = Math.round(t.tension * 100);
     items.push({ id: 'tension', type: 'step', label: 'TENSION', spoken: 'Tension', value: String(v), valueSpoken: `${v} percent` });
   }
+  if (t.kind === Kind.Mass || t.kind === Kind.Void) {
+    const v = Math.round(t.radius * 100);
+    items.push({ id: 'radius', type: 'step', label: 'SIZE', spoken: 'Size', value: String(v), valueSpoken: `size ${v}` });
+  }
+  if (t.kind === Kind.Mass || t.kind === Kind.String) {
+    // Rule 11: the touch way to do what Shift does on desktop. Off, it parks exactly where it's let go.
+    items.push({ id: 'snap', type: 'toggle', label: 'SNAP', spoken: 'Snap to Beat Rings', on: !has(Flag.NoSnap) });
+  }
   if (t.kind !== Kind.Void) {
     // The anchor plays the Style's pattern on the kit's drum recipes, kick, snare and hat each its own: one patch over
     // all three would make them one sound (rule 12), so the Governor never applies one, and the ring doesn't offer it.
@@ -146,7 +159,7 @@ export function ringItems(t: InspectTarget, armedDelete = false, patchNames: rea
 /** An Intent as [code, ...payload]. */
 export type IntentCall = [number, ...number[]];
 
-const FLAG_OF: Partial<Record<ItemId, number>> = { lock: Flag.PitchLocked, mute: Flag.Muted, immortal: Flag.Immortal };
+const FLAG_OF: Partial<Record<ItemId, number>> = { lock: Flag.PitchLocked, mute: Flag.Muted, immortal: Flag.Immortal, snap: Flag.NoSnap };
 
 /** Flip a toggle item. */
 export function toggleIntent(t: InspectTarget, item: ItemId): IntentCall | null {
@@ -171,6 +184,11 @@ export function stepIntent(t: InspectTarget, item: ItemId, dir: number): IntentC
       const v = Math.round(Math.min(1, Math.max(0, t.tension + dir * TENSION_STEP)) * 100) / 100;
       return v === t.tension ? null : [Intent.setObjectValue, t.id, Field.tension, v];
     }
+    case 'radius': {
+      const max = t.kind === Kind.Void ? SIZE_MAX_VOID : Math.max(SIZE_MAX_MASS, t.radius);
+      const v = Math.round(Math.min(max, Math.max(SIZE_MIN, t.radius + dir * SIZE_STEP)) * 1000) / 1000;
+      return Math.abs(v - t.radius) < 1e-6 ? null : [Intent.setObjectValue, t.id, Field.radius, v];
+    }
     case 'patch': {
       const span = PATCH_MAX - PATCH_MIN + 1;
       const v = ((((t.patch - PATCH_MIN + dir) % span) + span) % span) + PATCH_MIN; // wraps
@@ -188,6 +206,7 @@ export function applyLocal(t: InspectTarget, call: IntentCall): void {
   if (field === Field.rate) t.rate = v;
   else if (field === Field.trim) t.trim = v;
   else if (field === Field.tension) t.tension = v;
+  else if (field === Field.radius) t.radius = v;
   else if (field === Field.patch) t.patch = v;
   else if (field === Field.flagSet) t.flags |= v;
   else if (field === Field.flagClear) t.flags &= ~v;
@@ -210,6 +229,8 @@ export function stepPosition(t: InspectTarget, item: ItemId): number {
       return (t.trim + TRIM_MAX) / (2 * TRIM_MAX);
     case 'tension':
       return t.tension;
+    case 'radius':
+      return (t.radius - SIZE_MIN) / ((t.kind === Kind.Void ? SIZE_MAX_VOID : SIZE_MAX_MASS) - SIZE_MIN);
     case 'patch':
       return (t.patch - PATCH_MIN) / (PATCH_MAX - PATCH_MIN);
     default:

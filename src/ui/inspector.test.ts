@@ -52,15 +52,46 @@ describe('Inspector model', () => {
     const ids = (id: number): string[] => ringItems(readTarget(snap, id)!).map((i) => i.id);
     // The anchor has no PATCH (ticket #0322): it plays the kit's drums, each its own recipe.
     expect(ids(7)).toEqual(['rate', 'trim', 'lock', 'mute', 'delete']);
-    expect(ids(9)).toEqual(['tension', 'patch', 'lock', 'mute', 'immortal', 'delete']);
-    expect(ids(11)).toEqual(['patch', 'lock', 'mute', 'immortal', 'delete']);
-    expect(ids(14)).toEqual(['immortal', 'delete']);
+    expect(ids(9)).toEqual(['tension', 'snap', 'patch', 'lock', 'mute', 'immortal', 'delete']);
+    expect(ids(11)).toEqual(['radius', 'snap', 'patch', 'lock', 'mute', 'immortal', 'delete']);
+    expect(ids(14)).toEqual(['radius', 'immortal', 'delete']);
     expect(ids(12)).toEqual(['undo', 'pin', 'seed', 'dismiss']); // the Oracle
     expect(ids(13)).toEqual(['pin', 'seed', 'dismiss']);
     const p = ringItems(readTarget(snap, 7)!);
     expect(p.find((i) => i.id === 'rate')!.value).toBe(RATE_NAMES[3]);
     expect(p.find((i) => i.id === 'mute')!.spoken).toMatch(/anchor/);
     expect(ringItems(readTarget(snap, 11)!).find((i) => i.id === 'immortal')!.on).toBe(true);
+  });
+
+  it('rule 11: SIZE steps a Mass or Void radius (the touch way to wheel over it); SNAP off is the touch way to hold Shift', () => {
+    const m = readTarget(snap, 11)!;
+    const size = ringItems(m).find((i) => i.id === 'radius')!;
+    expect(size.label).toBe('SIZE');
+    expect(size.value).toBe('3');
+    expect(stepIntent(m, 'radius', 1)).toEqual([Intent.setObjectValue, 11, Field.radius, 0.04]);
+    expect(stepIntent(m, 'radius', -1)).toEqual([Intent.setObjectValue, 11, Field.radius, 0.02]);
+    m.radius = 0.02;
+    expect(stepIntent(m, 'radius', -1)).toBeNull();
+    m.radius = 0.14;
+    expect(stepIntent(m, 'radius', 1)).toBeNull();
+    const v = readTarget(snap, 14)!;
+    v.radius = 0.1;
+    expect(stepIntent(v, 'radius', 1)).toBeNull();
+    expect(stepIntent(v, 'radius', -1)).toEqual([Intent.setObjectValue, 14, Field.radius, 0.09]);
+    const call = stepIntent(v, 'radius', -1)!;
+    applyLocal(v, call);
+    expect(v.radius).toBe(0.09);
+    // SNAP shows on by default; toggling sets Flag.NoSnap, and again clears it.
+    const s = readTarget(snap, 9)!;
+    expect(ringItems(s).find((i) => i.id === 'snap')!.on).toBe(true);
+    const off = toggleIntent(s, 'snap')!;
+    expect(off).toEqual([Intent.setObjectValue, 9, Field.flagSet, Flag.NoSnap]);
+    applyLocal(s, off);
+    expect(ringItems(s).find((i) => i.id === 'snap')!.on).toBe(false);
+    expect(toggleIntent(s, 'snap')).toEqual([Intent.setObjectValue, 9, Field.flagClear, Flag.NoSnap]);
+    // Pulsars and Voids never ring-capture, so they offer no SNAP.
+    expect(ringItems(readTarget(snap, 7)!).some((i) => i.id === 'snap')).toBe(false);
+    expect(ringItems(v).some((i) => i.id === 'snap')).toBe(false);
   });
 
   it('a Pulsar that is not the anchor keeps PATCH; the anchor (by id or by flag) has none', () => {
