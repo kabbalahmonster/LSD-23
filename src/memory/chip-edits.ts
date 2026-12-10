@@ -11,9 +11,16 @@
  * tables into live memory on the swap's own sample, so the edits go to the Clean Image at once and to
  * live memory as host requests timed on that same sample, right behind the swap: the outgoing chip
  * never reads them, and the incoming chip never plays a factory byte in their place.
+ *
+ * A video chip's controls (D55, chips/video/controls.ts) take the same Intent and the same legitimate write. Every
+ * video chip's tables stay installed whichever chip is seated, so those edits are kept by address alone
+ * (a Cartridge's `videoEdits`), and nothing has to be written back on a swap.
  */
 import { PATCH_A, PATCH_B, PATCH_HALF, PROGRAM_BASE, PROGRAM_SLOT_BYTES } from './map';
 import type { WorkingMemory } from './working-memory';
+import { isVideoEditable } from '../chips/video/controls';
+
+export { isVideoEditable };
 
 /** Enough for any real session, and small enough that a Cartridge always fits its 64 KB (21). */
 export const MAX_CHIP_EDITS = 2048;
@@ -64,6 +71,8 @@ export class ChipEdits {
   private readonly byChip = new Map<number, Map<number, number>>();
   private readonly seated: [number, number] = [-1, -1];
   private count = 0;
+  /** Video chip control edits: address → byte. Only bytes that differ from the factory. */
+  private readonly video = new Map<number, number>();
 
   constructor(
     private readonly wm: WorkingMemory,
@@ -94,7 +103,13 @@ export class ChipEdits {
 
   /** A player edit. Anything that isn't an integer byte on a seated chip's own tables is refused. */
   edit(addr: number, byte: number): boolean {
-    if (!isChipEditable(addr) || !Number.isInteger(byte) || byte < 0 || byte > 255) return false;
+    if (!Number.isInteger(byte) || byte < 0 || byte > 255) return false;
+    if (isVideoEditable(addr)) {
+      this.rememberVideo(addr, byte);
+      this.wm.writeLegit(addr, byte);
+      return true;
+    }
+    if (!isChipEditable(addr)) return false;
     const chip = this.seated[halfOf(addr)];
     if (chip < 0) return false;
     if (!this.remember(chip, keyOf(addr), byte, this.wm.rom ? this.wm.rom[addr] : -1)) return false;
@@ -162,6 +177,28 @@ export class ChipEdits {
       this.remember(chip, keyOf(addr), byte, this.seated[half] === chip && rom ? rom[addr] : -1);
     }
     for (const half of [0, 1] as const) if (this.seated[half] >= 0) this.seat(half, this.seated[half], swapAt, false);
+  }
+
+  private rememberVideo(addr: number, byte: number): void {
+    if (this.wm.rom && byte === this.wm.rom[addr]) this.video.delete(addr);
+    else this.video.set(addr, byte);
+  }
+
+  /** `videoEdits` for a Cartridge: the video chips' control edits, as [address, byte]. Never read from Working Memory. */
+  videoToCartridge(): Array<[number, number]> {
+    return [...this.video].sort((a, b) => a[0] - b[0]);
+  }
+
+  /** A Cartridge's `videoEdits` replace the video control edits: the old ones go back to factory first. */
+  restoreVideo(edits: ReadonlyArray<readonly [number, number]>): void {
+    const rom = this.wm.rom;
+    if (rom) for (const addr of this.video.keys()) this.wm.writeLegit(addr, rom[addr]);
+    this.video.clear();
+    for (const [addr, byte] of edits) {
+      if (!isVideoEditable(addr) || !Number.isInteger(byte) || byte < 0 || byte > 255) continue;
+      this.rememberVideo(addr, byte);
+      this.wm.writeLegit(addr, byte);
+    }
   }
 
   /** How many edits are held, across all chips (diagnostic). */

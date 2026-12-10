@@ -12,6 +12,7 @@
  */
 import type { QualityProfile } from '../../render/quality';
 import type { Palette } from './palette';
+import type { ChipParameter } from '../../audio/socket';
 
 export type ResolutionRule =
   /** Adaptive, up to native (Nebula). */
@@ -53,6 +54,12 @@ export interface VideoChipDescriptor {
   touchGuides: boolean;
   /** Relative GPU cost (17: expectations, not measurements). */
   gpu: 'very-low' | 'low' | 'medium' | 'high';
+  /**
+   * Optional: the chip's own Chip panel controls (D55), one byte each in its own tables, read through its safe decoders.
+   * The same shape as a sound chip's parameters; `addr` is absolute. Set in `controls.ts` (VIDEO_CHIP_CONTROLS) too, which
+   * is what the panel, the Sim's edit check and Cartridges read, so the list exists without loading a chip.
+   */
+  controls?: ReadonlyArray<ChipParameter>;
 }
 
 /** Screen shape for this frame. */

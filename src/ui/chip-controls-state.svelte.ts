@@ -2,6 +2,7 @@
 import { Intent } from '../core/protocol';
 import { addrOf, halfOf, isChipEditable, keyOf, MAX_CHIP_EDITS } from '../memory/chip-edits';
 import { factoryByte, type PanelEdits } from './chip-controls';
+import { isVideoEditable, videoFactoryByte } from '../chips/video/controls';
 import { actions } from './state.svelte';
 
 export const panelEdits: PanelEdits = $state({});
@@ -40,4 +41,23 @@ export function loadPanelEdits(edits: ReadonlyArray<readonly [number, number]>, 
     const chip = isChipEditable(addr) ? chips[halfOf(addr)] : undefined;
     if (chip) (panelEdits[chip.id] ??= {})[keyOf(addr)] = byte;
   }
+}
+
+/** The panel's copy of the video chips' control edits (D55): address → byte, only bytes off the factory sheet. */
+export const videoEdits: Record<number, number> = $state({});
+
+/** What a video control shows: the player's byte, else the factory one (never live memory, so damage doesn't show). */
+export const videoByteAt = (addr: number): number => videoEdits[addr] ?? videoFactoryByte(addr);
+
+/** A video control edit: the same Intent as a sound chip's, and the same rule for factory bytes. */
+export function setVideoByte(addr: number, byte: number): void {
+  if (!isVideoEditable(addr) || videoByteAt(addr) === byte) return;
+  if (byte === videoFactoryByte(addr)) delete videoEdits[addr];
+  else videoEdits[addr] = byte;
+  actions.send(Intent.chipEdit, addr, byte);
+}
+
+/** Start from a restored Cartridge's `videoEdits`. */
+export function loadVideoEdits(edits: ReadonlyArray<readonly [number, number]>): void {
+  for (const [addr, byte] of edits) if (isVideoEditable(addr)) videoEdits[addr] = byte;
 }

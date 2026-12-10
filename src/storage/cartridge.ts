@@ -7,7 +7,8 @@
  */
 import { Intent } from '../core/protocol';
 import { Kind, LIMITS } from '../core/types';
-import { isChipEditable, isChipKey, MAX_CHIP_EDITS, type BenchEdit } from '../memory/chip-edits';
+import { isChipEditable, isChipKey, isVideoEditable, MAX_CHIP_EDITS, type BenchEdit } from '../memory/chip-edits';
+import { MAX_VIDEO_EDITS } from '../chips/video/controls';
 
 export const CARTRIDGE_FORMAT = 1;
 export const APP_VERSION = '0.1.0';
@@ -104,6 +105,8 @@ export interface Cartridge {
   patchEdits: Array<[number, number]>; // [address, byte] legitimate Chip-panel edits (a sound chip's own tables only: see memory/chip-edits)
   /** Edits on chips that aren't seated, [chip id, half-relative key, byte]. Added within format 1: an older Cartridge has none. */
   benchEdits: BenchEdit[];
+  /** Video chip control edits (D55: Cathode's phosphor and scope), [address, byte]. Added within format 1: an older Cartridge has none. */
+  videoEdits: Array<[number, number]>;
   matter: CartridgeObject[];
   ghosts: CartridgeGhost[];
   flightPlan: { steps: Array<[number, number]>; loop: boolean } | null;
@@ -236,6 +239,17 @@ export function validateCartridge(raw: unknown): Cartridge {
     }
   }
 
+  const videoEdits: Array<[number, number]> = [];
+  const videoSeen = new Set<number>();
+  for (const e of arr(r.videoEdits).slice(0, 64)) {
+    // Only a video control's own byte, once each (the first wins); anything else is dropped.
+    const a = arr(e);
+    const addr = a[0] as number;
+    if (videoEdits.length >= MAX_VIDEO_EDITS || !isVideoEditable(addr) || videoSeen.has(addr) || !Number.isFinite(a[1])) continue;
+    videoSeen.add(addr);
+    videoEdits.push([addr, Math.max(0, Math.min(255, Math.round(a[1] as number)))]);
+  }
+
   const label = obj(r.label);
   const levels = arr(r.levels);
   const mutes = arr(r.mutes);
@@ -272,6 +286,7 @@ export function validateCartridge(raw: unknown): Cartridge {
     tempo: { bpm: num(tempo.bpm, 20, 300, 124), swing: num(tempo.swing, 50, 70, 50) },
     patchEdits,
     benchEdits,
+    videoEdits,
     matter,
     ghosts,
     flightPlan,
