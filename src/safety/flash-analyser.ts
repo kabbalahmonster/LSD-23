@@ -31,6 +31,18 @@ for (let i = 0; i < 256; i++) LIN[i] = srgbToLinear(i / 255);
 
 /** Average linear colour per cell → relative luminance and redness, written into lum/red (SL_CELLS). */
 export function cellsFromFrame(f: RecordedFrame, lum: Float32Array, red: Float32Array, cols = SL_COLS, rows = SL_ROWS): void {
+  cellsRGB(f, null, cols, rows, lum, red);
+}
+
+/**
+ * Average linear colour per cell, as (R, G, B) triples in `rgb` (SL_CELLS × 3), × `gain`. The same samples as
+ * cellsFromFrame, so lumLinear/rednessLinear of a triple are exactly that function's values.
+ */
+export function cellsRGBFromFrame(f: RecordedFrame, rgb: Float32Array, gain = 1): void {
+  cellsRGB(f, rgb, SL_COLS, SL_ROWS, null, null, gain);
+}
+
+function cellsRGB(f: RecordedFrame, rgb: Float32Array | null, cols: number, rows: number, lum: Float32Array | null, red: Float32Array | null, gain = 1): void {
   const { width: w, height: h, data } = f;
   for (let cy = 0; cy < rows; cy++) {
     const y0 = Math.floor((cy * h) / rows);
@@ -58,7 +70,12 @@ export function cellsFromFrame(f: RecordedFrame, lum: Float32Array, red: Float32
       R /= n;
       G /= n;
       B /= n;
-      cellValues(R, G, B, lum, red, c);
+      if (rgb) {
+        rgb[c * 3] = R * gain;
+        rgb[c * 3 + 1] = G * gain;
+        rgb[c * 3 + 2] = B * gain;
+      }
+      if (lum && red) cellValues(R, G, B, lum, red, c);
     }
   }
 }

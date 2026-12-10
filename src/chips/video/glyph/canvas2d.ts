@@ -11,7 +11,8 @@
  * Cheap by construction: a few thousand cells and ~60 k pixels per frame, no getImageData readback.
  */
 import { SafeLightCpu } from '../../../safety/safelight-cpu';
-import { SL_COLS, SL_ROWS, SL_CELLS } from '../../../safety/safelight-math';
+import { cellsFromFrame } from '../../../safety/flash-analyser';
+import { SL_CELLS } from '../../../safety/safelight-math';
 import type { QualityProfile } from '../../../render/quality';
 import type { VideoFrame, VideoChipStats } from '../types';
 import { Kind } from '../../../core/types';
@@ -32,12 +33,6 @@ function makeCanvas(w: number, h: number): OffscreenCanvas | HTMLCanvasElement {
 /** MIRRORS the host's compose pass (uGhost = strength × 0.55). */
 const GHOST_GAIN = 0.55;
 
-/** sRGB byte → linear, as a table. */
-const LIN = new Float32Array(256);
-for (let i = 0; i < 256; i++) {
-  const s = i / 255;
-  LIN[i] = s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-}
 
 /**
  * The DOM-free half: rasterise, paint the cells into an RGBA buffer, run Safe Light on it. Testable in
@@ -57,7 +52,6 @@ export class GlyphPixels {
   readonly safe = new SafeLightCpu();
   private lum = new Float32Array(SL_CELLS);
   private red = new Float32Array(SL_CELLS);
-  private cnt = new Float32Array(SL_CELLS);
   /** Glow the presenter adds on top (fraction of the image), so the analysis can include it. */
   glowK = 0.28;
   glowNow = 0;
@@ -115,34 +109,16 @@ export class GlyphPixels {
     return true;
   }
 
-  /** 32 × 18 Safe Light cells (mean linear luminance and redness) of an RGBA buffer. */
+  /**
+   * 32 × 18 Safe Light cells (mean linear luminance and redness) of an RGBA buffer, × `gain`: the reference
+   * analyser's own sampler (Session 5), so these diagnostics and Safe Light measure exactly the same thing.
+   * (The old every-other-pixel sampler aliased the 8 × 8 glyphs and read about a quarter brighter.)
+   */
   cells(buf: Uint8ClampedArray, lum: Float32Array, red: Float32Array, gain: number): void {
-    const bw = this.bw;
-    const bh = this.bh;
-    lum.fill(0);
-    red.fill(0);
-    const cnt = this.cnt;
-    cnt.fill(0);
-    // Sample every other pixel in each direction (cells are ~10 × 10 px).
-    for (let y = 0; y < bh; y += 2) {
-      const cy = Math.min(SL_ROWS - 1, Math.floor((y / bh) * SL_ROWS));
-      for (let x = 0; x < bw; x += 2) {
-        const cx = Math.min(SL_COLS - 1, Math.floor((x / bw) * SL_COLS));
-        const i = (y * bw + x) * 4;
-        const R = LIN[buf[i]];
-        const G = LIN[buf[i + 1]];
-        const B = LIN[buf[i + 2]];
-        const k = cy * SL_COLS + cx;
-        lum[k] += 0.2126 * R + 0.7152 * G + 0.0722 * B;
-        const s = R + G + B;
-        if (s > 1e-6 && R / s >= 0.8) red[k] += Math.max(0, R - G - B);
-        cnt[k]++;
-      }
-    }
+    cellsFromFrame({ width: this.bw, height: this.bh, data: buf }, lum, red);
     for (let k = 0; k < SL_CELLS; k++) {
-      const c = Math.max(1, cnt[k]);
-      lum[k] = Math.min(1, (lum[k] / c) * gain);
-      red[k] = Math.min(1, (red[k] / c) * gain);
+      lum[k] = Math.min(1, lum[k] * gain);
+      red[k] = Math.min(1, red[k] * gain);
     }
   }
 
@@ -158,10 +134,13 @@ export class GlyphPixels {
     this.paint(this.gc, this.cur);
     this.addGhost();
     if (this.crash && this.crash.update(f.snap, f.hasWorld, f.sample, f.sampleRate, f.reducedMotion, this.raster.cols, this.raster.rows, f.memory, f.palette, f.touches)) this.crash.paintRGBA(this.cur, this.bw, this.bh);
-    // Safe Light: analyse the chip image (with the glow it will carry), then blend per pixel.
-    this.cells(this.cur, this.lum, this.red, 1 + this.glowK);
-    this.safe.analyseCells(this.lum, this.red, fr.dt);
-    this.safe.blendRGBA(this.out, this.cur, this.out, fr.dt);
+    // Safe Light: analyse the chip image (with the glow it will carry), guard and blend, then watch what is shown.
+    this.cells(this.cur, this.lum, this.red, 1 + this.glowK); // diagnostics (debugCells)
+    const rm = f.reducedMotion;
+    this.safe.protect(this.out, this.cur, this.out, this.bw, this.bh, fr.dt, {
+      inGain: 1 + this.glowK,
+      outGain: (e) => 1 + (rm ? 0 : this.glowK * (1 - Math.min(1, e * 4))),
+    });
     return true;
   }
   resized = false;

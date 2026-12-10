@@ -12,13 +12,17 @@
  * and posts { t: 'report', d } and { t: 'clock', frame, quanta } back (≈ 20 Hz). Those posts clone,
  * which allocates — the documented cost of fallback mode only; the shared path never posts.
  *
- * Recording (post-limiter, pre-volume): a pool of preallocated interleaved buffers is filled and
- * transferred to the main thread ({ t: 'rec', buf }), which returns them ({ t: 'recBuf', buf }).
- * Transfers detach rather than copy; if the pool runs dry, frames are dropped and counted.
+ * Recording (post-limiter, pre-volume, src/audio/recorder.ts): with shared memory, every quantum goes into the
+ * preallocated PcmRing passed as `processorOptions.record`, which the main thread drains; start/stop is a handshake
+ * in the ring, so the audio thread never posts while recording (rule 4). Without shared memory, a pool of
+ * preallocated 16-bit buffers is filled and transferred ({ t: 'rec', buf, frames }) and returned ({ t: 'recBuf' });
+ * the message object and transfer list are reused, but the clone inside postMessage still allocates (fallback only).
+ * Dropped frames are counted, never hidden: { t: 'recDone', dropped }.
  *
  * Load timer: `performance.now()` when the scope exposes it, else `Date.now()` (see socket-host).
  */
-import { SpscRing, TripleBuffer, SharedBlock } from '../../core/channels';
+import { SpscRing, TripleBuffer, SharedBlock, PcmRing, type PcmRingInit } from '../../core/channels';
+import { RecordTap } from '../recorder';
 import type { ChannelInits } from '../../app/channels';
 import type { MemoryInit } from '../../memory/working-memory';
 import { SocketHost, type HostChannels } from '../socket-host';
@@ -38,10 +42,10 @@ interface ProcessorOptions {
   silicon?: number;
   phoneMode?: boolean;
   volume?: number;
+  /** Shared-memory recording ring (absent without cross-origin isolation). */
+  record?: PcmRingInit;
 }
 
-const REC_FRAMES = 4096;
-const REC_POOL = 12;
 const FALLBACK_POST_QUANTA = 18; // ≈ 20 Hz at 48 kHz
 
 class LsdSocketProcessor extends AudioWorkletProcessor {
@@ -52,12 +56,10 @@ class LsdSocketProcessor extends AudioWorkletProcessor {
   private simPort: MessagePort | null = null;
   private readonly spareR = new Float32Array(128);
   private postCountdown = FALLBACK_POST_QUANTA;
-  // recording
-  private recording = false;
-  private readonly recPool: Float32Array[] = [];
-  private recBuf: Float32Array | null = null;
-  private recPos = 0;
-  private recDropped = 0;
+  private readonly rec: RecordTap;
+  /** Fallback: reused message and transfer list (postMessage still clones them). */
+  private readonly recMsg: { t: 'rec'; buf: Int16Array | null; frames: number } = { t: 'rec', buf: null, frames: 0 };
+  private readonly recXfer: ArrayBuffer[] = [new ArrayBuffer(0)];
 
   constructor(options: { processorOptions: ProcessorOptions }) {
     super(options);
@@ -89,8 +91,15 @@ class LsdSocketProcessor extends AudioWorkletProcessor {
       phoneMode: po.phoneMode ?? false,
       volume: po.volume ?? 0.7,
     });
-    for (let i = 0; i < REC_POOL; i++) this.recPool.push(new Float32Array(REC_FRAMES * 2));
-    this.host.tap = (l, r, n) => this.recordTap(l, r, n);
+    const ring = po.record && po.record.shared ? PcmRing.from(po.record) : null;
+    this.rec = new RecordTap(ring, ring ? null : (buf, frames) => {
+      this.recMsg.buf = buf;
+      this.recMsg.frames = frames;
+      this.recXfer[0] = buf.buffer as ArrayBuffer;
+      this.port.postMessage(this.recMsg, this.recXfer);
+      this.recMsg.buf = null;
+    });
+    this.host.tap = (l, r, n) => this.rec.tap(l, r, n);
     this.port.onmessage = (e: MessageEvent) => this.onMessage(e.data);
     this.ch.clock.store(CK.running, 1);
   }
@@ -113,46 +122,20 @@ class LsdSocketProcessor extends AudioWorkletProcessor {
         this.simPort = m.port as MessagePort;
         this.simPort.onmessage = (e: MessageEvent) => this.onMessage(e.data);
         return;
+      // Fallback transport only (with shared memory the ring's handshake does this).
       case 'recStart':
-        this.recording = true;
-        this.recPos = 0;
-        this.recDropped = 0;
+        this.rec.start();
         return;
-      case 'recStop':
-        this.recording = false;
-        if (this.recBuf && this.recPos > 0) this.port.postMessage({ t: 'rec', buf: this.recBuf, frames: this.recPos }, [this.recBuf.buffer]);
-        this.recBuf = null;
-        this.recPos = 0;
-        this.port.postMessage({ t: 'recDone', dropped: this.recDropped });
-        return;
-      case 'recBuf': {
-        const b = m.buf as Float32Array;
-        if (b && b.length === REC_FRAMES * 2) this.recPool.push(b);
+      case 'recStop': {
+        const dropped = this.rec.stop();
+        this.port.postMessage({ t: 'recDone', dropped });
         return;
       }
+      case 'recBuf':
+        this.rec.giveBack(m.buf as Int16Array);
+        return;
       default:
         return;
-    }
-  }
-
-  private recordTap(l: Float32Array, r: Float32Array, n: number): void {
-    if (!this.recording) return;
-    for (let i = 0; i < n; i++) {
-      if (!this.recBuf) {
-        this.recBuf = this.recPool.pop() ?? null;
-        this.recPos = 0;
-        if (!this.recBuf) {
-          this.recDropped += n - i;
-          return;
-        }
-      }
-      const b = this.recBuf;
-      b[this.recPos * 2] = l[i];
-      b[this.recPos * 2 + 1] = r[i];
-      if (++this.recPos === REC_FRAMES) {
-        this.port.postMessage({ t: 'rec', buf: b, frames: REC_FRAMES }, [b.buffer]);
-        this.recBuf = null;
-      }
     }
   }
 
