@@ -34,7 +34,7 @@ The owner reports it is "looking/sounding really good so far" (2026-12-10). That
 ## Waiting on the owner
 
 1. **Checkpoint verdicts**, especially H15 cuts: any cut chip changes the datasheets, Consoles and the guide.
-2. **Public HTTPS deployment** for the Android test build and Play Store closed testing ([docs/ANDROID-TWA.md](../docs/ANDROID-TWA.md)). Publishing is the owner's call.
+2. **Public HTTPS deployment** for the Android test build and Play Store closed testing: steps in [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md), then [docs/ANDROID-TWA.md](../docs/ANDROID-TWA.md). Publishing is the owner's call.
 3. **Possible keyboard-only results (rule 11).** Shift for no-snap and wheel for size. Deferred until checkpoint feedback.
 4. **Shake to Reseat and the autosave rollback UI.** Unbuilt, possibly not required.
 
