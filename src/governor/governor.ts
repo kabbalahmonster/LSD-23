@@ -61,7 +61,7 @@ import { Rng, hash01 } from './rng';
 import { SocketOp, UI_BLIP_ID, UI_BLIP_IDS } from '../audio/ids';
 import { chimeForConsole, consoleFor } from '../data/consoles';
 import { crossBusFor } from '../data/cross-bus';
-import { abducteeGain, visitorGlide, visitorLevel, visitorPitchMul } from './visitors'; // Visitors routing
+import { abducteeGain, drainGain, drainedTier, drainedUnits, visitorGlide, visitorLevel, visitorPitchMul } from './visitors'; // Visitors routing
 
 /**
  * Socket op that selects the installed sound chip's kit (0..2): (id unused) kit.
@@ -194,6 +194,9 @@ class Voice {
   patch = -1;
   /** Latest sound time of a Strike sent on this voice: a release never lands before it. */
   lastStrike = -Infinity;
+  /** Visitors routing: units a Parasite has drained from its matter, and the tier it had before. */
+  drained = 0;
+  baseTier: Tier = Tier.Thin;
 }
 
 const LAYER_ROLES: Role[] = [Role.Hat, Role.Pad, Role.Lead, Role.Pluck, Role.Bell, Role.Snare, Role.Clang, Role.Tom, Role.Bass];
@@ -293,6 +296,8 @@ export class Governor {
   private pendingChips: StyleChips | null = null;
   /** The pending chips name their own split; otherwise it's whatever is live when they land. */
   private pendingSplit = false;
+  /** The Bay asked for the two sound chips to change sockets (socket A given B's chip): each keeps its pips and its pin. */
+  private pendingSwap = false;
   private pendingKit = -1;
   private pendingKitAt = Infinity;
   /** Crossfade of numbers after a Flight Plan load: from → to over [t0, t1). */
@@ -545,6 +550,7 @@ export class Governor {
             kit: decKit(this.cleanMem[STYLE_A + SR.kit]),
             chips: this.chips,
             avail: this.avail,
+            pinned: this.pinned,
           });
         return true;
       case Intent.installChip: {
@@ -552,6 +558,8 @@ export class Governor {
         const socket = Math.round(p(0));
         const id = Math.round(p(1));
         const c = this.pendingChips ?? { ...this.chips };
+        // Socket A given the chip in B is the Bay's SWAP (the panel offers no other way to ask): each chip takes its pips and its pin with it.
+        if (socket === 0 && id >= 0 && id === c.soundB) this.pendingSwap = true;
         if (socket === 2) c.video = id;
         else if (socket === 1) {
           if (c.soundB < 0 && id >= 0) {
@@ -773,10 +781,19 @@ export class Governor {
     if (this.pendingChips) {
       const c = this.pendingChips;
       this.pendingChips = null;
+      const cur = this.chips;
+      const swap = this.pendingSwap && cur.soundB >= 0 && c.soundA === cur.soundB && c.soundB === cur.soundA;
+      this.pendingSwap = false;
       // A swap that didn't ask for a split takes the live one: a crossing's pips may have walked since it was asked for.
-      if (!this.pendingSplit) c.splitA = this.chips.splitA;
+      // Chips changing sockets take their own pips: the split turns round, from wherever a crossing has walked it.
+      if (swap) c.splitA = 23 - cur.splitA;
+      else if (!this.pendingSplit) c.splitA = this.chips.splitA;
       this.pendingSplit = false;
-      this.installChips(c, t);
+      if (swap && !this.pins.chips) {
+        const m = this.pinMask;
+        this.pinMask = (m & PIN.video) | (m & PIN.soundA ? PIN.soundB : 0) | (m & PIN.soundB ? PIN.soundA : 0);
+      }
+      this.installChips(c, t, false, swap);
     }
     if (this.pairA > 0 && this.pairB > 0) {
       const side = thresholdSide(decUnit(this.cleanMem[L.threshold]));
@@ -1144,11 +1161,12 @@ export class Governor {
   }
 
   /** `crossing`: a Threshold crossing's seats, whose split can be 0 or 23 (every pip on one side). */
-  private installChips(c: StyleChips, t: number, crossing = false): void {
+  private installChips(c: StyleChips, t: number, crossing = false, swap = false): void {
     const r = resolveChips(c, this.avail);
     const cur = this.chips;
     // A video swap or a Bay change that leaves the seats alone doesn't end a crossing: its pips keep walking, and it can still sit at an end.
-    const walking = crossing || (this.crossing && this.pairA > 0 && this.pairB > 0 && r.soundA === cur.soundA && r.soundB === cur.soundB);
+    // Nor does SWAP: the same two chips, each with its own pips (crossingSeats keeps a seated chip in its socket).
+    const walking = crossing || (this.crossing && this.pairA > 0 && this.pairB > 0 && (swap || (r.soundA === cur.soundA && r.soundB === cur.soundB)));
     if (walking && r.soundB >= 0) r.splitA = Math.max(0, Math.min(23, c.splitA));
     if (!walking) this.crossing = false;
     const changedA = r.soundA !== cur.soundA;
@@ -1234,6 +1252,7 @@ export class Governor {
     v.since = t;
     v.patch = -1;
     v.lastStrike = -Infinity;
+    v.drained = 0;
     v.units = visitor ? tierUnits(this.visitorChip, tier) : 0;
     v.index = this.list.length;
     this.list.push(v);
@@ -1314,6 +1333,21 @@ export class Governor {
     if (this.currentLead === v.id) this.currentLead = -1;
     v.id = -1;
     this.pool.push(v);
+  }
+
+  /** Visitors routing: a Parasite's host is re-claimed a tier down as it loses units, and back up once it's free. */
+  private drainRetier(v: Voice, m: Matter, t: number): void {
+    const d = drainedUnits(m);
+    if (d === v.drained || v.id === this.keeperId) return;
+    if (v.drained === 0) v.baseTier = v.tier;
+    v.drained = d;
+    const socket = socketForKind(v.kind);
+    const chip = socket === 1 && this.chips.soundB >= 0 ? this.chips.soundB : this.chips.soundA;
+    const tier = drainedTier(chip >= 0 ? chip : 0, v.baseTier, d);
+    if (tier === v.tier) return;
+    v.tier = tier;
+    this.req.claim(t, v.id, tier, TUNING.defaultPriority, v.role, false, false, socket);
+    v.patch = -99; // the claim carries no patch: send it again
   }
 
   /** Visitor tier, thinned to fit the 7-unit cap. */
@@ -1899,7 +1933,7 @@ export class Governor {
     // 4. Quantize
     const st = (flags & ON_TIME) !== 0 ? t : this.quantize(t, (flags & DIRECT) !== 0);
     // 3. Density (decided at the sound time's beat)
-    let s = strength * this.ownerGain(owner) * this.duckGain(x, y, flashId);
+    let s = strength * this.ownerGain(owner) * this.duckGain(x, y, flashId) * drainGain(m); // Visitors routing: a Parasite's host decays
     if (this.kindMuted(kind, st)) s = 0;
     if (!exempt && !this.admit(role, st, s)) s *= TUNING.flickerGain;
     // Taboos
@@ -1952,6 +1986,7 @@ export class Governor {
         continue;
       }
       const m = this.world.get(v.id);
+      if (m && v.id === m.id && !v.visitor && (v.drained !== 0 || (m as { drained?: number }).drained)) this.drainRetier(v, m, t); // Visitors routing: a Parasite drains its host
       if (m && m.patchOverride !== v.patch && v.id === m.id) this.sendPatch(v, m.patchOverride, t);
       if (!v.sustained) continue;
       if (!m) continue;

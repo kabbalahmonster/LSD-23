@@ -4,6 +4,7 @@
  * Query: ?started=1&deck=1&panel=laws|time|chip|dims&settings=1&fault=audio|cartridge|video&pressure=1..4&glyphs=1
  *        &inspect=<object id>&hover=1&scale=1.5|2&contrast=1&install=1
  *        Session 3: &ghosts=<n>&plan=1&boot=1&faults=1&stress=1&undo=1&dock=time,chip,laws,dims&carts=1&pair=1&visitors=1
+ *        Session 5: &oracle=<n> (Oracle changes to undo: the Laws panel's UNDO)
  */
 import { createChannels } from '../../app/channels';
 import { SH, OF, OE, SNAP_HEADER, OBJ_STRIDE, RH, REPORT_UNITS_BASE, REPORT_UNIT_FLAGS_BASE, UnitFlag, TS, IF, Intent } from '../../core/protocol';
@@ -98,6 +99,7 @@ function publish(t: number): void {
   s[SH.thresholdA] = pair[0];
   s[SH.thresholdB] = pair[1];
   s[SH.corruptionStage] = q.get('faults') ? 3 : 0;
+  s[62] = Number(q.get('oracle') ?? 0) || 0; // SNAP_ORACLE_UNDO: the Laws panel's UNDO
   s[SH.tideRoot] = (Math.floor(t / 4000) % 4) * 5;
   s[SH.anchorId] = 1;
   s[SH.objectCount] = objs.length;

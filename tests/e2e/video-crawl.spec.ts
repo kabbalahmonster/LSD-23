@@ -23,6 +23,9 @@ const CHIPS = [
   { key: 'nebula', q: 'chip=nebula' },
   { key: 'glyph', q: 'chip=glyph' },
   { key: 'glyph2d', q: 'chip=glyph&force2d=1' },
+  { key: 'prism', q: 'chip=prism' },
+  { key: 'cathode', q: 'chip=cathode' },
+  { key: 'horizon', q: 'chip=horizon' },
 ];
 const SHAPES = [
   { key: 'portrait-phone', width: 390, height: 844 },

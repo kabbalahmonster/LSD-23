@@ -8,7 +8,7 @@ import { SOUND_CHIP_DESCS } from '../chips/sound';
 import { SoundChipId, SOUND_CHIP_KEYS, VIDEO_CHIP_KEYS, VideoChipId } from '../core/types';
 
 /** Video chips' revisions, for the Sim Worker (which doesn't load video code). A test keeps this in step with their descriptors. */
-export const VIDEO_REVISIONS: Partial<Record<number, number>> = { [VideoChipId.Nebula]: 1, [VideoChipId.Glyph]: 1 };
+export const VIDEO_REVISIONS: Partial<Record<number, number>> = { [VideoChipId.Nebula]: 1, [VideoChipId.Prism]: 1, [VideoChipId.Cathode]: 1, [VideoChipId.Glyph]: 1, [VideoChipId.Copper]: 1, [VideoChipId.Horizon]: 1, [VideoChipId.Silt]: 1 };
 
 export type RevisionOf = (kind: 'sound' | 'video', id: number) => number | null;
 

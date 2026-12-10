@@ -535,3 +535,152 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Results:** unit 1,195/1,195; svelte-check 0 errors; browser 56 passed, 18 skipped by design, on desktop and phone profiles; crawl 161/161 (Dust and a sample re-run on the final code, Psalm slot 17 re-run after its last fix; the other single-chip rows predate the final fixes); 21 Daughterboard samples pass; H6 WAVs regenerated. Bundle about 415 KB gzipped.
 - **Psalm's lost kick:** a kick on a voice just struck by a snare, with no units free, went to a sub-voice with no resonators, in silence. It now takes the anchor's own voice. Regression tests added.
 - **Not verified:** nothing was heard, or run on a real phone. All checkpoints are PENDING. `build/s4` merged into `main` at the owner's request. Not pushed.
+
+## 2026-12-09: Session 5 (Phase 4b)
+
+### Owner instructions
+- Continue to the next phase (Phase 4b), fast, with as much parallel work as possible. This is approval to start Session 5 while the checkpoints stay pending.
+- Report: "only a click-like drum when I click, not rhythm and geometry like it used to; should be more intuitive on start."
+
+### The "only a click" report (lead)
+- **Reproduced?** No, in headless Chromium. Session 3 (`build/s3-finish`) and current `main` behave the same on a fresh profile, a returning visit, the non-isolated postMessage fallback, and the owner's dev server under a Pixel 7 touch profile: the first tap brings the heartbeat Pulsar and a kick pattern that keeps going.
+- **Likely cause:** a returning session whose autosave holds a world with no Pulsar. 22 said no heartbeat on return, so each tap made only a Pulse and its Contact Tick: a click.
+- **Change (22 updated, owner's instruction outranks it):** if the restored world has no Pulsar, the heartbeat comes in at the first touch, at full level; the −6 dB lead-in stays first-visit only. It's an app-level SimCore option (`heartbeatIfEmpty`, on in the Sim Worker) so offline harnesses and the crawl start as before. Test added. Guide's Autosave section updated.
+- **Not verified on the owner's device.** If it's still only a click with a Pulsar on screen, that's a different fault, and the owner should say which device and URL.
+
+### Open issue 4: the silent Keeper kick on other chips (lead)
+- **Confirmed** with one cross-chip test (`src/audio/keeper-kick-chips.test.ts`): a Keeper kick on the anchor's running snare, with no units free, was silent on Sparrow, Tin Whisker, Marrow and Dust (Halcyon plays it on Noise; Mnemosyne's kit needs no page; Psalm was fixed in Session 4). A control with free units passes on every chip.
+- **Fix:** Psalm's, on all four: with no unit spare, the Keeper's kick takes the anchor's own voice instead of an empty sub-voice. Sound chip and audio tests 464/464. Crawl not re-run yet; golden renders unaffected.
+
+### Lore channels and the Service Manual (specialist report, merged)
+- `public/service-manual.html` (self-contained, prints, precached): Sections 1–9, Appendices A, B, then two blank pages and Appendix Z (18's FT5 text verbatim, not in the contents). Section 5 is fault codes, matching the audio fault screen's "SECTION 5". Reached only from the bottom of the SERVICE MENU.
+- `src/data/lore.ts` + 16 tests: `OP24_NEVER` forbids touch/player/asking words in every Operator 24 line in the app and in the manual outside Appendix Z.
+- **Bridge wiring (lead-reviewed):** fault lines now carry their address, so `FAULT_CODES` text and `TABLE FAULT AT $0018` finally reach the screen. Player-visible: guide updated.
+- Socket 24: an unlabelled footprint on the Bay board under X-Ray only, `aria-hidden`.
+- **Eggs (D53, never "fix", never list in the guide):** ~1 in 23 fault asides (OPERATOR 24 NOT IN TABLE; ENTRY 24 SKIPPED; BIT 24 STUCK, BYTE HAS 8; COUNTED TO 24; LAW CONSTANT 24 UNDEFINED); ~1 in 23 Cartridge small print (OPERATOR 24 NOT INCLUDED; COVERS OPERATORS 1 TO 23 ONLY; FOR OPERATOR 24, SEE APPENDIX Z); X-Ray row OP 24 ... NOT FITTED (static); Fake Crash boot lines WARM START ... NOTHING HAPPENED / LAST BAR ... KEPT (needs `bootText({crash:true})` from the Fake Crash); in the manual, the contents skip page 24, revisions A–W with X never issued, $0018 "a coincidence", the trace redrawn three times, "no record of an LSD-24", printings A and B withdrawn, and the Fnord field note.
+- Not built: Encyclopedia Entry 24 (no surface yet). Unverified in a browser.
+
+### Horizon (specialist report, merged)
+- `src/chips/video/horizon/`. The screen stays the play plane: each object sits on the camera ray through its world position, over a tilted floor, so touch needs no inverse mapping in the input layer. 23 facets per object, on the body or loose (motes, shards, fallen segments). Pressure 1–4 takes 0/4/8/13 facets off a body, minimum 3.
+- Mesh table at **$B000–$B4DF** (video region), installed via `ROM_INSTALLERS` (lead wiring). Glyph sits at $7000.
+- Mappings: pitch = ripple height, loudness = light pools/fog/horizon glow, harshness = vertex jitter, kick = floor lift. Crunch: 240→120 px, 31→7 colour levels. Bang under Safe Light is a bloom, invert ≤ 0.3.
+- **The WebGL side has never rendered.** The specialist's one-off headless screenshot was refused by its permission check; shaders were reviewed by hand only. Not yet in `session4Chips`, so the Bay doesn't offer it until video availability is switched on with the other four.
+
+### Visitors and Attract Mode (specialist report, merged)
+- Swarm (boids, 23–64, ≤ 8 audible Sparks), Mimic (Markov over degree × length, error 5%→30%), Gardener (L-system Strings, ≤ 8, arpeggio a bar ahead), Hive (rule 110 on three 16-cell rings), Oracle (one change every 23 bars, undo log of 8), Parasite (infects via the Saucer's scratch-patch path, drains 1 unit per 4 bars, floor 0.35), Fnord (no body; 1 in 230 per bar at Strangeness ≥ 0.55, a 0.006–0.018 su nudge).
+- Attract Mode after 138 s idle; never Parasite or Fnord; doesn't raise Corruption.
+- **Additive wiring (lead-reviewed):** `sim-core` passes corruption and routes Intents to `visitors.noteInput`; `Body.drained`; Governor `drainGain`/`drainRetier` (skips the Keeper); `SH.attract = 61`, `SH.oracleUndo = 62`; Visitors may strike and patch only their own bodies; `Intent.undoOracle`.
+- **Decisions:** every Visitor sounds by striking its own body; Oracle stays 1–3 readings; Parasite leaves once shaken off; Mimic's errors are pitch and length only.
+- **Still to build:** X-Ray's 24th pip reading slot 61, a Laws UNDO driven by slot 62, `visitorSeen` for the new six, and chips drawing Swarm motes and Hive cells.
+
+### Corruption 4–5, MIDI, gamepad, tilt (specialist report, merged)
+- **Mutiny:** 230 B/s; half of Program Rot copies a 4–24 byte run over a neighbour slot inside the Leash; Keeper spared below Drift.
+- **Fake Crash:** on a bar line, 1/3 chance once allowed, 1–2 bars, at most once per 23 bars; only Leash ≥ 0.5 and Invaded (or forced); never from Stress, in Hold or before the first touch. No damage while down; the reboot reseats Working Memory exactly. Picture: a static 8×8 tile mosaic of real Working Memory bytes, channels capped at 0.5, built once, touch opens a hole onto the live world; reduced motion fades. Buzz loop bar/96 (12–40 ms) at 0.5, before the limiter. Safe Light and limiter always after it; flash analyser passes with a 10 Hz touch storm.
+- **Contract additions (logged):** `SettingId.tilt = 8`; `SocketOp.fakeCrash = 64` with preallocated loop buffers in the socket host; `world.setTilt`; `FakeCrashLayer` in `render/core.ts` before `safe.run`; Glyph 2D `crash` field.
+- **Lead wiring:** the Fake Crash boot passes `crash` to `bootText`, so its WARM START lines show.
+- **Tilt** only while Gravity is Tilt, permission asked inside a tap. **Gamepad:** sticks are two virtual fingers through the real Recogniser. **MIDI:** off by default, SERVICE MENU toggle; notes 36–58 strike objects, others make Pulses; CC64 Hold, CC70–78 macros and laws. Every output is an Intent touch can already send (rule 11).
+- **Unverified:** none of it ran in a browser or on a device.
+
+### Visitors on screen (specialist report, merged)
+- X-Ray's 24th pip goes dark while `SH.attract` is 1 (the 90 s idle guess is gone). Laws panel UNDO appears only while `SH.oracleUndo` > 0, sends `Intent.undoOracle`, with marks counting what's left.
+- Cast lights remembered per device (`lsd23.seen.v1`, never in a Cartridge); Fnord can never get one.
+- Swarm motes and Hive cells drawn in Nebula, Glyph (GPU and 2D) and Horizon. Horizon keeps 23 polygons: the Swarm is an 8-polygon core plus 15 flying.
+- **Changed behaviour:** in Glyph, punctuation is exempt from the Visitor blink (otherwise dozens of motes would flash as solid cells); a Visitor's orbiting dot no longer blinks.
+- **Contract (lead):** `SH.attract = 61` and `SH.oracleUndo = 62` named in `protocol.ts`; the director and UI now read them from there.
+- **Open:** a Hive with no Pulsar has no centre in the snapshot, so no chip can draw its cells then.
+
+### Prism and Cathode (specialist report, merged)
+- **Memory:** Prism pattern atlas $7800–$87FF; Cathode vector ROM $8800–$8FFF (registers, 64 shapes, stroke font). Both installers in `ROM_INSTALLERS` (lead). Copper and Silt told to stay in $9000–$AFFF or $B4E0–$BFFF.
+- **Prism:** CPU compositor per scanline into a 224-line indexed picture; GPU does colour lookup, scale-up, glow. Atlas pixels are shade codes, sprites carry a hue; 9-bit colour. Sprites 8/16/32/64 px (64 uses 2 slots a line). Fingers and Void cores never rotate out. Flicker claim order turns at 6 Hz under Safe Light, 20 Hz without. Muted/dying matter in shadow mode.
+- **Halcyon + Prism Cross-Bus:** Halcyon's patch table folds onto Prism's colour RAM; only bytes that differ from the factory table XOR in, only with Halcyon's magic byte present; black and transparent never touched.
+- **Cathode:** "screen-length" is the long side; blank travel costs a third; rolling refresh when over budget, fingers first. Short pictures burn brighter (0.7–1.5). Scope mode rebuilds the signal from the Chip Report (a true sample tap would need a new channel). Phosphor auto picks amber/green/white from the Dimension accent; Visitors stay mint. A LONG coordinate flag the factory ROM never sets makes Corruption throw long stray lines.
+- **Open:** Cathode's phosphor ($8802) and scope ($8803) registers have no touch control yet (rule 11 says every musical result by touch; these are visual, flagged for the owner).
+- **Verified:** shaders compile and both boot screens play in lab E on SwiftShader. Flash checks pass before Safe Light. Frame rates under load (~14–18 fps on SwiftShader, quality 3) aren't trustworthy; Prism's CPU side ~25 ms/frame under load 8–13, unmeasured on a quiet core.
+
+### Copper and Silt (specialist report, merged)
+- **Copper:** 240 lines on the short side; its 23 are colour writes per line. Every sounding voice is a group of raster bars at its height (pitch = spacing, loudness = brightness, harshness = per-line noise, kick = jump). Over budget, whole spans are kept by importance; one leftover write lets the next span's colour bleed right, once per line. Program at **$9000–$94FF**.
+- **Silt:** 144 px short side, 4 shades, ordered dither, a dark backlit panel (unlit = black, so "loudness → darkness" reads as driven deeper into the shades). Its 23: at most 23 changed rows rewritten per tick, so busy scenes tear. Tables at **$B800–$B9FF**.
+- **Conflict resolved (13, 17 updated):** the docs said the Copper List is rebuilt each frame inside Working Memory, exempt from healing. Mnemosyne and Dust read video memory, so the picture would feed back into sound (rule 5). Built instead: the program lives in Working Memory and heals; the per-line list is expanded from it each frame in the renderer's own memory.
+- **Not built:** Tin Whisker + Copper Cross-Bus (a sound-chip write range would have to live in live scratch memory).
+- **Numbers (loaded machine):** Copper 2.5–10 ms CPU a frame, the main phone risk; Silt 2.5–4 ms. Raw flash analysis before Safe Light: 0 frames flagged on both.
+
+### All seven video chips in stock (lead)
+- `session5Chips` and `BUILT_CHIPS`: every chip in the design is now built. Video revisions 1 for all seven; `VIDEO_MEMORY` rows for Copper, Horizon, Silt; all six table installers in `ROM_INSTALLERS`. New test `src/app/video-rom-ranges.test.ts`: each installer writes only inside its own range in the video region, and no ranges overlap.
+- Crawler harness now takes availability from `BUILT_CHIPS`, so it can't fall behind the app again. The Dimension test now checks each Dimension opens on its catalogue video chip.
+
+### Operator's Guide, Session 5 (two editor passes, merged)
+- Guide at REV 23 (of 4), matching d8afffa; design/25 coverage table has rows for everything Session 5 added. Fact-checks fixed 17 draft-vs-code errors across both passes (e.g. Fake Crash also needs Strangeness ≥ 0.8; only four Dimensions reach stage 5; Psalm ticks at 40 Hz, not 50/60).
+- ~~Gap: Prism, Cathode, Copper and Silt didn't draw the Swarm's flock or the Hive's cells~~: closed, all seven chips draw them (below).
+- **For the owner:** whether Silt belongs under accessibility (17 says "once tested"); Cathode's phosphor/scope control.
+
+### Swarm and Hive on the last four chips (specialist report, merged)
+- Prism: mote sprites take turns with matter (fingers and Void cores claim first); cells are 2×2 ring blocks using no sprite slots. Cathode: short strokes along each boid's path, costing beam. Copper: one-line ticks and two-line spans at decoration priority, only from writes left after everything audible. Silt: single pixels and 3×3 dithered blocks through the 23-row refresh. 9 new tests in `visitor-draw.test.ts`. Guide Section 10 updated (rev 5 of REV 23).
+
+### Owner decisions (2026-12-10)
+- **D55:** Cathode's phosphor and scope registers get a Chip panel control. Built by a specialist (below, when merged).
+- **D56:** Silt is the calm, low-stimulation option in guide Section 14. Worded without a battery claim, since power hasn't been measured.
+
+### D55 built: Cathode adjustments (specialist report, merged)
+- Chip panel shows **LSD-VB23 ADJUSTMENTS** while Cathode is in VIDEO: PHOSPHOR (Auto, Green, Amber, White, Duo) and SCOPE (Off, Overlay, Scope only). Auto and Off are factory. Closes the Prism/Cathode "Open" note.
+- `VideoChipDescriptor.controls?` (additive); `src/chips/video/controls.ts` allowlists only $8802 and $8803. Edits go through `Intent.chipEdit` → `ChipEdits` → `wm.writeLegit`: Corruption heals back to the pick, Reseat keeps it. Only the player's hand can edit. New dependency: `src/memory/chip-edits.ts` imports `src/chips/video/controls.ts`.
+- **Cartridge (additive, format stays 1):** `videoEdits: Array<[address, byte]>`, validated against the allowlist; older Cartridges load with `[]`.
+- **For the owner:** SCOPE ONLY hides the whole world (Visitors, the Bang, the Panic sweep): only the trace and finger crosses remain. That may stretch rule 1 and "the world always fills the screen". It already existed in the register; D55 puts it a tap away.
+
+### Session 5 crawl (lead)
+- Fresh crawl of all 161 combinations (old rows moved aside). **149/161 pass.** All 12 failures are in slots 19 (Bad Sector) and 23 (Deep Field): 'leak' on 12 rows, plus loudness on 0-19 and keeper-lost on 3-19.
+- Reproduced on Marrow slot 23: a Visitor (the Gardener) can plant a String after a Panic, before the sweep removes it, and in another run a Governor voice outlived its object. Handed to a specialist with the repro.
+- **D57 (owner, settled after two rounds):** keep a Scope mode, uphold rule 1. Scope only no longer hides the world: the trace leads at full strength and the world is drawn at `SCOPE_WORLD_DIM` 0.2 behind it, fingers at full. The panel option is now SCOPE. A test runs all 256 scope bytes and checks the world is always drawn.
+- **Owner:** start the remaining build items in parallel: chip datasheets (D54), the Tin Whisker + Copper Cross-Bus, the two engine issues (recording postMessage, Safe Light headroom), and the UI rough edges.
+
+### UI rough edges (Interface specialist report)
+- **Kit row:** shows the selected sound socket's chip names (`kitChip` in `bay.ts`), labelled KIT: <CHIP> with two chips. The kit stays one choice (the Style's `SR.kit` byte, sent to both sockets), so no per-socket kit was added: that would need a contract change for little gain.
+- **Dice CHIP (23 "The Dice", 15 Daughterboard):** the spec gives no rule for B, and silently emptying it works against "musically safe". A CHIP roll now keeps the Bay's shape: one chip stays one; a seated, unpinned B gets a new chip (never A's), with the same split. Pins are passed to `rollDice` so picks avoid a pinned chip. `reseat-tail.test.ts` relied on the old eject; it now uses the B replacement (same tail path).
+- **SWAP:** one gesture in the Bay (Swap button beside Pin, or drag a sound socket's chip onto the other). Sent as two `installChip` Intents, socket A first with B's chip; the Governor reads that as a swap (`pendingSwap`), so on the downbeat each chip keeps its own pips (split turns round, from wherever a crossing has walked it, 0 and 23 included) and its pin bit. A swap mid-crossing keeps `crossing` set; `crossingSeats` already keeps a seated chip in its socket, so the walk carries on. No contract files touched.
+- **#0322:** PATCH removed from the anchor's Inspector ring, per 06 ("Everything here is optional") and rule 12: the anchor plays the kit's kick, snare and hat, each its own recipe, and one patch over all three would make them one sound. Its timbre is the Kit row. PATCH BY KIND still skips the anchor (documented).
+- Guide: Sections 6, 7, 11 and 17 (field note and #0322 closed), changelog row 23 (of 5); 25's ticket and coverage rows. Unverified: the drag on a real phone (touch-action pan-y on the sockets), and how the swap's double clunk sounds.
+
+### UI rough edges (specialist report, merged)
+- **Kit row** shows the selected sound socket's chip's kit names, labelled KIT: <CHIP> when two are seated. The kit itself is still one choice both chips follow (`SR.kit`).
+- **Dice CHIP** keeps the Bay's shape: one chip stays one; an unpinned seated B gets a new chip, never A's; the split stays; pinned sockets stay; with two chips available it swaps them. Spec silent; "musically safe" read as never emptying B.
+- **Swap** button beside Pin, or drag one sound socket's chip onto the other. Each chip keeps its pips and pin; a swap mid-crossing keeps the walk. Two reboots, so a double clunk.
+- **#0322 closed:** PATCH removed from the anchor's Inspector ring. The anchor plays three kit recipes; one patch over all three would make them one sound (rule 12). Its timbre is the Kit row.
+
+### D54 built: chip datasheets (specialist report, merged)
+- `src/ui/datasheet/`: 14 sheets built from descriptors, ROM factory bytes, layouts, Cross-Bus, Consoles, revisions and the Hack Library, so they can't drift. Opened by a DATASHEET button in the Bay's button row; lazy chunk 10.7 KB gzipped (+1.4 KB on first load), precached for offline.
+- **Decisions:** a non-modal paper sheet over the world; in portrait a bottom sheet of ~86% height (taller than 06's ~40% for panels, because a spec sheet needs room). Muted paper tone (#d9d3c3) so it isn't a big bright flash. Hand-written SVG, no dependency. No global hotkey.
+- **Eggs (D53, never "fix", never in the guide):** 24-pin DIP with pin 24 "NC: No internal connection. Do not connect."; date code 2323; units Min 23 / Typ 23 / Max 23; "Not orderable. Supplied."; revision date "NOT RECORDED"; footer "Nobody here remembers furnishing it."; the 23-cell unit grid leaves a 24th slot empty.
+- **Unverified:** phone look and scrolling, a real screen reader, the four-button row in a narrow panel. If focus leaves the sheet, Escape closes the panel instead (CLOSE still works).
+
+### Crawl leaks fixed (specialist report, merged)
+- **Cause 1 (slot 23, all chips):** Visitors knew nothing about Panic; the Gardener's String queued for the Panic's own step was born after the sweep marked what to remove, and its `onLeave` only deleted Strings already planted. **Fix:** `director.panic()`: every Visitor leaves (taking what it planted), alterations heal with pins cleared, and a quiet window (one bar, or the sweep's crossing if longer) blocks arrivals and Visitor matter. Matter queued by a Visitor that has left is dropped at any time. 22 §Panic and the guide clarified.
+- **Cause 2 (slot 19 crowded, 6 chips; predates Session 5):** a damaged Tick Program sent a released voice past byte 255, and the pc wrapped into hold code that loops forever, even after healing. **Fix:** `RELEASE_MAX_TICKS = 255` in `src/memory/tick-machine.ts`: a voice still running 255 ticks after Release fades out over 6 ticks. Clean releases on all 7 chips finish within 62 ticks, so normal sound is untouched.
+- **The "voice outlived its object" variant** wasn't reproducible: instrumented, every leftover voice belonged to the living orphan String.
+- **Crawl, slots 19 and 23 × 7 chips: 12/14 now pass.** Left: 0-19 loudness −20.8 LUFS (Corruption on Glitch/IDM; −16.6 with Corruption off; −16.5 on Session 4's code) and 3-19 keeper-lost, 1 Crush kick in 32 (Mutiny reached via the Pressure-4 raise). Handed to a Corruption specialist.
+
+### Tin Whisker + Copper Cross-Bus (specialist report, merged)
+- Psalm + Glyph pattern: a 256-byte wire ring at **$FD00–$FDFF** in scratch (live, never healed), defined in `cross-bus.ts`. One bit per Copper line at 14.4 kHz (240 lines × 60), majority-sampled. Tin Whisker only writes it; its audio is identical whether the ring is closed, open or overwritten with garbage (rule 5).
+- Copper XORs each high line's lit writes with `CP.wireMask` (+$080, clean 0x02, blue's top bit only, so a fast wire reads as hue shimmer, not a strobe). Black stays black; the 23 writes per line are unchanged. Active only when the pair is seated, the magic byte is present and the head moved in the last 0.25 s.
+- FlashAnalyser on every line flipping on alternate frames: 0 flagged. **Unverified:** the look on a phone; stripes lead the sound by the output latency.
+- Every Cross-Bus pairing in the design is now built.
+
+### Panel scrolling over sliders (owner's phone report, fixed)
+- **Cause:** PhysSlider had `touch-action: none` on the track and its whole wrapper, captured the pointer and set the value on pointerdown, so every touch was claimed before the browser could scroll.
+- **Fix:** `src/ui/controls/axis-drag.ts`: on touch nothing is captured or changed on pointerdown; after 8 px, mostly along the axis starts the drag from where the finger landed, mostly across lets the panel scroll. Tap-to-jump moves to pointerup, only if no scroll started; a cancel mid-drag puts the value back. Mouse and pen grab at once as before. Applied to every horizontal PhysSlider, the SPLIT row and the swap-drag sockets. PadButton and ActionKey use `touch-action: manipulation`; press-and-hold keys (Stress, Big Crunch) keep `none`, so a swipe starting on them still presses them. Vertical faders (landscape Deck) grab at once.
+- Tests: 11 unit, plus `tests/e2e/panel-scroll.spec.ts` (phone, real CDP touch): it failed on the old slider and passes on the new one.
+
+### Last two crawl failures fixed (Corruption specialist, merged)
+- **3-19 keeper-lost:** not Mutiny's copy. A damaged kick-patch strike-decay byte (0 = 0.03 s) with a half-speed Clock Slip: Mnemosyne applied the held decay on the strike's own first tick, so the kick reached −80 dB before its first sample. **Fix:** the Keeper's strike tick plays at full level; decay starts on the next tick (`mnemosyne.ts` ~1033). A damaged byte now gives a click, which is timbre. Also fixed a real Leash gap: the tick machine's Mutiny POKE could redirect into the Keeper slots on any Leash; below Drift it can't now (`KEEPER_PROGRAM_SLOTS`, `KEEPER_SHAKEN_LEASH_BYTE` = 127, tested against `leashLevel`).
+- **0-19 loudness:** bisected to the commits that filled the video tables (227be2b, d8afffa). The Corruption code is unchanged, but Table Scramble now draws different damage, so it isn't a regression. That damage exposed a missing guardrail: a damaged kick burst at +26 LUFS held the bus rider's measurement up for ~6 bars, keeping the trim at −14 dB. **Fix:** the rider measures at most a full-scale signal (`RIDER_MAX_MS = 2`, about +2.3 LUFS); anything louder is the limiter's job. Row: −20.8 → −16.7 LUFS.
+- Rows 0-19, 3-19, 3-23 pass. The rider cap applies everywhere; the full crawl checks for movement.
+
+### Safe Light output guard and the recording ring (specialist report, merged)
+- **Safe Light was failing far more than "1 run in 45":** 89/113 GPU strobe runs and 115/200 uneven-frame-rate CPU runs went past the area limit, judged from frame 0. **Three causes:** (1) engagement was decided from the chip's image and ramped at 12/s, so the crossing frame showed nearly unlimited; (2) the blend mixed sRGB-encoded values, so falls ran ~2× faster than the 0.8 s low-pass; (3) the tests only judged after the first second, hiding (1).
+- **Fix (rule 10):** Safe Light tracks its own output with the reference tracker, blends per cell in linear light, and while >60% of the area limit is one transition short, holds each such cell to the largest weight that can't flash. `ENGAGE_MARGIN` unchanged. After: 0 excursions on every case (CPU, GPU float and 8-bit, Fake Crash with a touch storm, Prism/Copper/Silt/Cathode/Glyph 2D). Cost: ~0.4% of cells held per frame on busy scenes; CPU blend 2.1 ms vs 8.4 ms. 24 updated.
+- **Recording (rule 4):** `PcmRing` (additive contract in `src/core/channels.ts`), 2^19 frames, drained every 50 ms; the worklet never posts while recording when isolated. Fallback uses a preallocated pool (the browser still clones). Dropouts are reported: `TAPE DROPOUT: N.NN S LOST. WAV SAVED ANYWAY.`
+- **Outside its folders:** Glyph's 2D path calls `protect()` with the reference sampler (the old sampler read ~25% bright).
+- **Audit:** the harness flagged a possible destructive action. Its own list shows only deletions of its scratch files and builds into its own `dist/`; nothing outside its worktree and the scratchpad. Checked independently: main checkout, branches, other worktrees and the owner's dev server untouched.
+
+### End of Session 5 (lead)
+- **Results:** unit 1,497 + 2 skipped on the full run (one timing test passed alone), then 629 on every area changed after it; browser 72 passed and 34 skipped by design, then 38 on the changed areas (video crawl with Safe Light, panel scroll, export, first touch); **crawl 161/161** on the final code; svelte-check 0 errors. Main script 259 KB gzipped.
+- **Not verified:** nothing has been checked on the owner's phone or a strong GPU, and no independent flash analyser has been run. All checkpoints are PENDING.
+- `build/s5` merged into `main` at the owner's request. Not pushed.

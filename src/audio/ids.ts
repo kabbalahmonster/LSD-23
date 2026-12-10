@@ -32,8 +32,11 @@ export const PATCH_SLOT_LABELS = ['BRASS', 'GLASS', 'SLAP', 'WARM', 'PLUCK', 'ME
  *              and Threshold migration. Voices stay where they are unless a socket's share reaches 0 or leaves it.
  *  chime 62    chime row (src/data/consoles.ts) + 1, root Hz (optional) — a boot chime with no swap: a video swap that makes a Console.
  *  crossBus 63 socket, start, end, amount — open a chip's Cross-Bus window (src/data/cross-bus.ts); start < 0 closes it.
+ *  fakeCrash 64 durationSamples (≤ 0 ends one now), loopSamples, level 0..1 — Corruption stage 5 (13): the post-chip mix
+ *              freezes into a short looping buffer for that long, then crossfades back. The chips keep running underneath,
+ *              so the groove returns in time. A Contact Tick down stutters the loop. Contact Ticks and the limiter follow it.
  */
-export const SocketOp = { setKit: 36, dejaVu: 37, chipByte: 60, setSplit: 61, chime: 62, crossBus: 63 } as const;
+export const SocketOp = { setKit: 36, dejaVu: 37, chipByte: 60, setSplit: 61, chime: 62, crossBus: 63, fakeCrash: 64 } as const;
 
 /** Host-internal voice ids: Wake Chord −5001…−5004 (socket-host), boot chime −5101…−5106. */
 export const BOOT_IDS = [-5101, -5102, -5103, -5104, -5105, -5106] as const;

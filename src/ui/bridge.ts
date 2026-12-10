@@ -6,6 +6,7 @@
  *   const input = attachInput(canvas, channels, { firstTouch: ... });
  *   const handle = mountUI(overlayElement, { channels, input, onSettings });
  */
+import { tilt } from '../input/tilt';
 import { mount, unmount } from 'svelte';
 import type { Channels } from '../app/channels';
 import {
@@ -34,7 +35,7 @@ import { ui, actions, wake, panelOpen, PIP_COUNT, type FaultKind, type Pip } fro
 import { ghostsFromMasks, workbenchActive, shouldShowBoot, UndoOffer, ROLL_UNDO, UNDO_OFFER_MS, dimensionLanded, landingWaitMs } from './groove';
 import { bootText, faultText, CAPTURE_EMPTY, CAPTURE_FULL } from './bay';
 import { labelled } from './cartridges';
-import { loadPanelEdits } from './chip-controls-state.svelte';
+import { loadPanelEdits, loadVideoEdits } from './chip-controls-state.svelte';
 import { cartHash } from './label';
 import { chipAvailable as dataChipAvailable } from '../data/dimensions';
 import { catalogueNumber, type Cartridge } from '../storage/cartridge';
@@ -42,6 +43,8 @@ import { loadSettings, saveSettings, effectiveReducedMotion, SettingId, type Set
 import UIRoot from './UIRoot.svelte';
 import { createBlipper } from './blip';
 import { readTarget, Field, type InspectTarget } from './inspector';
+import { loadSeen, saveSeen, meet } from './visitor-seen';
+import { oracleUndoCount } from './visitor-slots';
 
 export interface UIDeps {
   channels: Channels;
@@ -66,7 +69,7 @@ export interface UIDeps {
   /** Insert a (validated) Cartridge from the library, a file or a link into the running world. */
   onLoad?(cart: Cartridge): void;
   /** The audio engine's recorder, once it exists (WAV export). */
-  recorder?(): { startRecording(): void; stopRecording(): Promise<Blob>; readonly recording: boolean } | null;
+  recorder?(): { startRecording(): void; stopRecording(): Promise<Blob>; readonly recording: boolean; readonly recordingDropped?: number; readonly sampleRate?: number } | null;
   /** The Cartridge this session opened with: panels that mirror the Sim start from it. */
   restored?: Cartridge | null;
   /** Which chips are built (default: the data/dimensions availability hook). */
@@ -109,7 +112,10 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
   ui.settings = { ...settings };
   ui.hapticsAvailable = haptics.available;
   haptics.enabled = settings.haptics;
-  deps.input?.setOptions({ haptics: settings.haptics, oneFinger: settings.oneFinger, captureBars: () => ui.captureBars });
+  deps.input?.setOptions({ haptics: settings.haptics, oneFinger: settings.oneFinger, captureBars: () => ui.captureBars, midi: settings.midi });
+  deps.input?.midi?.subscribe((st) => (ui.midiStatus = st));
+  tilt.subscribe((st) => (ui.tiltStatus = st));
+  ui.visitorSeen = deps.storage === undefined ? loadSeen() : loadSeen(deps.storage);
 
   const send = (code: number, ...payload: number[]): void => void writer.send(code, writer.nextHandle(), ...payload);
 
@@ -123,7 +129,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     ui.settings = { ...settings };
     save(settings);
     haptics.enabled = settings.haptics;
-    deps.input?.setOptions({ haptics: settings.haptics, oneFinger: settings.oneFinger });
+    deps.input?.setOptions({ haptics: settings.haptics, oneFinger: settings.oneFinger, ...('midi' in changed ? { midi: settings.midi } : {}) });
     if (changed.oneFinger === false && ui.oneFingerArm) actions.arm(0);
     ui.reducedMotion = effectiveReducedMotion(settings);
     for (const [k, v] of Object.entries(changed)) {
@@ -216,6 +222,9 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     const blob = await rec.stopRecording();
     const { downloadBlob, wavName } = await import('./cartridges');
     downloadBlob(blob, wavName());
+    // Never a silent gap: if the machine couldn't keep up, the WAV is saved anyway and says how much it lost.
+    const lost = rec.recordingDropped ?? 0;
+    if (lost > 0) pushFault(dropoutText(lost, rec.sampleRate ?? 48000));
     return true;
   };
   actions.showFault = (kind, detail) => showFault(kind, detail);
@@ -321,6 +330,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     ui.kindPatch = deps.restored.kindPatch.slice();
     if (deps.restored.kit >= 0) ui.kit = deps.restored.kit;
     loadPanelEdits(deps.restored.patchEdits, deps.restored.chips.sound, deps.restored.benchEdits);
+    loadVideoEdits(deps.restored.videoEdits);
     ui.splitA = deps.restored.chips.sound.length > 1 ? deps.restored.chips.split : 23;
     ui.thresholdA = deps.restored.threshold.a;
     ui.thresholdB = deps.restored.threshold.b;
@@ -440,6 +450,8 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       edge(SH.visitorEnabledMask, snap, (v) => Number.isFinite(v) && (ui.visitorMask = v | 0));
       edge(SH.stress, snap, (v) => (ui.stress = v > 0));
       edge(SH.corruptionStage, snap, (v) => (ui.corruption = Number.isFinite(v) ? v | 0 : 0));
+      const undo = oracleUndoCount(snap);
+      if (ui.oracleUndo !== undo) ui.oracleUndo = undo;
       if (snap[SH.ghostMask] !== prev[SH.ghostMask] || snap[SH.ghostMuteMask] !== prev[SH.ghostMuteMask]) {
         prev[SH.ghostMask] = snap[SH.ghostMask];
         prev[SH.ghostMuteMask] = snap[SH.ghostMuteMask];
@@ -522,7 +534,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
         case Evt.fault: {
           const code = d[off + EF.a];
           if (code === 5) showFault('audio');
-          else if (ui.started) pushFault(faultText(code));
+          else if (ui.started) pushFault(faultText(code, d[off + EF.b]));
           break;
         }
         case Evt.objectBorn: {
@@ -571,15 +583,23 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
         }
         case Evt.boot: {
           // a = chip id, b = socket (0 sound, 2 video). A Reseat boots socket 0 with the same chip.
+          // A chip id below 0 boots the installed chip: −2 (BOOT_FAKE_CRASH) is a Fake Crash reboot, −1 the
+          // Corruption engine's own Reseat.
           const socket = d[off + EF.b] | 0;
-          const chip = d[off + EF.a] | 0;
+          const crash = (d[off + EF.a] | 0) === -2;
+          const chip = (d[off + EF.a] | 0) < 0 ? ui.chipA : d[off + EF.a] | 0;
           const reseat = socket === 0 && chip === ui.chipA && now - ui.seatedAt[0] > 600;
-          showBoot(socket, chip, reseat, now);
+          showBoot(socket, chip, reseat, now, crash);
           break;
         }
         case Evt.visitorArrive: {
           const type = d[off + EF.a] | 0;
-          if (type >= 0 && type < 9) ui.visitorSeen |= 1 << type;
+          const seen = meet(ui.visitorSeen, type); // first met: its cast light comes on, and stays on (never Fnord)
+          if (seen !== ui.visitorSeen) {
+            ui.visitorSeen = seen;
+            if (deps.storage === undefined) saveSeen(seen);
+            else saveSeen(seen, deps.storage);
+          }
           break;
         }
         case Evt.corruptionStage:
@@ -637,14 +657,18 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
 
   let bootAt = -Infinity;
   let bootSocket = -1;
-  function showBoot(socket: number, chip: number, reseat: boolean, now: number): void {
+  function showBoot(socket: number, chip: number, reseat: boolean, now: number, crash = false): void {
     if (!shouldShowBoot(ui.started, startedAt, now)) return;
     // A swap can arrive as both chipSwapped and boot: one screen.
     if (socket === bootSocket && now - bootAt < 500) return;
     bootAt = now;
     bootSocket = socket;
     const n = (ui.boot?.n ?? 0) + 1;
-    ui.boot = { ...bootText({ socket, chip, soundA: ui.chipA, soundB: ui.chipB, video: ui.video, reseat, splitA: ui.splitA }), n };
+    ui.boot = { ...bootText({ socket, chip, soundA: ui.chipA, soundB: ui.chipB, video: ui.video, reseat, crash, splitA: ui.splitA }), n };
+  }
+
+  function dropoutText(frames: number, sampleRate: number): string {
+    return `TAPE DROPOUT: ${(frames / sampleRate).toFixed(2)} S LOST. WAV SAVED ANYWAY.`;
   }
 
   function pushFault(text: string): void {

@@ -1,7 +1,10 @@
 <!--
   Laws (06, 22 "Laws"): gravity, edges, reflections, viscosity, elasticity, time, interference.
   Self-demonstrating: the World drops one test Spark when Gravity changes (World-owned), so the
-  panel only sends the law. Tilt needs the motion sensor (Phase 4) and is shown, but not fitted.
+  panel only sends the law. Tilt follows the motion sensor (src/input/tilt.ts): choosing it asks for the
+  sensor inside this tap (iOS needs that); with no sensor the World keeps plain Down and the note says so.
+  UNDO (12 "Oracle"): shown only while the Oracle has a change that can still be put back (snapshot slot 62,
+  ui.oracleUndo). One tap undoes the latest; the Sim refuses quietly if the player has changed it since.
 -->
 <script lang="ts">
   import { ui, actions } from '../state.svelte';
@@ -11,15 +14,31 @@
   import PhysSlider from '../controls/PhysSlider.svelte';
   import Toggle from '../controls/Toggle.svelte';
   import PixelText from '../font/PixelText.svelte';
+  import { tilt, TiltSensor } from '../../input/tilt';
+  const tiltOffered = TiltSensor.available();
 
   const set = (law: number, v: number): void => actions.send(Intent.setLaw, law, v);
 
   function gravity(v: number): void {
     ui.laws.gravity = v;
+    if (v === Gravity.Tilt) tilt.request(); // inside the tap: iOS asks permission only from a user gesture
     set(Law.Gravity, v);
   }
   const noGravity = $derived(ui.laws.gravity === Gravity.None);
+
+  function undoOracle(e: MouseEvent): void {
+    if (ui.oracleUndo <= 0) return;
+    actions.send(Intent.undoOracle);
+    actions.blip(e.currentTarget, 0.3, 0, { force: true });
+  }
 </script>
+
+{#if ui.oracleUndo > 0}
+<button type="button" class="undo" aria-label="Undo the Oracle's last change" onclick={undoOracle}>
+  <PixelText text="UNDO" size={1} color="var(--ink)" decorative />
+  <span class="marks" aria-hidden="true">{#each Array.from({ length: Math.min(8, ui.oracleUndo) }) as _, i (i)}<i></i>{/each}</span>
+</button>
+{/if}
 
 <Segmented
   label="Gravity"
@@ -30,11 +49,13 @@
     { value: Gravity.Down, label: 'Down' },
     { value: Gravity.Well, label: 'Well' },
     { value: Gravity.Wind, label: 'Wind' },
-    { value: Gravity.Tilt, label: 'Tilt', disabled: true },
+    { value: Gravity.Tilt, label: 'Tilt', disabled: !tiltOffered },
   ]}
   onchange={gravity}
 />
-<div class="note" aria-hidden="true"><PixelText text="TILT: SENSOR NOT FITTED" size={1} color="var(--faint)" decorative /></div>
+{#if !tiltOffered || (ui.laws.gravity === Gravity.Tilt && (ui.tiltStatus === 'absent' || ui.tiltStatus === 'denied'))}
+<div class="note" aria-hidden="true"><PixelText text={ui.tiltStatus === 'denied' ? 'TILT: SENSOR REFUSED. DOWN INSTEAD' : 'TILT: SENSOR NOT FITTED'} size={1} color="var(--faint)" decorative /></div>
+{/if}
 <div class="dimmable" class:off={noGravity}>
 <PhysSlider
   label="Strength"
@@ -120,6 +141,36 @@
 />
 
 <style>
+  .undo {
+    all: unset;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 12px;
+    align-self: flex-start;
+    cursor: pointer;
+    border: 1px solid rgba(125, 255, 207, 0.45);
+    border-radius: 2px;
+    box-shadow: 0 0 8px rgba(125, 255, 207, 0.18);
+  }
+  .undo:active {
+    background: rgba(125, 255, 207, 0.12);
+  }
+  .undo:focus-visible {
+    outline: 1px dashed var(--focus);
+  }
+  .marks {
+    display: flex;
+    gap: 3px;
+  }
+  .marks i {
+    width: 3px;
+    height: 3px;
+    background: #7dffcf;
+  }
   .note {
     margin-top: -8px;
   }

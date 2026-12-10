@@ -1030,7 +1030,10 @@ export class Mnemosyne implements SoundChip {
     const dm = tm.decayMul[v] > 0.05 ? tm.decayMul[v] : 0.05;
     const tickHz = this.tickHz;
     const held = this.vHeld[v] === 1 || keeper;
-    if (held) this.vEnv[v] *= Math.exp(-6.907755 / (decExp(mem[pb + MPF.strikeDecay], 0.03, 8) * tickHz * dm));
+    // The Keeper's strike tick plays at the strike: its fall starts on the next tick. Otherwise a damaged decay byte
+    // (patches are in reach even on a Locked Leash, as timbre) at 0.03 s took a kick to −80 dB before its first
+    // sample, so the Keeper lost it (13: the Keeper is protected below Drift). Now it's a click, which is timbre.
+    if (held && !(first && keeper)) this.vEnv[v] *= Math.exp(-6.907755 / (decExp(mem[pb + MPF.strikeDecay], 0.03, 8) * tickHz * dm));
     const env = held ? (this.vEnv[v] > this.vSus[v] ? this.vEnv[v] : this.vSus[v]) : this.vEnv[v];
     const prog = tm.level[v] / 255;
     const q = prog > 0.004 ? Math.max(1, Math.round(prog * 63)) / 63 : 0;

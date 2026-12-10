@@ -99,6 +99,7 @@
   class:holding
   class:wide
   class:canhold={!!onhold}
+  class:momentary={!!onpress}
   style="--hue:{hex(hue)};--hold:{holdMs}ms"
   aria-label={aria ?? label}
   aria-pressed={active}
@@ -116,6 +117,10 @@
 </button>
 
 <style>
+  /* Press-and-hold controls (Stress) own the touch from the first instant: a scroll mustn't fire them. */
+  .pad.momentary {
+    touch-action: none;
+  }
   .pad {
     all: unset;
     position: relative;
@@ -136,7 +141,8 @@
       0 0 0 1px rgba(150, 180, 255, 0.16),
       0 2px 0 #04050a;
     cursor: pointer;
-    touch-action: none;
+    /* A swipe that starts on a button still scrolls the panel (the browser cancels the press, so no tap). */
+    touch-action: manipulation;
     transition:
       transform 0.06s,
       box-shadow 0.15s;

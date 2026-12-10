@@ -31,6 +31,10 @@
  * Mix: XOR makes each slot latch its voice's bit onto a running XOR, so losing slots costs a voice resolution
  * rather than loudness, and everything held together grinds.
  *
+ * Cross-Bus (15, Tin Whisker + Copper): while the link is open, the wire itself is tapped into a ring in scratch, one bit
+ * per Copper line (src/data/cross-bus.ts), for Copper to flip its raster colours by. The tap only listens: it writes the
+ * ring and never reads it, so the picture has no way back into the sound (rule 5).
+ *
  * Everything musical is read from Working Memory each voice tick through safe decoders.
  * Real-time: no allocation after `init()`.
  */
@@ -45,6 +49,7 @@ import { UnitPool, PERMANENT } from '../../../audio/pool';
 import { W_HEADER, W_ROLEMAP, W_WIDTHS, W_INTERVALS, W_ARPS, W_TIMBRE, W_PATCHES, W_PATCH_BYTES, WHH, WPF, dWidth, dInterval, dOctave, dSweep, decEnum, decExp, decRange, decUnit } from './layout';
 import { KIT_NAMES } from './kit';
 import { TINWHISKER_PATCH_TABLE } from './panel';
+import { CROSS_WIRE_DATA, CROSS_WIRE_HZ, CROSS_WIRE_MAGIC } from '../../../data/cross-bus';
 
 /** Voice slots (more than time slots, so Waiting can exceed the pool). */
 export const MAXV = 64;
@@ -236,6 +241,18 @@ export class TinWhisker implements SoundChip {
   private capAcc = 0;
   private capCount = 0;
   private capDiv = 12;
+  // Cross-Bus tap: the wire, one bit per line, into the ring at wireAt (−1: closed)
+  private wireAt = -1;
+  private wireLen = 0;
+  private wireHead = CROSS_WIRE_DATA;
+  /** Samples per bit (fractional) and how far into this bit we are. */
+  private wireStep = 48000 / CROSS_WIRE_HZ;
+  private wirePh = 0;
+  /** Samples seen and high samples in this bit; bits packed so far in this byte. */
+  private wireN = 0;
+  private wireOnes = 0;
+  private wireByte = 0;
+  private wireBits = 0;
 
   setTables(mem: Uint8Array): void {
     this.mem = mem;
@@ -267,6 +284,7 @@ export class TinWhisker implements SoundChip {
     this.held = new Int16Array(n);
     this.layRing(n);
     this.capDiv = Math.max(1, Math.round(this.sr / CAPTURE_HZ));
+    this.wireStep = this.sr / CROSS_WIRE_HZ;
     this.rng = (0x9e3779b9 ^ (ctx.seed * 2654435761)) | 1;
     for (let v = 0; v < MAXV; v++) this.vLfsr[v] = 0x4001 + v;
     this.updateTickRate();
@@ -901,6 +919,7 @@ export class TinWhisker implements SoundChip {
     let R = out[role * 2 + 1];
     if (drum < 0 && na === 0 && nu === 0) {
       // Nothing on the wire: only the capacitor settling.
+      if (this.wireAt >= 0) this.tapLow(b - a);
       if (dc > -1e-5 && dc < 1e-5) {
         this.dc = 0;
         return;
@@ -924,6 +943,7 @@ export class TinWhisker implements SoundChip {
     let xorRun = this.xorRun;
     const drum2 = this.pickSecond(drum);
     let turn = this.drumTurn;
+    const tap = this.wireAt >= 0;
     for (let i = a; i < b; i++) {
       if (--left <= 0) {
         pos = pos + 1 >= n ? 0 : pos + 1;
@@ -970,6 +990,7 @@ export class TinWhisker implements SoundChip {
         bit ^= vBit[ui[k]];
       }
       if (filth > 0 && this.rand() < filth) bit ^= 1;
+      if (tap) this.tap(bit);
       const raw = bit ? hi : 0;
       dc += (raw - dc) * kDc;
       const y = raw - dc;
@@ -982,6 +1003,63 @@ export class TinWhisker implements SoundChip {
     this.drumTurn = turn;
     this.lastRole = role;
     this.dc = dc;
+  }
+
+  /** One sample of the wire into the Cross-Bus tap: a bit per line is the majority of that line's samples. */
+  private tap(bit: number): void {
+    this.wireN++;
+    this.wireOnes += bit;
+    if (++this.wirePh >= this.wireStep) {
+      this.wirePh -= this.wireStep;
+      this.tapBit(this.wireOnes * 2 > this.wireN ? 1 : 0);
+    }
+  }
+
+  /** `n` samples of a silent wire. */
+  private tapLow(n: number): void {
+    for (let k = 0; k < n; k++) {
+      this.wireN++;
+      if (++this.wirePh >= this.wireStep) {
+        this.wirePh -= this.wireStep;
+        this.tapBit(this.wireOnes * 2 > this.wireN ? 1 : 0);
+      }
+    }
+  }
+
+  /** Pack a bit; every eighth one goes out as a byte. The head is ours, never read back from memory. */
+  private tapBit(bit: number): void {
+    this.wireN = 0;
+    this.wireOnes = 0;
+    this.wireByte |= bit << this.wireBits;
+    if (++this.wireBits < 8) return;
+    const at = this.wireAt;
+    const m = this.mem;
+    m[at + this.wireHead] = this.wireByte;
+    const h = this.wireHead + 1;
+    this.wireHead = h < this.wireLen ? h : CROSS_WIRE_DATA;
+    m[at + 1] = this.wireHead;
+    m[at] = CROSS_WIRE_MAGIC;
+    this.wireByte = 0;
+    this.wireBits = 0;
+  }
+
+  /**
+   * Cross-Bus: the ring the wire is tapped into, [start, end); start < 0 closes it (and marks it closed). Tin Whisker
+   * writes only that ring, and at most 256 bytes of it (byte 1 is the head).
+   */
+  setCrossBus(start: number, end: number, _amount: number): void {
+    if (this.wireAt >= 0 && this.mem) this.mem[this.wireAt] = 0;
+    const a = Math.floor(start);
+    const b = Math.min(Math.floor(end), 0x10000, a + 256);
+    const ok = a >= 0 && b - a >= CROSS_WIRE_DATA + 1;
+    this.wireAt = ok ? a : -1;
+    this.wireLen = ok ? b - a : 0;
+    this.wireHead = CROSS_WIRE_DATA;
+    this.wirePh = 0;
+    this.wireN = 0;
+    this.wireOnes = 0;
+    this.wireByte = 0;
+    this.wireBits = 0;
   }
 
   private capture(out: RoleBuffers, a: number, b: number): void {
@@ -1096,17 +1174,22 @@ export class TinWhisker implements SoundChip {
     }
     if (this.vReleasing[v]) return;
     // The anchor's X: a second role struck with a running recipe takes a one-slot sub-voice.
+    // With no unit spare that sub-voice is silent, so the Keeper's kick doesn't take one: it cuts off the anchor's own
+    // sound and plays there (Psalm's fix, Session 4, found on every chip with this path).
     if (this.vStarted[v] && this.vSince[v] <= 2 && rl !== this.vRole[v] && this.tm.state[v] === TState.Running) {
-      const s = this.alloc();
-      if (s >= 0) {
-        this.initVoice(s, -(2e6 + v), rl, K_SUB);
-        if (this.pool.countFree() >= 1) {
-          this.vInPool[s] = 1;
-          this.pool.claim(s, Tier.Thin, 1, false, false);
+      const keeperKick = rl === Role.Kick && this.vInPool[v] === 1 && this.pool.keeper[v] === 1;
+      if (this.pool.countFree() >= 1 || !keeperKick) {
+        const s = this.alloc();
+        if (s >= 0) {
+          this.initVoice(s, -(2e6 + v), rl, K_SUB);
+          if (this.pool.countFree() >= 1) {
+            this.vInPool[s] = 1;
+            this.pool.claim(s, Tier.Thin, 1, false, false);
+          }
+          this.startProgram(s, rl, hz, st, dm, 1);
         }
-        this.startProgram(s, rl, hz, st, dm, 1);
+        return;
       }
-      return;
     }
     this.startProgram(v, rl, hz, st, dm, 1);
   }

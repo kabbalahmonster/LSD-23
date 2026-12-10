@@ -11,7 +11,8 @@ import processorUrl from './worklet/processor.ts?worker&url';
 import { toInits, type Channels } from '../app/channels';
 import type { MemoryInit } from '../memory/working-memory';
 import { CK, CKF, CLOCK_F64 } from '../core/protocol';
-import { wavHeader, wavPartsFromInt16 } from './wav';
+import { PcmRing } from '../core/channels';
+import { RecordSink, REC_RING_FRAMES, REC_WANT, REC_ON, REC_CHUNK_FRAMES } from './recorder';
 
 export class AudioFault extends Error {
   readonly code: number;
@@ -34,6 +35,8 @@ export interface AudioEngineOptions {
   syncMs?: number;
   /** Fallback transport pump period (ms). */
   pumpMs?: number;
+  /** Recording ring drain period (ms), shared-memory transport. */
+  recDrainMs?: number;
   /** Called with the WAV if a recording hits the 23-minute cap and stops itself. */
   onRecordingCapped?: (wav: Blob) => void;
   /** Use an existing (possibly still suspended) AudioContext, e.g. created early to learn the sample rate. */
@@ -65,9 +68,12 @@ export interface AudioEngine {
   /** Stops and returns a 16-bit WAV of what came out of the limiter. Capped at 23 minutes. */
   stopRecording(): Promise<Blob>;
   readonly recording: boolean;
+  /**
+   * Frames the last finished recording lost because the machine couldn't keep up (0 normally). Never hidden: the
+   * WAV is still saved, and the UI reports the gap. Valid once `stopRecording` has resolved.
+   */
+  readonly recordingDropped: number;
 }
-
-const REC_CAP_S = 23 * 60;
 
 export async function createAudioEngine(channels: Channels, mem: MemoryInit, opts: AudioEngineOptions = {}): Promise<AudioEngine> {
   const AC: typeof AudioContext | undefined = (globalThis as { AudioContext?: typeof AudioContext }).AudioContext ?? (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -84,11 +90,21 @@ export async function createAudioEngine(channels: Channels, mem: MemoryInit, opt
     throw new AudioFault(0x05, `FAULT 0x05: NO AUDIO BUS (${(e as Error).message ?? e})`);
   }
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  // Audio export ring (shared memory only; the fallback transfers buffers instead).
+  const recRing = channels.shared ? new PcmRing(REC_RING_FRAMES, true) : null;
   const node = new AudioWorkletNode(context, 'lsd-socket', {
     numberOfInputs: 0,
     numberOfOutputs: 1,
     outputChannelCount: [2],
-    processorOptions: { channels: toInits(channels), memory: mem, seed: opts.seed ?? 23, silicon: opts.silicon, phoneMode: opts.phoneMode ?? coarse, volume: opts.volume ?? 0.7 },
+    processorOptions: {
+      channels: toInits(channels),
+      memory: mem,
+      seed: opts.seed ?? 23,
+      silicon: opts.silicon,
+      phoneMode: opts.phoneMode ?? coarse,
+      volume: opts.volume ?? 0.7,
+      record: recRing?.toInit(),
+    },
   });
   node.connect(context.destination);
   const sr = context.sampleRate;
@@ -133,28 +149,43 @@ export async function createAudioEngine(channels: Channels, mem: MemoryInit, opt
   };
   const pumpTimer = shared ? 0 : setInterval(flush, opts.pumpMs ?? 4);
 
-  // ── Messages from the worklet ──
-  let recChunks: Int16Array[] = [];
-  /** Finished ~8 MB pieces, already folded into Blobs (the browser may keep them off the JS heap). */
-  let recBlobs: Blob[] = [];
-  let recChunkFrames = 0;
-  let recFrames = 0;
-  const REC_FOLD_FRAMES = 2 * 1024 * 1024; // 8 MB of stereo Int16
+  // ── Recording (src/audio/recorder.ts) ──
+  const sink = new RecordSink(sr);
   let recording = false;
-  /** Accept chunks until the worklet confirms the stop (its last partial buffer arrives after). */
+  let recDropped = 0;
+  let recSession = 0;
+  /** Fallback: accept chunks until the worklet confirms the stop (its last partial buffer arrives before that). */
   let accepting = false;
   let recResolve: ((b: Blob) => void) | null = null;
-  const finishRecording = () => {
-    // Int16 chunks go straight into the Blob (no Float32 copy, no full-size WAV buffer).
-    const parts = wavPartsFromInt16(recChunks, recChunkFrames, sr);
-    const header = wavHeader(recFrames, sr);
-    const blob = new Blob([header, ...recBlobs, ...(parts.slice(1) as BlobPart[])] as BlobPart[], { type: 'audio/wav' });
-    recChunks = [];
-    recBlobs = [];
-    recChunkFrames = 0;
-    recFrames = 0;
-    return blob;
+  let drainTimer: ReturnType<typeof setInterval> | 0 = 0;
+  const capped = () => {
+    if (recording) void engine.stopRecording().then((b) => opts.onRecordingCapped?.(b));
   };
+  const drain = () => {
+    if (recRing && sink.drain(recRing)) capped();
+  };
+  const finish = (dropped: number) => {
+    recDropped = dropped;
+    const blob = sink.finish();
+    const res = recResolve;
+    recResolve = null;
+    res?.(blob);
+  };
+  /** Shared: wait (off the audio thread) until the worklet has seen the stop, then take the rest. */
+  const stopShared = (t0: number) => {
+    const ring = recRing!;
+    const idle = ring.aux(REC_ON) === 0 || context.state !== 'running' || performance.now() - t0 > 1000;
+    drain();
+    if (!idle) {
+      setTimeout(() => stopShared(t0), 5);
+      return;
+    }
+    if (drainTimer) clearInterval(drainTimer);
+    drainTimer = 0;
+    drain();
+    finish(ring.dropped());
+  };
+
   node.port.onmessage = (e: MessageEvent) => {
     const m = e.data as { t: string; [k: string]: unknown };
     switch (m.t) {
@@ -169,32 +200,16 @@ export async function createAudioEngine(channels: Channels, mem: MemoryInit, opt
         clock.store(CK.quanta, (m.quanta as number) | 0);
         return;
       case 'rec': {
-        const buf = m.buf as Float32Array;
+        // Fallback transport: a filled 16-bit block. Copied (the original goes straight back to the pool).
+        const buf = m.buf as Int16Array;
         const frames = m.frames as number;
-        if (accepting && recFrames < REC_CAP_S * sr) {
-          const take = Math.min(frames, REC_CAP_S * sr - recFrames);
-          const c = new Int16Array(take * 2);
-          for (let i = 0; i < take * 2; i++) c[i] = Math.round(Math.max(-1, Math.min(1, buf[i])) * 32767);
-          recChunks.push(c);
-          recFrames += take;
-          recChunkFrames += take;
-          if (recChunkFrames >= REC_FOLD_FRAMES) {
-            recBlobs.push(new Blob(wavPartsFromInt16(recChunks, recChunkFrames, sr).slice(1) as BlobPart[]));
-            recChunks = [];
-            recChunkFrames = 0;
-          }
-          if (recFrames >= REC_CAP_S * sr && recording) void engine.stopRecording().then((b) => opts.onRecordingCapped?.(b));
-        }
-        if (buf.length === 4096 * 2) node.port.postMessage({ t: 'recBuf', buf }, [buf.buffer]);
+        if (accepting && !sink.capped && sink.push(buf.slice(0, frames * 2), frames)) capped();
+        if (buf.length === REC_CHUNK_FRAMES * 2) node.port.postMessage({ t: 'recBuf', buf }, [buf.buffer]);
         return;
       }
       case 'recDone':
         accepting = false;
-        if (recResolve) {
-          const res = recResolve;
-          recResolve = null;
-          res(finishRecording());
-        }
+        finish((m.dropped as number) | 0);
         return;
       default:
         return;
@@ -217,6 +232,7 @@ export async function createAudioEngine(channels: Channels, mem: MemoryInit, opt
     },
     async close() {
       clearInterval(syncTimer);
+      if (drainTimer) clearInterval(drainTimer);
       if (pumpTimer) clearInterval(pumpTimer);
       clock.store(CK.running, 0);
       node.disconnect();
@@ -229,28 +245,47 @@ export async function createAudioEngine(channels: Channels, mem: MemoryInit, opt
       node.port.postMessage({ t: 'mem', offset, bytes });
     },
     startRecording() {
-      if (recording) return;
+      if (recording || recResolve) return;
       recording = true;
-      accepting = true;
-      recChunks = [];
-      recBlobs = [];
-      recChunkFrames = 0;
-      recFrames = 0;
-      node.port.postMessage({ t: 'recStart' });
+      recDropped = 0;
+      sink.finish();
+      if (recRing) {
+        // The worklet is idle here (the last stop waited for it), so the consumer may reset the ring.
+        recRing.resetConsumer();
+        recSession = (recSession % 0x7ffffffe) + 1;
+        recRing.setAux(REC_WANT, recSession);
+        drainTimer = setInterval(drain, opts.recDrainMs ?? 50);
+      } else {
+        accepting = true;
+        node.port.postMessage({ t: 'recStart' });
+      }
     },
     stopRecording() {
       return new Promise<Blob>((resolve) => {
         if (!recording) {
-          resolve(finishRecording());
+          if (recResolve) {
+            // A stop is already on its way: chain onto it.
+            const prev = recResolve;
+            recResolve = (b) => {
+              prev(b);
+              resolve(b);
+            };
+          } else resolve(sink.finish());
           return;
         }
         recording = false;
         recResolve = resolve;
-        node.port.postMessage({ t: 'recStop' });
+        if (recRing) {
+          recRing.setAux(REC_WANT, 0);
+          stopShared(performance.now());
+        } else node.port.postMessage({ t: 'recStop' });
       });
     },
     get recording() {
       return recording;
+    },
+    get recordingDropped() {
+      return recDropped;
     },
   };
   writeSync();

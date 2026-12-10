@@ -4,10 +4,13 @@
  * to the chip through `setCrossBus`. Every read goes through the same safe decoders as any other byte, stays in Working
  * Memory, and heals like it (rule 9). Nothing here is a code path for one pairing: a new row is all a new link needs.
  *
- * Waiting for Session 5, when these chips exist (add a row and a VIDEO_MEMORY entry):
- *   Halcyon + Prism     patch table overlaps Prism's palettes (a layout decision, in Prism's tables)
- *   any + Cathode       stereo audio steers the beam (the video chip reads the Chip Report; no memory range)
- *   Tin Whisker + Copper  the one-bit line flips raster colours (`write` to Copper's list, on the kind below)
+ * Built in Session 5:
+ *   Halcyon + Prism     patch table overlaps Prism's palettes: a PALETTE_MIRRORS row (Prism reads it; no SocketOp)
+ *   any + Cathode       stereo audio steers the beam (Scope mode: Cathode reads the Chip Report; no memory range)
+ *   Tin Whisker + Copper  the one-bit line flips raster colours: Tin Whisker writes its wire into a ring in scratch,
+ *                         Copper reads it, one bit a line (`write`; the wire ring below)
+ * Every `write` range lives in scratch (13: live, exempt from healing), never inside a video chip's table: a table heals,
+ * and the video chip never writes Working Memory at all (rule 5). Sound writes, the picture reads; nothing comes back.
  */
 import { SoundChipId, VideoChipId } from '../core/types';
 import { PALETTE_BASE, PALETTE_BYTES, PALETTE_COLOURS, R } from '../memory/map';
@@ -48,12 +51,27 @@ export const PHONEME_VOWELS = 10;
  */
 export const MUTTER_CONSONANTS = 4;
 export const MUTTER_VOWELS = 3;
+/**
+ * Tin Whisker's wire (Tin Whisker + Copper): a ring in scratch, just below Psalm's. The wire is sampled at CROSS_WIRE_HZ
+ * (Copper's 240 lines × 60 frames), each bit the majority of the wire over that line's samples, packed 8 to a byte, oldest
+ * bit in bit 0. Byte 0 is CROSS_WIRE_MAGIC while the link is open (0 once it closes), byte 1 the next byte Tin Whisker
+ * will write (CROSS_WIRE_DATA..255), bytes 2-3 spare, the rest the ring. Tin Whisker keeps its own head and never reads
+ * the ring back, so nothing in it can reach the sound. Copper reads it only while Tin Whisker is seated, the link's row
+ * names Copper, and the head keeps moving; any byte value decodes to a bit, so Corruption can only flip lines.
+ */
+export const CROSS_WIRE_BASE = 0xfd00;
+export const CROSS_WIRE_BYTES = 256;
+export const CROSS_WIRE_DATA = 4;
+export const CROSS_WIRE_MAGIC = 0x57; // 'W'
+export const CROSS_WIRE_HZ = 240 * 60;
+
 export const phonemeFragment = (phonemes: readonly number[]): string => phonemes.map((p) => PHONEME_TEXT[p]).join('.');
 
 export const CROSS_BUS: readonly CrossBusRow[] = [
   { sound: SoundChipId.Mnemosyne, video: ANY, kind: 'read', amount: 0.5 },
   { sound: SoundChipId.Dust, video: ANY, kind: 'read', amount: 0.12 },
   { sound: SoundChipId.Psalm, video: VideoChipId.Glyph, kind: 'write', amount: 1, range: [CROSS_TEXT_BASE, CROSS_TEXT_BASE + CROSS_TEXT_BYTES] },
+  { sound: SoundChipId.TinWhisker, video: VideoChipId.Copper, kind: 'write', amount: 1, range: [CROSS_WIRE_BASE, CROSS_WIRE_BASE + CROSS_WIRE_BYTES] },
 ];
 
 /**
@@ -63,7 +81,37 @@ export const CROSS_BUS: readonly CrossBusRow[] = [
 export const VIDEO_MEMORY: Partial<Record<number, readonly [number, number]>> = {
   [VideoChipId.Nebula]: [PALETTE_BASE, PALETTE_BASE + PALETTE_COLOURS * PALETTE_BYTES],
   [VideoChipId.Glyph]: [0x7000, 0x7800],
+  /** Prism's pattern atlas (src/chips/video/prism/patterns.ts). */
+  [VideoChipId.Prism]: [0x7800, 0x8800],
+  /** Cathode's vector ROM: registers, shape table, stroke font (src/chips/video/cathode/rom.ts). */
+  [VideoChipId.Cathode]: [0x8800, 0x9000],
+  /** Copper's program: registers, bar profile, sine, kind table, line waits, colour masks (copper/program.ts). */
+  [VideoChipId.Copper]: [0x9000, 0x9500],
+  /** Horizon's mesh table: 6 templates × 23 facets (horizon/mesh.ts). */
+  [VideoChipId.Horizon]: [0xb000, 0xb4e0],
+  /** Silt's tints, dither patterns and row drivers (silt/table.ts). */
+  [VideoChipId.Silt]: [0xb800, 0xba00],
 };
+
+/**
+ * A video chip whose colour RAM mirrors a sound chip's table (incomplete address decoding: the colour words see the
+ * patch bytes). The video chip reads these rows itself: the sound chip does nothing different, so no SocketOp.
+ * `offset`/`bytes`: the mirrored range inside the sound chip's patch half. Damage there (bytes differing from that
+ * chip's factory table) lands on the video chip's colours.
+ */
+export interface PaletteMirror {
+  sound: number;
+  video: number;
+  offset: number;
+  bytes: number;
+  /** A byte that marks the table as installed (offset in the patch half, value): no table, no mirror. */
+  magic: readonly [number, number];
+}
+
+export const PALETTE_MIRRORS: readonly PaletteMirror[] = [
+  /** Halcyon's patches (3 kits × 10 roles × 64 bytes at +$080) over Prism's 64 colour words. */
+  { sound: SoundChipId.Halcyon, video: VideoChipId.Prism, offset: 0x080, bytes: 3 * 10 * 64, magic: [0x000, 0x48] },
+];
 
 export interface CrossBusLink {
   start: number;

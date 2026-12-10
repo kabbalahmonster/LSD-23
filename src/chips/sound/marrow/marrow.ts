@@ -1305,19 +1305,24 @@ export class Marrow implements SoundChip {
     }
     if (this.vReleasing[v]) return;
     // The anchor's X: a second role struck with a running recipe takes a one-unit sub-voice.
+    // With no unit spare that sub-voice is silent, so the Keeper's kick doesn't take one: it cuts off the anchor's own
+    // sound and plays there (Psalm's fix, Session 4, found on every chip with this path).
     if (this.vStarted[v] && this.vSince[v] <= 2 && rl !== this.vRole[v] && this.tm.state[v] === TState.Running) {
-      if (this.freeSlots() > SLOT_RESERVE) {
-        const s = this.alloc();
-        if (s >= 0) {
-          this.initVoice(s, -(2e6 + v), rl, K_SUB);
-          if (this.pool.countFree() >= 1) {
-            this.vInPool[s] = 1;
-            this.pool.claim(s, Tier.Thin, 1, false, false);
+      const keeperKick = rl === Role.Kick && this.vInPool[v] === 1 && this.pool.keeper[v] === 1;
+      if (this.pool.countFree() >= 1 || !keeperKick) {
+        if (this.freeSlots() > SLOT_RESERVE) {
+          const s = this.alloc();
+          if (s >= 0) {
+            this.initVoice(s, -(2e6 + v), rl, K_SUB);
+            if (this.pool.countFree() >= 1) {
+              this.vInPool[s] = 1;
+              this.pool.claim(s, Tier.Thin, 1, false, false);
+            }
+            this.startProgram(s, rl, hz, st, pn, dm, 1);
           }
-          this.startProgram(s, rl, hz, st, pn, dm, 1);
         }
+        return;
       }
-      return;
     }
     this.startProgram(v, rl, hz, st, pn, dm, 1);
   }

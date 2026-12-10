@@ -4,7 +4,8 @@ import { W_HEADER, W_ROLEMAP, WHH, W_PATCHES, W_PATCH_BYTES, WPF, decRange } fro
 import { TinWhisker, TINWHISKER_DESC } from './tinwhisker';
 import { MEM_SIZE, PATCH_A, PATCH_B, HDR, programAddr, programSlotFor } from '../../../memory/map';
 import { TickMachine, TState } from '../../../memory/tick-machine';
-import { Role, Tier, ROLE_NAMES, SoundChipId, Pressure } from '../../../core/types';
+import { Role, Tier, ROLE_NAMES, SoundChipId, VideoChipId, Pressure } from '../../../core/types';
+import { CROSS_WIRE_BASE, CROSS_WIRE_BYTES, CROSS_WIRE_DATA, CROSS_WIRE_HZ, CROSS_WIRE_MAGIC } from '../../../data/cross-bus';
 import { Op, RH, REPORT_SIZE, REPORT_VOICES_BASE } from '../../../core/protocol';
 import { QUANTUM } from '../../../audio/quantum';
 import { SocketOp } from '../../../audio/ids';
@@ -940,4 +941,155 @@ describe('Tin Whisker through the socket host', () => {
     expect(scan(left, right).nonFinite).toBe(0);
     expect(factor).toBeGreaterThan(2);
   }, 60000);
+});
+
+describe('Tin Whisker + Copper: the wire tapped into the Cross-Bus ring', () => {
+  type Tap = { setCrossBus: (a: number, b: number, n: number) => void; tap: (b: number) => void; wireAt: number; wireLen: number };
+  const ringOf = (mem: Uint8Array) => mem.slice(CROSS_WIRE_BASE, CROSS_WIRE_BASE + CROSS_WIRE_BYTES);
+  const play = (c: ReturnType<typeof makeChip>) => {
+    c.chip.claim(1, Tier.Full, 0, Role.Bass, false, false);
+    c.chip.sustain(1, 110, 0.8, 0.2, 0, 0);
+    c.chip.strike(1, Role.Bass, 110, 0.8, 0, false, 1, 0);
+  };
+
+  it('closed (the default, and any other video chip): nothing is written anywhere', () => {
+    const c = makeChip();
+    const before = c.mem.slice();
+    play(c);
+    c.run(quantaFor(0.5));
+    expect(Array.from(ringOf(c.mem))).toEqual(Array.from(ringOf(before)));
+    expect(c.mem).toEqual(before);
+  });
+
+  it('open: the wire goes into the ring, a bit per line, and nothing else in memory changes', () => {
+    const c = makeChip();
+    const before = c.mem.slice();
+    (c.chip as unknown as Tap).setCrossBus(CROSS_WIRE_BASE, CROSS_WIRE_BASE + CROSS_WIRE_BYTES, 1);
+    play(c);
+    c.run(quantaFor(0.5));
+    const r = ringOf(c.mem);
+    expect(r[0]).toBe(CROSS_WIRE_MAGIC);
+    expect(r[1]).toBeGreaterThanOrEqual(CROSS_WIRE_DATA);
+    // 0.5 s at 14.4 kHz = 900 bytes: the ring has wrapped, and holds both levels of the wire.
+    let ones = 0;
+    for (let i = CROSS_WIRE_DATA; i < CROSS_WIRE_BYTES; i++) for (let b = 0; b < 8; b++) ones += (r[i] >> b) & 1;
+    const bits = (CROSS_WIRE_BYTES - CROSS_WIRE_DATA) * 8;
+    expect(ones).toBeGreaterThan(bits * 0.05);
+    expect(ones).toBeLessThan(bits * 0.95);
+    for (let i = 0; i < before.length; i++) if (i < CROSS_WIRE_BASE || i >= CROSS_WIRE_BASE + CROSS_WIRE_BYTES) if (c.mem[i] !== before[i]) throw new Error(`wrote $${i.toString(16)}`);
+  });
+
+  it('silence: the head keeps moving and every line is low (silence flips nothing)', () => {
+    const c = makeChip();
+    (c.chip as unknown as Tap).setCrossBus(CROSS_WIRE_BASE, CROSS_WIRE_BASE + CROSS_WIRE_BYTES, 1);
+    c.run(quantaFor(0.1));
+    const h0 = c.mem[CROSS_WIRE_BASE + 1];
+    c.run(2);
+    expect(c.mem[CROSS_WIRE_BASE + 1]).not.toBe(h0);
+    const r = ringOf(c.mem);
+    for (let i = CROSS_WIRE_DATA; i < CROSS_WIRE_BYTES; i++) expect(r[i]).toBe(0);
+  });
+
+  it('a line is the majority of its samples; bytes pack oldest bit first, at CROSS_WIRE_HZ', () => {
+    const c = makeChip();
+    const t = c.chip as unknown as Tap;
+    t.setCrossBus(CROSS_WIRE_BASE, CROSS_WIRE_BASE + CROSS_WIRE_BYTES, 1);
+    const step = SR / CROSS_WIRE_HZ;
+    // One line high, then seven low, a few times over.
+    let ph = 0;
+    for (let line = 0; line < 64; line++) {
+      const bit = line % 8 === 0 ? 1 : 0;
+      ph += step;
+      while (ph >= 1) {
+        t.tap(bit);
+        ph -= 1;
+      }
+    }
+    const r = ringOf(c.mem);
+    const written = r[1] - CROSS_WIRE_DATA;
+    expect(written).toBeGreaterThanOrEqual(7);
+    for (let i = 0; i < written - 1; i++) expect(r[CROSS_WIRE_DATA + i] & 0xfe, `byte ${i}`).toBe(0);
+    let lsb = 0;
+    for (let i = 0; i < written; i++) lsb += r[CROSS_WIRE_DATA + i] & 1;
+    expect(lsb).toBeGreaterThanOrEqual(written - 1);
+  });
+
+  it('a wild range closes it; at most 256 bytes are ever written, and closing clears the magic', () => {
+    const c = new TinWhisker();
+    const mem = new Uint8Array(MEM_SIZE);
+    const t = c as unknown as Tap & { mem: Uint8Array };
+    t.mem = mem;
+    for (const [a, b] of [[-1, 0], [Number.NaN, 5], [10, 10], [10, 14], [0xfff0, Number.NaN]]) {
+      t.setCrossBus(a, b, 1);
+      expect(t.wireAt).toBe(-1);
+    }
+    t.setCrossBus(0xf000, 0x10000 + 50, 1);
+    expect(t.wireAt).toBe(0xf000);
+    expect(t.wireLen).toBe(256);
+    for (let i = 0; i < 40000; i++) t.tap(i & 1);
+    for (let i = 0; i < MEM_SIZE; i++) if (i < 0xf000 || i >= 0xf100) expect(mem[i]).toBe(0);
+    expect(mem[0xf000]).toBe(CROSS_WIRE_MAGIC);
+    t.setCrossBus(-1, 0, 0);
+    expect(mem[0xf000]).toBe(0);
+    expect(t.wireAt).toBe(-1);
+  });
+
+  it('rule 5: the sound is sample-identical with the ring open, closed, or full of garbage', () => {
+    const render = (mode: 'closed' | 'open' | 'garbage') => {
+      const c = makeChip({ crunch: 0.8 });
+      if (mode !== 'closed') (c.chip as unknown as Tap).setCrossBus(CROSS_WIRE_BASE, CROSS_WIRE_BASE + CROSS_WIRE_BYTES, 1);
+      for (let i = 0; i < 6; i++) {
+        c.chip.claim(i, Tier.Medium, 0, [Role.Bass, Role.Lead, Role.Pad][i % 3], false, false);
+        c.chip.sustain(i, 110 * (1 + i * 0.37), 0.6, 0.5, 0, 0);
+        c.chip.strike(i, [Role.Bass, Role.Lead, Role.Pad][i % 3], 110 * (1 + i * 0.37), 0.8, 0, false, 1, 0);
+      }
+      c.chip.claim(50, Tier.Keeper, 1, Role.Kick, true, false);
+      let seed = 3;
+      const out = new Float32Array(quantaFor(0.6) * QUANTUM);
+      for (let q = 0; q < quantaFor(0.6); q++) {
+        if (mode === 'garbage') for (let i = 0; i < CROSS_WIRE_BYTES; i++) c.mem[CROSS_WIRE_BASE + i] = (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24;
+        if (q % 40 === 0) c.chip.strike(50, Role.Kick, 55, 1, 0, false, 1, 0);
+        const { mono } = c.run(1, true);
+        out.set(mono!, q * QUANTUM);
+      }
+      return out;
+    };
+    const closed = render('closed');
+    const open = render('open');
+    const garbage = render('garbage');
+    expect(scan(closed, closed).nonFinite).toBe(0);
+    for (let i = 0; i < closed.length; i++) {
+      if (open[i] !== closed[i] || garbage[i] !== closed[i]) throw new Error(`sample ${i} differs`);
+    }
+  });
+
+  it('rule 4: the tap allocates nothing (no new fields or replaced buffers while it runs)', () => {
+    const c = makeChip();
+    (c.chip as unknown as Tap).setCrossBus(CROSS_WIRE_BASE, CROSS_WIRE_BASE + CROSS_WIRE_BYTES, 1);
+    play(c);
+    c.run(4);
+    const o = c.chip as unknown as Record<string, unknown>;
+    const keys = Object.keys(o);
+    const objs = keys.filter((k) => typeof o[k] === 'object' && o[k] !== null).map((k) => [k, o[k]] as const);
+    c.run(quantaFor(1));
+    expect(Object.keys(o)).toEqual(keys);
+    for (const [k, v] of objs) expect(o[k], k).toBe(v);
+    for (const k of ['wireAt', 'wireLen', 'wireHead', 'wireStep', 'wirePh', 'wireN', 'wireOnes', 'wireByte', 'wireBits']) expect(typeof o[k], k).toBe('number');
+  });
+
+  it('through the real path: Copper seated opens the ring; Glyph seated leaves it shut', async () => {
+    const { Harness, standardScript } = await import('../../../../tools/crawler/harness');
+    const go = (video: number) => {
+      const h = new Harness({ slot: 6, chip: SoundChipId.TinWhisker, log: false });
+      h.gov.restoreChips([{ id: SoundChipId.TinWhisker, pinned: true }], { id: video, pinned: true }, 23, 0);
+      const before = ringOf(h.renderer.wm.mem);
+      h.run(standardScript(3), 3, 0);
+      return { before, after: ringOf(h.renderer.wm.mem) };
+    };
+    const cu = go(VideoChipId.Copper);
+    expect(cu.after[0]).toBe(CROSS_WIRE_MAGIC);
+    expect(cu.after.slice(CROSS_WIRE_DATA).some((b) => b !== 0)).toBe(true);
+    const gl = go(VideoChipId.Glyph);
+    expect(Array.from(gl.after)).toEqual(Array.from(gl.before));
+  }, 120000);
 });

@@ -26,11 +26,14 @@
  *   B RAND n    the next instruction's operand becomes a random value 0..n
  *   C PEEK n    register = byte n of this slot
  *   D POKE n    byte n of this slot = register (marks the poked bitmap). At Mutiny, a POKE may land
- *               in a neighbouring slot instead (chosen by the machine's RNG), still inside $4000–$5FFF.
+ *               in a neighbouring slot instead (chosen by the machine's RNG), still inside $4000–$5FFF,
+ *               but never in a Keeper's slot below Drift (13: the Keeper is protected; it stays in its own).
  *   E TRIG n    re-trigger the envelope by amount n (the chip consumes `trig`)
  *   F END n     silence the voice and release recipe-only units (the chip consumes `ended`)
  */
-import { PROGRAM_BASE, PROGRAM_SLOT_BYTES, PROGRAM_SLOTS } from './map';
+import { PROGRAM_BASE, PROGRAM_SLOT_BYTES, PROGRAM_SLOTS, programSlotFor } from './map';
+import { L } from './tables';
+import { Role } from '../core/types';
 
 export const TOp = {
   WAIT: 0,
@@ -55,8 +58,20 @@ export const TOp = {
 export const MAX_STEPS = 16;
 /** Release with offset 0 fades over this many ticks. */
 export const RELEASE_FADE_TICKS = 6;
+/**
+ * A released voice still running after this many ticks fades out as if its release offset were 0. A clean
+ * release section ends in at most ~62 ticks (every built chip's ROM, Elasticity at its slowest); a damaged one
+ * can jump out of it, wrap past byte 255 into the hold code and hold forever, keeping its units after the
+ * Governor let go (rule 7) even once the bytes have healed (rule 9). About 4 to 6 seconds at 40 to 60 Hz.
+ */
+export const RELEASE_MAX_TICKS = 255;
 /** First code byte (bytes 0 and 1 are the header). */
 export const CODE_START = 2;
+/** The Keeper's program slots (each sound chip half's kick), out of a mutinous POKE's reach below Drift. */
+export const KEEPER_PROGRAM_SLOTS = [programSlotFor(0, Role.Kick), programSlotFor(1, Role.Kick)] as const;
+/** Leash byte below which the Keeper's slots are spared (Drift's lower edge, leashLevel in corruption.ts: 0.495). */
+export const KEEPER_SHAKEN_LEASH_BYTE = Math.ceil(0.495 * 255);
+
 /** Pitch offset is clamped to ±this many semitones (keeps frequencies sane under corruption). */
 export const PITCH_LIMIT = 60;
 
@@ -77,6 +92,8 @@ export class TickMachine {
   readonly pc: Uint8Array;
   readonly wait: Uint16Array;
   readonly released: Uint8Array;
+  /** Ticks since Release (capped by RELEASE_MAX_TICKS). */
+  readonly releaseTicks: Uint16Array;
   readonly fadeLeft: Uint8Array;
   readonly fadeStep: Float32Array;
   /** Outputs read by the chip. */
@@ -117,6 +134,7 @@ export class TickMachine {
     this.pc = new Uint8Array(capacity);
     this.wait = new Uint16Array(capacity);
     this.released = new Uint8Array(capacity);
+    this.releaseTicks = new Uint16Array(capacity);
     this.fadeLeft = new Uint8Array(capacity);
     this.fadeStep = new Float32Array(capacity);
     this.pitch = new Float32Array(capacity);
@@ -159,6 +177,7 @@ export class TickMachine {
     this.pc[v] = pc & 255;
     this.wait[v] = 0;
     this.released[v] = 0;
+    this.releaseTicks[v] = 0;
     this.fadeLeft[v] = 0;
     this.ended[v] = 0;
     this.loopActive[v] = 0;
@@ -196,6 +215,7 @@ export class TickMachine {
   release(v: number): void {
     if (this.released[v]) return;
     this.released[v] = 1;
+    this.releaseTicks[v] = 0;
     const st = this.state[v];
     if (st === TState.Idle || st === TState.Ended) {
       this.end(v);
@@ -208,13 +228,16 @@ export class TickMachine {
       this.wait[v] = 0;
       this.loopActive[v] = 0;
       this.randNext[v] = -1;
-    } else {
-      this.state[v] = TState.Fading;
-      this.fadeLeft[v] = RELEASE_FADE_TICKS;
-      this.fadeStep[v] = this.level[v] / RELEASE_FADE_TICKS;
-      this.slide[v] = 0;
-      this.fade[v] = 0;
-    }
+    } else this.fadeOut(v);
+  }
+
+  /** Fade over RELEASE_FADE_TICKS, then end. */
+  private fadeOut(v: number): void {
+    this.state[v] = TState.Fading;
+    this.fadeLeft[v] = RELEASE_FADE_TICKS;
+    this.fadeStep[v] = this.level[v] / RELEASE_FADE_TICKS;
+    this.slide[v] = 0;
+    this.fade[v] = 0;
   }
 
   private end(v: number): void {
@@ -277,6 +300,11 @@ export class TickMachine {
       return;
     }
     if (st !== TState.Running) return;
+    // A release that never ends (a damaged program wandered back into its hold code): fade it out.
+    if (this.released[v] && ++this.releaseTicks[v] > RELEASE_MAX_TICKS) {
+      this.fadeOut(v);
+      return;
+    }
 
     // Continuous per-tick effects.
     let p = this.pitch[v] + this.slide[v];
@@ -374,7 +402,12 @@ export class TickMachine {
         case 13: {
           // POKE
           let s = slot;
-          if (this.mutiny && this.rand() < 0.5) s = (slot + (this.rand() < 0.5 ? 1 : PROGRAM_SLOTS - 1)) % PROGRAM_SLOTS;
+          if (this.mutiny && this.rand() < 0.5) {
+            const nb = (slot + (this.rand() < 0.5 ? 1 : PROGRAM_SLOTS - 1)) % PROGRAM_SLOTS;
+            // Below Drift a neighbour that is the Keeper's is out of reach: the write stays in this slot.
+            const spared = (nb === KEEPER_PROGRAM_SLOTS[0] || nb === KEEPER_PROGRAM_SLOTS[1]) && mem[L.leash] < KEEPER_SHAKEN_LEASH_BYTE;
+            if (!spared) s = nb;
+          }
           const a = PROGRAM_BASE + s * PROGRAM_SLOT_BYTES + arg;
           mem[a] = this.reg[v];
           this.markPoked(a);

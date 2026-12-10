@@ -66,7 +66,10 @@ vec3 shade(vec2 p, out vec2 qOut, out ivec2 cellOut) {
   vec3 ink = inkColour(ih, inkI);
   vec3 paper = pI > 0.02 ? uPal[ph] * pI : uPal[1] * uPaperTint;
   bool showInk = lv > 0.0 && code != 32;
-  if (ih == uBlinkHue && showInk) {
+  // Punctuation (dot, comma, quote, backtick: the Swarm's silent boids, a Visitor's orbiting dot) never blinks: dozens of tiny marks
+  // turning into solid cells would be a flash, not an attribute.
+  bool punct = code == 46 || code == 44 || code == 39 || code == 96;
+  if (ih == uBlinkHue && showInk && !punct) {
     // The slow attribute blink: inverse video.
     paper = ink * 0.6;
     ink = vec3(0.0);

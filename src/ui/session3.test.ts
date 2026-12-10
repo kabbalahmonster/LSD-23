@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ghostsFromMasks, addStep, editStep, removeStep, nextBars, UndoOffer, UNDO_OFFER_MS, workbenchActive, shouldShowBoot, BOOT_GRACE_MS, clock, FLIGHT_STEPS_MAX, dimensionLanded, landingWaitMs } from './groove';
-import { consoleName, bootText, faultText, hackLibrary, kitNames, SOUND_CHIPS, VIDEO_CHIPS, chipInfo } from './bay';
+import { consoleName, bootText, dropSocket, faultText, hackLibrary, kitChip, kitNames, swapIntents, SOUND_CHIPS, VIDEO_CHIPS, chipInfo } from './bay';
 import { labelPlan, warrantyLine, cartHash, catalogueOf } from './label';
 import { cleanTitle, labelled, listLibrary, saveToLibrary, shareCartridge, reachOf, readCartridgeFile, fileName, type CartStore } from './cartridges';
 import { validateCartridge, serializeCartridge, cartridgeFits, CartridgeError, type Cartridge } from '../storage/cartridge';
@@ -364,5 +364,35 @@ describe('every chip has its own Hack Library', () => {
     const libs = SOUND_CHIPS.map((c) => hackLibrary(c.id));
     expect(new Set(libs).size).toBe(7);
     for (const l of libs) expect(l.length).toBeGreaterThan(2);
+  });
+});
+
+describe('Hardware Bay: kit names and SWAP', () => {
+  it('the Kit row names the selected sound socket’s chip; VIDEO or an empty B reads Sound A', () => {
+    const H = SoundChipId.Halcyon;
+    const S = SoundChipId.Sparrow;
+    expect(kitChip(0, H, S)).toBe(H);
+    expect(kitChip(1, H, S)).toBe(S);
+    expect(kitChip(1, H, -1)).toBe(H);
+    expect(kitChip(2, H, S)).toBe(H);
+    expect(kitNames(kitChip(1, H, S))).toEqual(['Playground', 'Arcade', 'Rumble']);
+  });
+  it('SWAP sends socket A the B chip first, then B the A chip; nothing with one chip or a change pending', () => {
+    expect(swapIntents(0, 1, [-1, -1, -1])).toEqual([
+      [0, 1],
+      [1, 0],
+    ]);
+    expect(swapIntents(0, -1, [-1, -1, -1])).toEqual([]);
+    expect(swapIntents(0, 1, [3, -1, -1])).toEqual([]);
+    expect(swapIntents(0, 1, [-1, -2, -1])).toEqual([]); // an eject on its way
+    expect(swapIntents(0, 1, [-1, -1, 4])).toHaveLength(2); // a video swap doesn't block it
+  });
+  it('a drag ends on a sound socket only', () => {
+    const at = (v: string | null) => ({ closest: () => (v === null ? null : { getAttribute: () => v }) }) as unknown as Element;
+    expect(dropSocket(at('0'))).toBe(0);
+    expect(dropSocket(at('1'))).toBe(1);
+    expect(dropSocket(at('2'))).toBe(-1);
+    expect(dropSocket(at(null))).toBe(-1);
+    expect(dropSocket(null)).toBe(-1);
   });
 });

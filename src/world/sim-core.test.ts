@@ -48,6 +48,23 @@ describe('startup', () => {
     expect(born).toContain(Kind.Pulsar);
     expect(b.core.world.count(Kind.Pulsar)).toBe(1);
   });
+  it('returning to a world with nothing keeping time brings the heartbeat back, so a tap is never just a click', () => {
+    const a = coreHarness({ firstVisit: true });
+    a.core.intent(Intent.beginMass, 0, [0.25, 0, 0.05], 0, 1);
+    a.core.intent(Intent.releaseMass, 100, [0.25, 0, 0.05, 0, 0, 1], 0, 1);
+    a.core.runUntil(SR);
+    const save = a.core.toCartridgeMatter();
+    expect(save.matter.map((o) => o.kind)).toEqual([Kind.Mass]);
+    for (const restore of [save, { ...save, matter: [] }]) {
+      const b = coreHarness({ firstVisit: false, heartbeatIfEmpty: true, restore });
+      b.core.intent(Intent.contact, 0, [0.3, 0.3, 1, 0]);
+      b.core.runUntil(SR * 3);
+      expect(b.gov.heartbeatId).toBeGreaterThan(0);
+      expect(b.core.world.count(Kind.Pulsar)).toBe(1);
+      expect(b.core.world.anchorId()).toBe(b.gov.heartbeatId);
+      expect(b.gov.events.some((e) => e.type === Evt.pulsarFire)).toBe(true);
+    }
+  });
 });
 
 describe('intent routing', () => {

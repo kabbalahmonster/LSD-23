@@ -57,6 +57,11 @@ export interface SimCoreOptions {
   h?: number;
   /** First ever visit: the heartbeat anchor appears at the next downbeat after the first touch. */
   firstVisit?: boolean;
+  /**
+   * A returning session whose restored world has no Pulsar gets the heartbeat too, so a tap is never only a click
+   * (owner, 2026-12-09). The app turns this on; offline harnesses leave it off so their scripts start as before.
+   */
+  heartbeatIfEmpty?: boolean;
   /** Initial tempo before the Governor sets it. */
   bpm?: number;
   /** Sample time of the first step. */
@@ -90,6 +95,8 @@ export type CartridgeState = Pick<Cartridge, 'macros' | 'laws' | 'levels' | 'mut
   patchEdits?: Cartridge['patchEdits'];
   /** Edits on chips that aren't seated. */
   benchEdits?: Cartridge['benchEdits'];
+  /** Video chip control edits (D55). */
+  videoEdits?: Cartridge['videoEdits'];
   /** Threshold pair (slots, 0 = none). */
   threshold?: Cartridge['threshold'];
 };
@@ -198,6 +205,7 @@ export class SimCore {
   private readonly scratchRec = new Float64Array(INTENT_SLOT);
   /** A Dimension restored before the first touch asked for an anchor Pulsar: make it at the first downbeat. */
   private anchorOnStart = false;
+  private readonly heartbeatIfEmpty: boolean;
   private lastStage = -1;
 
   constructor(o: SimCoreOptions) {
@@ -207,6 +215,7 @@ export class SimCore {
     this.stepSamples = o.sampleRate / SIM_HZ;
     this.simTime = o.startTime ?? 0;
     this.firstVisit = o.firstVisit ?? true;
+    this.heartbeatIfEmpty = o.heartbeatIfEmpty ?? false;
     this.requests = o.requests ?? new NullRequests();
     this.flash = o.flash ?? new NullFlash();
     this.intents = o.intents ?? null;
@@ -239,6 +248,7 @@ export class SimCore {
       chipA: () => (this.lastReport && this.lastReport.length >= REPORT_SIZE ? this.lastReport[RH.chipA] : 0),
       firstSaucerDone: o.firstSaucerDone,
       playedS: o.playedS,
+      corruption: this.corruption, // Visitors hook: a Parasite nearby raises Corruption by one (13)
     });
     this.world.onVisitors = (t0, t1) => this.visitors.step(t0, t1);
     this.ghosts = new GhostBank({
@@ -346,10 +356,13 @@ export class SimCore {
     const source = rec[off + IF.source] | 0;
     const p = off + IF.p0;
     const num = (i: number) => (Number.isFinite(rec[p + i]) ? rec[p + i] : 0);
+    this.visitors.noteInput(code, rec, off, time); // Visitors hook: Attract Mode's idle count, the finger, the Hive's cells; a Panic's clean slate
+    if (this.visitors.drops(code, rec, off, time)) return; // Visitors hook: nothing from them during a Panic's sweep, no planting once they've left
 
     // First touch starts everything (22 §Startup): bar 1 at the touch, Governor start, a Pulse there.
     if (code === Intent.setLevel || code === Intent.setMute) this.mirrorLevel(code, num(0), num(1));
     if (code === Intent.stress) this.corruption.setStress(num(0) > 0); // Corruption hook (still routed on)
+    if (code === Intent.reseat) this.corruption.onReseat(time); // Corruption hook: a Reseat ends a Fake Crash (still routed on)
     if (code === Intent.captureBars || code === Intent.ghostControl) return this.ghostIntent(code, num(0), num(1), num(2), time);
     if (code === Intent.chipEdit) {
       if (source === 0) this.chipEdits.edit(rec[p], rec[p + 1]); // the player's own hand: Ghosts and Visitors don't edit chips
@@ -520,7 +533,10 @@ export class SimCore {
     this.started = true;
     this.transport.start(time);
     this.originTime = time;
-    const hb = this.firstVisit && this.world.count(Kind.Pulsar) === 0 ? this.world.reserveId() : -1;
+    // The heartbeat comes whenever nothing restored keeps time: a returning session with an empty (or Pulsar-less)
+    // world would otherwise answer a tap with only a click (owner, 2026-12-09; rule 12). A Pulsar-less restore gets
+    // it at full level; the −6 dB lead-in stays a first-visit thing (the Governor reads firstVisit).
+    const hb = (this.firstVisit || (this.heartbeatIfEmpty && !this.anchorOnStart)) && this.world.count(Kind.Pulsar) === 0 ? this.world.reserveId() : -1;
     this.governor.start(time, hb >= 0 ? { firstVisit: this.firstVisit, heartbeatId: hb } : { firstVisit: this.firstVisit });
     // A restored world (autosave / shared link) resumes now: let the Governor claim its voices.
     this.world.reannounce(time);
@@ -563,6 +579,7 @@ export class SimCore {
       const seated = g.soundChips;
       this.chipEdits.restore(s.patchEdits, s.chips ? [s.chips.sound[0]?.id ?? -1, s.chips.sound[1]?.id ?? -1] : [seated?.soundA ?? 0, seated?.soundB ?? -1], g.soundSwapAt ?? t, s.benchEdits ?? []);
     }
+    if (s.videoEdits) this.chipEdits.restoreVideo(s.videoEdits);
     if (s.flightPlan !== undefined && g.loadFlightPlan) g.loadFlightPlan(s.flightPlan);
     if (s.ghosts) {
       const ids = this.ghosts.fromCartridge(s.ghosts);
@@ -641,6 +658,7 @@ export class SimCore {
       tempo: { bpm: decBpm(c[G.bpm]), swing: decSwing(c[G.swing]) },
       patchEdits: this.chipEdits.toCartridge(),
       benchEdits: this.chipEdits.benchToCartridge(),
+      videoEdits: this.chipEdits.videoToCartridge(),
       ghosts: this.ghosts.toCartridge(),
       flightPlan: (this.governor as GovernorExtras).flightPlanState ?? null,
       threshold: { a: Math.max(0, (this.governor as GovernorExtras).thresholdA ?? 0), b: Math.max(0, (this.governor as GovernorExtras).thresholdB ?? 0) },
@@ -757,6 +775,7 @@ export class SimCore {
     this.corruption.step(t1, this.started && w.holdState === 0, this.lastReport); // Corruption hook: damage, stage, Déjà vu
     // Déjà vu sound: the socket replays its last bar from that downbeat (the renderer replays the light).
     if (this.corruption.dejaVuTime !== dv && this.requests) this.requests.system(this.corruption.dejaVuTime, Op.dejaVu, -1, this.transport.samplesPerBar, 1);
+    this.corruption.drainRequests(this.requests); // Corruption hook: Fake Crash buzz and reboot chime
     w.beginStep(t0, t1);
     this.drainRing();
     if (this.started && this.ghosts.busy) {

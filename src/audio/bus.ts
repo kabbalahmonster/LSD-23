@@ -24,6 +24,13 @@ import type { SoundChip } from './socket';
 export const LOUDNESS_TARGET = -16;
 const TRIM_TC_S = 3;
 const MEASURE_TC_S = 1.5;
+/**
+ * The rider hears at most a full-scale signal: K-weighted mean square per quantum, both channels summed (a full-scale
+ * square on both = 2, about +2.3 LUFS). Anything louder is the limiter's job. Without the cap one damaged quantum at
+ * +26 LUFS (Corruption on Glitch, crawl 0-19) held the measured loudness up for ~6 bars, and the trim sat at −14 dB
+ * long after the burst had gone (rule 12). Normal music sits near 0.03; nothing musical gets close.
+ */
+const RIDER_MAX_MS = 2;
 const TRIM_MIN_DB = -14;
 const TRIM_MAX_DB = 10;
 const GATE_LUFS = -45;
@@ -439,7 +446,8 @@ export class MasterBus {
       acc = 0;
       this.kwState.fill(0);
     }
-    this.ms += (acc / frames - this.ms) * this.msK;
+    const blockMs = acc / frames;
+    this.ms += ((blockMs < RIDER_MAX_MS ? blockMs : RIDER_MAX_MS) - this.ms) * this.msK;
     const lin = this.ms > 1e-12 ? -0.691 + 10 * Math.log10(this.ms) : -120;
     this.loudnessIn = lin;
     if (lin > GATE_LUFS) {

@@ -94,6 +94,9 @@ const FIELD_MAX = 9;
 const CLAIM_MAX = 256;
 /** Déjà vu ring: up to this many seconds (a bar longer than this replays its last part). */
 const DEJAVU_MAX_S = 6;
+/** Longest Fake Crash loop (s), and the longest crash (s): the op is clamped to these. */
+const FAKE_CRASH_LOOP_MAX_S = 0.08;
+const FAKE_CRASH_MAX_S = 16;
 /** Boot chime: notes (× root), spacing and length. */
 /** Outgoing chip's tail after a hot-swap: full level for this long… */
 const TAIL_HOLD_S = 0.25;
@@ -264,6 +267,20 @@ export class SocketHost {
   /** Déjà vu replays started (diagnostic). */
   dejaVuCount = 0;
 
+  // Fake Crash (SocketOp.fakeCrash): the post-chip mix frozen into a short loop. Preallocated.
+  private readonly fcL: Float32Array;
+  private readonly fcR: Float32Array;
+  private fcLen = 0;
+  private fcPos = 0;
+  private fcLeft = 0;
+  private fcDone = 0;
+  private fcLevel = 0;
+  private fcStutter = 0;
+  private fcBase = 0;
+  private fcFlip = false;
+  /** Fake Crashes started (diagnostic). */
+  fakeCrashCount = 0;
+
   /** Post-limiter, pre-volume tap (recording). Set by the worklet. */
   tap: ((l: Float32Array, r: Float32Array, frames: number) => void) | null = null;
 
@@ -308,6 +325,8 @@ export class SocketHost {
     this.dvL = new Float32Array(this.dvCap);
     this.dvR = new Float32Array(this.dvCap);
     this.dvFade = Math.max(1, Math.round(0.008 * o.sampleRate));
+    this.fcL = new Float32Array(Math.ceil(FAKE_CRASH_LOOP_MAX_S * o.sampleRate));
+    this.fcR = new Float32Array(this.fcL.length);
     this.clunkKd = Math.exp(-1 / (0.05 * o.sampleRate));
     this.clunkKc = Math.exp(-1 / (0.004 * o.sampleRate));
     this.chipId = o.chipId ?? SoundChipId.Halcyon;
@@ -468,6 +487,9 @@ export class SocketHost {
       case SocketOp.dejaVu:
         this.dejaVu(d[a], d[a + 1]);
         return;
+      case SocketOp.fakeCrash:
+        this.fakeCrash(d[a], d[a + 1], d[a + 2]);
+        return;
       default:
         return;
     }
@@ -533,6 +555,7 @@ export class SocketHost {
     this.cOn.fill(0);
     this.claimCount = 0;
     this.dvLeft = 0;
+    this.fcLeft = 0;
     this.bootStep = -1;
     if (this.stress) {
       this.chip.setStress(true);
@@ -943,6 +966,79 @@ export class SocketHost {
     this.dvLeft = left;
   }
 
+  // ───────────────────────────── Fake Crash ─────────────────────────────
+
+  /** Freeze the last `loop` samples of the post-chip mix into the loop buffer (from the déjà vu ring, which keeps recording). */
+  private grabLoop(loop: number): void {
+    const cap = this.dvCap;
+    let len = loop > 0 && Number.isFinite(loop) ? Math.round(loop) : Math.round(0.02 * this.sr);
+    if (len > this.fcL.length) len = this.fcL.length;
+    if (len < 16) len = 16;
+    let r = (this.dvW - len + cap) % cap;
+    for (let i = 0; i < len; i++) {
+      this.fcL[i] = this.dvL[r];
+      this.fcR[i] = this.dvR[r];
+      if (++r === cap) r = 0;
+    }
+    this.fcLen = len;
+    this.fcPos = 0;
+  }
+
+  private fakeCrash(duration: number, loop: number, level: number): void {
+    if (!(duration > 0) || !Number.isFinite(duration)) {
+      // End one now (with the usual crossfade back).
+      if (this.fcLeft > this.dvFade) this.fcLeft = this.dvFade;
+      return;
+    }
+    const maxLen = FAKE_CRASH_MAX_S * this.sr;
+    this.grabLoop(loop);
+    this.fcBase = this.fcLen;
+    this.fcFlip = false;
+    this.fcLeft = Math.round(duration < maxLen ? duration : maxLen);
+    this.fcDone = 0;
+    this.fcStutter = 0;
+    this.fcLevel = level > 0 && Number.isFinite(level) ? (level < 1 ? level : 1) : 0.5;
+    this.fakeCrashCount++;
+  }
+
+  /**
+   * While a Fake Crash runs, the live mix (still recorded into the déjà vu ring underneath) is replaced by the
+   * frozen loop, crossfaded in and out over 8 ms. A touch re-grabs the loop from what's playing underneath, at
+   * half or one and a half times the length: the buzz stutters. The Contact Tick and the limiter come after.
+   */
+  private fakeCrashMix(L: Float32Array, R: Float32Array, n: number): void {
+    if (this.fcLeft <= 0) return;
+    if (this.fcStutter > 0) {
+      this.fcStutter = 0;
+      this.fcFlip = !this.fcFlip;
+      this.grabLoop(this.fcBase * (this.fcFlip ? 0.5 : 1.5));
+    }
+    const fade = this.dvFade;
+    const bl = this.fcL;
+    const br = this.fcR;
+    const len = this.fcLen;
+    const lvl = this.fcLevel;
+    let pos = this.fcPos;
+    let left = this.fcLeft;
+    let done = this.fcDone;
+    for (let i = 0; i < n && left > 0; i++) {
+      const e = done < fade ? done / fade : left < fade ? left / fade : 1;
+      L[i] = L[i] * (1 - e) + bl[pos] * lvl * e;
+      R[i] = R[i] * (1 - e) + br[pos] * lvl * e;
+      if (++pos >= len) pos = 0;
+      left--;
+      done++;
+    }
+    this.fcPos = pos;
+    this.fcLeft = left;
+    this.fcDone = done;
+  }
+
+  /** True while a Fake Crash holds the sound (diagnostic). */
+  get fakeCrashActive(): boolean {
+    return this.fcLeft > 0;
+  }
+
   /** True while a déjà vu replay is playing (diagnostic). */
   get dejaVuActive(): boolean {
     return this.dvLeft > 0;
@@ -1006,6 +1102,7 @@ export class SocketHost {
       const o = touch.peek();
       if (o < 0) break;
       this.contact.trigger(td[o + TF.strength], td[o + TF.pan], td[o + TF.kind]);
+      if (this.fcLeft > 0 && td[o + TF.kind] === 0) this.fcStutter++; // a touch stutters the Fake Crash buzz
       touch.release();
     }
 
@@ -1066,6 +1163,7 @@ export class SocketHost {
     const L = bus.mixL;
     const R = bus.mixR;
     this.dejaVuMix(L, R, n);
+    this.fakeCrashMix(L, R, n);
     this.clunk(L, R, n);
     this.contact.render(L, R, 0, n);
 

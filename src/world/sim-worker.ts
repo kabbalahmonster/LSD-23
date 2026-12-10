@@ -173,6 +173,7 @@ export function startSimWorker(ctx: WorkerScope): void {
             w: s.w,
             h: s.h,
             firstVisit: s.firstVisit ?? true,
+            heartbeatIfEmpty: true,
             bpm: s.bpm,
             restore: s.restore ?? null,
             videoChip: s.videoChip,

@@ -113,7 +113,7 @@ Keep these consistent. Add to this list when you add to them.
 | **Backordered** | The word for anything unbuilt |
 | **Déjà vu** | Its paragraph is printed twice. Warranty clause 2 lists it twice. Don't fix this. |
 | **Running count** | Section 13 lists things that are 23. Add new ones. Only true ones. |
-| **The boxes** | New chips turn up in unmarked boxes on the kitchen counter, with FT5's tape inside. Nobody delivers here. The intern signs, as Goods In, because F. wrote *sign.* on the box. The intern is still the only one here. Use this for the video chips too. |
+| **The boxes** | New chips turn up in unmarked boxes on the kitchen counter, with FT5's tape inside. Nobody delivers here. The intern signs, as Goods In, because F. wrote *sign.* on the box. The intern is still the only one here. The video chips came the same way, three and then two. Every chip is now in. The datasheets (D54) didn't come in a box: the Bay prints them from the chips. |
 | **Operator 24** | Ticket #0552, kept open forever, plus short unexplained mentions: footnotes [14] and [16], the Bay's DAUGHTERBOARD line, the messages table, the glossary. Nobody can account for it. Never connect it to touch, a finger, the screen, the reader or the outside, and never answer it. Don't connect it to the pip's lighting. |
 | **Hidden in the guide (don't fix, don't list for players)** | #0552 is 23 × 24, unstated. Footnote [16]'s 0x18 is 24. The first letters of the seven closed-ticket lines in Section 17 spell LEAVE IT: keep the order, and keep those opening words. |
 | **The ending** | The handover memo to the next intern, in Section 18, followed by the warranty's end. **It stays last.** Nothing goes after it but the changelog. The final line of the memo is "It's enough for a kick." |
@@ -135,7 +135,7 @@ Keep these consistent. Add to this list when you add to them.
 | #0253 | Tempo slider range | Closed: slider 40 to 190. |
 | #0276 | PATCH names on Sparrow | Closed: `patchNamesOf`, `chipForObject` in `chip-controls.ts`. |
 | #0299 | Edits on an unseated chip | Closed: `unseated` edits save in the Cartridge. |
-| #0322 | PATCH on the anchor does nothing | `sendPatch` only reaches voices in `Governor.list`, and `updateAnchor` drops the anchor's. Inspector and PATCH BY KIND both set it. |
+| #0322 | PATCH on the anchor does nothing | Closed: the anchor's ring has no PATCH (`ringItems` in `inspector.ts`), since its drums are the kit's role recipes and the Governor never patches the anchor. PATCH BY KIND still skips it, and the guide says so. Closed in a dated field note in Section 17, after the LEAVE IT lines. |
 | #0552 | OPERATOR 24 ... NO RESPONSE | `bootText` in `bay.ts`. **Stays open forever.** 552 is 23 × 24. |
 | #2323 | Wrong black | Closed. Every Dimension has its own void tint. 2323 is 23 × 101. |
 
@@ -246,21 +246,22 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Operator Strip | 6 | `src/ui/OperatorStrip.svelte` | 13cf216 |
 | Corner glyphs, Workbench | 6 | `src/ui/CornerGlyphs.svelte`, `src/ui/Panel.svelte`, `src/ui/groove.ts` | f7e7edb |
 | Macro Deck, macros, Action Row | 6 | `src/ui/MacroDeck.svelte`, `src/ui/controls/ActionKey.svelte`, `src/ui/controls/PhysSlider.svelte` | 13cf216 |
-| Inspector, all items | 6, 10 | `src/ui/inspector.ts`, `src/ui/Inspector.svelte`, `src/governor/governor.ts` (`sendPatch`) | 13cf216 |
+| Inspector, all items (no PATCH on the anchor) | 6, 10 | `src/ui/inspector.ts` (`ringItems`), `src/ui/Inspector.svelte`, `src/governor/governor.ts` (`sendPatch`) | build/s5 |
 | Time panel, Capture, Ghost list, Flight Plan | 7 | `src/ui/panels/TimePanel.svelte`, `src/ui/groove.ts`, `src/world/ghosts.ts` | 13cf216 |
-| Chip panel, Hardware Bay, kits, Mix, Stress, Hack Library | 7 | `src/ui/panels/ChipPanel.svelte`, `src/ui/bay.ts` | 13cf216 |
+| Chip panel, Hardware Bay, kits (the selected socket's names), Mix, Stress, Hack Library | 7 | `src/ui/panels/ChipPanel.svelte`, `src/ui/bay.ts` (`kitChip`) | build/s5 |
+| Swap and drag between sound sockets | 7, 11 | `src/ui/bay.ts` (`swapIntents`, `dropSocket`), `src/ui/panels/ChipPanel.svelte`, `src/governor/governor.ts` (`pendingSwap`, `installChips`) | build/s5 |
 | ADJUSTMENTS, BENCH WORK, FACTORY SETTINGS | 7, 9 | `src/ui/panels/ChipControls.svelte`, `src/ui/chip-controls.ts`, `src/chips/sound/*/panel.ts` | 13cf216 |
 | Laws panel | 7 | `src/ui/panels/LawsPanel.svelte` | f7e7edb |
 | Dimensions panel, Threshold pair, cast, To file, WAV | 7, 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/governor/threshold.ts`, `src/governor/governor.ts` | 13cf216 |
-| Dice | 6, 7 | `src/governor/dice.ts`, `src/ui/MacroDeck.svelte`, `src/ui/groove.ts` | 13cf216 |
+| Dice (CHIP keeps the Bay's shape) | 6, 7 | `src/governor/dice.ts` (`rollChips`), `src/ui/MacroDeck.svelte`, `src/ui/groove.ts` | build/s5 |
 | SERVICE MENU | 7, 14 | `src/ui/SettingsSheet.svelte`, `src/ui/settings.ts` | f7e7edb |
 | Bare view | 7 | `src/ui/UIRoot.svelte`, `src/ui/bridge.ts` | f7e7edb |
-| X-Ray view, 24th pip | 6, 7 | `src/ui/xray/index.ts`. **Hard limit 1 applies.** | 13cf216 |
+| X-Ray view, 24th pip | 6, 7 | `src/ui/xray/index.ts`. **Hard limit 1 applies.** Never mention the OP 24 row or Socket 24 (D53). | 13cf216 |
 | Leash values | 8 | `src/core/types.ts`, `src/governor/governor.ts`, [23](23-music-and-audio-spec.md) | f7e7edb |
 | Keeper | 8 | `src/governor/governor.ts`, `src/chips/sound/*/*.ts` (`keeperUnits`) | 13cf216 |
 | Pressure | 8 | `src/audio/pool.ts`, [23](23-music-and-audio-spec.md) | f7e7edb |
 | Tides, Epochs | 8 | `src/governor/governor.ts`, `src/data/styles/index.ts` | f7e7edb |
-| Styles and Dimensions table | 8 | `src/data/styles/index.ts`, `src/data/dimensions/index.ts`, `src/app/chips.ts` | 13cf216 |
+| Styles and Dimensions table, each Dimension's video chip and Console | 8 | `src/data/styles/index.ts`, `src/data/dimensions/index.ts` (`session5Chips`, `resolveChips`, `CONSOLES`), `src/app/chips.ts` (`BUILT_CHIPS`) | d8afffa |
 | Halcyon | 9 | `src/chips/sound/halcyon/`, `src/ui/bay.ts`, `src/governor/classify.ts` | 13cf216 |
 | Sparrow | 9 | `src/chips/sound/sparrow/`, `src/ui/bay.ts`, `src/governor/classify.ts` | 13cf216 |
 | Tin Whisker | 9 | `src/chips/sound/tinwhisker/`, `src/ui/bay.ts` | 13cf216 |
@@ -269,22 +270,46 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Psalm | 9 | `src/chips/sound/psalm/`, `src/ui/bay.ts` | 13cf216 |
 | Dust | 9 | `src/chips/sound/dust/`, `src/ui/bay.ts` | 13cf216 |
 | Sound B, SPLIT, routing | 6, 7, 12 | `src/ui/panels/ChipPanel.svelte`, `src/ui/panels/SplitControl.svelte`, `src/ui/chip-controls.ts` (`chipForObject`), `src/audio/bus.ts` (output colour by share) | 13cf216 |
-| Threshold crossing by pips, pinned B, Bay changes mid-crossing | 7 | `src/governor/threshold.ts` (`crossingSeats`), `src/governor/governor.ts` (`seatCrossing`, `stepCrossing`) | 13cf216 |
-| Consoles | 7 | `src/data/consoles.ts`, `src/ui/bay.ts` | 13cf216 |
-| Cross-Bus, Psalm + Glyph fragments | 7, 9 | `src/data/cross-bus.ts`, `src/chips/video/glyph/words.ts` | 13cf216 |
+| Threshold crossing by pips, pinned B, Bay changes mid-crossing (Swap keeps the walk) | 7 | `src/governor/threshold.ts` (`crossingSeats`), `src/governor/governor.ts` (`seatCrossing`, `stepCrossing`, `installChips`) | build/s5 |
+| Consoles (all eight seatable) | 7 | `src/data/consoles.ts`, `src/ui/bay.ts` (`consoleName`, `CONSOLE_BOOT`), `src/ui/panels/ChipPanel.svelte` | d8afffa |
+| Cross-Bus, Psalm + Glyph fragments, what each video chip keeps in memory | 7, 9 | `src/data/cross-bus.ts` (`CROSS_BUS`, `VIDEO_MEMORY`), `src/chips/video/glyph/words.ts` | d8afffa |
+| Halcyon + Prism Cross-Bus | 7, 9 | `src/data/cross-bus.ts` (`PALETTE_MIRRORS`), `src/chips/video/prism/mirror.ts` | 067f89e |
 | X-Ray NOTE row | 7, 11, 15 | `src/storage/chip-versions.ts`, `src/ui/xray/index.ts` | 13cf216 |
-| Nebula | 9 | `src/chips/video/nebula/`, `src/ui/bay.ts`, [17](17-video-chips.md) | f7e7edb |
+| Hardware Bay video stock (all seven in the tray) | 7, 9 | `src/app/chips.ts` (`BUILT_CHIPS`), `src/ui/bay.ts` (`VIDEO_CHIPS`, `chipAbbr`), `src/ui/panels/ChipPanel.svelte` (NOT FABRICATED) | d8afffa |
+| Nebula | 9, 15 | `src/chips/video/nebula/`, `src/ui/bay.ts`, [17](17-video-chips.md) | d8afffa |
 | Glyph | 9 | `src/chips/video/glyph/`, `src/ui/bay.ts`, [17](17-video-chips.md) | f7e7edb |
+| Prism | 8, 9, 15, 16 | `src/chips/video/prism/`, `src/ui/bay.ts`, [17](17-video-chips.md) | 067f89e (stock lines d8afffa) |
+| Cathode's PHOSPHOR and SCOPE controls (LSD-VB23 ADJUSTMENTS, D55) | 7, 8, 9, 15, 16 | `src/chips/video/cathode/controls.ts` (`$8802`, `$8803`), `src/chips/video/controls.ts`, `src/ui/panels/VideoControls.svelte`, `src/memory/chip-edits.ts` (`videoEdits`), [17](17-video-chips.md) | build/s5 (stock lines d8afffa) |
+| Horizon | 8, 9, 10 | `src/chips/video/horizon/`, `src/ui/bay.ts`, [17](17-video-chips.md) | 067f89e (stock lines d8afffa) |
+| Copper | 7, 8, 9, 13, 15, 16 | `src/chips/video/copper/` (`list.ts`, `program.ts`), `src/ui/bay.ts`, [17](17-video-chips.md) | d8afffa |
+| Silt | 7, 8, 9, 13, 14, 15, 16 | `src/chips/video/silt/` (`lcd.ts`, `table.ts`, `shaders.ts`), `src/ui/bay.ts`, [17](17-video-chips.md) | d8afffa |
+| Tin Whisker + Copper Cross-Bus (the wire flips line colours; Reduced motion slows it) | 7, 9 | `src/data/cross-bus.ts` (`CROSS_BUS` row, `CROSS_WIRE_*`), `src/chips/sound/tinwhisker/tinwhisker.ts` (`tap`, `setCrossBus`), `src/chips/video/copper/wire.ts`, `src/chips/video/copper/program.ts` (`CP.wireMask`) | build/s5 |
+| Chip datasheets: DATASHEET in the Bay, the browser, CLOSE / Escape / < > / [ ] | 7, 9 | `src/ui/datasheet/` (`sheet.ts`, `Datasheet.svelte`, `DatasheetButton.svelte`, `open.ts`), `src/ui/panels/ChipPanel.svelte`, D54 in [10](10-decisions.md). **Never list the sheets' eggs.** | 7c7fc0c + datasheets |
 | Corruption stages, Leash limits | 10 | `src/memory/corruption.ts`, `src/ui/bay.ts`, `src/ui/FaultStrip.svelte` | f7e7edb |
+| Mutiny (stage 4) and the Fake Crash (stage 5), its safety behaviour | 3, 10, 15 | `src/memory/corruption.ts`, `src/render/fake-crash.ts`, `src/render/core.ts`, `src/audio/socket-host.ts` (`SocketOp.fakeCrash`), `src/ui/bay.ts` (`bootText` `crash`) | 067f89e |
+| Fault lines with addresses | 10 | `src/memory/corruption-faults.ts` (`FAULT_CODES`), `src/ui/bay.ts`, `src/ui/FaultStrip.svelte`. **Never list the rare fault readings (D53).** | 067f89e |
 | Reseat, healing | 10 | `src/governor/governor.ts`, `src/memory/working-memory.ts`, `src/ui/bay.ts` | f7e7edb |
 | Déjà vu | 10 | `src/memory/corruption.ts` | f7e7edb |
 | Visitor bands, touches | 10 | `src/visitors/types.ts`, `src/visitors/director.ts`, `src/visitors/base.ts` | f7e7edb |
 | The Saucer | 10 | `src/visitors/saucer.ts`, `src/visitors/director.ts` | f7e7edb |
 | The Surveyor | 10 | `src/visitors/surveyor.ts` | f7e7edb |
+| The Swarm | 10 | `src/visitors/swarm.ts`, `src/chips/video/shared.ts` (`swarmMote`) | 067f89e |
+| The Mimic | 10 | `src/visitors/mimic.ts` | 067f89e |
+| The Gardener | 10 | `src/visitors/gardener.ts` | 067f89e |
+| The Hive | 10 | `src/visitors/hive.ts`, `src/chips/video/shared.ts` (`hiveLive`, `hiveCellPos`) | 067f89e |
+| The Oracle, Oracle UNDO (Inspector and Laws panel) | 6, 7, 10 | `src/visitors/oracle.ts`, `src/ui/inspector.ts`, `src/ui/panels/LawsPanel.svelte` (`SH.oracleUndo`, `Intent.undoOracle`) | 067f89e |
+| The Parasite | 10 | `src/visitors/parasite.ts`, `src/governor/visitors.ts` (`drainGain`) | 067f89e |
+| Swarm and Hive drawing per video chip (only Nebula, Glyph, Horizon draw flock and cells) | 10 | `src/chips/video/nebula/scene.ts`, `src/chips/video/glyph/`, `src/chips/video/horizon/` | d8afffa |
+| Attract Mode | 10 | `src/visitors/director.ts` (`SH.attract`), `src/core/protocol.ts` | 067f89e |
+| Visitor cast lights, remembered per device | 7, 10 | `src/ui/visitor-seen.ts` (`lsd23.seen.v1`), `src/ui/panels/DimensionsPanel.svelte`. **Fnord never gets a light or a name.** | 067f89e |
 | Cartridges, share links, files | 11 | `src/ui/cartridges.ts`, `src/storage/cartridge.ts`, `src/storage/db.ts` | 13cf216 |
-| Autosave | 11 | `src/app/main.ts`, `src/storage/db.ts` | f7e7edb |
+| Autosave, returning-visit heartbeat | 2, 11 | `src/app/main.ts`, `src/storage/db.ts`, `src/world/sim-core.ts` (`heartbeatIfEmpty`), `src/world/sim-worker.ts` | 067f89e |
 | Messages and fault screens | 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/ui/FaultScreen.svelte`, `src/app/main.ts` | 13cf216 |
 | Desktop keys, hover, wheel | 4, 12 | `src/input/keys.ts`, `src/input/pointer.ts`, `src/ui/UIRoot.svelte` | 13cf216 |
+| Gamepad | 12 | `src/input/gamepad.ts` | 067f89e |
+| MIDI in, SERVICE MENU toggle | 7, 12, 15 | `src/input/midi.ts`, `src/ui/SettingsSheet.svelte`, `src/ui/settings.ts` | 067f89e |
+| Tilt gravity | 7, 15 | `src/input/tilt.ts`, `src/ui/panels/LawsPanel.svelte`, `src/world/world.ts` (`setTilt`) | 067f89e |
+| Service Manual link | 7, 16 | `public/service-manual.html`, `src/ui/SettingsSheet.svelte`, `src/data/lore.ts`. **Never quote or describe Appendix Z.** | 067f89e |
 | One-Finger Mode | 14 | `src/input/recognizer.ts`, `src/ui/MacroDeck.svelte` | 13cf216 |
 | Colour-independent shapes | 14 | `design/07-visual-language.md`, `src/ui/OperatorStrip.svelte` | 13cf216 |
 | Reduced motion, contrast, glyph size | 14 | `src/ui/settings.ts`, `src/safety/safelight-math.ts` | f7e7edb |

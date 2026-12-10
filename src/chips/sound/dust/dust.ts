@@ -1361,17 +1361,22 @@ export class Dust implements SoundChip {
     // The beat: clouds get out of its way while it plays.
     if (rl === Role.Kick) this.duckLeft = (decExp(this.hdr(DHH.duckMs), 10, 300) * this.sr) / 1000;
     // The anchor's X: a second role struck with a running recipe takes a one-generator sub-voice.
+    // With no unit spare that sub-voice is silent, so the Keeper's kick doesn't take one: it cuts off the anchor's own
+    // sound and plays there (Psalm's fix, Session 4, found on every chip with this path).
     if (this.vStarted[v] && this.vSince[v] <= 2 && rl !== this.vRole[v] && this.tm.state[v] === TState.Running) {
-      const s = this.alloc();
-      if (s >= 0) {
-        this.initVoice(s, -(2e6 + v), rl, K_SUB);
-        if (this.pool.countFree() >= 1) {
-          this.vInPool[s] = 1;
-          this.pool.claim(s, Tier.Thin, 1, false, false);
+      const keeperKick = rl === Role.Kick && this.vInPool[v] === 1 && this.pool.keeper[v] === 1;
+      if (this.pool.countFree() >= 1 || !keeperKick) {
+        const s = this.alloc();
+        if (s >= 0) {
+          this.initVoice(s, -(2e6 + v), rl, K_SUB);
+          if (this.pool.countFree() >= 1) {
+            this.vInPool[s] = 1;
+            this.pool.claim(s, Tier.Thin, 1, false, false);
+          }
+          this.startProgram(s, rl, hz, st, pn, dm, 1, soft);
         }
-        this.startProgram(s, rl, hz, st, pn, dm, 1, soft);
+        return;
       }
-      return;
     }
     this.startProgram(v, rl, hz, st, pn, dm, 1, soft);
   }

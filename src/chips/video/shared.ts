@@ -132,3 +132,42 @@ export function holdLook(hold: number, heldFor: number): { readonly decay: numbe
   HOLD_OUT.motion = hold === 1 ? 0.03 : hold === 2 ? 0 : 1;
   return HOLD_OUT;
 }
+
+// ───────────── Visitors every chip draws the same way (12; src/visitors, snapshot e3..e5) ─────────────
+
+/**
+ * Hive: is ring `ring` (0..2) step `step` (0..15) live? `e4` is its 48-bit cell word (ring r step s =
+ * bit 16r + s, exact in an f64).
+ */
+export function hiveLive(e4: number, ring: number, step: number): boolean {
+  if (!(e4 > 0) || !Number.isFinite(e4)) return false;
+  const word = Math.floor(e4 / 65536 ** (ring | 0)) % 65536;
+  return ((word >> (step & 15)) & 1) === 1;
+}
+
+/**
+ * Hive cell position: ring r is the (r+1)th Beat Ring round its centre (the Pulsar in e3), step 0 at
+ * the top, clockwise, like the Surveyor's markers.
+ */
+export function hiveCellPos(cx: number, cy: number, spacing: number, ring: number, step: number, out: { x: number; y: number }): void {
+  const a = Math.PI / 2 - ((step & 15) / 16) * Math.PI * 2;
+  const r = spacing * ((ring | 0) + 1);
+  out.x = cx + Math.cos(a) * r;
+  out.y = cy + Math.sin(a) * r;
+}
+
+/**
+ * Swarm: the silent rest of the flock (e4 = flock size 23..64; e5 of them are real Sparks in the
+ * snapshot). Mote `i` of `n`: a churning cloud round the Swarm body, wider for a bigger flock. Pure
+ * decoration, caused by an audible thing (rule 1).
+ */
+export function swarmMote(i: number, n: number, x: number, y: number, timeS: number, out: { x: number; y: number }): void {
+  const k = i + 1;
+  const h = Math.sin(k * 12.9898) * 43758.5453;
+  const u = h - Math.floor(h);
+  const R = (0.035 + 0.04 * Math.sqrt(Math.max(0, Math.min(64, n)) / 64)) * (0.35 + 0.65 * u);
+  const t = Number.isFinite(timeS) ? timeS : 0;
+  const a = k * 2.399963 + t * (0.6 + 0.8 * u) * (i & 1 ? 1 : -1);
+  out.x = x + Math.cos(a) * R + Math.sin(t * 1.7 + k) * 0.006;
+  out.y = y + Math.sin(a * 1.13) * R * 0.8 + Math.cos(t * 1.3 + k) * 0.006;
+}

@@ -14,9 +14,20 @@
  * Stage (13 §Five stages, 12 §Strangeness): Alone (< 0.1) none from any cause; Sightings none;
  * Residents 1; Contact 2→3 and Invaded 4→5, rising linearly within the band; capped by the Style's max.
  * +1 at Pressure 4, at maximum Heat and Crunch, or near a Parasite (never stacked, never past the cap).
- * Stages 4 (Mutiny) and 5 (Fake Crash) are Phase 4: until then the natural stage stops at
- * IMPLEMENTED_MAX_STAGE. `setStage(4|5)` still runs stage 4's damage (for tests and the crawler);
- * the staged Fake Crash event itself is not built.
+ *
+ * Stage 4, Mutiny: 230 bytes per second; Tick Programs overwrite their neighbours (Program Rot copies a
+ * run of one slot over the next, and the tick machine's POKE reaches neighbouring slots), and at Feral
+ * the Governor's own tables are in reach.
+ *
+ * Stage 5, the Fake Crash (13 §Five stages): damages like Mutiny, plus a staged event. Decided on a bar
+ * line for the next downbeat, it lasts 1 or 2 bars: the picture locks into garbage tiles (render/fake-crash.ts)
+ * and the audio freezes into a looping buzz (socket-host, SocketOp.fakeCrash). Touches still work: they punch
+ * holes in the garbage and stutter the buzz. Then, on a downbeat, the machine "reboots": Working Memory is
+ * reseated (every byte healed, pins cleared), with a boot screen and a boot chime. Only with the Leash at 0.5
+ * or looser (on a tighter Leash Mutiny plays instead), at most once every CRASH_EVERY_BARS bars, only at
+ * Invaded (or a forced stage 5), never during Hold or before the first touch. Damage pauses while it's down.
+ * It's staged entirely inside the sandbox: nothing in it can reach the limiter, Safe Light, input, Reseat,
+ * settings or saved Cartridges (rules 9 and 10). A Reseat during it ends it on the next downbeat.
  *
  * Where damage lands = the stage's reach ∩ the Leash's limit (13 §How the Leash contains it):
  *   Locked  timbre and colour: patches, Shared Zone, video tables, DAC pages
@@ -32,12 +43,14 @@
 import { Evt, RH, SH } from '../core/protocol';
 import type { FlashWriter } from '../core/sim-contract';
 import type { Transport } from '../core/transport';
-import { HDR, MEM_SIZE, PATCH_A, PATCH_B, PALETTE_BASE, PALETTE_BYTES, PALETTE_COLOURS, PROGRAM_BASE, PROGRAM_SLOT_BYTES, STYLE_A, STYLE_B, DAC_BASE, DAC_PAGE, DAC_PAGES, programSlotFor, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from './map';
+import { HDR, MEM_SIZE, PATCH_A, PATCH_B, PALETTE_BASE, PALETTE_BYTES, PALETTE_COLOURS, PROGRAM_BASE, PROGRAM_SLOT_BYTES, STYLE_A, STYLE_B, DAC_BASE, DAC_PAGE, DAC_PAGES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from './map';
 import { L, LAWS_BASE } from './tables';
 import { decUnit } from './decode';
 import type { WorkingMemory } from './working-memory';
 import { G, GOV_END, SR, STYLE_RECORD_BYTES, SCALE_SLOT, decMaxCorruption, decHealMul } from '../governor/tables';
-import { Role } from '../core/types';
+import { SocketOp } from '../audio/ids';
+import type { RequestWriter } from '../core/sim-contract';
+import { KEEPER_PROGRAM_SLOTS } from './tick-machine';
 import { Effect, FAULT_FOR_EFFECT, SELF_FAULT_ADDR, type EffectId } from './corruption-faults';
 
 export { Effect, EFFECT_NAMES, FAULT_CODES, faultMessage, readFault } from './corruption-faults';
@@ -46,8 +59,29 @@ export { Effect, EFFECT_NAMES, FAULT_CODES, faultMessage, readFault } from './co
 
 /** Damage in bytes per second, by stage (13 §Five stages). Stage 5 damages like 4 until the Fake Crash lands. */
 export const STAGE_RATES: readonly number[] = [0, 0.5, 4, 23, 230, 230];
-/** The highest stage Strangeness can reach in this build (Mutiny and Fake Crash are Phase 4). */
-export const IMPLEMENTED_MAX_STAGE = 3;
+/** The highest stage Strangeness can reach in this build (all five are built). */
+export const IMPLEMENTED_MAX_STAGE = 5;
+/** Fake Crash: at most once every this many bars (13). */
+export const CRASH_EVERY_BARS = 23;
+/** Fake Crash: chance per bar line once allowed (so it lands a few bars into stage 5, not on a metronome). */
+export const CRASH_CHANCE = 1 / 3;
+/** Fake Crash: the Leash must be at least this loose (13: "with the Leash at 0.5 or looser"). */
+export const CRASH_MIN_LEASH = 0.5;
+/** Fake Crash: Strangeness at Invaded (12 §Strangeness). */
+export const CRASH_MIN_STRANGENESS = 0.8;
+/** Fake Crash buzz: loop length as a fraction of a bar, clamped to [CRASH_LOOP_MIN_S, CRASH_LOOP_MAX_S]. */
+export const CRASH_LOOP_BAR_FRACTION = 1 / 96;
+export const CRASH_LOOP_MIN_S = 0.012;
+export const CRASH_LOOP_MAX_S = 0.04;
+/** Fake Crash buzz level (before the limiter, which always follows). */
+export const CRASH_LEVEL = 0.5;
+/** Evt.boot field a (chip id) for a Fake Crash reboot: the UI boots the installed chip with the crash text. */
+export const BOOT_FAKE_CRASH = -2;
+/** Mutiny: chance a Program Rot is a neighbour overwrite, and the run it copies (bytes). */
+export const MUTINY_OVERWRITE_CHANCE = 0.5;
+export const MUTINY_RUN_MIN = 4;
+export const MUTINY_RUN_MAX = 24;
+
 /** Stuck Bit pins last this many bars (13 §What Corruption does). */
 export const STUCK_BARS = 4;
 /** Déjà vu: at most once every this many bars, from stage 2 up. */
@@ -128,7 +162,7 @@ export interface Zone {
 }
 
 const slotRange = (slot: number): [number, number] => [PROGRAM_BASE + slot * PROGRAM_SLOT_BYTES, PROGRAM_BASE + (slot + 1) * PROGRAM_SLOT_BYTES];
-const KEEPER_SLOTS = [programSlotFor(0, Role.Kick), programSlotFor(1, Role.Kick)];
+const KEEPER_SLOTS: readonly number[] = KEEPER_PROGRAM_SLOTS;
 function programRanges(keeper: boolean): [number, number][] {
   const out: [number, number][] = [];
   for (let s = 0; s < 32; s++) if (KEEPER_SLOTS.includes(s) === keeper) out.push(slotRange(s));
@@ -236,8 +270,19 @@ export class CorruptionEngine {
   private tableAddr = 0;
   private tableLen = 1;
 
+  // ── Fake Crash ──
+  /** Sample times of the scheduled (or running) Fake Crash, 0 when there is none. */
+  crashStart = 0;
+  crashEnd = 0;
+  /** The crash ends with a reboot (false once a Reseat has taken over). */
+  private crashReboot = false;
+  private lastCrashBar = -1e9;
+  /** Socket requests waiting for `drainRequests` (fixed, allocation-free). */
+  private readonly rq = new Float64Array(4 * 5);
+  private nrq = 0;
+
   /** Diagnostics: damaging writes and effects so far, and writes per zone. */
-  readonly stats = { writes: 0, effects: new Uint32Array(8), zoneWrites: new Uint32Array(ZONES.length), dejaVus: 0, faults: 0 };
+  readonly stats = { writes: 0, effects: new Uint32Array(8), zoneWrites: new Uint32Array(ZONES.length), dejaVus: 0, faults: 0, crashes: 0, reboots: 0, overwrites: 0 };
 
   private readonly zoneW = new Float64Array(ZONES.length);
   private readonly effW = new Float64Array(8);
@@ -296,9 +341,54 @@ export class CorruptionEngine {
 
   /** Full restore now (SimCore's Governor does this itself on the next downbeat). Clears pins; boot chime. */
   reseat(t: number): void {
+    this.onReseat(t);
     this.wm.reseat();
     this.budget = 0;
     this.flash?.event(Evt.boot, t, 0, 0, 0, -1, -1, 0);
+  }
+
+  /**
+   * A Reseat was asked for at time `t` (it lands on the next downbeat, with its own boot and Op.reset, which also
+   * silences the buzz). A Fake Crash not yet started is called off; a running one ends on that downbeat, without
+   * a second reboot.
+   */
+  onReseat(t: number): void {
+    if (this.crashEnd <= 0) return;
+    const at = t >= 0 && Number.isFinite(t) ? t : Math.max(0, this.lastT);
+    if (at < this.crashStart) {
+      this.crashStart = 0;
+      this.crashEnd = 0;
+      this.crashReboot = false;
+      return;
+    }
+    const spb = this.samplesPerBar();
+    let db = this.transport ? this.transport.nextDownbeat(at) : Math.ceil(at / spb) * spb;
+    if (db <= at) db = this.transport ? this.transport.nextDownbeat(at + 1) : db + spb;
+    if (db < this.crashEnd) this.crashEnd = db;
+    this.crashReboot = false;
+  }
+
+  /** True while a Fake Crash holds sample time `t`. */
+  crashing(t: number): boolean {
+    return this.crashEnd > 0 && t >= this.crashStart && t < this.crashEnd;
+  }
+
+  /** Send the socket requests this engine has queued (Fake Crash buzz, reboot chime). Call once per step. */
+  drainRequests(w: RequestWriter | null): void {
+    const q = this.rq;
+    if (w) for (let i = 0; i < this.nrq; i++) w.system(q[i * 5], q[i * 5 + 1], -1, q[i * 5 + 2], q[i * 5 + 3], q[i * 5 + 4]);
+    this.nrq = 0;
+  }
+
+  private request(t: number, op: number, a: number, b: number, c: number): void {
+    if (this.nrq >= 4) return;
+    const q = this.rq;
+    const o = this.nrq++ * 5;
+    q[o] = t;
+    q[o + 1] = op;
+    q[o + 2] = a;
+    q[o + 3] = b;
+    q[o + 4] = c;
   }
 
   // ── Step ──
@@ -323,6 +413,8 @@ export class CorruptionEngine {
     });
     let st = this.forced ?? this.natural;
     if (this.stress) st = Math.max(st, 3);
+    // On a Leash tighter than 0.5 the Keeper's beat comes first: Mutiny plays instead of the Fake Crash (13).
+    if (st === 5 && decUnit(c[L.leash]) < CRASH_MIN_LEASH) st = 4;
     this.effective = st;
     if (st !== this.reported || this.wm.mem[HDR.corruptionStage] !== st) {
       if (st !== this.reported) this.flash?.event(Evt.corruptionStage, t, 0, 0, 0, -1, st, 0);
@@ -334,9 +426,17 @@ export class CorruptionEngine {
     this.lastT = t;
     if (!active) {
       this.nextBar = -1;
+      // Hold or not started: a crash not yet begun is called off. One already running still reboots on time.
+      if (this.crashEnd > 0 && t < this.crashStart) this.crashStart = this.crashEnd = 0;
+      if (this.crashEnd > 0 && t >= this.crashEnd) this.endCrash(this.crashEnd);
       return;
     }
     this.bars(t);
+    // The machine is "down": no damage while the Fake Crash holds (the reboot reseats anyway).
+    if (this.crashing(t)) {
+      this.budget = 0;
+      return;
+    }
     if (st <= 0) {
       this.budget = 0;
       return;
@@ -358,6 +458,30 @@ export class CorruptionEngine {
     h[SH.corruptionStage] = this.effective;
     h[SH.stress] = this.stress ? 1 : 0;
     h[SH.dejaVuTime] = this.dejaVuTime;
+    // The renderer shows the Fake Crash while the audible time is inside it (snapshots are read at audible time).
+    h[SH.stagedUntil] = this.crashing(this.lastT) ? this.crashEnd : 0;
+  }
+
+  /** Whether a Fake Crash may be scheduled now, at this (forced or natural) stage. */
+  private crashAllowed(st: number): boolean {
+    if (st < 5) return false;
+    if (decUnit(this.clean[L.leash]) < CRASH_MIN_LEASH) return false; // tighter: Mutiny instead
+    if (this.forced === null && !(decUnit(this.clean[L.strangeness]) >= CRASH_MIN_STRANGENESS)) return false;
+    return this.bar - this.lastCrashBar >= CRASH_EVERY_BARS;
+  }
+
+  /** The reboot: Working Memory back to the Clean Image, boot screen and chime on the downbeat. */
+  private endCrash(at: number): void {
+    const reboot = this.crashReboot;
+    this.crashStart = 0;
+    this.crashEnd = 0;
+    this.crashReboot = false;
+    if (!reboot) return;
+    this.wm.reseat();
+    this.budget = 0;
+    this.stats.reboots++;
+    this.flash?.event(Evt.boot, at, 0, 0, 0, -1, BOOT_FAKE_CRASH, 0); // a = BOOT_FAKE_CRASH: the UI shows the warm-start boot screen
+    this.request(at, SocketOp.chime, 0, 0, 0);
   }
 
   // ── Internals ──
@@ -387,8 +511,26 @@ export class CorruptionEngine {
       const bt = this.nextBar;
       this.nextBar = tr ? tr.nextDownbeat(bt) : bt + spb;
       this.bar++;
-      // Déjà vu goes by the natural (or forced) stage, not Stress: the Stress button is a control experiment.
+      if (this.crashEnd > 0 && bt >= this.crashEnd) this.endCrash(this.crashEnd);
+      // Déjà vu and the Fake Crash go by the natural (or forced) stage, not Stress: the Stress button is a control experiment.
       const st = this.forced ?? this.natural;
+      if (this.crashEnd <= 0 && this.crashAllowed(st) && this.rand() < CRASH_CHANCE) {
+        // Decided a bar ahead, so audio and video get warning; never on top of a Déjà vu.
+        const start = this.nextBar;
+        if (!(this.dejaVuTime >= start - 1 && this.dejaVuTime < start + 3 * spb)) {
+          let end = tr ? tr.nextDownbeat(start) : start + spb;
+          if (this.rand() < 0.5) end = tr ? tr.nextDownbeat(end) : end + spb;
+          this.crashStart = start;
+          this.crashEnd = end;
+          this.crashReboot = true;
+          this.lastCrashBar = this.bar + 1;
+          this.stats.crashes++;
+          const loop = Math.round(Math.max(CRASH_LOOP_MIN_S * this.sampleRate, Math.min(CRASH_LOOP_MAX_S * this.sampleRate, spb * CRASH_LOOP_BAR_FRACTION)));
+          this.request(start, SocketOp.fakeCrash, end - start, loop, CRASH_LEVEL);
+          continue;
+        }
+      }
+      if (this.crashEnd > 0 && this.nextBar <= this.crashEnd + spb) continue; // no Déjà vu inside or just after a crash
       if (st >= 2 && this.bar - this.lastDejaVuBar >= DEJA_VU_BARS && this.rand() < DEJA_VU_CHANCE[st]) {
         this.lastDejaVuBar = this.bar + 1;
         this.dejaVuTime = this.nextBar;
@@ -468,6 +610,22 @@ export class CorruptionEngine {
         const z = zw[Z.keeper] > 0 && this.rand() < zw[Z.keeper] / (zw[Z.keeper] + zw[Z.programs]) ? Z.keeper : Z.programs;
         const zr = ZONES[z].ranges;
         const s0 = zr[this.int(zr.length)][0];
+        if (stage >= 4 && this.rand() < MUTINY_OVERWRITE_CHANCE) {
+          // Mutiny: programs at war. A run of this slot is copied over its neighbour's code, if that neighbour is in reach.
+          const slot = (s0 - PROGRAM_BASE) >> 8;
+          const nb = (slot + (this.rand() < 0.5 ? 1 : 31)) & 31;
+          const d0 = PROGRAM_BASE + nb * PROGRAM_SLOT_BYTES;
+          const nbKeeper = nb === KEEPER_SLOTS[0] || nb === KEEPER_SLOTS[1];
+          if (nbKeeper ? zw[Z.keeper] > 0 : zw[Z.programs] > 0) {
+            const run = MUTINY_RUN_MIN + this.int(MUTINY_RUN_MAX - MUTINY_RUN_MIN + 1);
+            const off = this.int(64);
+            const so = this.int(64);
+            addr = d0 + off;
+            for (let k = 0; k < run; k++) n += this.put(d0 + ((off + k) & 255), this.wm.mem[s0 + ((so + k) & 255)], effect, t);
+            this.stats.overwrites++;
+            break;
+          }
+        }
         const bytes = 1 + this.int(3);
         addr = s0;
         for (let k = 0; k < bytes; k++) {

@@ -297,6 +297,10 @@ export const SH = {
   /** The Threshold pair's video chips, as chip id + 1 (0 = no pair, or not published). From the clean records, never live memory. */
   thresholdChipA: 59,
   thresholdChipB: 60,
+  /** 1 while Attract Mode runs (Visitor director, 12). */
+  attract: 61,
+  /** Oracle changes that UNDO can still put back (0 = none). */
+  oracleUndo: 62,
 } as const;
 
 /** Per-object record (16 × f64), common part. */

@@ -137,7 +137,7 @@ Every chip gets the same report from the sound chip. Each one has to answer the 
 
 *Inspired by the demoscene's raster-bar tricks. There's no picture stored at all. A tiny program changes the colour registers as the beam crosses each line.*
 
-**Its 23:** register writes per scanline. Each line can have only 23 changes, so anything crossing it has to fit. The list of writes, a **Copper List**, is a table in Working Memory ([13](13-corruption.md)), rebuilt each frame and read by the renderer. It has its own simple format, and isn't a Tick Program.
+**Its 23:** register writes per scanline. Each line can have only 23 changes, so anything crossing it has to fit. The **Copper program** (bar registers, profile, sine, per-kind table, line waits, colour masks, wire mask) is a table in Working Memory ([13](13-corruption.md)) that heals like any other; each frame the renderer expands it, in its own memory, into the per-line list of writes, the **Copper List**. The list can't live in Working Memory: Mnemosyne and Dust read video memory, so the picture would feed back into sound (rule 5; Session 5). It has its own simple format, and isn't a Tick Program.
 
 | Parameter | Range |
 |---|---|
@@ -205,7 +205,7 @@ Every chip gets the same report from the sound chip. Each one has to answer the 
 
 **Best for:** Chiptune, Punk, Boom Bap.
 
-**A hidden strength:** Silt softens flashes by design and should use very little power, and its high-contrast look may hold up well in sunlight. **It's the natural low-stimulation and battery-saver option,** and it should be offered as one once tested. Safe Light still applies, since a full redraw could still roll across the screen about 10 times a second.
+**A hidden strength:** Silt softens flashes by design and should use very little power, and its high-contrast look may hold up well in sunlight. **It's the natural low-stimulation and battery-saver option,** and it's offered as one in the Operator's Guide (D56). Safe Light still applies, since a full redraw could still roll across the screen about 10 times a second.
 
 ---
 

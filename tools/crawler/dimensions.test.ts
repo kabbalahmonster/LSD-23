@@ -1,7 +1,7 @@
 /**
  * Dimension defaults, live (14 "Dimension catalogue"): each of the 23 loaded through the real Governor, unpinned, so its
  * chips really are installed through the ring and the host, then played for 8 bars. The table is written out from 14,
- * not read from the data under test. Video chips that aren't built yet fall back to Nebula.
+ * not read from the data under test. Every video chip is built (Session 5); one that ever goes missing falls back to Nebula.
  */
 import { describe, it, expect } from 'vitest';
 import { Harness, standardScript, type RunHook } from './harness';

@@ -11,11 +11,49 @@ import { Rng } from '../world/rng';
 import type { Body } from '../world/body';
 import type { World } from '../world/world';
 import type { Transport } from '../core/transport';
+import type { WorldEvent } from '../core/sim-contract';
 import { Flag, Kind } from '../core/types';
+import { Intent } from '../core/protocol';
 import { VState, VT, Visitor } from './types';
+
+/** The player's finger, as the director last saw it (any player Intent with a position). */
+export interface Finger {
+  x: number;
+  y: number;
+  /** A finger is on the screen. */
+  down: boolean;
+  /** Sample time it was last seen (−Infinity never). */
+  t: number;
+}
+
+/** One change the Oracle made, kept so it can be undone (12 §Starting parameters). */
+export interface OracleChange {
+  /** 0 Law (id = Law id, values in setLaw units), 1 Working Memory byte (id = address). */
+  what: 0 | 1;
+  id: number;
+  prev: number;
+  set: number;
+  /** Bar it was made in. */
+  bar: number;
+}
 
 export interface VisitorHost {
   readonly world: World;
+  /** Working Memory bytes (Governor tables, Style rule table). */
+  readonly mem: Uint8Array;
+  /** Attract Mode is running (12): nobody is playing. */
+  readonly attract: boolean;
+  /** The player's finger. */
+  finger(): Finger;
+  /** The Oracle made a change: keep it for UNDO. */
+  recordOracle(c: OracleChange): void;
+  /** Write a Working Memory byte legitimately (the Oracle's Tide and pattern changes; healing keeps it). */
+  writeLegit(addr: number, byte: number): void;
+  /**
+   * Parasite: infect `id` (its patch moves to a scratch slot whose bytes are damaged in Working Memory,
+   * rule 9), held until `until` (sample time). Calling it again extends the hold. Returns false if it can't.
+   */
+  infect(id: number, source: number, rng: Rng, until: number, time: number): boolean;
   /** Queue an Intent from `source` at sample `time` (applied when due, like any player Intent). */
   send(source: number, code: number, time: number, payload: readonly number[]): void;
   /** Id of the Visitor body carrying `id`, or −1. */
@@ -55,6 +93,8 @@ export abstract class VisitorBase {
   leaving = false;
   /** Swallowed by a Void (its sound was captured). */
   trapped = false;
+  /** Came in Attract Mode: once the player's back, it finishes its stay instead of being sent off. */
+  guest = false;
 
   // Motion: a queue of up to two legs (right angles need an L), eased.
   private legX = [0, 0];
@@ -195,6 +235,16 @@ export abstract class VisitorBase {
   /** Called when a move finishes. */
   protected arrived(): void {}
 
+  /** Beat length in real seconds. */
+  protected beatS(): number {
+    return this.tr.samplesPerBeat / this.tr.sampleRate;
+  }
+
+  /** Strike its own body (its claim plays it, through the Governor like any strike). */
+  protected strikeSelf(time: number, strength: number): void {
+    this.send(Intent.strikeObject, time, [this.body.id, strength]);
+  }
+
   // ───────────────────────── Lifecycle ─────────────────────────
 
   /** Enter from off-screen to a point inside. */
@@ -327,6 +377,7 @@ export abstract class VisitorBase {
       this.by += this.flingVy * s.dt;
     } else if (!this.dragging) this.advanceMotion(s.dt);
     if (!this.dragging && !this.leaving) this.think(s);
+    this.always(s);
     if (this.leaving && this.offscreen()) this.done = true;
     // Strange motion: a small wobble when still; protest when dragged.
     this.wob += s.dt;
@@ -361,7 +412,18 @@ export abstract class VisitorBase {
   /** The mind: decide and act. Called every step while present and not being dragged. */
   protected abstract think(s: StepInfo): void;
 
+  /** Every step, dragged or leaving too (the Swarm's flock keeps flying). */
+  protected always(_s: StepInfo): void {}
+
   // Events
   onPlanted(_id: number, _kind: number): void {}
   onMatterDied(_id: number): void {}
+  /** Strikes, births and collisions in the World (the Mimic listens; the Parasite spreads). */
+  onWorld(_e: WorldEvent): void {}
+  /** A player's finger came down at (x, y). True if this Visitor took it as its own (the Hive's cells). */
+  onTouch(_x: number, _y: number, _time: number): boolean {
+    return false;
+  }
+  /** The director is about to remove it (left, swallowed or cleared): let go of anything it holds. */
+  onGone(_time: number): void {}
 }
