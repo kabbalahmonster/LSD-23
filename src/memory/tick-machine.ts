@@ -26,11 +26,14 @@
  *   B RAND n    the next instruction's operand becomes a random value 0..n
  *   C PEEK n    register = byte n of this slot
  *   D POKE n    byte n of this slot = register (marks the poked bitmap). At Mutiny, a POKE may land
- *               in a neighbouring slot instead (chosen by the machine's RNG), still inside $4000–$5FFF.
+ *               in a neighbouring slot instead (chosen by the machine's RNG), still inside $4000–$5FFF,
+ *               but never in a Keeper's slot below Drift (13: the Keeper is protected; it stays in its own).
  *   E TRIG n    re-trigger the envelope by amount n (the chip consumes `trig`)
  *   F END n     silence the voice and release recipe-only units (the chip consumes `ended`)
  */
-import { PROGRAM_BASE, PROGRAM_SLOT_BYTES, PROGRAM_SLOTS } from './map';
+import { PROGRAM_BASE, PROGRAM_SLOT_BYTES, PROGRAM_SLOTS, programSlotFor } from './map';
+import { L } from './tables';
+import { Role } from '../core/types';
 
 export const TOp = {
   WAIT: 0,
@@ -64,6 +67,11 @@ export const RELEASE_FADE_TICKS = 6;
 export const RELEASE_MAX_TICKS = 255;
 /** First code byte (bytes 0 and 1 are the header). */
 export const CODE_START = 2;
+/** The Keeper's program slots (each sound chip half's kick), out of a mutinous POKE's reach below Drift. */
+export const KEEPER_PROGRAM_SLOTS = [programSlotFor(0, Role.Kick), programSlotFor(1, Role.Kick)] as const;
+/** Leash byte below which the Keeper's slots are spared (Drift's lower edge, leashLevel in corruption.ts: 0.495). */
+export const KEEPER_SHAKEN_LEASH_BYTE = Math.ceil(0.495 * 255);
+
 /** Pitch offset is clamped to ±this many semitones (keeps frequencies sane under corruption). */
 export const PITCH_LIMIT = 60;
 
@@ -394,7 +402,12 @@ export class TickMachine {
         case 13: {
           // POKE
           let s = slot;
-          if (this.mutiny && this.rand() < 0.5) s = (slot + (this.rand() < 0.5 ? 1 : PROGRAM_SLOTS - 1)) % PROGRAM_SLOTS;
+          if (this.mutiny && this.rand() < 0.5) {
+            const nb = (slot + (this.rand() < 0.5 ? 1 : PROGRAM_SLOTS - 1)) % PROGRAM_SLOTS;
+            // Below Drift a neighbour that is the Keeper's is out of reach: the write stays in this slot.
+            const spared = (nb === KEEPER_PROGRAM_SLOTS[0] || nb === KEEPER_PROGRAM_SLOTS[1]) && mem[L.leash] < KEEPER_SHAKEN_LEASH_BYTE;
+            if (!spared) s = nb;
+          }
           const a = PROGRAM_BASE + s * PROGRAM_SLOT_BYTES + arg;
           mem[a] = this.reg[v];
           this.markPoked(a);
