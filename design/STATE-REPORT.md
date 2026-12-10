@@ -50,7 +50,7 @@ One index of every open checkpoint is in [docs/CHECKPOINTS-SESSION-6.md](../docs
 
 ## Next steps
 
-0. **Merge Stream energies (D60, [27](27-stream-energies.md))** from branch `worktree-agent-a3011fdc77cd1fac7` (E1 + E2 built, area tests pass; the report's guide text and 21/22/23 edits are in the build log's next entry to apply). Run the full suites, the crawl and the video crawl; Cartridge format is 2. Then the owner's E3 checkpoint. Finish the PARK-off crawl (`--park off --stages none --resume`).
+0. **Merge Stream energies (D60, [27](27-stream-energies.md))** from branch `worktree-agent-a3011fdc77cd1fac7` (E1 + E2 built, area tests pass; guide text and 21/22/23 edits to apply are in [HANDOFF-ENERGIES](HANDOFF-ENERGIES.md)). Run the full suites, the crawl and the video crawl; Cartridge format is 2. Then the owner's E3 checkpoint. Finish the PARK-off crawl (`--park off --stages none --resume`).
 1. **Owner:** checkpoints (start with H3 and the feel items), then H15 cuts; the N0 lab verdict.
 2. **Tune** from the owner's feel reports (Bang, impacts, shake, throws).
 3. **Annihilation shock ring** per video chip; Dust's Bang level.
