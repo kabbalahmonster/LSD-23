@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { existsSync, readFileSync } from 'node:fs';
 import { serviceWorker } from './tools/sw-plugin';
+import { operatorsGuide } from './tools/guide-plugin';
 import { ensureLanCert, lanServer } from './tools/lan-plugin';
 
 // Cross-origin isolation is required for SharedArrayBuffer (20-system-spec §2).
@@ -19,7 +20,8 @@ const https =
     : undefined;
 
 export default defineConfig({
-  plugins: [svelte(), serviceWorker(), lanServer()],
+  // The guide is emitted before the service worker lists the bundle, so it's precached for offline reading.
+  plugins: [svelte(), operatorsGuide(), serviceWorker(), lanServer()],
   server: { headers: isolation, https, port: 5223, strictPort: true },
   preview: { headers: isolation, https, port: 5223, strictPort: true },
   worker: { format: 'es' },

@@ -41,8 +41,11 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (req.mode === 'navigate') {
-    // Network first for the page (fresh deploys), cache when offline. Fragments (#c=…) are client-side.
-    e.respondWith(fetch(req).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put('/', copy)); return r; }).catch(() => caches.match('/')));
+    // Network first for pages (fresh deploys), cache when offline. Fragments (#c=…) are client-side. The app is
+    // kept under '/'; another page (the Operator's Guide) under its own path, so opening it never replaces the app.
+    const path = new URL(req.url).pathname;
+    const key = path === '/' || path === '/index.html' ? '/' : path;
+    e.respondWith(fetch(req).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); } return r; }).catch(() => caches.match(key).then((hit) => hit || caches.match('/'))));
     return;
   }
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
