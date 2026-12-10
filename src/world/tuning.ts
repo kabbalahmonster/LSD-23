@@ -67,9 +67,23 @@ export const T = {
   crunchA1: 1.2,
   crunchDamp: 1.5,
   /** Fixed matter: position = home × (1 − mix), mix → crunchMixMax with time constant crunchMixTau. */
-  crunchMixMax: 0.85,
-  crunchMixTau: 1.5,
-  bangSpeed: 1.2,
+  crunchMixMax: 0.95,
+  crunchMixTau: 1.2,
+  /**
+   * The Bang (owner, 2026-12-10: "collision and explosion"). Free matter is thrown outward at
+   * bangSpeed × (0.5 + Crunch macro) su/s, then a drag of bangDrag 1/s runs for the bar, so it bursts
+   * about speed / drag su and settles. Fixed matter (parked, Pulsars, Strings, Voids) springs from where
+   * it was back home over the bar: e(k) = exp(−ζk)·cos(ωk), ω = π / (2 × bangHomeAt), ζ = bangZeta0 −
+   * bangZetaCrunch × Crunch, faded to exactly home over the bar's last quarter, so it overshoots
+   * outward past home and rings back.
+   */
+  bangSpeed: 4,
+  bangDrag: 2,
+  bangHomeAt: 0.2,
+  bangZeta0: 3,
+  bangZetaCrunch: 1.5,
+  /** While crunching, contacts closing slower than this (su/s) are resolved silently (a resting pile doesn't buzz). */
+  crunchContactMin: 0.08,
   /** Beat steering (22). */
   steerLookahead: 0.12,
   steerWindow: 0.04,
