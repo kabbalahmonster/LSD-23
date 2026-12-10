@@ -738,3 +738,4 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 
 ### Proposal: navigable space (2026-12-10)
 - Owner asked whether the world could be a navigable map (pan, zoom, rotate). Drafted `design/26-navigable-space.md` (proposal, not binding): a 3 × 3 field, camera with Map mode, camera-relative audio with distance fade and off-screen glints, per-chip camera capabilities, phases N0–N3. Recommended for v1.1. Five questions for the owner.
+- **Owner approved all five recommendations (D58):** 3 × 3 wrapping field, Map mode, fading off-screen sound with glints, rotation in N2, v1.1 with the N0 lab built alongside release prep.

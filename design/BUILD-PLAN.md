@@ -112,6 +112,7 @@ Run as five parallel specialists on worktrees, integrated on `build/s6` (2026-12
 - [ ] **Systems:** Hive centre without a Pulsar; transferable buffers for fallback recording; findings on shared patch bytes and Surveyor markers
 - [ ] **Release docs:** licence review (`docs/LICENCES.md`); H14/H16 pack and pending-checkpoint index (`docs/CHECKPOINTS-SESSION-6.md`); Operator's Guide against the code; Play Store and privacy drafts (prepare only)
 - [ ] **Lead:** integrate, full unit/browser suites, full crawl, log, state report
+- [ ] **N0 lab** (D58, [26](26-navigable-space.md)): `experiments/N-camera/`, after the Session 6 merge; owner checkpoint on the feel
 - **Owner-only:** checkpoint verdicts, PEAT run, phone budgets, public deployment, Play Store, sign-off
 
 ## Quality bar (every session)

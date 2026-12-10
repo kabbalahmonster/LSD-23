@@ -105,6 +105,7 @@
 | D55 | **Cathode's phosphor colour and scope mode get a touch control in the Chip panel** (rule 11), like a sound chip's controls. Auto phosphor stays the default. | Owner |
 | D56 | **Silt is presented as the calm, low-stimulation option** in the Operator's Guide's Accessibility section. Safe Light still runs after it; it never replaces it. No measured battery claim until it's measured. | Owner |
 | D57 | **Cathode keeps a Scope mode, and rule 1 is upheld.** SCOPE is Off, Overlay or Scope. In Scope the sound's trace leads at full strength and the world stays faintly drawn behind it (0.2 of its brightness; fingers at full). No byte, damaged or not, can hide the world. | Owner |
+| D58 | **Navigable space is approved for v1.1** ([26](26-navigable-space.md)): a 3 × 3 wrapping field, a camera moved in Map mode, off-screen sound fading with distance plus edge glints, rotation later. The N0 lab runs alongside v1.0 release prep. | Owner |
 
 ## Accepted risks
 

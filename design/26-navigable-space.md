@@ -1,6 +1,6 @@
 # 26: Navigable Space (proposal)
 
-**Status: proposal, not binding.** Written 2026-12-10 at the owner's request, to decide whether to build it. Nothing here outranks the specs until the owner approves it and it moves into [09](09-roadmap-and-experiments.md) and [10](10-decisions.md). Recommended for **after v1.0** (v1.1), so it doesn't delay the release checklist.
+**Status: approved for v1.1 (owner, 2026-12-10; D58).** Written 2026-12-10 at the owner's request. The N0 lab runs alongside v1.0 release prep; N1 onward starts after v1.0 ships. Numbers are starting points; the N0 checkpoint decides the feel.
 
 ## The idea
 
@@ -89,10 +89,10 @@ Every multi-finger gesture is already taken: two fingers make a String, a pinch 
 4. **Phone performance.** Zoomed out shows more matter at once; population limits keep the count fixed, but draw area grows for some chips. Adaptive quality covers it; the lab measures it.
 5. **"Space is time" reads differently zoomed out.** Rings get dense. Possibly a feature: rings could thin out to whole bars when zoomed out (visual only).
 
-## Questions for the owner
+## Owner decisions (2026-12-10)
 
-1. Field size: 3 × 3 home screens, bigger, or unbounded (wrap only)?
-2. Map mode (recommended), or one of the other gesture options?
-3. Should off-screen matter keep sounding (fading with distance), or go silent?
-4. Is rotation wanted in the first release of this, or later?
-5. v1.1 after release (recommended), or before v1.0?
+1. **Field:** 3 × 3 home screens, **Wrap** as the default edge. Size is data; 5 × 5 later if it feels cramped.
+2. **Gestures:** Option A, the **MAP** key (and **M**). Desktop right-drag and wheel pan and zoom without it.
+3. **Off-screen sound:** keeps sounding, fading with distance, with edge glints. Fallback (only on-screen matter sounds) if the N0 checkpoint finds it confusing.
+4. **Rotation:** later, in N2.
+5. **Timing:** v1.1. The **N0 lab** is built in parallel with release prep, after the current Session 6 merge.
