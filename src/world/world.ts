@@ -698,7 +698,7 @@ export class World implements WorldAccess {
     b.vx = b.vy = 0;
     this.anchorPoint(b, this.tmp);
     const p = this.nearestPulsar(this.tmp.x, this.tmp.y, b);
-    const capture = !noSnap && (b.kind === Kind.Mass || b.kind === Kind.String);
+    const capture = !noSnap && !(b.flags & Flag.NoSnap) && (b.kind === Kind.Mass || b.kind === Kind.String);
     this.anchorTo(b, p, capture);
   }
 
@@ -1031,11 +1031,11 @@ export class World implements WorldAccess {
         if (b.kind === Kind.String) b.tension = clamp(value, 0, 1);
         break;
       case 4:
-        b.flags |= value & (Flag.Immortal | Flag.PitchLocked | Flag.Muted);
+        b.flags |= value & (Flag.Immortal | Flag.PitchLocked | Flag.Muted | (b.kind === Kind.Mass || b.kind === Kind.String ? Flag.NoSnap : 0));
         if (b.kind === Kind.Pulsar) this.electAnchor();
         break;
       case 5:
-        b.flags &= ~(value & (Flag.Immortal | Flag.PitchLocked | Flag.Muted));
+        b.flags &= ~(value & (Flag.Immortal | Flag.PitchLocked | Flag.Muted | Flag.NoSnap));
         if (b.kind === Kind.Pulsar) this.electAnchor();
         break;
       case 6:
