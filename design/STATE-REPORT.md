@@ -40,7 +40,7 @@ A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md
 1. **Worklet `postMessage` while recording** (rule 4, export only). Needs a shared ring and a browser test of export.
 2. **Safe Light headroom:** a one-frame excursion past the area limit was seen about 1 run in 45 at the old margin. The margin is now 60%. The mechanism is inferred, not traced; if it recurs, the test's per-frame trace will show it. Run a dedicated analyser such as PEAT before public release, as 24 requires.
 3. **Performance figures are stale:** "60 fps at quality levels 1–4" needs a quiet-machine re-check with a real scene. Fast step-down reacts to machine load, and climbing back takes 60 s or more.
-4. **The silent kick may exist on other chips.** Psalm's Keeper kick went silent when a snare had just landed on its voice and no units were free (fixed in `strike`). Sparrow's and Marrow's code computes the same thing. The crawl passes, but check them.
+4. ~~The silent kick on other chips~~: confirmed on Sparrow, Tin Whisker, Marrow and Dust, fixed in Session 5 (`src/audio/keeper-kick-chips.test.ts`).
 5. **Smaller gaps:**
    - Altered patch bytes affect every voice using that patch.
    - Surveyor markers can only be moved by dropping the Surveyor.

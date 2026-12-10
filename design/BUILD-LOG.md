@@ -547,3 +547,7 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Likely cause:** a returning session whose autosave holds a world with no Pulsar. 22 said no heartbeat on return, so each tap made only a Pulse and its Contact Tick: a click.
 - **Change (22 updated, owner's instruction outranks it):** if the restored world has no Pulsar, the heartbeat comes in at the first touch, at full level; the −6 dB lead-in stays first-visit only. It's an app-level SimCore option (`heartbeatIfEmpty`, on in the Sim Worker) so offline harnesses and the crawl start as before. Test added. Guide's Autosave section updated.
 - **Not verified on the owner's device.** If it's still only a click with a Pulsar on screen, that's a different fault, and the owner should say which device and URL.
+
+### Open issue 4: the silent Keeper kick on other chips (lead)
+- **Confirmed** with one cross-chip test (`src/audio/keeper-kick-chips.test.ts`): a Keeper kick on the anchor's running snare, with no units free, was silent on Sparrow, Tin Whisker, Marrow and Dust (Halcyon plays it on Noise; Mnemosyne's kit needs no page; Psalm was fixed in Session 4). A control with free units passes on every chip.
+- **Fix:** Psalm's, on all four: with no unit spare, the Keeper's kick takes the anchor's own voice instead of an empty sub-voice. Sound chip and audio tests 464/464. Crawl not re-run yet; golden renders unaffected.
