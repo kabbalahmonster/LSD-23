@@ -38,7 +38,8 @@
   <span class="lamp"></span>
   <span class="txt">
     <PixelText text={label.toUpperCase()} size={1} color={on ? 'var(--ink)' : 'var(--dim)'} decorative />
-    {#if note}<PixelText text={note.toUpperCase()} size={1} color="var(--faint)" decorative />{/if}
+    <!-- Word by word, so a long note wraps on a narrow phone instead of pushing the rocker off the panel. -->
+    {#if note}<span class="note">{#each note.toUpperCase().split(' ') as w, i (i)}<PixelText text={w} size={1} color="var(--faint)" decorative />{/each}</span>{/if}
   </span>
   <span class="rocker"><span class="knob"></span></span>
 </button>
@@ -64,6 +65,15 @@
     flex-direction: column;
     gap: 4px;
     flex: 1;
+    min-width: 0;
+  }
+  .note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 5px;
+  }
+  .rocker {
+    flex: none;
   }
   .lamp {
     width: 5px;

@@ -592,21 +592,30 @@
   .pstep button:focus-visible {
     outline: 1px dashed var(--focus);
   }
+  /* On a narrow phone the four buttons (Pin, Swap, Eject, Datasheet) drop under the chip's name and wrap. */
   .detail {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     min-height: 46px;
+    /* The panel body is a flex column: without this, a wrapped row would be squeezed back to 46 px and overlap. */
+    flex: none;
   }
   .dl {
-    flex: 1;
+    flex: 1 1 140px;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 5px;
   }
   .dr {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 4px;
+    margin-left: auto;
+    max-width: 100%;
   }
   .console {
     display: flex;
