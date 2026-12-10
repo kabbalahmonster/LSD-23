@@ -6,10 +6,14 @@ import { VideoChipId } from '../../core/types';
 import type { VideoChip, VideoChipFactory } from './types';
 import { createNebula } from './nebula';
 import { createGlyph } from './glyph';
+import { createCopper } from './copper';
+import { createSilt } from './silt';
 
 const FACTORIES = new Map<number, VideoChipFactory>([
   [VideoChipId.Nebula, createNebula],
   [VideoChipId.Glyph, createGlyph],
+  [VideoChipId.Copper, createCopper],
+  [VideoChipId.Silt, createSilt],
 ]);
 
 export function registerVideoChip(id: number, factory: VideoChipFactory): void {
