@@ -57,6 +57,8 @@ export interface FakeSceneOptions {
    * chains of up to 3 hops) jumping to the Masses. 0 = none.
    */
   lightning: number;
+  /** The scene's own Stream's energy (27: 0 Plasma, 1 Fire, 2 Lightning, 3 Acid), for the energy contact sheets. */
+  streamEnergy: number;
 }
 
 export const FAKE_DEFAULTS: FakeSceneOptions = {
@@ -82,6 +84,7 @@ export const FAKE_DEFAULTS: FakeSceneOptions = {
   corruptionStage: 0,
   dejaVuEvery: 0,
   lightning: 0,
+  streamEnergy: 0,
 };
 
 type Emit = (type: number, time: number, x: number, y: number, strength: number, id: number, role: number, kind: number, a: number, b: number) => void;
@@ -455,6 +458,7 @@ export class FakeScene {
     s[sb + OE.stream.count] = count;
     s[sb + OE.stream.width] = 0.009;
     s[sb + OE.stream.units] = 2;
+    s[sb + OE.stream.energy] = o.streamEnergy;
     for (let p = count - 1; p >= 0; p--) {
       this.streamHead(t - p * 0.035 * sr, head);
       const k = 1 - pull;

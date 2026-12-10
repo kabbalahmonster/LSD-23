@@ -43,7 +43,7 @@ describe('energy recipe table: every byte of every field decodes to a legal valu
             inRange(r.coast, 0.1, 8) &&
             inRange(r.trailLaw, -1, 1.5) &&
             int(r.trailPoints, 8, 64) &&
-            inRange(r.halfLife, 0.25, 12) &&
+            inRange(r.halfLife, 0.25, 63.75) &&
             int(r.lifeBars, 0, 8) &&
             int(r.fadeBeats, 0, 8) &&
             int(r.dripBars, 0, 4) &&
@@ -85,11 +85,12 @@ describe('the shipped recipes (27 table)', () => {
   it('Plasma is today’s Stream: follows the finger, drifts with the Laws, 64 points, 4 s, no touch, the lead’s own patch', () => {
     const p = rec(Energy.Plasma);
     expect(p.move).toBe(0);
-    expect(p.trailLaw).toBeCloseTo(1, 1);
+    // Exactly today's numbers (bit for bit: a Plasma world must not change).
+    expect(p.trailLaw).toBe(1);
     expect(p.trailPoints).toBe(64);
-    expect(p.halfLife).toBeCloseTo(4, 1);
+    expect(p.halfLife).toBe(4);
     expect(p.act).toBe(0);
-    expect(p.buoy).toBeCloseTo(0, 2);
+    expect(p.buoy).toBe(0);
     expect(p.sustainMul).toBe(1);
     expect(p.harshAdd + p.bendSemis + p.lfoCents + Math.abs(p.detune) + p.attackHarsh).toBe(0);
     expect(p.patch.every((x) => x === -1)).toBe(true);

@@ -25,11 +25,11 @@ export const EF_ = {
   headTau: 1,
   /** After release: speed falls by e over this many seconds, exp 0.1..8 (Fire 1 s). */
   coast: 2,
-  /** Trail points: multiplier on the Laws' acceleration, −1..1.5 (Plasma 1, Fire −0.5 rise, Lightning 0, Acid 1.5 sag). */
+  /** Trail points: multiplier on the Laws' acceleration, (b % 251) / 100 − 1: −1..1.5 in exact hundredths (Plasma 1, Fire −0.5 rise, Lightning 0, Acid 1.5 sag). */
   trailLaw: 3,
   /** Trail points kept: 8 + (b % 57), 8..64. */
   trailPoints: 4,
-  /** Cooling half-life after release (s at Heat 0.5), exp 0.25..12. */
+  /** Cooling half-life after release (s at Heat 0.5) in exact quarter seconds: max(0.25, b / 4), 0.25..63.75 (Plasma 4 = byte 16). */
   halfLife: 5,
   /** Hard lifetime after release in bars: b % 9 (0 = none). */
   lifeBars: 6,
@@ -47,7 +47,7 @@ export const EF_ = {
   contact: 12,
   /** Push / kick given to touched matter (su/s), 0..2. */
   kick: 13,
-  /** Trail buoyancy (su/s² upward, whatever the Gravity law), −0.5..0.5. */
+  /** Trail buoyancy (su/s² upward, whatever the Gravity law): signed byte / 256, −0.5..0.496 (0 exactly at byte 0). */
   buoy: 14,
   /** Sustain level multiplier, 0..1 (Lightning plays staccato notes instead). */
   sustainMul: 15,
@@ -125,9 +125,10 @@ export function readEnergy(mem: Uint8Array, energy: number, out: EnergyRecipe): 
   out.move = decEnum(r(EF_.move), 4);
   out.headTau = decExp(r(EF_.headTau), 0.02, 1);
   out.coast = decExp(r(EF_.coast), 0.1, 8);
-  out.trailLaw = decRange(r(EF_.trailLaw), -1, 1.5);
+  // Exact steps where Plasma must equal today's Stream bit for bit: trail law 1, half-life 4 s, no buoyancy.
+  out.trailLaw = (r(EF_.trailLaw) % 251) / 100 - 1;
   out.trailPoints = 8 + (r(EF_.trailPoints) % 57);
-  out.halfLife = decExp(r(EF_.halfLife), 0.25, 12);
+  out.halfLife = Math.max(0.25, r(EF_.halfLife) / 4);
   out.lifeBars = r(EF_.lifeBars) % 9;
   out.fadeBeats = r(EF_.fadeBeats) % 9;
   out.dripBars = r(EF_.dripBars) % 5;
@@ -136,7 +137,7 @@ export function readEnergy(mem: Uint8Array, energy: number, out: EnergyRecipe): 
   out.reach = decRange(r(EF_.reach), 0, 0.3);
   out.contact = decRange(r(EF_.contact), 0, 0.1);
   out.kick = decRange(r(EF_.kick), 0, 2);
-  out.buoy = decRange(r(EF_.buoy), -0.5, 0.5);
+  out.buoy = decSigned(r(EF_.buoy)) / 256;
   out.sustainMul = decUnit(r(EF_.sustainMul));
   out.harshAdd = decUnit(r(EF_.harshAdd));
   out.harshJitter = decUnit(r(EF_.harshJitter));
@@ -163,9 +164,9 @@ export function encodeEnergy(energy: number, v: Partial<EnergyRecipe>, write: (a
   if (v.move !== undefined) w(EF_.move, v.move);
   if (v.headTau !== undefined) w(EF_.headTau, encExp(v.headTau, 0.02, 1));
   if (v.coast !== undefined) w(EF_.coast, encExp(v.coast, 0.1, 8));
-  if (v.trailLaw !== undefined) w(EF_.trailLaw, encRange(v.trailLaw, -1, 1.5));
+  if (v.trailLaw !== undefined) w(EF_.trailLaw, Math.max(0, Math.min(250, Math.round((v.trailLaw + 1) * 100))));
   if (v.trailPoints !== undefined) w(EF_.trailPoints, Math.max(0, Math.min(56, Math.round(v.trailPoints) - 8)));
-  if (v.halfLife !== undefined) w(EF_.halfLife, encExp(v.halfLife, 0.25, 12));
+  if (v.halfLife !== undefined) w(EF_.halfLife, Math.max(1, Math.min(255, Math.round(v.halfLife * 4))));
   if (v.lifeBars !== undefined) w(EF_.lifeBars, Math.max(0, Math.min(8, Math.round(v.lifeBars))));
   if (v.fadeBeats !== undefined) w(EF_.fadeBeats, Math.max(0, Math.min(8, Math.round(v.fadeBeats))));
   if (v.dripBars !== undefined) w(EF_.dripBars, Math.max(0, Math.min(4, Math.round(v.dripBars))));
@@ -174,7 +175,7 @@ export function encodeEnergy(energy: number, v: Partial<EnergyRecipe>, write: (a
   if (v.reach !== undefined) w(EF_.reach, encRange(v.reach, 0, 0.3));
   if (v.contact !== undefined) w(EF_.contact, encRange(v.contact, 0, 0.1));
   if (v.kick !== undefined) w(EF_.kick, encRange(v.kick, 0, 2));
-  if (v.buoy !== undefined) w(EF_.buoy, encRange(v.buoy, -0.5, 0.5));
+  if (v.buoy !== undefined) w(EF_.buoy, encSigned(v.buoy * 256));
   if (v.sustainMul !== undefined) w(EF_.sustainMul, encUnit(v.sustainMul));
   if (v.harshAdd !== undefined) w(EF_.harshAdd, encUnit(v.harshAdd));
   if (v.harshJitter !== undefined) w(EF_.harshJitter, encUnit(v.harshJitter));
