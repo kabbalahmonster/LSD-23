@@ -57,6 +57,11 @@ export interface SimCoreOptions {
   h?: number;
   /** First ever visit: the heartbeat anchor appears at the next downbeat after the first touch. */
   firstVisit?: boolean;
+  /**
+   * A returning session whose restored world has no Pulsar gets the heartbeat too, so a tap is never only a click
+   * (owner, 2026-12-09). The app turns this on; offline harnesses leave it off so their scripts start as before.
+   */
+  heartbeatIfEmpty?: boolean;
   /** Initial tempo before the Governor sets it. */
   bpm?: number;
   /** Sample time of the first step. */
@@ -198,6 +203,7 @@ export class SimCore {
   private readonly scratchRec = new Float64Array(INTENT_SLOT);
   /** A Dimension restored before the first touch asked for an anchor Pulsar: make it at the first downbeat. */
   private anchorOnStart = false;
+  private readonly heartbeatIfEmpty: boolean;
   private lastStage = -1;
 
   constructor(o: SimCoreOptions) {
@@ -207,6 +213,7 @@ export class SimCore {
     this.stepSamples = o.sampleRate / SIM_HZ;
     this.simTime = o.startTime ?? 0;
     this.firstVisit = o.firstVisit ?? true;
+    this.heartbeatIfEmpty = o.heartbeatIfEmpty ?? false;
     this.requests = o.requests ?? new NullRequests();
     this.flash = o.flash ?? new NullFlash();
     this.intents = o.intents ?? null;
@@ -520,7 +527,10 @@ export class SimCore {
     this.started = true;
     this.transport.start(time);
     this.originTime = time;
-    const hb = this.firstVisit && this.world.count(Kind.Pulsar) === 0 ? this.world.reserveId() : -1;
+    // The heartbeat comes whenever nothing restored keeps time: a returning session with an empty (or Pulsar-less)
+    // world would otherwise answer a tap with only a click (owner, 2026-12-09; rule 12). A Pulsar-less restore gets
+    // it at full level; the −6 dB lead-in stays a first-visit thing (the Governor reads firstVisit).
+    const hb = (this.firstVisit || (this.heartbeatIfEmpty && !this.anchorOnStart)) && this.world.count(Kind.Pulsar) === 0 ? this.world.reserveId() : -1;
     this.governor.start(time, hb >= 0 ? { firstVisit: this.firstVisit, heartbeatId: hb } : { firstVisit: this.firstVisit });
     // A restored world (autosave / shared link) resumes now: let the Governor claim its voices.
     this.world.reannounce(time);

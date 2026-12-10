@@ -919,7 +919,7 @@ A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masse
 
 ### Autosave
 
-**Your session saves itself every 23 seconds, and when you leave the tab.** Your last world comes back at the next first touch. You don't need to do anything. Twenty-three seconds is the only thing around here that's on time.
+**Your session saves itself every 23 seconds, and when you leave the tab.** Your last world comes back at the next first touch. You don't need to do anything. If it comes back with no Pulsar in it, the heartbeat comes in again, so there's always something keeping time. Twenty-three seconds is the only thing around here that's on time.
 
 **[17]** *No service level should be inferred. — Compliance*
 

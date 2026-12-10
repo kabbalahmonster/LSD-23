@@ -265,7 +265,7 @@ Ghosts use normalised coordinates. **The result may sound different, but the Gov
 | Situation | What happens |
 |---|---|
 | **First ever visit** | Breathing point. First touch: Wake Chord and a Pulse. Bar 1 starts at that touch. The heartbeat Pulsar appears at the first touch position at the next downbeat, as the anchor, playing at −6 dB for its first 8 bars. Run the first-minute script ([02](02-interactions.md)). |
-| **Returning, with an autosave** | Breathing point. First touch: Wake Chord, and the restored world resumes. No heartbeat or glyph delay. |
+| **Returning, with an autosave** | Breathing point. First touch: Wake Chord, and the restored world resumes. No glyph delay. If the restored world has no Pulsar, the heartbeat Pulsar appears as on a first visit (at full level), so a tap is never only a click (owner, 2026-12-09). |
 | **Opening a shared link** | Same, with the shared Cartridge loaded. It takes priority over the autosave, which is kept in one rollback slot. |
 
 **Audio always needs a first touch,** because browsers require it, so "starts playing" always means "at the first touch".

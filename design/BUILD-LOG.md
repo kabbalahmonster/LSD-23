@@ -535,3 +535,15 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Results:** unit 1,195/1,195; svelte-check 0 errors; browser 56 passed, 18 skipped by design, on desktop and phone profiles; crawl 161/161 (Dust and a sample re-run on the final code, Psalm slot 17 re-run after its last fix; the other single-chip rows predate the final fixes); 21 Daughterboard samples pass; H6 WAVs regenerated. Bundle about 415 KB gzipped.
 - **Psalm's lost kick:** a kick on a voice just struck by a snare, with no units free, went to a sub-voice with no resonators, in silence. It now takes the anchor's own voice. Regression tests added.
 - **Not verified:** nothing was heard, or run on a real phone. All checkpoints are PENDING. `build/s4` merged into `main` at the owner's request. Not pushed.
+
+## 2026-12-09: Session 5 (Phase 4b)
+
+### Owner instructions
+- Continue to the next phase (Phase 4b), fast, with as much parallel work as possible. This is approval to start Session 5 while the checkpoints stay pending.
+- Report: "only a click-like drum when I click, not rhythm and geometry like it used to; should be more intuitive on start."
+
+### The "only a click" report (lead)
+- **Reproduced?** No, in headless Chromium. Session 3 (`build/s3-finish`) and current `main` behave the same on a fresh profile, a returning visit, the non-isolated postMessage fallback, and the owner's dev server under a Pixel 7 touch profile: the first tap brings the heartbeat Pulsar and a kick pattern that keeps going.
+- **Likely cause:** a returning session whose autosave holds a world with no Pulsar. 22 said no heartbeat on return, so each tap made only a Pulse and its Contact Tick: a click.
+- **Change (22 updated, owner's instruction outranks it):** if the restored world has no Pulsar, the heartbeat comes in at the first touch, at full level; the −6 dB lead-in stays first-visit only. It's an app-level SimCore option (`heartbeatIfEmpty`, on in the Sim Worker) so offline harnesses and the crawl start as before. Test added. Guide's Autosave section updated.
+- **Not verified on the owner's device.** If it's still only a click with a Pulsar on screen, that's a different fault, and the owner should say which device and URL.
