@@ -559,3 +559,24 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - Socket 24: an unlabelled footprint on the Bay board under X-Ray only, `aria-hidden`.
 - **Eggs (D53, never "fix", never list in the guide):** ~1 in 23 fault asides (OPERATOR 24 NOT IN TABLE; ENTRY 24 SKIPPED; BIT 24 STUCK, BYTE HAS 8; COUNTED TO 24; LAW CONSTANT 24 UNDEFINED); ~1 in 23 Cartridge small print (OPERATOR 24 NOT INCLUDED; COVERS OPERATORS 1 TO 23 ONLY; FOR OPERATOR 24, SEE APPENDIX Z); X-Ray row OP 24 ... NOT FITTED (static); Fake Crash boot lines WARM START ... NOTHING HAPPENED / LAST BAR ... KEPT (needs `bootText({crash:true})` from the Fake Crash); in the manual, the contents skip page 24, revisions A–W with X never issued, $0018 "a coincidence", the trace redrawn three times, "no record of an LSD-24", printings A and B withdrawn, and the Fnord field note.
 - Not built: Encyclopedia Entry 24 (no surface yet). Unverified in a browser.
+
+### Horizon (specialist report, merged)
+- `src/chips/video/horizon/`. The screen stays the play plane: each object sits on the camera ray through its world position, over a tilted floor, so touch needs no inverse mapping in the input layer. 23 facets per object, on the body or loose (motes, shards, fallen segments). Pressure 1–4 takes 0/4/8/13 facets off a body, minimum 3.
+- Mesh table at **$B000–$B4DF** (video region), installed via `ROM_INSTALLERS` (lead wiring). Glyph sits at $7000.
+- Mappings: pitch = ripple height, loudness = light pools/fog/horizon glow, harshness = vertex jitter, kick = floor lift. Crunch: 240→120 px, 31→7 colour levels. Bang under Safe Light is a bloom, invert ≤ 0.3.
+- **The WebGL side has never rendered.** The specialist's one-off headless screenshot was refused by its permission check; shaders were reviewed by hand only. Not yet in `session4Chips`, so the Bay doesn't offer it until video availability is switched on with the other four.
+
+### Visitors and Attract Mode (specialist report, merged)
+- Swarm (boids, 23–64, ≤ 8 audible Sparks), Mimic (Markov over degree × length, error 5%→30%), Gardener (L-system Strings, ≤ 8, arpeggio a bar ahead), Hive (rule 110 on three 16-cell rings), Oracle (one change every 23 bars, undo log of 8), Parasite (infects via the Saucer's scratch-patch path, drains 1 unit per 4 bars, floor 0.35), Fnord (no body; 1 in 230 per bar at Strangeness ≥ 0.55, a 0.006–0.018 su nudge).
+- Attract Mode after 138 s idle; never Parasite or Fnord; doesn't raise Corruption.
+- **Additive wiring (lead-reviewed):** `sim-core` passes corruption and routes Intents to `visitors.noteInput`; `Body.drained`; Governor `drainGain`/`drainRetier` (skips the Keeper); `SH.attract = 61`, `SH.oracleUndo = 62`; Visitors may strike and patch only their own bodies; `Intent.undoOracle`.
+- **Decisions:** every Visitor sounds by striking its own body; Oracle stays 1–3 readings; Parasite leaves once shaken off; Mimic's errors are pitch and length only.
+- **Still to build:** X-Ray's 24th pip reading slot 61, a Laws UNDO driven by slot 62, `visitorSeen` for the new six, and chips drawing Swarm motes and Hive cells.
+
+### Corruption 4–5, MIDI, gamepad, tilt (specialist report, merged)
+- **Mutiny:** 230 B/s; half of Program Rot copies a 4–24 byte run over a neighbour slot inside the Leash; Keeper spared below Drift.
+- **Fake Crash:** on a bar line, 1/3 chance once allowed, 1–2 bars, at most once per 23 bars; only Leash ≥ 0.5 and Invaded (or forced); never from Stress, in Hold or before the first touch. No damage while down; the reboot reseats Working Memory exactly. Picture: a static 8×8 tile mosaic of real Working Memory bytes, channels capped at 0.5, built once, touch opens a hole onto the live world; reduced motion fades. Buzz loop bar/96 (12–40 ms) at 0.5, before the limiter. Safe Light and limiter always after it; flash analyser passes with a 10 Hz touch storm.
+- **Contract additions (logged):** `SettingId.tilt = 8`; `SocketOp.fakeCrash = 64` with preallocated loop buffers in the socket host; `world.setTilt`; `FakeCrashLayer` in `render/core.ts` before `safe.run`; Glyph 2D `crash` field.
+- **Lead wiring:** the Fake Crash boot passes `crash` to `bootText`, so its WARM START lines show.
+- **Tilt** only while Gravity is Tilt, permission asked inside a tap. **Gamepad:** sticks are two virtual fingers through the real Recogniser. **MIDI:** off by default, SERVICE MENU toggle; notes 36–58 strike objects, others make Pulses; CC64 Hold, CC70–78 macros and laws. Every output is an Intent touch can already send (rule 11).
+- **Unverified:** none of it ran in a browser or on a device.

@@ -575,13 +575,12 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
         case Evt.boot: {
           // a = chip id, b = socket (0 sound, 2 video). A Reseat boots socket 0 with the same chip.
           // A chip id below 0 boots the installed chip: −2 (BOOT_FAKE_CRASH) is a Fake Crash reboot, −1 the
-          // Corruption engine's own Reseat. MERGE: pass `crash` to bootText({ ..., crash }) in showBoot (src/ui/bay.ts on build/s5).
+          // Corruption engine's own Reseat.
           const socket = d[off + EF.b] | 0;
           const crash = (d[off + EF.a] | 0) === -2;
           const chip = (d[off + EF.a] | 0) < 0 ? ui.chipA : d[off + EF.a] | 0;
-          void crash;
           const reseat = socket === 0 && chip === ui.chipA && now - ui.seatedAt[0] > 600;
-          showBoot(socket, chip, reseat, now);
+          showBoot(socket, chip, reseat, now, crash);
           break;
         }
         case Evt.visitorArrive: {
@@ -644,14 +643,14 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
 
   let bootAt = -Infinity;
   let bootSocket = -1;
-  function showBoot(socket: number, chip: number, reseat: boolean, now: number): void {
+  function showBoot(socket: number, chip: number, reseat: boolean, now: number, crash = false): void {
     if (!shouldShowBoot(ui.started, startedAt, now)) return;
     // A swap can arrive as both chipSwapped and boot: one screen.
     if (socket === bootSocket && now - bootAt < 500) return;
     bootAt = now;
     bootSocket = socket;
     const n = (ui.boot?.n ?? 0) + 1;
-    ui.boot = { ...bootText({ socket, chip, soundA: ui.chipA, soundB: ui.chipB, video: ui.video, reseat, splitA: ui.splitA }), n };
+    ui.boot = { ...bootText({ socket, chip, soundA: ui.chipA, soundB: ui.chipB, video: ui.video, reseat, crash, splitA: ui.splitA }), n };
   }
 
   function pushFault(text: string): void {
