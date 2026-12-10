@@ -119,6 +119,16 @@ Run as five parallel specialists on worktrees, integrated on `build/s6` (2026-12
 
 - **Owner-only:** checkpoint verdicts, PEAT run, phone budgets, public deployment, Play Store, sign-off
 
+### Session 7: Energies merge and release (planned)
+
+**Start with:** [STATE-REPORT](STATE-REPORT.md) "Next steps" and [HANDOFF-ENERGIES](HANDOFF-ENERGIES.md).
+- [ ] Merge Stream energies (D60) from `worktree-agent-a3011fdc77cd1fac7`; apply the guide and 21/22/23 edits; full suites, crawl, video crawl
+- [ ] Finish the PARK-off crawl (`npm run crawl -- --park off --stages none --resume`)
+- [ ] Annihilation shock ring on every video chip; Dust's Bang level
+- [ ] Tune from the owner's feel reports (Bang, impacts, Shake, throws, energies E3)
+- [ ] Release checklist (09): PEAT, phone budgets, deployment, Play Store, owner sign-off
+- **Then v1.1:** N1 of [26](26-navigable-space.md) (D58) if the N0 checkpoint passes; N2 rotation and Follow; N3 minimap
+
 ## Quality bar (every session)
 
 - **The 12 rules** in the Agent Guide are never broken.
