@@ -45,6 +45,7 @@ Around those three sit:
 | 23 | [Music and Audio](23-music-and-audio-spec.md) | Governor, Pressure, Tick Programs, kits, master bus |
 | 24 | [Test Plan](24-test-plan.md) | Automated tests, human checkpoints, safety |
 | 25 | [Operator's Guide rules](25-operators-guide-guide.md) | How to write and maintain the [player's guide](../docs/OPERATORS-GUIDE.md); required with every player-visible change |
+| 26 | [Navigable Space](26-navigable-space.md) | **Proposal, not binding.** The world as a field you can pan, zoom and rotate; for the owner to decide |
 
 ### Reference: what each thing is
 
