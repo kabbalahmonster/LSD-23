@@ -113,7 +113,7 @@ Keep these consistent. Add to this list when you add to them.
 | **Backordered** | The word for anything unbuilt |
 | **Déjà vu** | Its paragraph is printed twice. Warranty clause 2 lists it twice. Don't fix this. |
 | **Running count** | Section 13 lists things that are 23. Add new ones. Only true ones. |
-| **The boxes** | New chips turn up in unmarked boxes on the kitchen counter, with FT5's tape inside. Nobody delivers here. The intern signs, as Goods In, because F. wrote *sign.* on the box. The intern is still the only one here. The video chips came the same way, three and then two. Every chip is now in; the datasheets (D54) are still backordered. |
+| **The boxes** | New chips turn up in unmarked boxes on the kitchen counter, with FT5's tape inside. Nobody delivers here. The intern signs, as Goods In, because F. wrote *sign.* on the box. The intern is still the only one here. The video chips came the same way, three and then two. Every chip is now in. The datasheets (D54) didn't come in a box: the Bay prints them from the chips. |
 | **Operator 24** | Ticket #0552, kept open forever, plus short unexplained mentions: footnotes [14] and [16], the Bay's DAUGHTERBOARD line, the messages table, the glossary. Nobody can account for it. Never connect it to touch, a finger, the screen, the reader or the outside, and never answer it. Don't connect it to the pip's lighting. |
 | **Hidden in the guide (don't fix, don't list for players)** | #0552 is 23 × 24, unstated. Footnote [16]'s 0x18 is 24. The first letters of the seven closed-ticket lines in Section 17 spell LEAVE IT: keep the order, and keep those opening words. |
 | **The ending** | The handover memo to the next intern, in Section 18, followed by the warranty's end. **It stays last.** Nothing goes after it but the changelog. The final line of the memo is "It's enough for a kick." |
@@ -283,7 +283,8 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Horizon | 8, 9, 10 | `src/chips/video/horizon/`, `src/ui/bay.ts`, [17](17-video-chips.md) | 067f89e (stock lines d8afffa) |
 | Copper | 7, 8, 9, 13, 15, 16 | `src/chips/video/copper/` (`list.ts`, `program.ts`), `src/ui/bay.ts`, [17](17-video-chips.md) | d8afffa |
 | Silt | 7, 8, 9, 13, 14, 15, 16 | `src/chips/video/silt/` (`lcd.ts`, `table.ts`, `shaders.ts`), `src/ui/bay.ts`, [17](17-video-chips.md) | d8afffa |
-| Tin Whisker + Copper Cross-Bus, chip datasheets (both backordered) | 7, 9 | `src/data/cross-bus.ts` (Waiting), D54 in [10](10-decisions.md) | d8afffa |
+| Tin Whisker + Copper Cross-Bus (backordered) | 7, 9 | `src/data/cross-bus.ts` (Waiting) | d8afffa |
+| Chip datasheets: DATASHEET in the Bay, the browser, CLOSE / Escape / < > / [ ] | 7, 9 | `src/ui/datasheet/` (`sheet.ts`, `Datasheet.svelte`, `DatasheetButton.svelte`, `open.ts`), `src/ui/panels/ChipPanel.svelte`, D54 in [10](10-decisions.md). **Never list the sheets' eggs.** | 7c7fc0c + datasheets |
 | Corruption stages, Leash limits | 10 | `src/memory/corruption.ts`, `src/ui/bay.ts`, `src/ui/FaultStrip.svelte` | f7e7edb |
 | Mutiny (stage 4) and the Fake Crash (stage 5), its safety behaviour | 3, 10, 15 | `src/memory/corruption.ts`, `src/render/fake-crash.ts`, `src/render/core.ts`, `src/audio/socket-host.ts` (`SocketOp.fakeCrash`), `src/ui/bay.ts` (`bootText` `crash`) | 067f89e |
 | Fault lines with addresses | 10 | `src/memory/corruption-faults.ts` (`FAULT_CODES`), `src/ui/bay.ts`, `src/ui/FaultStrip.svelte`. **Never list the rare fault readings (D53).** | 067f89e |
