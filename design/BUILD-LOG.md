@@ -629,3 +629,5 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 ### Session 5 crawl (lead)
 - Fresh crawl of all 161 combinations (old rows moved aside). **149/161 pass.** All 12 failures are in slots 19 (Bad Sector) and 23 (Deep Field): 'leak' on 12 rows, plus loudness on 0-19 and keeper-lost on 3-19.
 - Reproduced on Marrow slot 23: a Visitor (the Gardener) can plant a String after a Panic, before the sweep removes it, and in another run a Governor voice outlived its object. Handed to a specialist with the repro.
+- **D57 (owner):** SCOPE ONLY stays as a player-chosen extreme option.
+- **Owner:** start the remaining build items in parallel: chip datasheets (D54), the Tin Whisker + Copper Cross-Bus, the two engine issues (recording postMessage, Safe Light headroom), and the UI rough edges.

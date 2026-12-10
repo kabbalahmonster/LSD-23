@@ -104,6 +104,7 @@
 | D54 | **Each chip gets a datasheet, viewable through a browser inside the app,** with the look of a technical spec sheet. Low priority, near the end of Phase 4, after H15 settles which chips stay. Prefer generating sheets from each chip's descriptor, so they can't drift. | Owner |
 | D55 | **Cathode's phosphor colour and scope mode get a touch control in the Chip panel** (rule 11), like a sound chip's controls. Auto phosphor stays the default. | Owner |
 | D56 | **Silt is presented as the calm, low-stimulation option** in the Operator's Guide's Accessibility section. Safe Light still runs after it; it never replaces it. No measured battery claim until it's measured. | Owner |
+| D57 | **Cathode's SCOPE ONLY stays**, as an extreme option chosen by the player: the trace and finger crosses only. Accepted exception to rule 1's "everything audible is visible" while it's selected; Safe Light still runs after it. Factory default stays Off. | Owner |
 
 ## Accepted risks
 
