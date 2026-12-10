@@ -93,13 +93,12 @@ describe('isolation (24 §Safety tests, rule 10)', () => {
   });
 
   it('only the socket host, the render core and the Canvas 2D fallback import Safe Light or the limiter', () => {
-    // The Canvas 2D fallback (Glyph2D) and Glyph's cell luminance live under src/chips/video/glyph: see
-    // docs/TEST-PLAN-AUDIT.md, finding F2. Anything new here needs a look before it is allowed.
+    // F2 (docs/TEST-PLAN-AUDIT.md) is closed: the Canvas 2D path's Safe Light moved into the render host
+    // (src/render/safelight-2d.ts). No chip imports src/safety. Anything new here needs a look before it is allowed.
     const ALLOWED = new Set([
       'src/audio/socket-host.ts',
       'src/render/core.ts',
-      'src/chips/video/glyph/canvas2d.ts',
-      'src/chips/video/glyph/cells.ts',
+      'src/render/safelight-2d.ts',
     ]);
     const importers = new Set<string>();
     for (const f of walk(SRC).filter((x) => !isTest(x) && !inside(x, SAFETY))) {

@@ -11,6 +11,7 @@
   import { ICON } from './font/charrom';
   import { SERVICE_MANUAL } from '../data/lore';
   import { SHAKE } from '../app/shake';
+  import { videoReadout } from '../render/readout';
 
   /** The Operator's Guide (docs/OPERATORS-GUIDE.md), rendered to HTML at build time (tools/guide-plugin.ts). */
   const GUIDE = { path: 'operators-guide.html', label: "OPERATOR'S GUIDE", part: 'LSD-OG-0023' } as const;
@@ -26,6 +27,21 @@
             ? 'Motion refused'
             : 'Waiting for the sensor',
   );
+
+  /** The renderer's quality and resolution, refreshed while the menu is open (Session 6 readout). */
+  let videoLine = $state('VIDEO --');
+  $effect(() => {
+    const read = (): void => {
+      try {
+        videoLine = videoReadout((globalThis as any).__lsd?.renderer?.stats?.());
+      } catch {
+        videoLine = 'VIDEO --';
+      }
+    };
+    read();
+    const id = setInterval(read, 1000);
+    return () => clearInterval(id);
+  });
 
   let confirming = $state(false);
   let keepBtn: HTMLButtonElement | undefined = $state();
@@ -128,6 +144,7 @@
           <PixelText text="WORKS OFFLINE" size={1} color="var(--faint)" decorative />
         </button>
       {/if}
+      <div class="readout"><PixelText text={videoLine} size={1} color="var(--dim)" /></div>
       <!-- The Service Manual (D29, 18): a real document, quietly at the very bottom. Downloads; never opens over play. -->
       <!-- The Operator's Guide: for after the first minute, never required. Opens in its own tab; works offline. -->
       <a class="manual guide" href="{import.meta.env.BASE_URL}{GUIDE.path}" target="_blank" rel="noopener" aria-label="Operator's Guide (opens in a new tab)">
@@ -321,5 +338,8 @@
       width: 44px;
       height: 44px;
     }
+  }
+  .readout {
+    padding: 6px 0 2px;
   }
 </style>

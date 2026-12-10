@@ -726,3 +726,12 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 
 ### Owner decisions: free motion (2026-12-10)
 - New Laws-panel law **PARK: ON / OFF**, **default OFF** (owner): matter moves under gravity, attracts, orbits, collides from the start. Parking (22, "space is time") stays one tap away. Building with the Bang specialist; 22, 10 and the guide to be updated at merge. This changes the default feel of the instrument, so it goes into the next checkpoint pack (H3 60-second test re-run).
+
+### Video performance, desktop softness, PEAT kit (specialist report, merged)
+- **Owner's soft, zoomed desktop picture: cause found.** `renderScale` applied to `cssW × min(2,dpr)`; at Q3/Q4 (0.5) a 1× desktop drew at half CSS resolution, and an Intel iGPU starts at Q2–3. **Fix:** a floor of 0.75 canvas px per CSS px (`effectiveScale`, `MIN_CSS_DENSITY`); weak devices shed fluid, bloom, particles and iterations first. 20 §5 updated. Safe Light's output guard was **not** the cause (4 small passes on the 32×18 grid). Phone-side: pacer backlog counted only past 75 ms (90/120 Hz screens stepped down falsely), probe frames drain first, missed frame > 25 ms. Unverified on devices.
+- **Readout:** `VIDEO Q… WxH d PX/CSS fps ms SKIP n` (`src/render/readout.ts`), shown in the SERVICE MENU by the lead.
+- **Copper:** list build identical output, −0–14% on capable devices; at Q3/Q4 the list rebuilds every 2nd/3rd frame unless something is touched or fires (rule 2 kept), ~46%/61% less build work (estimate). Horizon 1.0–1.8 ms, unchanged. `tools/perf/video-cpu.ts --ab`.
+- **Horizon brightness:** 75.6% lit, mean 0.21 (Nebula 42.3%, 0.13). Knob `HORIZON_AMBIENT` (1 = as built); look unchanged, owner's call.
+- **PEAT kit:** `tools/peat/record.mjs`, 8 chips × 4 worst-case scenes × 6 s at a stepped 1/60 s; 0 frames over on our analyser (worst 0.118 vs 0.25); Safe Light off control: Nebula 155/180 over in strobe. `docs/PEAT-RUN.md`. Independent run is the owner's.
+- **Rule 10 (QA F2) closed:** Canvas 2D Safe Light moved from Glyph into `src/render/safelight-2d.ts`; no chip imports `src/safety`. Isolation test tightened by the lead. Video crawl now covers Copper, Silt and a desktop shape (lead).
+- **Not the renderer:** the boot message is a CSS overlay (`BootScreen.svelte`) sized in CSS px × glyph scale.

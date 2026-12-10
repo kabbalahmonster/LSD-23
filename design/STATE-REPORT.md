@@ -42,7 +42,7 @@ The owner reports it is "looking/sounding really good so far" (2026-12-10). That
 
 1. **PEAT (or equal) on worst-case scenes** before release (24). The output guard passes the JS reference analyser everywhere; that isn't independent.
 2. **Performance figures are stale** and SwiftShader-only. Copper (up to ~10 ms CPU a frame under load) and Horizon are the phone risks.
-3. **Horizon reads bright** in the video crawl (~50–70% of pixels lit in a busy scene vs ~38% for Nebula). Unjudged.
+3. **Horizon reads bright** (Session 6: 75.6% lit, mean 0.21 vs Nebula 42.3%, 0.13; knob `HORIZON_AMBIENT` in `horizon/scene.ts`, 0.6 → 66%; look unchanged, owner's call) in the video crawl (~50–70% of pixels lit in a busy scene vs ~38% for Nebula). Unjudged.
 4. **The "only a click" report** couldn't be reproduced; the fix assumes a Pulsar-less autosave. If it recurs with a Pulsar on screen, get the device and URL.
 5. **Smaller gaps:**
    - Altered patch bytes affect every voice using that patch.
