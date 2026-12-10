@@ -4,9 +4,10 @@
  * to the chip through `setCrossBus`. Every read goes through the same safe decoders as any other byte, stays in Working
  * Memory, and heals like it (rule 9). Nothing here is a code path for one pairing: a new row is all a new link needs.
  *
- * Waiting for Session 5, when these chips exist (add a row and a VIDEO_MEMORY entry):
- *   Halcyon + Prism     patch table overlaps Prism's palettes (a layout decision, in Prism's tables)
- *   any + Cathode       stereo audio steers the beam (the video chip reads the Chip Report; no memory range)
+ * Built in Session 5:
+ *   Halcyon + Prism     patch table overlaps Prism's palettes: a PALETTE_MIRRORS row (Prism reads it; no SocketOp)
+ *   any + Cathode       stereo audio steers the beam (Scope mode: Cathode reads the Chip Report; no memory range)
+ * Waiting:
  *   Tin Whisker + Copper  the one-bit line flips raster colours (`write` to Copper's list, on the kind below)
  */
 import { SoundChipId, VideoChipId } from '../core/types';
@@ -63,7 +64,31 @@ export const CROSS_BUS: readonly CrossBusRow[] = [
 export const VIDEO_MEMORY: Partial<Record<number, readonly [number, number]>> = {
   [VideoChipId.Nebula]: [PALETTE_BASE, PALETTE_BASE + PALETTE_COLOURS * PALETTE_BYTES],
   [VideoChipId.Glyph]: [0x7000, 0x7800],
+  /** Prism's pattern atlas (src/chips/video/prism/patterns.ts). */
+  [VideoChipId.Prism]: [0x7800, 0x8800],
+  /** Cathode's vector ROM: registers, shape table, stroke font (src/chips/video/cathode/rom.ts). */
+  [VideoChipId.Cathode]: [0x8800, 0x9000],
 };
+
+/**
+ * A video chip whose colour RAM mirrors a sound chip's table (incomplete address decoding: the colour words see the
+ * patch bytes). The video chip reads these rows itself: the sound chip does nothing different, so no SocketOp.
+ * `offset`/`bytes`: the mirrored range inside the sound chip's patch half. Damage there (bytes differing from that
+ * chip's factory table) lands on the video chip's colours.
+ */
+export interface PaletteMirror {
+  sound: number;
+  video: number;
+  offset: number;
+  bytes: number;
+  /** A byte that marks the table as installed (offset in the patch half, value): no table, no mirror. */
+  magic: readonly [number, number];
+}
+
+export const PALETTE_MIRRORS: readonly PaletteMirror[] = [
+  /** Halcyon's patches (3 kits × 10 roles × 64 bytes at +$080) over Prism's 64 colour words. */
+  { sound: SoundChipId.Halcyon, video: VideoChipId.Prism, offset: 0x080, bytes: 3 * 10 * 64, magic: [0x000, 0x48] },
+];
 
 export interface CrossBusLink {
   start: number;
