@@ -27,6 +27,16 @@ import { FACETS, MESH, MESH_COUNT, MESH_FLOATS, REST_BODY, readHorizonRom } from
 
 /** Floats per vertex: x, y, z (view), r, g, b, fog cap, unused. */
 export const VERT_FLOATS = 8;
+/**
+ * OWNER'S KNOB: Horizon's ambient light (the fog, the sky glow above the horizon and the floor grid),
+ * as a multiplier. 1 is the look as built. Horizon reads brighter than the other chips: on the video
+ * crawl's scene about 76% of pixels are lit (Nebula 42%); see docs/PEAT-RUN.md for the measured table.
+ * Lower it to darken the landscape without touching the matter on it. Measured on that scene at quality
+ * 3: 1 → 76% lit, mean luminance 0.21; 0.6 → 66% lit, 0.17 (the rest is the floor lit by matter and
+ * Pulses, which this leaves alone). Nebula: 42%, 0.13.
+ * Measure with: node tools/peat/record.mjs --chips horizon,nebula --scenes crawl --q 3 --no-video
+ */
+export const HORIZON_AMBIENT = 1;
 /** Floor sources (ripples, sags, light discs) and light pools: uniform array sizes. */
 export const MAX_SOURCES = 24;
 export const MAX_LIGHTS = 16;
@@ -420,11 +430,12 @@ export class HorizonScene {
     const pal = f.palette;
     const tint = pal.tint;
     const acc = pal.accent;
-    const fogK = this.presence * (0.1 + 0.55 * this.energy);
+    const amb = HORIZON_AMBIENT;
+    const fogK = this.presence * (0.1 + 0.55 * this.energy) * amb;
     for (let c = 0; c < 3; c++) {
       g.fog[c] = (tint[c] * 0.55 + acc[c] * 0.45) * fogK;
-      g.sky[c] = (tint[c] * 0.4 + acc[c] * 0.6) * this.presence * (0.18 + 0.5 * this.energy);
-      g.grid[c] = (tint[c] * 0.5 + acc[c] * 0.5) * this.presence * 0.09;
+      g.sky[c] = (tint[c] * 0.4 + acc[c] * 0.6) * this.presence * (0.18 + 0.5 * this.energy) * amb;
+      g.grid[c] = (tint[c] * 0.5 + acc[c] * 0.5) * this.presence * 0.09 * amb;
     }
     g.fogDensity = 0.018 + 0.03 * this.energy;
     // Light lingers like phosphor, by the audio decay: elasticity (decay length) and echoes.
@@ -1599,7 +1610,7 @@ export class HorizonScene {
    * The Hive's cells (e3 its Pulsar, e4 the 48-bit cells, ring r step s = bit 16r + s): it colonises the floor. Each live
    * cell is a lit tile on the floor under its place on the first three Beat Rings, and the tile stands up as the
    * once-a-bar sweep crosses it (that's when it ticks). Floor marks, not the Hive's polygons (its 23 stay its body).
-   * No Pulsar in the snapshot (e3 = -1): only the body, hopping cell to cell.
+   * No Pulsar: e3 is the Hive's own id (it is its own centre and sits still), so the tiles ring the body.
    */
   private hiveTiles(f: VideoFrame, o: number, r: number, g: number, b: number, bright: number): void {
     const s = f.snap;

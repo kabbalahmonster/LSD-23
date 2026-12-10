@@ -15,6 +15,21 @@
 
 export const QUALITY_LEVELS = 5;
 
+/**
+ * The fewest canvas pixels per CSS pixel any level may render at. `renderScale` is a fraction of the
+ * DPR-capped native size, so on a phone (DPR 2–3) 50% is still a canvas pixel or more per CSS pixel,
+ * but on a desktop at DPR 1 it halved the picture: soft, and everything drawn in canvas pixels looked
+ * zoomed in (Session 6, the owner's low-spec desktop). The ladder still sheds the fluid, bloom,
+ * particles and solver iterations on a weak device; only the resolution has a floor.
+ */
+export const MIN_CSS_DENSITY = 0.75;
+
+/** The scale actually applied to the DPR-capped size: the level's renderScale, floored at MIN_CSS_DENSITY canvas px per CSS px. */
+export function effectiveScale(renderScale: number, dpr: number): number {
+  const d = Math.max(1e-3, Math.min(2, dpr));
+  return Math.min(1, Math.max(renderScale, MIN_CSS_DENSITY / d));
+}
+
 export interface QualityProfile {
   level: number;
   /** Fraction of native (DPR-capped) resolution. */

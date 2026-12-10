@@ -35,6 +35,7 @@ import { FrameSignals } from '../chips/video/signals';
 import { SiltLcd } from '../chips/video/silt/lcd';
 import { newSiltTable, readSiltTable } from '../chips/video/silt/table';
 import { GlyphPixels } from '../chips/video/glyph/canvas2d';
+import { SafeLight2D } from './safelight-2d';
 
 const SEEDS = Number((globalThis as { process?: { env?: Record<string, string> } }).process?.env?.LSD_SEEDS ?? 2);
 const FRAMES = 120;
@@ -198,7 +199,7 @@ describe('Safe Light holds on every chip with a CPU picture (uneven frame rates,
     }, 600_000);
   }
 
-  it('Glyph (its Canvas 2D fallback, which carries Safe Light itself)', () => {
+  it('Glyph (its Canvas 2D fallback, protected by the render host after the chip)', () => {
     const t = tally();
     for (const sc of SCENES)
       for (let s = 1; s <= SEEDS; s++) {
@@ -206,20 +207,26 @@ describe('Safe Light holds on every chip with a CPU picture (uneven frame rates,
         if (sc.panic) rig.scene.panic(rig.t + 0.1 * SR);
         const r = lcg(s * 17);
         const px = new GlyphPixels();
-        px.setSettings({ safeLight: true, reducedMotion: false });
+        const sl = new SafeLight2D();
+        sl.setSettings({ safeLight: true, reducedMotion: false });
         const aOut = new FlashAnalyser();
-        const il = new Float32Array(SL_CELLS), ir = new Float32Array(SL_CELLS), ol = new Float32Array(SL_CELLS), or = new Float32Array(SL_CELLS);
+        let shown = new Uint8ClampedArray(0);
         let bad = 0;
         for (let k = 0; k < FRAMES; k++) {
           const dt = 1 / 60 + r() * (1 / 8 - 1 / 60);
           const f = rig.next({}, dt);
-          if (!px.frame(f)) continue;
-          px.glowFor(f.reducedMotion);
-          px.debugCells(il, ir, ol, or);
-          const fo = aOut.pushCells(ol, or, f.dt);
+          const fresh = px.frame(f);
+          if (px.bw === 0) continue;
+          // The chip's output with its glow at full gain (the brightest the glow can make it).
+          if (shown.length !== px.cur.length) shown = new Uint8ClampedArray(px.cur.length);
+          const g = 1 + px.glowFor(f.reducedMotion);
+          if (fresh) for (let i = 0; i < shown.length; i++) shown[i] = (i & 3) === 3 ? 255 : px.cur[i] * g;
+          const buf = shown.slice();
+          sl.protect(buf, px.bw, px.bh, dt); // every displayed frame, held or fresh
+          const fo = aOut.pushFrame({ width: px.bw, height: px.bh, data: buf }, dt);
           if (fo > aOut.areaLimit) bad++;
           t.outMax = Math.max(t.outMax, fo);
-          t.held += px.safe.guarded;
+          t.held += sl.safe.guarded;
         }
         t.runs++;
         if (bad) t.outFlagged++;

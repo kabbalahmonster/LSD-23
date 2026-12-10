@@ -27,7 +27,7 @@ import type { Palette } from '../palette';
 import type { VideoFrame } from '../types';
 import { harshStep, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { FrameSignals, hash01, SIGNAL_HITS } from '../signals';
-import { CP_LINE_SLOTS, progProfile, progSine, type CopperProgram } from './program';
+import { CP_LINE_SLOTS, CP_PROFILE, progSine, type CopperProgram } from './program';
 import { CopperWire } from './wire';
 
 /** Lines along the short side (17: about 240). */
@@ -127,6 +127,9 @@ export class CopperList {
   private nzLine = new Int32Array(GROUP_CAP).fill(-1);
   private nzTick = new Int32Array(GROUP_CAP).fill(-1);
   private act2 = new Int32Array(GROUP_CAP);
+  /** The groups that can reach the current line, even pushed by a bulge (ascending, so the sums run in the same order). */
+  private cand = new Int32Array(GROUP_CAP);
+  private candN = 0;
   /** Bars hang in Hold: per voice id, the bar level last shown (parallel arrays, no allocation). */
   private memId = new Float64Array(64);
   private memLv = new Float32Array(64);
@@ -243,7 +246,7 @@ export class CopperList {
     this.touches(f);
     this.background(f, prog, sig);
     this.wire.read(f, this.lines);
-    this.compose(f, prog, sig);
+    this.compose(prog, sig);
   }
 
   // ───────────────────────── palette ─────────────────────────
@@ -381,8 +384,12 @@ export class CopperList {
       gg = 0,
       b = 0;
     const I = this.gI[g];
+    const prof = prog.profile;
     for (let i = i0; i <= i1; i++) {
-      const pv = progProfile(prog, (rel - i * sp) / th);
+      // progProfile, inlined (this is the innermost loop of the build).
+      const t = (rel - i * sp) / th;
+      if (!(t >= 0 && t < 1)) continue;
+      const pv = prof[Math.min(CP_PROFILE - 1, Math.floor(t * CP_PROFILE))];
       if (pv <= 0) continue;
       const w = pv / (1 + Math.abs(i) * 0.8);
       v += w;
@@ -403,7 +410,12 @@ export class CopperList {
   /** Per line: each group's vertical value × its noise for this line and tick. Returns the active count. */
   private lineBars(ls: number, line: number, prog: CopperProgram, tick: number, vg: Float32Array, act: Int32Array, lc: Float32Array): number {
     let n = 0;
-    for (let g = 0; g < this.groupCount; g++) {
+    // Only the groups that can reach this line (the candidates `background` picked for it, in order).
+    const cand = this.cand;
+    const cn = this.candN;
+    for (let c = 0; c < cn; c++) {
+      const g = cand[c];
+      if (ls < this.gLo[g] || ls > this.gHi[g]) continue;
       let v = this.vert(g, ls, prog);
       if (v <= 0) continue;
       // Harshness → bar noise: each line of the bar flickers in brightness at the tick rate.
@@ -591,7 +603,17 @@ export class CopperList {
       const off = this.offset[src] ?? 0;
       const base = l * BG_CAP;
       let nm = 0;
-      for (let q = 0; q < this.mN && this.groupCount > 0; q++) if (Math.abs(ls - this.mL[q]) < this.mR[q] * 3) this.near[nm++] = q;
+      // A bulge moves the sampled line by at most bulge × 1.6 × r per near Mass, so only groups within
+      // that reach of this line can be lit anywhere along it: the rest are skipped for every segment.
+      let reach = 0.001;
+      for (let q = 0; q < this.mN && this.groupCount > 0; q++)
+        if (Math.abs(ls - this.mL[q]) < this.mR[q] * 3) {
+          this.near[nm++] = q;
+          reach += prog.bulge * 1.6 * this.mR[q];
+        }
+      let cn = 0;
+      for (let g = 0; g < this.groupCount; g++) if (ls + reach >= this.gLo[g] && ls - reach <= this.gHi[g]) this.cand[cn++] = g;
+      this.candN = cn;
       const na = this.groupCount > 0 ? this.lineBars(ls, src, prog, sig.tick, this.vg, this.act, this.lc) : 0;
       let m = 0;
       let prev = 0;
@@ -1063,8 +1085,8 @@ export class CopperList {
   /**
    * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells; ring r step s = bit 16r + s):
    * a short mint span per live cell where it sits on its ring, two lines tall, wider and brighter as the once-a-bar
-   * sweep crosses it (when it ticks). Decoration like the Beat Rings they sit on: leftover writes only. No cells, or no
-   * Pulsar in the snapshot: nothing.
+   * sweep crosses it (when it ticks). Decoration like the Beat Rings they sit on: leftover writes only. No live cells:
+   * nothing. No Pulsar: e3 is the Hive's own id (it is its own centre and sits still), so the cells ring the body.
    */
   private hiveCells(s: Float64Array, o: number, i: number, I: number, amp: number, cr: number, cg: number, cb: number, spacing: number, sig: FrameSignals): void {
     const ci = sig.idIndex.get(s[o + OE.visitor.target]);
@@ -1172,25 +1194,51 @@ export class CopperList {
     out[2] = b > 0 ? b : 0;
   }
 
-  private compose(f: VideoFrame, prog: CopperProgram, sig: FrameSignals): void {
+  /** Per-frame settings for composeLine. */
+  private cQ = 0;
+  private cCollapse = false;
+  private cWireMask = 0;
+  private cOver = 0;
+  private cDropped = 0;
+
+  private compose(prog: CopperProgram, sig: FrameSignals): void {
     const L = this.lines;
+    const crunch = this.crunch;
+    this.cQ = crunch > 0.88 ? 4 : crunch > 0.7 ? 8 : 0;
+    this.cCollapse = this.collapse > 0.5;
+    this.cWireMask = this.wire.on ? prog.wireMask : 0;
+    this.cOver = 0;
+    this.cDropped = 0;
+    // One line per call: a single long loop here would be optimised mid-call (OSR) every frame and
+    // thrown away at its exit, so the per-line work lives in its own, normally optimised, method.
+    let maxUsed = 0;
+    for (let l = 0; l < L; l++) {
+      const w = this.composeLine(l, prog, sig);
+      if (w > maxUsed) maxUsed = w;
+    }
+    this.maxUsed = maxUsed;
+    this.dropped = this.cDropped;
+    this.overLines = this.cOver;
+  }
+
+  /** One line of the list: the budget, then the writes. Returns the writes used. */
+  private composeLine(l: number, prog: CopperProgram, sig: FrameSignals): number {
     const kX = this.kX;
     const rgb = this.rgb;
-    const crunch = this.crunch;
-    const qLevels = crunch > 0.88 ? 4 : crunch > 0.7 ? 8 : 0;
-    const collapse = this.collapse > 0.5;
+    const qLevels = this.cQ;
+    const collapse = this.cCollapse;
     const glitch = sig.glitch;
-    const wireMask = this.wire.on ? prog.wireMask : 0;
+    const wireMask = this.cWireMask;
     const wireBits = this.wire.bits;
-    let maxUsed = 0;
-    let over = 0;
-    this.dropped = 0;
-    for (let l = 0; l < L; l++) {
+    const ramp = this.ramp, col = this.col, pos = this.pos, W = this.width, order = this.order;
+    const bgC = this.bgC, bgX = this.bgX, bgNs = this.bgN, used = this.used, wantedA = this.wanted, spanN = this.spanN, spans = this.spans;
+    const rnd = Math.round;
+    {
       // The budget: 23 writes. The line's first write is free when it would be black (that's the
       // default), so a dark line has all 23 for what crosses it.
-      const n = this.spanN[l];
+      const n = spanN[l];
       const sb = l * SPAN_CAP * SPAN_F;
-      const sp = this.spans;
+      const sp = spans;
       for (let k = 0; k < n; k++) sp[sb + k * SPAN_F + 6] |= SKIP; // admitted spans get unmarked
       this.colourAtLive(l, 0.5, rgb);
       let budget = COPPER_WRITES - (rgb[0] + rgb[1] + rgb[2] > 0.002 ? 1 : 0);
@@ -1204,12 +1252,12 @@ export class CopperList {
       let decor = 0;
       for (let k = 0; k < n; k++) {
         if (sp[sb + k * SPAN_F + 6] & DECOR) decor++;
-        else this.order[P++] = k;
+        else order[P++] = k;
       }
-      let wanted = 2 * P + 2 * decor + Math.max(0, this.bgN[l] - 1);
+      let wanted = 2 * P + 2 * decor + Math.max(0, bgNs[l] - 1);
       if (2 * P > budget) {
-        over++;
-        const ord = this.order;
+        this.cOver++;
+        const ord = order;
         for (let i = 1; i < P; i++) {
           const v = ord[i];
           const pv = sp[sb + v * SPAN_F + 5];
@@ -1225,7 +1273,7 @@ export class CopperList {
         }
       }
       for (let i = 0; i < P && budget > 0; i++) {
-        const o = sb + this.order[i] * SPAN_F;
+        const o = sb + order[i] * SPAN_F;
         if (budget >= 2) {
           sp[o + 6] &= ~SKIP;
           kX[kept++] = sp[o];
@@ -1234,16 +1282,16 @@ export class CopperList {
         } else {
           // The bleed: its start, no restore.
           sp[o + 6] &= ~SKIP;
-          sp[o + 1] = this.width + 1;
+          sp[o + 1] = W + 1;
           kX[kept++] = sp[o];
           budget = 0;
         }
       }
       // The background's steps get what's left (they were already cut to the room the matter leaves).
-      const bn = this.bgN[l];
+      const bn = bgNs[l];
       const bb = l * BG_CAP;
       for (let k = 1; k < bn && budget > 0; k++) {
-        kX[kept++] = this.bgX[bb + k];
+        kX[kept++] = bgX[bb + k];
         budget--;
       }
       // Decoration: whole spans from what's left after that.
@@ -1255,8 +1303,8 @@ export class CopperList {
         kX[kept++] = sp[o + 1];
         budget -= 2;
       }
-      this.wanted[l] = Math.min(65535, wanted + 1);
-      this.dropped += Math.max(0, wanted + 1 - kept);
+      wantedA[l] = Math.min(65535, wanted + 1);
+      this.cDropped += Math.max(0, wanted + 1 - kept);
       // The admitted spans' edges, sorted, for one sweep along the line.
       const eX = this.eX;
       const eI = this.eI;
@@ -1309,7 +1357,7 @@ export class CopperList {
         sbl = 0,
         blackN = 0;
       for (let k = 0; k < kept; k++) {
-        const x = Math.max(0, Math.min(this.width, Math.round(kX[k])));
+        const x = Math.max(0, Math.min(W, Math.round(kX[k])));
         // Each write's colour is what the picture wants just after it: the spans covering x + 0.5
         // (a running sum along the line) plus the background's step there; black inside a Void.
         const xe = x + 0.5;
@@ -1324,31 +1372,31 @@ export class CopperList {
             sbl += sign * sp[o + 4];
           }
         }
-        while (seg + 1 < bn && this.bgX[bb + seg + 1] <= xe) seg++;
+        while (seg + 1 < bn && bgX[bb + seg + 1] <= xe) seg++;
         let cr = 0,
           cg = 0,
           cb = 0;
         if (blackN <= 0) {
-          cr = sr + (bn > 0 ? this.bgC[(bb + seg) * 3] : 0);
-          cg = sg + (bn > 0 ? this.bgC[(bb + seg) * 3 + 1] : 0);
-          cb = sbl + (bn > 0 ? this.bgC[(bb + seg) * 3 + 2] : 0);
+          cr = sr + (bn > 0 ? bgC[(bb + seg) * 3] : 0);
+          cg = sg + (bn > 0 ? bgC[(bb + seg) * 3 + 1] : 0);
+          cb = sbl + (bn > 0 ? bgC[(bb + seg) * 3 + 2] : 0);
         }
-        let r = cr > 1e-5 ? Math.round(tone(cr) * 255) : 0;
-        let g = cg > 1e-5 ? Math.round(tone(cg) * 255) : 0;
-        let b = cb > 1e-5 ? Math.round(tone(cb) * 255) : 0;
+        let r = cr > 1e-5 ? rnd(tone(cr) * 255) : 0;
+        let g = cg > 1e-5 ? rnd(tone(cg) * 255) : 0;
+        let b = cb > 1e-5 ? rnd(tone(cb) * 255) : 0;
         if (collapse && r + g + b > 0) {
           // Pressure 4: every colour falls onto four steps of the ramp by its brightness.
           const Lm = 0.2126 * r + 0.7152 * g + 0.0722 * b;
           const ri = (Lm > 150 ? 15 : Lm > 80 ? 10 : Lm > 30 ? 6 : 2) * 3;
-          r = Math.round(this.ramp[ri] * 255);
-          g = Math.round(this.ramp[ri + 1] * 255);
-          b = Math.round(this.ramp[ri + 2] * 255);
+          r = rnd(ramp[ri] * 255);
+          g = rnd(ramp[ri + 1] * 255);
+          b = rnd(ramp[ri + 2] * 255);
         }
         if (qLevels > 0) {
           const q = 255 / (qLevels - 1);
-          r = Math.round(Math.round(r / q) * q);
-          g = Math.round(Math.round(g / q) * q);
-          b = Math.round(Math.round(b / q) * q);
+          r = rnd(rnd(r / q) * q);
+          g = rnd(rnd(g / q) * q);
+          b = rnd(rnd(b / q) * q);
         }
         if (mask && r + g + b > 0) {
           r ^= mask & 0xe0;
@@ -1360,23 +1408,21 @@ export class CopperList {
         if (x === lastX && w > 0) w--; // two writes at one x: the later wins
         if (w >= COPPER_WRITES) break; // never more than 23, whatever the arithmetic above
         const t = (ob + w) * 4;
-        this.col[t] = r;
-        this.col[t + 1] = g;
-        this.col[t + 2] = b;
-        this.col[t + 3] = 255;
-        this.pos[ob + w] = x;
+        col[t] = r;
+        col[t + 1] = g;
+        col[t + 2] = b;
+        col[t + 3] = 255;
+        pos[ob + w] = x;
         w++;
         lastX = x;
         pr = r;
         pg = g;
         pb = b;
       }
-      this.pos[ob + COPPER_WRITES] = w;
-      this.used[l] = w;
-      if (w > maxUsed) maxUsed = w;
+      pos[ob + COPPER_WRITES] = w;
+      used[l] = w;
+      return w;
     }
-    this.maxUsed = maxUsed;
-    this.overLines = over;
   }
 
   /**

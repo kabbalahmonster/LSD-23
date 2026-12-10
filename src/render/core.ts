@@ -11,12 +11,12 @@ import { worldSize } from '../core/units';
 import { AudibleClock, perfAbsNow } from './clock';
 import { SnapshotHistory } from './snapshots';
 import { EventQueue, VoiceMap } from './events';
-import { AdaptiveQuality, profileFor, probeStartLevel, type QualityProfile } from './quality';
+import { AdaptiveQuality, profileFor, probeStartLevel, effectiveScale, type QualityProfile } from './quality';
 import { detectCaps, FULLSCREEN_VS, Program, Target, type GlCaps } from './gl';
 import { createVideoChip, hasVideoChip } from '../chips/video/registry';
 import type { VideoChip, VideoFrame, ScreenInfo } from '../chips/video/types';
 import { newPalette, readPalette } from '../chips/video/palette';
-import { Glyph2D } from '../chips/video/glyph/canvas2d';
+import { Fallback2D } from './safelight-2d';
 import { SafeLightGpu } from '../safety/safelight';
 import { SL_CELLS } from '../safety/safelight-math';
 import { ChipPlan, WEAK_LEVEL } from './chip-plan';
@@ -77,6 +77,11 @@ export interface RenderStats {
   /** GPU back-pressure: fence latency (ms) and ticks skipped so far. */
   fenceMs: number;
   skippedFrames: number;
+  /** Fraction of native (DPR ≤ 2) resolution actually rendered (the level's scale, floored by MIN_CSS_DENSITY). */
+  renderScale: number;
+  /** The canvas's CSS size (compare with width × height: canvas px per CSS px). */
+  cssW: number;
+  cssH: number;
 }
 
 const BOOT_FS = `#version 300 es
@@ -114,6 +119,9 @@ interface TimerExt {
   GPU_DISJOINT_EXT: number;
 }
 
+/** A frame interval over this (ms) counts as a missed frame for adaptive quality (1.5 ticks at 60 Hz). */
+export const MISSED_FRAME_MS = 25;
+
 export class RenderCore {
   readonly canvas: AnyCanvas;
   private ch: Channels;
@@ -146,7 +154,7 @@ export class RenderCore {
   private target: Target | null = null;
   private bootProg: Program | null = null;
   private bootVao: WebGLVertexArrayObject | null = null;
-  private fallback: Glyph2D | null = null;
+  private fallback: Fallback2D | null = null;
   private mode: RenderStats['mode'] = 'none';
   private lostCtx = false;
   private bootUntil = 0;
@@ -245,8 +253,8 @@ export class RenderCore {
     // No WebGL2 (20 §3): the Canvas 2D version of Glyph, with the same Safe Light logic in JavaScript.
     const ctx = c.getContext('2d', { alpha: false }) as CanvasRenderingContext2D | null;
     if (ctx) {
-      this.fallback = new Glyph2D(ctx);
-      this.fallback.px.crash = this.crash;
+      this.fallback = new Fallback2D(ctx);
+      this.fallback.chip.px.crash = this.crash;
       this.fallback.setQuality(this.profile);
       this.fallback.setSettings(this.settings);
       this.mode = '2d';
@@ -483,6 +491,9 @@ export class RenderCore {
       contextLost: this.lostCtx,
       fenceMs: this.pacer.fenceMs,
       skippedFrames: this.skippedTotal,
+      renderScale: this.mode === '2d' ? Math.min(1, 1.25 / Math.min(2, this.dpr)) : effectiveScale(this.profile.renderScale, this.dpr),
+      cssW: this.cssW,
+      cssH: this.cssH,
     };
   }
 
@@ -518,7 +529,7 @@ export class RenderCore {
 
   private applySize(): void {
     const dpr = Math.min(2, this.dpr);
-    const scale = this.mode === '2d' ? Math.min(1, 1.25 / dpr) : this.profile.renderScale;
+    const scale = this.mode === '2d' ? Math.min(1, 1.25 / dpr) : effectiveScale(this.profile.renderScale, dpr);
     const w = Math.max(1, Math.round(this.cssW * dpr * scale));
     const h = Math.max(1, Math.round(this.cssH * dpr * scale));
     if (w !== this.pxW || h !== this.pxH || this.canvas.width !== w || this.canvas.height !== h) {
@@ -544,12 +555,21 @@ export class RenderCore {
 
   /** One frame. Public for tests/lab stepping. */
   frame(): void {
-    const t0 = performance.now();
+    let t0 = performance.now();
     const wall = this.wall();
     // The GPU is behind: draw nothing this tick, so its queue can't grow and starve input (rule 2).
     if (this.gl && !this.lostCtx && !this.rec && this.pacer.behind(this.gl, wall)) {
       this.skipFrame(wall);
       return;
+    }
+    // Probe frames (fast-climb window, no GPU timer): 1 frame in 8 is timed on the GPU. Drain the queue
+    // first, so the probe times this frame alone, not this frame plus the ones still in flight (on a
+    // phone that latency is two or three frames, and read as cost it stepped quality down).
+    const fast = wall < this.adaptive.fastUntil && this.qualityAuto && this.mode === 'webgl2';
+    const probe = fast && this.gpuMs <= 0 && this.gl !== null && !this.lostCtx && (this.probeN++ & 7) === 0;
+    if (probe) {
+      this.gl!.readPixels(0, 0, 1, 1, this.gl!.RGBA, this.gl!.UNSIGNED_BYTE, this.probePx);
+      t0 = performance.now();
     }
     const rawDt = this.lastWall < 0 ? 1 / 60 : wall - this.lastWall;
     this.lastWall = wall;
@@ -656,7 +676,8 @@ export class RenderCore {
       const gs = this.dejaVu.strength(f.sample);
       if (gs > 0.002 && this.dejaVu.ghostAt(f.sample, this.ghostSnap)) this.fallback.setGhost(this.ghostFrame(f), gs);
       else this.fallback.setGhost(null, 0);
-      this.fallback.render(f);
+      this.fallback.light.debug = this.rec !== null;
+      this.fallback.render(f, dt);
       if (this.rec) {
         const mk = () => new Float32Array(SL_CELLS);
         const il = mk(), ir = mk(), ol = mk(), or = mk();
@@ -670,13 +691,13 @@ export class RenderCore {
     // Probe frames (fast-climb window, no GPU timer): wait for the GPU on 1 frame in 8, so the climb is
     // judged on real cost, never on submit time alone.
     let synced = -1;
-    const fast = wall < this.adaptive.fastUntil && this.qualityAuto && this.mode === 'webgl2';
-    if (fast && this.gpuMs <= 0 && this.gl && (this.probeN++ & 7) === 0) {
+    if (probe && this.gl) {
       this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, this.probePx);
       synced = performance.now() - t0;
     }
-    // The adaptive metric: GPU time where measurable; else a missed frame shows as a long interval.
-    let metric = this.gpuMs > 0 ? Math.max(this.cpuMs, this.gpuMs) : synced >= 0 ? synced : rawDt * 1000 > 18 ? rawDt * 1000 : this.cpuMs;
+    // The adaptive metric: GPU time where measurable; else a missed frame shows as a long interval. Only
+    // a real miss (MISSED_FRAME_MS, 1.5 ticks at 60 Hz) counts as one: rAF start times jitter by a few ms.
+    let metric = this.gpuMs > 0 ? Math.max(this.cpuMs, this.gpuMs) : synced >= 0 ? synced : rawDt * 1000 > MISSED_FRAME_MS ? rawDt * 1000 : this.cpuMs;
     // Frames were skipped waiting for the GPU: the real cost is the whole interval.
     const paced = this.skipped > 0;
     if (paced) metric = Math.max(metric, rawDt * 1000);

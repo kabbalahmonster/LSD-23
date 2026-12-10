@@ -13,11 +13,16 @@
  */
 import { RH, SH } from '../../../core/protocol';
 import { HDR } from '../../../memory/map';
-import { relLuminance } from '../../../safety/safelight-math';
 import type { VideoFrame } from '../types';
 import { GlyphRaster, GP, CH } from './raster';
 import { readGlyphRom, glyphCoverage, GLYPH_ROM_BYTES } from './rom';
 import { GlyphWords, PsalmMutter, rng32 } from './words';
+
+/** Relative luminance (WCAG) of an sRGB colour, channels 0..1. A chip's own copy: chips never import safety code (rule 10). */
+function relLuminance(r: number, g: number, b: number): number {
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
 
 /** Pressure 4: every colour falls onto the 4-step ramp by its brightness. */
 export function collapseHue(pal: Float32Array, hue: number): number {
