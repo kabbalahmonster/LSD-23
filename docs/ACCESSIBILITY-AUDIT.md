@@ -19,7 +19,7 @@ Every accessibility commitment in the design pack, checked against the code. Sou
 | 7 | Safe Light on by default, WCAG 2.3.1, informed off switch | PASS (automated); OWNER (PEAT, open issue 1) |
 | 8 | Reduced motion follows the OS | PASS |
 | 9 | Touch targets big enough for a finger | PASS (156 controls, all ≥ 44 px on a phone) |
-| 10 | Contrast of text | GAP (default `--faint` text is 2.6:1); OWNER |
+| 10 | Contrast of text | PASS by owner decision (2026-12-10): default `--faint` stays 2.6:1; High contrast gives 7.7:1 |
 | 11 | Focus visible and focus order | PASS |
 | 12 | Escape closes the topmost layer | FIXED (datasheet) |
 | 13 | A swipe never fires a press-and-hold key | FIXED (Stress, Big Crunch) |
@@ -81,7 +81,7 @@ Measured against the panel background (`rgba(12,16,27,0.86)` over black ≈ `#0a
 | `--faint` | notes, sub-labels, "NOT FABRICATED" | **2.6 : 1** | 7.7 : 1 |
 | `--line` | borders | 1.3 : 1 | 3.1 : 1 |
 
-- `--faint` text fails WCAG 1.4.3 (4.5 : 1) by default; the High contrast setting fixes it. 06 commits to the setting, not to AA by default, so this meets the letter of the design. **Owner's call:** raising `--faint` to about 0.5 alpha (≈ 4.6 : 1) would pass AA everywhere but makes the quiet text noticeably brighter, which changes the look. Not changed here.
+- `--faint` text fails WCAG 1.4.3 (4.5 : 1) by default; the High contrast setting fixes it. 06 commits to the setting, not to AA by default, so this meets the letter of the design. **Owner decision (2026-12-10):** keep the current brightness, since the High contrast setting covers it. Not changed.
 - Over the world (not a panel) contrast depends on what's playing; the panels' translucent backing keeps it near the figures above.
 
 ### 11. Focus visible and focus order — PASS
@@ -125,4 +125,3 @@ Measured against the panel background (`rgba(12,16,27,0.86)` over black ≈ `#0a
 - How the 100 ms commit feels on Stress and Big Crunch; whether a scroll starting on them ever presses them.
 - A real screen reader (TalkBack, VoiceOver) through the four panels, the Deck and the datasheet.
 - PEAT on worst-case scenes (open issue 1).
-- Whether to raise `--faint` for AA by default (10).

@@ -684,3 +684,6 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Results:** unit 1,497 + 2 skipped on the full run (one timing test passed alone), then 629 on every area changed after it; browser 72 passed and 34 skipped by design, then 38 on the changed areas (video crawl with Safe Light, panel scroll, export, first touch); **crawl 161/161** on the final code; svelte-check 0 errors. Main script 259 KB gzipped.
 - **Not verified:** nothing has been checked on the owner's phone or a strong GPU, and no independent flash analyser has been run. All checkpoints are PENDING.
 - `build/s5` merged into `main` at the owner's request. Not pushed.
+
+### Owner decision: faint text contrast (2026-12-10)
+- Default `--faint` text (2.6:1) stays as it is; the High contrast setting (7.7:1) is the accessible path, as 06 commits. Recorded in `docs/ACCESSIBILITY-AUDIT.md` row 10.
