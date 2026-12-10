@@ -508,8 +508,11 @@ There isn't a panel. It's in the Action Row, and it deserves its own heading bec
 | **One-Finger Mode** | Off | Adds String and Void keys |
 | **Workbench** | On | Wide screens: panels stay open |
 | **INSTALL THIS UNIT** | | Appears when your browser offers it. WORKS OFFLINE. |
+| **SERVICE MANUAL** | | At the very bottom, marked LSD-23-SM REV.C. Downloads the Service Manual, a separate document. Not this one. |
 
 Settings stay on this device and aren't in Cartridges, so nobody can send you their Safe Light. Or anything else.
+
+The **Service Manual** is for service personnel, which isn't me, apparently. It's a file, so it opens wherever your device opens files, and it works offline. Its safety section says the same things as Section 3, plainly. The rest of it is in a different voice from mine, and I've been asked not to summarise it.
 
 ### Bare view (B)
 
@@ -829,7 +832,7 @@ Stages 4 and 5 are backordered. **Under 0.1 (Alone) there's no Corruption from a
 
 **The Leash contains it.** At Locked, only timbre and colour can go wrong, and rhythm and key stay perfect. Groove adds drum programs and short disruptions. Drift lets tables and Laws be hit. At Feral, the Governor's own memory would be next, but that needs a stage that's backordered. **To enjoy it safely: raise Strangeness with the Leash tight.**
 
-**Fault lines** appear at the bottom of the screen, such as `STAGE 2 SLIP` and `FAULT 0x17: CHECK THE WIRING`. They block nothing, and they fade by themselves. Some of them refer you to appendices. I've looked for the appendices.
+**Fault lines** appear at the bottom of the screen, such as `STAGE 2 SLIP`, `FAULT 0x17: CHECK THE WIRING` and `VOICE MAP SLIP AT $2044`. Many give the address in Working Memory that was hit. They block nothing, and they fade by themselves. Some of them refer you to appendices. I've looked for the appendices. There's a Service Manual in the SERVICE MENU now, and I've looked in that too.
 
 **[16]** *0x17 is twenty-three, in hexadecimal. Compliance has looked up 0x18, and isn't discussing it. — Compliance*
 
@@ -1129,6 +1132,7 @@ Your chip may be doing what it does.
 | **Reseat** | Clears all Corruption on the next downbeat |
 | **Routing** | Which of two sound chips plays which kind of matter |
 | **Safe Light** | The flash limiter. See Section 3. |
+| **Service Manual** | The other document. SERVICE MENU, at the bottom. |
 | **SERVICE MENU** | The settings. Bottom of the Chip panel. |
 | **Silicon** | Marrow's filter curve: one per browser, on each device |
 | **Split** | How the 23 divide between two sound chips. Each keeps at least 1. |

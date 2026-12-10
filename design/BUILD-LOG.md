@@ -551,3 +551,11 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 ### Open issue 4: the silent Keeper kick on other chips (lead)
 - **Confirmed** with one cross-chip test (`src/audio/keeper-kick-chips.test.ts`): a Keeper kick on the anchor's running snare, with no units free, was silent on Sparrow, Tin Whisker, Marrow and Dust (Halcyon plays it on Noise; Mnemosyne's kit needs no page; Psalm was fixed in Session 4). A control with free units passes on every chip.
 - **Fix:** Psalm's, on all four: with no unit spare, the Keeper's kick takes the anchor's own voice instead of an empty sub-voice. Sound chip and audio tests 464/464. Crawl not re-run yet; golden renders unaffected.
+
+### Lore channels and the Service Manual (specialist report, merged)
+- `public/service-manual.html` (self-contained, prints, precached): Sections 1–9, Appendices A, B, then two blank pages and Appendix Z (18's FT5 text verbatim, not in the contents). Section 5 is fault codes, matching the audio fault screen's "SECTION 5". Reached only from the bottom of the SERVICE MENU.
+- `src/data/lore.ts` + 16 tests: `OP24_NEVER` forbids touch/player/asking words in every Operator 24 line in the app and in the manual outside Appendix Z.
+- **Bridge wiring (lead-reviewed):** fault lines now carry their address, so `FAULT_CODES` text and `TABLE FAULT AT $0018` finally reach the screen. Player-visible: guide updated.
+- Socket 24: an unlabelled footprint on the Bay board under X-Ray only, `aria-hidden`.
+- **Eggs (D53, never "fix", never list in the guide):** ~1 in 23 fault asides (OPERATOR 24 NOT IN TABLE; ENTRY 24 SKIPPED; BIT 24 STUCK, BYTE HAS 8; COUNTED TO 24; LAW CONSTANT 24 UNDEFINED); ~1 in 23 Cartridge small print (OPERATOR 24 NOT INCLUDED; COVERS OPERATORS 1 TO 23 ONLY; FOR OPERATOR 24, SEE APPENDIX Z); X-Ray row OP 24 ... NOT FITTED (static); Fake Crash boot lines WARM START ... NOTHING HAPPENED / LAST BAR ... KEPT (needs `bootText({crash:true})` from the Fake Crash); in the manual, the contents skip page 24, revisions A–W with X never issued, $0018 "a coincidence", the trace redrawn three times, "no record of an LSD-24", printings A and B withdrawn, and the Fnord field note.
+- Not built: Encyclopedia Entry 24 (no surface yet). Unverified in a browser.
