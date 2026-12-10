@@ -644,3 +644,9 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Dice CHIP** keeps the Bay's shape: one chip stays one; an unpinned seated B gets a new chip, never A's; the split stays; pinned sockets stay; with two chips available it swaps them. Spec silent; "musically safe" read as never emptying B.
 - **Swap** button beside Pin, or drag one sound socket's chip onto the other. Each chip keeps its pips and pin; a swap mid-crossing keeps the walk. Two reboots, so a double clunk.
 - **#0322 closed:** PATCH removed from the anchor's Inspector ring. The anchor plays three kit recipes; one patch over all three would make them one sound (rule 12). Its timbre is the Kit row.
+
+### D54 built: chip datasheets (specialist report, merged)
+- `src/ui/datasheet/`: 14 sheets built from descriptors, ROM factory bytes, layouts, Cross-Bus, Consoles, revisions and the Hack Library, so they can't drift. Opened by a DATASHEET button in the Bay's button row; lazy chunk 10.7 KB gzipped (+1.4 KB on first load), precached for offline.
+- **Decisions:** a non-modal paper sheet over the world; in portrait a bottom sheet of ~86% height (taller than 06's ~40% for panels, because a spec sheet needs room). Muted paper tone (#d9d3c3) so it isn't a big bright flash. Hand-written SVG, no dependency. No global hotkey.
+- **Eggs (D53, never "fix", never in the guide):** 24-pin DIP with pin 24 "NC: No internal connection. Do not connect."; date code 2323; units Min 23 / Typ 23 / Max 23; "Not orderable. Supplied."; revision date "NOT RECORDED"; footer "Nobody here remembers furnishing it."; the 23-cell unit grid leaves a 24th slot empty.
+- **Unverified:** phone look and scrolling, a real screen reader, the four-button row in a narrow panel. If focus leaves the sheet, Escape closes the panel instead (CLOSE still works).
