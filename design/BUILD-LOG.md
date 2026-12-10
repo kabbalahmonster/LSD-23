@@ -610,5 +610,8 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 
 ### Operator's Guide, Session 5 (two editor passes, merged)
 - Guide at REV 23 (of 4), matching d8afffa; design/25 coverage table has rows for everything Session 5 added. Fact-checks fixed 17 draft-vs-code errors across both passes (e.g. Fake Crash also needs Strangeness ≥ 0.8; only four Dimensions reach stage 5; Psalm ticks at 40 Hz, not 50/60).
-- **Gap documented in the guide:** Prism, Cathode, Copper and Silt don't draw the Swarm's flock or the Hive's cells (only Nebula, Glyph, Horizon do).
+- ~~Gap: Prism, Cathode, Copper and Silt didn't draw the Swarm's flock or the Hive's cells~~: closed, all seven chips draw them (below).
 - **For the owner:** whether Silt belongs under accessibility (17 says "once tested"); Cathode's phosphor/scope control.
+
+### Swarm and Hive on the last four chips (specialist report, merged)
+- Prism: mote sprites take turns with matter (fingers and Void cores claim first); cells are 2×2 ring blocks using no sprite slots. Cathode: short strokes along each boid's path, costing beam. Copper: one-line ticks and two-line spans at decoration priority, only from writes left after everything audible. Silt: single pixels and 3×3 dithered blocks through the 23-row refresh. 9 new tests in `visitor-draw.test.ts`. Guide Section 10 updated (rev 5 of REV 23).
