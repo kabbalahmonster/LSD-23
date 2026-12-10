@@ -18,6 +18,7 @@ import { Recognizer, TouchVis, Phase, type GestureSink } from './recognizer';
 import { KeyController, type HoverInfo } from './keys';
 import { hitTestSnapshot, type Hit } from './hittest';
 import { IntentWriter } from './intents';
+import { keyGoesToElement, releaseUiFocus } from './focus';
 import { createHaptics, type Haptics } from './haptics';
 import { GamepadInput } from './gamepad';
 import { MidiInput } from './midi';
@@ -205,6 +206,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
 
   const onDown = (e: PointerEvent): void => {
     e.preventDefault();
+    releaseUiFocus();
     const { x, y } = local(e);
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -274,15 +276,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
 
   // ── keys ──
   const keyTarget: Window | HTMLElement = opts.keyTarget ?? window;
-  const isEditable = (t: EventTarget | null, code: string): boolean => {
-    const el = t as HTMLElement | null;
-    if (!el || !el.tagName) return false;
-    const tag = el.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable) return true;
-    // Space/Enter on a focused UI control should press that control.
-    if ((code === 'Space' || code === 'Enter') && (tag === 'BUTTON' || el.getAttribute('role') === 'slider' || el.getAttribute('role') === 'button')) return true;
-    return false;
-  };
+  const isEditable = keyGoesToElement;
   const onKeyDown = (ev: Event): void => {
     const e = ev as KeyboardEvent;
     if (isEditable(e.target, e.code)) return;
