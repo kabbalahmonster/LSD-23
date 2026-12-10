@@ -240,7 +240,7 @@ Physics freezes, and sustained voices keep sounding (decays still run). Pulses s
 
 ### Panic
 
-All matter except Pulsars cools instantly with a sweep from the centre outward, and one bar later, Pulsars go too. Ghosts are muted but not deleted. There's no undo: it's a clean slate.
+All matter except Pulsars cools instantly with a sweep from the centre outward, and one bar later, Pulsars go too. Ghosts are muted but not deleted. There's no undo: it's a clean slate. Visitors leave at once and take their planted matter with them, their alterations heal, and until the sweep is done (one bar, or the time the sweep needs to cross the screen if that's longer) no Visitor arrives, plants, strikes or changes a Law.
 
 ### Screen changes and reflow
 

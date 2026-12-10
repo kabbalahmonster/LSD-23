@@ -247,7 +247,7 @@ Sparks and Pulses don't come back. Some phones claim three-finger gestures for t
 
 **Three ways: the Panic key in the Action Row, press and hold the Operator Strip for 0.8 s, or Q on a keyboard.** There's no confirmation on any of them. On the Strip, a bar fills up as you hold, so you can let go in time.
 
-Everything but Pulsars sweeps away from the centre outward, Visitors included. Pulsars go a bar later. Ghosts are muted, not deleted, and you can unmute them in the Time panel. Hold and Crunch are cancelled. There's no undo.
+Everything but Pulsars sweeps away from the centre outward, Visitors included. Visitors take what they planted with them, and whatever they altered heals. None arrive until the sweep is over. Pulsars go a bar later. Ghosts are muted, not deleted, and you can unmute them in the Time panel. Hold and Crunch are cancelled. There's no undo.
 
 > **TICKET #0046. The Keeper won't let go of the kick.**
 > **Reporter:** Intern. I was trying to crowd it out, for science.

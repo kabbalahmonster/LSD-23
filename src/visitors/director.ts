@@ -25,6 +25,7 @@ import { SR, decVisitors } from '../governor/tables';
 import { ALL_VISITORS_MASK } from '../governor/vocab';
 import { VISITOR_TIER, VISITOR_UNIT_CAP, tierUnits } from '../governor/classify';
 import { Rng } from '../world/rng';
+import { T } from '../world/tuning';
 import type { World } from '../world/world';
 import type { Body } from '../world/body';
 import type { WorkingMemory } from '../memory/working-memory';
@@ -91,6 +92,20 @@ const DIED_SWALLOWED = 2; // world.ts DiedBy.swallowed
 /** Intents that aren't the player using the app (Attract Mode ignores them). */
 const NOT_INPUT = new Set<number>([Intent.setSetting, Intent.restoreState, Intent.stress, Intent.loadDimension]);
 const DIED_DELETED = 3; // world.ts DiedBy.deleted
+/**
+ * What a Visitor may not do during a Panic's clean slate (22 §Panic): make matter, strike, move, abduct, dial,
+ * change a Law or a macro. Letting go (release, return, delete) and healing (setObjectValue field 6) still pass.
+ */
+const HUSHED = new Set<number>([
+  Intent.createPulse, Intent.createSparks, Intent.beginMass, Intent.growMass, Intent.releaseMass, Intent.beginStream, Intent.extendStream,
+  Intent.endStream, Intent.createPulsar, Intent.createString, Intent.beginVoid, Intent.growVoid, Intent.endVoid, Intent.strikeObject,
+  Intent.moveObject, Intent.setMacro, Intent.setLaw, Intent.abductObject, Intent.dialPulsar,
+]);
+/** Intents that make matter: only a Visitor still here (not leaving) may send them. */
+const PLANTS = new Set<number>([
+  Intent.createPulse, Intent.createSparks, Intent.beginMass, Intent.growMass, Intent.releaseMass, Intent.beginStream, Intent.extendStream,
+  Intent.endStream, Intent.createPulsar, Intent.createString, Intent.beginVoid, Intent.growVoid, Intent.endVoid,
+]);
 
 export class VisitorDirector implements VisitorHost {
   readonly world: World;
@@ -129,6 +144,8 @@ export class VisitorDirector implements VisitorHost {
   private attractBars = 0;
   /** Fnord's nudges so far (tests; nothing else can see it). */
   fnords = 0;
+  /** A Panic's clean slate (22): until this sample time nobody arrives, plants, strikes or changes anything. */
+  private hushUntil = -Infinity;
 
   constructor(o: DirectorOptions) {
     this.world = o.world;
@@ -264,8 +281,10 @@ export class VisitorDirector implements VisitorHost {
     const goneAlone = alone && !this.wasAlone;
     this.wasAlone = alone;
     if (goneAlone) for (const v of this.visitors) if (!(v instanceof Saucer && v.passThrough)) v.leave();
+    const hushed = this.hushed(t1);
 
-    if (s.newBar) {
+    if (s.newBar && hushed) this.pendingType = -1;
+    else if (s.newBar) {
       const band = bandOf(this.effectiveStrangeness());
       this.overBand(band.maxVisitors);
       if (band.maxVisitors === 0) this.pendingType = -1;
@@ -284,7 +303,7 @@ export class VisitorDirector implements VisitorHost {
       if (!s.calm) this.fnord(t1);
     }
     // First visit: one Saucer passes through after 5 minutes of play, whatever the Strangeness.
-    if (!this.firstSaucerDone && this.playedS >= VT.firstVisitS && !s.calm && this.enabledMask & (1 << Visitor.Saucer)) {
+    if (!this.firstSaucerDone && !hushed && this.playedS >= VT.firstVisitS && !s.calm && this.enabledMask & (1 << Visitor.Saucer)) {
       if (this.visitors.length < LIMITS.visitors && this.unitsInUse() + this.unitsOf(Visitor.Saucer) <= VISITOR_UNIT_CAP) {
         if (this.spawn(Visitor.Saucer, t1, true)) this.firstSaucerDone = true;
       }
@@ -314,6 +333,44 @@ export class VisitorDirector implements VisitorHost {
       if (!b.gone && w.get(b.id) === b) w.kill(b, t1, DIED_DELETED, 0);
       w.events.push(Evt.visitorLeave, t1, b.id, -1, b.x, b.y, v.trapped ? 1 : 0, Kind.Visitor, v.type, v.trapped ? 1 : 0);
     }
+  }
+
+  /** A Panic's clean slate is still sweeping at sample time `t`. */
+  hushed(t: number): boolean {
+    return t < this.hushUntil;
+  }
+
+  /**
+   * Panic (22 §Panic, "a clean slate"): every Visitor leaves now, taking what it planted with it (its own
+   * clean-up, then the sweep), every alteration heals, and nobody new arrives, plants or strikes until the
+   * sweep is done (the matter's sweep from the centre, and the Pulsars one bar later).
+   */
+  panic(time: number): void {
+    const w = this.world;
+    const tr = w.transport;
+    const sweep = (Math.hypot(w.w / 2, w.h / 2) / T.panicSpeed) * tr.sampleRate;
+    const t = Number.isFinite(time) && time >= 0 ? time : this.info.t1;
+    this.hushUntil = Math.max(this.hushUntil, t + Math.max(tr.samplesPerBar, sweep));
+    this.pendingType = -1;
+    for (const v of this.visitors) v.leave();
+    this.healing(t, true);
+  }
+
+  /**
+   * SimCore.route asks first (before Laws, macros or the World see it): true drops a Visitor's Intent. During a
+   * Panic's sweep a Visitor makes, strikes and changes nothing; at any time only a Visitor still here may plant
+   * (an Intent queued just before it left would leave matter, and a claim, nobody takes back).
+   */
+  drops(code: number, rec: ArrayLike<number>, off: number, time: number): boolean {
+    const source = rec[off + IF.source] | 0;
+    if (source < Source.VisitorBase) return false;
+    if (this.hushed(time) && HUSHED.has(code)) return true;
+    if (code === Intent.releaseObject && source === FNORD_SOURCE && this.hushed(time)) return true;
+    if (PLANTS.has(code)) {
+      for (const v of this.visitors) if (v.source === source) return v.leaving;
+      return true;
+    }
+    return false;
   }
 
   /** Strangeness turned down below the head count: the longest-staying leave, one per bar. */
@@ -469,6 +526,7 @@ export class VisitorDirector implements VisitorHost {
    */
   noteInput(code: number, rec: ArrayLike<number>, off: number, time: number): void {
     const source = rec[off + IF.source] | 0;
+    if (code === Intent.panic) this.panic(time);
     if (source !== Source.Player || NOT_INPUT.has(code)) return;
     this.idleS = 0;
     this.attractOn = false;
@@ -806,7 +864,14 @@ export class VisitorDirector implements VisitorHost {
         for (const v of this.visitors) v.onWorld(e);
         const m = this.world.get(e.id);
         if (!m || m.owner < Source.VisitorBase || m.kind === Kind.Visitor) return;
-        for (const v of this.visitors) if (v.source === m.owner) v.onPlanted(m.id, m.kind);
+        let owner: VisitorBase | undefined;
+        for (const v of this.visitors) if (v.source === m.owner) owner = v;
+        // Planted for a Visitor that has gone, is leaving or was swept: nobody would take it back (or its claim).
+        if (!owner || owner.leaving || this.hushed(e.time)) {
+          if (m.kind !== Kind.Pulse) this.push(Intent.deleteObject, -1, [m.id, 0, 0], m.owner);
+          return;
+        }
+        owner.onPlanted(m.id, m.kind);
         return;
       }
       case Evt.objectDied: {

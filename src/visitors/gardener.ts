@@ -263,5 +263,6 @@ export class Gardener extends VisitorBase {
       if (id !== -2) this.grown[i] = -2;
     }
     this.planted = 0;
+    this.pendingSeg = -1; // a String still on its way is taken back by the director when it lands
   }
 }

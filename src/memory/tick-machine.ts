@@ -55,6 +55,13 @@ export const TOp = {
 export const MAX_STEPS = 16;
 /** Release with offset 0 fades over this many ticks. */
 export const RELEASE_FADE_TICKS = 6;
+/**
+ * A released voice still running after this many ticks fades out as if its release offset were 0. A clean
+ * release section ends in at most ~62 ticks (every built chip's ROM, Elasticity at its slowest); a damaged one
+ * can jump out of it, wrap past byte 255 into the hold code and hold forever, keeping its units after the
+ * Governor let go (rule 7) even once the bytes have healed (rule 9). About 4 to 6 seconds at 40 to 60 Hz.
+ */
+export const RELEASE_MAX_TICKS = 255;
 /** First code byte (bytes 0 and 1 are the header). */
 export const CODE_START = 2;
 /** Pitch offset is clamped to ±this many semitones (keeps frequencies sane under corruption). */
@@ -77,6 +84,8 @@ export class TickMachine {
   readonly pc: Uint8Array;
   readonly wait: Uint16Array;
   readonly released: Uint8Array;
+  /** Ticks since Release (capped by RELEASE_MAX_TICKS). */
+  readonly releaseTicks: Uint16Array;
   readonly fadeLeft: Uint8Array;
   readonly fadeStep: Float32Array;
   /** Outputs read by the chip. */
@@ -117,6 +126,7 @@ export class TickMachine {
     this.pc = new Uint8Array(capacity);
     this.wait = new Uint16Array(capacity);
     this.released = new Uint8Array(capacity);
+    this.releaseTicks = new Uint16Array(capacity);
     this.fadeLeft = new Uint8Array(capacity);
     this.fadeStep = new Float32Array(capacity);
     this.pitch = new Float32Array(capacity);
@@ -159,6 +169,7 @@ export class TickMachine {
     this.pc[v] = pc & 255;
     this.wait[v] = 0;
     this.released[v] = 0;
+    this.releaseTicks[v] = 0;
     this.fadeLeft[v] = 0;
     this.ended[v] = 0;
     this.loopActive[v] = 0;
@@ -196,6 +207,7 @@ export class TickMachine {
   release(v: number): void {
     if (this.released[v]) return;
     this.released[v] = 1;
+    this.releaseTicks[v] = 0;
     const st = this.state[v];
     if (st === TState.Idle || st === TState.Ended) {
       this.end(v);
@@ -208,13 +220,16 @@ export class TickMachine {
       this.wait[v] = 0;
       this.loopActive[v] = 0;
       this.randNext[v] = -1;
-    } else {
-      this.state[v] = TState.Fading;
-      this.fadeLeft[v] = RELEASE_FADE_TICKS;
-      this.fadeStep[v] = this.level[v] / RELEASE_FADE_TICKS;
-      this.slide[v] = 0;
-      this.fade[v] = 0;
-    }
+    } else this.fadeOut(v);
+  }
+
+  /** Fade over RELEASE_FADE_TICKS, then end. */
+  private fadeOut(v: number): void {
+    this.state[v] = TState.Fading;
+    this.fadeLeft[v] = RELEASE_FADE_TICKS;
+    this.fadeStep[v] = this.level[v] / RELEASE_FADE_TICKS;
+    this.slide[v] = 0;
+    this.fade[v] = 0;
   }
 
   private end(v: number): void {
@@ -277,6 +292,11 @@ export class TickMachine {
       return;
     }
     if (st !== TState.Running) return;
+    // A release that never ends (a damaged program wandered back into its hold code): fade it out.
+    if (this.released[v] && ++this.releaseTicks[v] > RELEASE_MAX_TICKS) {
+      this.fadeOut(v);
+      return;
+    }
 
     // Continuous per-tick effects.
     let p = this.pitch[v] + this.slide[v];
