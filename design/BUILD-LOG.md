@@ -700,3 +700,8 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Rule 11:** audit keyboard/mouse-only results and add touch equivalents (Input specialist).
 - **Shake to Reseat and the autosave rollback UI:** build for v1.0 (App & Storage specialist).
 - **Merge `build/s6` into `main`** after the full suites and crawl pass.
+
+### Owner reports (2026-12-10)
+- **Picture lower resolution, "zoomed in", on every chip since yesterday.** Lead's hypothesis: adaptive quality sits at level 3/4 (renderScale 0.5), probably pushed there by the Safe Light output guard's added GPU cost, and the 60 s under 12 ms climb is out of reach on a phone. Handed to Video Performance: measure, cheapen the guard without weakening it, gentler ladder, a quality readout.
+- **Space doesn't crunch.** Space presses a focused button (accessibility rule in `pointer.ts`), and focus stays on Strip buttons after a click or a panel close. Handed to Input: a pointerdown on the void clears UI focus.
+- **The Bang doesn't explode.** At Crunch macro 0 the Bang throws free matter at 0.6 su/s (a drift) and parked matter just eases home. Owner wants collision and explosion, seen and heard. New Bang specialist: collisions while crunching, a real blast with overshoot, a clear audio hit on every chip, and a motion-based explosion on every video chip within Safe Light.
