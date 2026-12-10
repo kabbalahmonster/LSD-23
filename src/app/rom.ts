@@ -8,5 +8,6 @@ import { romInstallers as governorInstallers } from '../governor/rom';
 import { installHalcyon } from '../chips/sound';
 import { installPalettes } from '../chips/video/palette';
 import { installGlyphRom } from '../chips/video/glyph/rom';
+import { installHorizonRom } from '../chips/video/horizon/mesh';
 
-export const ROM_INSTALLERS: RomInstaller[] = [installLawDefaults, ...governorInstallers(), (rom) => installHalcyon(rom, 0), installPalettes, installGlyphRom];
+export const ROM_INSTALLERS: RomInstaller[] = [installLawDefaults, ...governorInstallers(), (rom) => installHalcyon(rom, 0), installPalettes, installGlyphRom, installHorizonRom];
