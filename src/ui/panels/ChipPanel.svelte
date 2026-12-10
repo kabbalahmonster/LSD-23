@@ -17,6 +17,7 @@
   import { ICON } from '../font/charrom';
   import { hex } from '../physics';
   import SplitControl from './SplitControl.svelte';
+  import DatasheetButton from '../datasheet/DatasheetButton.svelte';
   import { SOUND_CHIPS, VIDEO_CHIPS, chipAbbr as abbr, chipInfo, consoleName, dropSocket, hackLibrary, kitChip, kitNames, swapIntents, type ChipInfo } from '../bay';
   import { chipDesc, chipForObject, patchNamesOf } from '../chip-controls';
 
@@ -256,6 +257,7 @@
     {#if sel === 1 && ui.chipB >= 0}
       <PadButton label="Eject" aria="Eject Sound B" hue={cur.hue} ontap={eject} />
     {/if}
+    {#if shown}<DatasheetButton kind={shown.kind} id={shown.id} name={shown.name} hue={cur.hue} />{/if}
   </div>
 </div>
 
