@@ -34,7 +34,7 @@ describe('markdownToHtml', () => {
     expect(html).toContain('<strong>To:</strong> me<br>\n<strong>From:</strong> you');
   });
   it('gives repeated headings distinct ids', () => {
-    const heads: Array<{ id: string }> = [];
+    const heads: Array<{ level: number; text: string; id: string }> = [];
     markdownToHtml('## A\n\n## A', heads);
     expect(heads.map((h) => h.id)).toEqual(['a', 'a-2']);
   });

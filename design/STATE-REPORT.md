@@ -35,7 +35,7 @@ The owner reports it is "looking/sounding really good so far" (2026-12-10). That
 
 1. **Checkpoint verdicts**, especially H15 cuts: any cut chip changes the datasheets, Consoles and the guide.
 2. **Public HTTPS deployment** for the Android test build and Play Store closed testing: steps in [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md), then [docs/ANDROID-TWA.md](../docs/ANDROID-TWA.md). Publishing is the owner's call.
-3. **Possible keyboard-only results (rule 11).** Shift for no-snap and wheel for size. Deferred until checkpoint feedback.
+3. ~~Keyboard-only results~~ resolved in Session 6: Inspector SNAP and SIZE.
 4. **Shake to Reseat and the autosave rollback UI.** Unbuilt, possibly not required.
 
 ## Open issues
@@ -46,7 +46,6 @@ The owner reports it is "looking/sounding really good so far" (2026-12-10). That
 4. **The "only a click" report** couldn't be reproduced; the fix assumes a Pulsar-less autosave. If it recurs with a Pulsar on screen, get the device and URL.
 5. **Smaller gaps:**
    - Altered patch bytes affect every voice using that patch.
-   - Surveyor markers can only be moved by dropping the Surveyor.
    - A Hive with no Pulsar has no centre in the snapshot, so no chip can draw its cells then.
    - The datasheet: with focus outside it, Escape closes the panel instead; four buttons in the Bay row may need wrapping on narrow phones.
    - Press-and-hold keys (Stress, Big Crunch) still fire when a swipe starts on them.

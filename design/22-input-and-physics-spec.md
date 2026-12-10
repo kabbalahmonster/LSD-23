@@ -58,6 +58,8 @@ Any gesture that arrives during Crunch is ignored until it ends.
 
 **Strings:** grabbing within 20% of either end moves that end. Otherwise, the whole String moves.
 
+**Surveyor markers** ([12](12-visitors.md)) are grabbable: a press within a marker's drawn radius plus the hit pad (capped at half the distance to the nearest other marker) picks it up at once. Dropped within 0.055 su of its ring, it moves to the nearest step and stays; dropped off the ring, it's removed and that step is kept clear. Objects win ties (Session 6).
+
 An object being moved is **physically held**: gravity and collisions don't move it until it's released. It keeps sounding.
 
 ### Controller and key mapping
@@ -110,7 +112,7 @@ No more than one pattern in any 50 ms window. Haptics are always a bonus, and no
 
 - **A parked object stays put.** It's anchored to its nearest Pulsar at a fixed distance. It ignores Laws gravity, Void pull and kick shove. Other matter can still strike it.
 - **What parks:** a Mass released under 300 px/s, and any moved object released at the same speed. Strings, Voids and Pulsars are always parked.
-- **Ring capture:** on release, a parked object within the capture band of a Beat Ring moves to it on a spring. Band width follows the Leash: Locked 0.06 su, Groove 0.03, Drift 0.01. **Shift** disables it on desktop.
+- **Ring capture:** on release, a parked object within the capture band of a Beat Ring moves to it on a spring. Band width follows the Leash: Locked 0.06 su, Groove 0.03, Drift 0.01. **Shift** disables it on desktop; the Inspector **SNAP** toggle does it by touch (rule 11, Session 6).
 - **Feral:** nothing parks. All Masses are free.
 - **Getting knocked loose:** a collision with normalised impulse of 0.6 or more frees a parked Mass. Until then, it counts as having infinite mass.
 - **Its Pulsar moves:** anchored objects move with it, rigidly.
