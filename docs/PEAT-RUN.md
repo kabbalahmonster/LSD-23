@@ -76,3 +76,5 @@ plus the saved reports, and `tools/peat/out/summary.md` from the same run (it re
 ## Our own numbers (for comparison)
 
 From `summary.md`, 854 × 480, quality 2, Dimension 5, Safe Light on, judged from frame 0 with the JS reference analyser on the final pixels: **every clip 0 frames over the limit** (worst flashing share per clip in the table; the limit is 0.25 of the screen). See the latest `summary.md` for the figures from your run.
+
+**Control (Safe Light off, `--safe 0`, 3 s at 480 × 270):** the strobe scene really is a worst case. Frames over the limit: Nebula 155 of 180, Horizon 154, Copper 126 (worst flashing share 0.99, 0.94, 0.55). With Safe Light on, the same scene has 0 frames over the limit on every chip. The Bang alone isn't a flash, even unprotected (0 frames over the limit, worst share 0.06), so `strobe`, `crash` and `dense` are the clips that matter most.
