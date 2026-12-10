@@ -9,6 +9,7 @@ import { FrameSignals } from '../signals';
 import { createVideoChip, hasVideoChip } from '../registry';
 import type { VideoFrame } from '../types';
 import { CopperList, COPPER_WRITES, LIST_STRIDE } from './list';
+import { ListPacer, listEveryFor } from './index';
 import { COPPER_BASE, CP, CLEAN_WIRE_MASK, installCopperProgram, newCopperProgram, readCopperProgram, cleanCopperProgram } from './program';
 import { WIRE_STALE } from './wire';
 import { Rig, World } from './testkit';
@@ -712,5 +713,57 @@ describe('Copper: Tin Whisker + Copper, the one-bit line flips raster colours (C
     }
     expect(changes).toBeGreaterThan(4);
     expect(changes).toBeLessThan(16);
+  });
+});
+
+describe('Copper: the quality ladder paces the list build (20 §5)', () => {
+  it('builds every frame on levels 0-2, every 2nd on 3 and every 3rd on 4', () => {
+    expect([0, 1, 2, 3, 4].map(listEveryFor)).toEqual([1, 1, 1, 2, 3]);
+  });
+
+  it('skips frames only while nothing urgent happens, and carries the skipped time to the next build', () => {
+    const rig = new Rig({}, 6.2);
+    const p = new ListPacer();
+    p.every = 3;
+    let built = 0;
+    let dtSeen = 0;
+    let dtAll = 0;
+    let last = 0;
+    for (let k = 0; k < 90; k++) {
+      const f = rig.next();
+      dtAll += f.dt;
+      const urgent = f.fired.count > 0;
+      const lf = p.next(f);
+      if (urgent) expect(lf).not.toBeNull(); // events are never held back
+      if (lf) {
+        built++;
+        dtSeen += lf.dt;
+        last = dtAll;
+      }
+    }
+    expect(built).toBeGreaterThanOrEqual(30);
+    expect(built).toBeLessThan(50);
+    expect(dtSeen).toBeCloseTo(last, 6); // no time lost between builds
+  });
+
+  it('level 0 builds every frame from the frame itself (no copy)', () => {
+    const rig = new Rig({}, 6.2);
+    const p = new ListPacer();
+    for (let k = 0; k < 20; k++) {
+      const f = rig.next();
+      expect(p.next(f)).toBe(f);
+    }
+  });
+
+  it('a touch rebuilds at once (rule 2)', () => {
+    const w = new World();
+    const p = new ListPacer();
+    p.every = 3;
+    w.objs.push({ id: 1, kind: Kind.Mass, x: 0, y: 0, r: 0.05 });
+    p.force();
+    expect(p.next(w.step())).not.toBeNull();
+    expect(p.next(w.step())).toBeNull(); // nothing happening: held
+    w.touches = [{ x: 0.2, y: 0.1 }];
+    for (let k = 0; k < 6; k++) expect(p.next(w.step())).not.toBeNull();
   });
 });
