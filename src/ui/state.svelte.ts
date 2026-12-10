@@ -109,10 +109,13 @@ export const ui = $state({
   seatedAt: [0, 0, 0] as number[],
   visitorMask: 0x1ff,
   /**
-   * Visitor types the cast list can name (bit per type). The two that can arrive now start set, on purpose: a player has
-   * to be able to keep one out before it first turns up (12), and the rest read NOT YET SEEN until they're built and seen.
+   * Visitor types the cast list can name (bit per type, src/ui/visitor-seen.ts). The Saucer and the Surveyor start set, on
+   * purpose: a player has to be able to keep one out before it first turns up (12). The other six read NOT YET SEEN until
+   * each first arrives, then stay lit (kept per device). Fnord is never listed.
    */
   visitorSeen: 0b11,
+  /** Oracle changes UNDO can still put back (snapshot slot 62). 0 hides the Laws panel's UNDO. */
+  oracleUndo: 0,
   corruption: 0,
   /** Boot screen on chip swap / Reseat (never on first launch). `n` retriggers. */
   boot: null as (BootText & { n: number }) | null,
