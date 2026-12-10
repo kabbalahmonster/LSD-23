@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>LSD-23 · Lab N0 · Camera</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; }
+      canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+      #glints { pointer-events: none; z-index: 1; }
+      #panel {
+        position: fixed; left: 8px; top: 8px; z-index: 2; color: #cbb89a; font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace;
+        background: rgba(8, 6, 10, 0.72); border: 1px solid rgba(255, 179, 107, 0.18); padding: 6px 9px; border-radius: 4px;
+        user-select: none; touch-action: auto;
+      }
+      #panel select { font: inherit; background: #140f12; color: #ffcf9a; border: 1px solid #3a2a20; border-radius: 3px; }
+      #readout { white-space: pre; color: #ffe6c2; margin-top: 4px; }
+      #keys { position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 2; display: flex; gap: 10px; }
+      #keys button {
+        min-width: 64px; min-height: 48px; font: 600 13px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.08em;
+        color: #ffcf9a; background: rgba(20, 15, 18, 0.85); border: 1px solid #5a4030; border-radius: 6px; touch-action: manipulation;
+      }
+      #keys button[aria-pressed='true'] { color: #120c08; background: #ffcf9a; border-color: #fff; box-shadow: 0 0 0 2px #120c08 inset; }
+      #nosab { position: fixed; inset: 0; display: none; place-items: center; color: #ffcf9a; font: 14px ui-monospace, monospace; z-index: 3; text-align: center; padding: 24px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="void"></canvas>
+    <canvas id="glints"></canvas>
+    <div id="panel">
+      <div><b>Lab N0 · Camera</b> <span style="opacity:.6">(26, throwaway)</span></div>
+      <label>chip <select id="chip"><option value="nebula">Nebula</option><option value="glyph">Glyph</option></select></label>
+      <label>scene <select id="scene">
+        <option value="corners">corners</option>
+        <option value="seam">seam</option>
+        <option value="home">corners + home</option>
+        <option value="empty">empty</option>
+      </select></label>
+      <div id="readout"></div>
+    </div>
+    <div id="keys">
+      <button id="home" type="button" title="Home (Home key)">HOME</button>
+      <button id="map" type="button" aria-pressed="false" title="Map mode (M)">MAP</button>
+    </div>
+    <div id="nosab">This lab needs cross-origin isolation (SharedArrayBuffer).<br />Open it from the dev server or the lab build server.</div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
