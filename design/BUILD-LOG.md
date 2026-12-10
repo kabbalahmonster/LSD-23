@@ -723,3 +723,6 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 
 ### Owner decision: the shake is assignable (2026-12-10)
 - The owner expected a shake to clear the world. SERVICE MENU **Shake** now has **A shake does: RESEAT / PANIC** (`settings.shakeAction`, default Reseat as 13 says). 13 updated. Panic by shake has no undo; the guide says so.
+
+### Owner decisions: free motion (2026-12-10)
+- New Laws-panel law **PARK: ON / OFF**, **default OFF** (owner): matter moves under gravity, attracts, orbits, collides from the start. Parking (22, "space is time") stays one tap away. Building with the Bang specialist; 22, 10 and the guide to be updated at merge. This changes the default feel of the instrument, so it goes into the next checkpoint pack (H3 60-second test re-run).
