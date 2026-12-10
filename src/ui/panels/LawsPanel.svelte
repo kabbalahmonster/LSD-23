@@ -1,5 +1,5 @@
 <!--
-  Laws (06, 22 "Laws"): gravity, edges, reflections, viscosity, elasticity, time, interference.
+  Laws (06, 22 "Laws"): gravity, edges, reflections, viscosity, elasticity, park, time, interference.
   Self-demonstrating: the World drops one test Spark when Gravity changes (World-owned), so the
   panel only sends the law. Tilt follows the motion sensor (src/input/tilt.ts): choosing it asks for the
   sensor inside this tap (iOS needs that); with no sensor the World keeps plain Down and the note says so.
@@ -114,6 +114,20 @@
   onchange={(v) => {
     ui.laws.elasticity = v;
     set(Law.Elasticity, v);
+  }}
+/>
+<!-- PARK (owner, 2026-12-10): off = nothing parks, every Mass moves under the Laws; on = slow Masses park on their beat ("space is time"). -->
+<Segmented
+  label="Park"
+  hue={HOME_HUES[Kind.Mass]}
+  value={ui.laws.park > 0 ? 1 : 0}
+  options={[
+    { value: 0, label: 'Off' },
+    { value: 1, label: 'On' },
+  ]}
+  onchange={(v) => {
+    ui.laws.park = v;
+    set(Law.Park, v);
   }}
 />
 <Segmented

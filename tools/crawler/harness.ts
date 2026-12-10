@@ -18,7 +18,7 @@ import { OfflineRenderer, loudnessLufs, scan } from '../../src/audio/offline';
 import { RingRequestWriter } from '../../src/core/writers';
 import { Evt, Intent, Op, RH } from '../../src/core/protocol';
 import type { FlashWriter, RequestWriter } from '../../src/core/sim-contract';
-import { Kind, Macro, Role, ROLE_COUNT, SoundChipId, Tier } from '../../src/core/types';
+import { Kind, Law, Macro, Role, ROLE_COUNT, SoundChipId, Tier } from '../../src/core/types';
 import { SimCore } from '../../src/world/sim-core';
 import { Governor } from '../../src/governor/governor';
 import { ROM_INSTALLERS } from '../../src/app/rom';
@@ -119,6 +119,10 @@ export function standardScript(bars = 23): Script {
   const b = new ScriptBuilder();
   const end = bars * 4;
   b.tap(0, 0.1, 0.05);
+  // The reference performance was written for parking ("space is time"): it pins PARK on, so the crawl
+  // baseline and every panel test that compares against it stay meaningful. PARK off (the shipped
+  // default) is covered by the world, impact and Bang tests.
+  b.intent(0, Intent.setLaw, [Law.Park, 1]);
   b.pulsar(0.5, 0, 0);
   b.tap(1.5, -0.4, 0.2);
   b.tap(2.5, 0.4, -0.1);
@@ -165,6 +169,8 @@ export function crowdedScript(leash = 0.33, bars = 12): Script {
   b.tap(0, 0, 0);
   b.pulsar(0.25, 0, 0);
   b.leash(0.5, leash);
+  // PARK on: a stress scene needs every Mass held in place (with PARK off they'd fall together and fuse).
+  b.intent(0.5, Intent.setLaw, [Law.Park, 1]);
   // 23 Full Masses on a grid that never touches (so none fuse), skipping the anchor at the centre.
   let placed = 0;
   for (let row = 0; row < 4 && placed < 23; row++) {

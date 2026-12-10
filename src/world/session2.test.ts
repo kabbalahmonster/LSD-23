@@ -284,7 +284,7 @@ function realCore(o: { requests?: RequestWriter } = {}) {
 const STATE: CartridgeState = {
   dimension: { slot: 9 },
   macros: { leash: 0.66, crunch: 0.7, heat: 0.2, threshold: 0, strangeness: 0.4 },
-  laws: { gravity: Gravity.Well, gravityStrength: 1.5, edges: Edges.Wrap, reflections: 3, viscosity: 0.25, elasticity: 0.9, time: 2, interference: 1 },
+  laws: { gravity: Gravity.Well, gravityStrength: 1.5, edges: Edges.Wrap, reflections: 3, viscosity: 0.25, elasticity: 0.9, time: 2, interference: 1, park: 1 }, // PARK on: not the default, so the round trip carries it
   levels: [1, 0.5, 1, 1, 1, 0.25, 1, 1, 1, 1],
   mutes: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
   key: { root: 4, scale: 3 },

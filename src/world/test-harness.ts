@@ -1,7 +1,14 @@
 /** Test helpers for src/world (not shipped code). */
 import { Transport } from '../core/transport';
 import { WorkingMemory } from '../memory/working-memory';
-import { installLawDefaults, encodeLaws, encodeMacros, type LawsView, type MacrosView } from '../memory/tables';
+import { installLawDefaults, encodeLaws, encodeMacros, L, type LawsView, type MacrosView } from '../memory/tables';
+import type { RomInstaller } from '../memory/working-memory';
+
+/**
+ * World tests run with the PARK law on unless they say otherwise: most of them test parking itself ("space
+ * is time"). The shipped default (PARK_DEFAULT) is off; `park: false` gives a test that.
+ */
+const lawInstallers = (park = true): RomInstaller[] => [installLawDefaults, (rom) => (rom[L.park] = park ? 1 : 0)];
 import type { WorldEvent } from '../core/sim-contract';
 import { World } from './world';
 import { NullGovernor } from './governor-like';
@@ -24,8 +31,8 @@ export interface Harness {
   macros(m: Partial<MacrosView>): void;
 }
 
-export function worldHarness(o: { w?: number; h?: number; bpm?: number; bpb?: number; leash?: number; seed?: number } = {}): Harness {
-  const wm = WorkingMemory.create([installLawDefaults], false);
+export function worldHarness(o: { w?: number; h?: number; bpm?: number; bpb?: number; leash?: number; seed?: number; park?: boolean } = {}): Harness {
+  const wm = WorkingMemory.create(lawInstallers(o.park), false);
   const tr = new Transport(SR, o.bpm ?? 120);
   tr.beatsPerBar = o.bpb ?? 4;
   tr.start(0);
@@ -62,7 +69,7 @@ export function worldHarness(o: { w?: number; h?: number; bpm?: number; bpb?: nu
 }
 
 export function coreHarness(o: Partial<SimCoreOptions> & { leash?: number } = {}): { core: SimCore; gov: NullGovernor; wm: WorkingMemory } {
-  const wm = o.wm ?? WorkingMemory.create([installLawDefaults], false);
+  const wm = o.wm ?? WorkingMemory.create(lawInstallers(), false);
   let gov!: NullGovernor;
   const core = new SimCore({
     sampleRate: SR,

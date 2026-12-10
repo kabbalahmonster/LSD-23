@@ -101,6 +101,8 @@ export const Law = {
   Elasticity: 5,
   Time: 6,
   Interference: 7,
+  /** PARK on/off (owner, 2026-12-10): off = nothing parks, every Mass is free under the Laws. */
+  Park: 8,
 } as const;
 export type Law = (typeof Law)[keyof typeof Law];
 

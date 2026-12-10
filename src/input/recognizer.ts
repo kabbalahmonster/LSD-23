@@ -224,6 +224,15 @@ export class Recognizer {
     return false;
   }
 
+  /**
+   * Throw scale, su per px/s: never less than G.throwSuPerPx, and on a small screen the finger's own
+   * speed in screen units (1 / short side), so matter leaves the finger as fast as the finger moved
+   * (owner, 2026-12-10: thrown matter should clearly keep travelling on a phone).
+   */
+  private get throwK(): number {
+    return Math.max(G.throwSuPerPx, 1 / this.short);
+  }
+
   sx(px: number): number {
     return (px - this.width / 2) / this.short;
   }
@@ -458,8 +467,8 @@ export class Recognizer {
           sx,
           sy,
           p.r,
-          thrown ? vel.vx * G.throwSuPerPx : 0,
-          thrown ? -vel.vy * G.throwSuPerPx : 0,
+          thrown ? vel.vx * this.throwK : 0,
+          thrown ? -vel.vy * this.throwK : 0,
           noSnap,
         );
         break;
@@ -475,7 +484,7 @@ export class Recognizer {
         const rx = x + p.offX;
         const ry = y + p.offY;
         if (vel.speed >= G.deletePxPerS && this.headingOffscreen(x, y, vel.vx, vel.vy)) {
-          this.emit(Intent.deleteObject, p.handle, p.hit.id, vel.vx * G.throwSuPerPx, -vel.vy * G.throwSuPerPx);
+          this.emit(Intent.deleteObject, p.handle, p.hit.id, vel.vx * this.throwK, -vel.vy * this.throwK);
         } else {
           const thrown = vel.speed >= G.throwPxPerS;
           this.emit(
@@ -484,8 +493,8 @@ export class Recognizer {
             p.hit.id,
             this.sx(rx),
             this.sy(ry),
-            thrown ? vel.vx * G.throwSuPerPx : 0,
-            thrown ? -vel.vy * G.throwSuPerPx : 0,
+            thrown ? vel.vx * this.throwK : 0,
+            thrown ? -vel.vy * this.throwK : 0,
             noSnap,
           );
         }
@@ -692,8 +701,8 @@ export class Recognizer {
     // Collapse the provisional Stream into a spray at three points along its path.
     let total = 0;
     for (let i = 1; i < p.pathN; i++) total += dist(p.path[i * 2 - 2], p.path[i * 2 - 1], p.path[i * 2], p.path[i * 2 + 1]);
-    const vx = vel.vx * G.throwSuPerPx;
-    const vy = -vel.vy * G.throwSuPerPx;
+    const vx = vel.vx * this.throwK;
+    const vy = -vel.vy * this.throwK;
     if (p.pathN < 2 || total <= 0) {
       this.emit(Intent.createSparks, p.handle, this.sx(p.x), this.sy(p.y), vx, vy, 4);
       return;

@@ -12,7 +12,7 @@
  * Event conventions (WorldEvent.a / .b where the contract leaves them open):
  *  - strike:      a = echo (0/1), b = 1 if a direct touch (strikeObject), 2 if a String crossing.
  *  - pulsarFire:  a = ring kind (0 plain, 1 K, 2 S, 3 X), b = step 0..15; strength = 1 striking, 0 sound-and-light only.
- *  - collision:   a = kind of B; strength = normalised impulse.
+ *  - collision:   a = kind of B; strength = normalised impulse; b = 1 when it annihilated (1 if either died).
  *  - edgeHit:     a = edge (0 L, 1 R, 2 B, 3 T).
  *  - fuse:        id = result, other = absorbed.  split: id = original, other = new fragment.
  *  - swallow:     id = swallowed, other = Void; a = first DAC page, b = page count for this capture.
@@ -47,9 +47,10 @@ const PulsarRate = RateNS;
 const Evt = EvtNS;
 const T = TUNING;
 
-export const DiedBy = { cooled: 0, fused: 1, swallowed: 2, deleted: 3, evicted: 4, absorbed: 5, cancelled: 6, panic: 7, pulseEnd: 8 } as const;
+export const DiedBy = { cooled: 0, fused: 1, swallowed: 2, deleted: 3, evicted: 4, absorbed: 5, cancelled: 6, panic: 7, pulseEnd: 8, annihilated: 9 } as const;
 export const HoldState = { Running: 0, Hold: 1, Stopped: 2 } as const;
 export const CrunchPhase = { None: 0, Crunching: 1, Released: 2, Bang: 3 } as const;
+const crunchingNow = (p: number): boolean => p === CrunchPhase.Crunching || p === CrunchPhase.Released;
 
 export interface WorldOptions {
   transport: Transport;
@@ -118,7 +119,6 @@ export class World implements WorldAccess {
   private crunchRelease = -1;
   bangTime = -1;
   private bangEnd = -1;
-  private mixAtBang = 0;
 
   // Panic
   private panicPulsarTime = -1;
@@ -1093,7 +1093,7 @@ export class World implements WorldAccess {
     }
     if (b.kind === Kind.Mass) {
       const speed = hyp(vx, vy);
-      if (speed < T.parkSpeed && this.hooks.parkingEnabled()) this.park(b, noSnap);
+      if (speed < T.parkSpeed && this.parkingOn()) this.park(b, noSnap);
       else this.free(b, vx, vy);
       return;
     }
@@ -1154,15 +1154,29 @@ export class World implements WorldAccess {
 
   private crunchMix(t: number): number {
     const sr = this.transport.sampleRate;
-    if (this.crunchPhase === CrunchPhase.Crunching || this.crunchPhase === CrunchPhase.Released) {
-      return T.crunchMixMax * (1 - Math.exp(-((t - this.crunchStart) / sr) / T.crunchMixTau));
-    }
-    if (this.crunchPhase === CrunchPhase.Bang) {
-      const k = clamp((t - this.bangTime) / Math.max(1, this.bangEnd - this.bangTime), 0, 1);
-      const s = k * k * (3 - 2 * k);
-      return this.mixAtBang * (1 - s);
-    }
-    return 0;
+    return T.crunchMixMax * (1 - Math.exp(-((t - this.crunchStart) / sr) / T.crunchMixTau));
+  }
+
+  /**
+   * The Bang's spring for fixed matter: 1 at the Bang (where it was), 0 at home; it crosses home at
+   * bangHomeAt of the bar, overshoots outward, rings back and is exactly home at the bar's end.
+   */
+  private bangSpring(t: number): number {
+    const k = clamp((t - this.bangTime) / Math.max(1, this.bangEnd - this.bangTime), 0, 1);
+    const zeta = T.bangZeta0 - T.bangZetaCrunch * clamp(this.macros.crunch, 0, 1);
+    const w = Math.PI / (2 * T.bangHomeAt);
+    const u = clamp((k - 0.75) / 0.25, 0, 1);
+    return Math.exp(-zeta * k) * Math.cos(w * k) * (1 - u * u * (3 - 2 * u));
+  }
+
+  /** While crunching, parked Masses fall with free matter (and collide), keeping their parking for the Bang. */
+  private crunchLoose(b: Body): boolean {
+    return (
+      b.kind === Kind.Mass &&
+      (b.flags & (Flag.Parked | Flag.Held)) === Flag.Parked &&
+      (this.crunchPhase === CrunchPhase.Crunching || this.crunchPhase === CrunchPhase.Released) &&
+      b.birthTime <= this.crunchStart
+    );
   }
 
   panic(time: number): void {
@@ -1328,7 +1342,7 @@ export class World implements WorldAccess {
     // Panic sweep.
     if (this.panicPulsarTime >= 0 || this.anyDoomed()) this.panicStep(t0, t1);
     // Feral: nothing parks.
-    if (!this.hooks.parkingEnabled()) for (const b of this.bodies) if (!b.gone && b.kind === Kind.Mass && b.flags & Flag.Parked) this.free(b, 0, 0);
+    if (!this.parkingOn()) for (const b of this.bodies) if (!b.gone && b.kind === Kind.Mass && b.flags & Flag.Parked) this.free(b, 0, 0);
 
     if (this.holdState !== HoldState.Running) {
       // Physics freezes; Pulses stop; Pulsars stop firing. Parked bodies still follow held Pulsars.
@@ -1365,15 +1379,26 @@ export class World implements WorldAccess {
   private crunchTimers(t0: number, t1: number): void {
     if (this.crunchPhase === CrunchPhase.Released && this.bangTime < t1) {
       const tb = Math.max(t0, this.bangTime);
-      this.mixAtBang = this.crunchMix(tb);
       this.crunchPhase = CrunchPhase.Bang;
       this.bangEnd = tb + this.transport.samplesPerBar;
       this.bangTime = tb;
-      const k = T.bangSpeed * (0.5 + this.macros.crunch);
+      const k = T.bangSpeed * (0.5 + clamp(this.macros.crunch, 0, 1));
       for (const b of this.bodies) {
-        if (b.gone || !this.isMovable(b)) continue;
+        if (b.gone || b.kind === Kind.Pulse || b.kind === Kind.Stream) continue;
+        // Fixed matter from before the Crunch springs home from where it is now.
+        b.bangX = b.x;
+        b.bangY = b.y;
+        b.bangX2 = b.x2;
+        b.bangY2 = b.y2;
+        if (b.flags & Flag.Parked && !(b.flags & Flag.Held)) {
+          b.vx = 0;
+          b.vy = 0;
+          continue;
+        }
+        if (!this.isMovable(b)) continue;
+        // Free matter: a blast outward from the centre (a little spread so a pile bursts apart).
         const d = hyp(b.x, b.y);
-        const a = d > 1e-6 ? Math.atan2(b.y, b.x) : this.rng.range(0, TWO_PI);
+        const a = (d > 1e-6 ? Math.atan2(b.y, b.x) : this.rng.range(0, TWO_PI)) + this.rng.range(-0.25, 0.25);
         const s = k * (0.8 + 0.4 * this.rng.next());
         b.vx = Math.cos(a) * s;
         b.vy = Math.sin(a) * s;
@@ -1386,7 +1411,8 @@ export class World implements WorldAccess {
 
   /** Free matter that Laws move: free Masses and Sparks (not held, not parked, not fading). */
   private isMovable(b: Body): boolean {
-    if (b.flags & (Flag.Held | Flag.Parked)) return false;
+    if (b.flags & Flag.Held) return false;
+    if (b.flags & Flag.Parked) return this.crunchLoose(b);
     return b.kind === Kind.Mass || b.kind === Kind.Spark;
   }
 
@@ -1427,6 +1453,7 @@ export class World implements WorldAccess {
     const crunchT = crunching ? (this.t1 - this.crunchStart) / this.transport.sampleRate : 0;
     const crunchA = (T.crunchA0 + T.crunchA1 * crunchT) * (0.5 + this.macros.crunch);
     const damp = Math.exp(-T.viscosityK * L.viscosity * dt);
+    const bangDrag = this.crunchPhase === CrunchPhase.Bang ? Math.exp(-T.bangDrag * dt) : 1;
 
     // Due kick shoves.
     let shoves = 0;
@@ -1478,8 +1505,8 @@ export class World implements WorldAccess {
         b.vx *= cd;
         b.vy *= cd;
       }
-      b.vx *= damp;
-      b.vy *= damp;
+      b.vx *= damp * bangDrag;
+      b.vy *= damp * bangDrag;
       if (shoves) this.applyShoves(b);
     }
     // Streams drift with the Laws.
@@ -1559,7 +1586,9 @@ export class World implements WorldAccess {
   private integrate(): void {
     const dt = this.dt;
     const crunchFixed = this.crunchPhase !== CrunchPhase.None;
-    const mix = crunchFixed ? this.crunchMix(this.t1) : 0;
+    const banging = this.crunchPhase === CrunchPhase.Bang;
+    const mix = crunchFixed && !banging ? this.crunchMix(this.t1) : 0;
+    const spring = banging ? this.bangSpring(this.t1) : 0;
     for (const b of this.bodies) {
       if (b.gone && !(b.flags & Flag.Dying)) continue;
       if (b.kind === Kind.Pulse) continue;
@@ -1601,8 +1630,16 @@ export class World implements WorldAccess {
         b.amp *= Math.exp(-dt / tau);
         b.vibPhase = (b.vibPhase + TWO_PI * T.stringVisHz * dt) % TWO_PI;
       }
-      if (crunchFixed && b.birthTime <= this.crunchStart) {
-        // Crunch pulls everything, parked included; the Bang returns parked matter home over a bar.
+      if (banging && b.birthTime <= this.crunchStart) {
+        // The Bang blasts fixed matter out past home and springs it back, home exactly at the bar's end.
+        b.x = b.homeX + (b.bangX - b.homeX) * spring;
+        b.y = b.homeY + (b.bangY - b.homeY) * spring;
+        if (b.kind === Kind.String) {
+          b.x2 = b.homeX2 + (b.bangX2 - b.homeX2) * spring;
+          b.y2 = b.homeY2 + (b.bangY2 - b.homeY2) * spring;
+        }
+      } else if (crunchFixed && b.birthTime <= this.crunchStart) {
+        // Crunch pulls everything toward the centre (parked Masses fall freely instead: crunchLoose).
         b.x = b.homeX * (1 - mix);
         b.y = b.homeY * (1 - mix);
         if (b.kind === Kind.String) {
@@ -2046,7 +2083,8 @@ export class World implements WorldAccess {
 
   private invMass(b: Body): number {
     if (b.kind === Kind.Pulsar) return 0;
-    if (b.flags & (Flag.Held | Flag.Parked)) return 0; // held or parked: infinite mass
+    if (b.flags & Flag.Held) return 0; // held: infinite mass
+    if (b.flags & Flag.Parked && !this.crunchLoose(b)) return 0; // parked: infinite mass (not while crunching)
     return b.mass > 0 ? 1 / b.mass : 0;
   }
 
@@ -2094,7 +2132,7 @@ export class World implements WorldAccess {
       let loosened = false;
       if (jn >= T.knockLoose) {
         for (const m of [a, b]) {
-          if (m.kind === Kind.Mass && m.flags & Flag.Parked && !(m.flags & Flag.Held)) {
+          if (m.kind === Kind.Mass && m.flags & Flag.Parked && !(m.flags & Flag.Held) && !this.crunchLoose(m)) {
             this.free(m, m.vx, m.vy);
             loosened = true;
           }
@@ -2113,10 +2151,25 @@ export class World implements WorldAccess {
         this.fuse(a, b);
         return;
       }
+      // Annihilation (owner, 2026-12-10): a Mass–Mass impact this fast destroys the smaller (both, if
+      // they're close in size and it's faster still). The survivor recoils; the wreck becomes Sparks.
+      const thr = noFuseSplit || b.kind !== Kind.Mass || (a.flags | b.flags) & Flag.Held ? Infinity : this.annihilateSpeed();
+      const annihilate = relSpeed >= thr;
       a.vx -= J * invA * nx;
       a.vy -= J * invA * ny;
       b.vx += J * invB * nx;
       b.vy += J * invB * ny;
+      if (annihilate) {
+        const back = (overlap / Math.max(1e-6, -vn)) / Math.max(1e-6, this.laws.timeMul);
+        const tc = clamp(this.t1 - back * this.transport.sampleRate, this.t0, this.t1);
+        const small = a.mass <= b.mass ? a : b;
+        const other = small === a ? b : a;
+        const both = other.mass <= small.mass * T.annihilateBothRatio && relSpeed >= thr * T.annihilateBothMul;
+        this.events.push(Evt.collision, tc, a.id, b.id, a.x + nx * a.radius, a.y + ny * a.radius, 1, a.kind, b.kind, 1);
+        this.annihilate(small, relSpeed, tc);
+        if (both) this.annihilate(other, relSpeed, tc);
+        return;
+      }
       // Spin from the tangential component (visual / vibrato).
       const vt = -rvx * ny + rvy * nx;
       if (a.kind === Kind.Mass && invA > 0) a.spin = clamp(a.spin + vt * 2, -20, 20);
@@ -2125,7 +2178,8 @@ export class World implements WorldAccess {
       const tc = clamp(this.t1 - back * this.transport.sampleRate, this.t0, this.t1);
       const cx = a.x + nx * a.radius;
       const cy = a.y + ny * a.radius;
-      this.events.push(Evt.collision, tc, a.id, b.id, cx, cy, jn, a.kind, b.kind, 0);
+      // A resting pile at the centre of a Crunch resolves silently; real meetings sound.
+      if (!(crunchingNow(this.crunchPhase) && -vn < T.crunchContactMin)) this.events.push(Evt.collision, tc, a.id, b.id, cx, cy, jn, a.kind, b.kind, 0);
       // Split: a big Mass hit hard.
       if (!noFuseSplit && relSpeed > T.splitSpeed) {
         let target: Body | null = null;
@@ -2141,6 +2195,50 @@ export class World implements WorldAccess {
       b.x += nx * overlap * (invB / sum);
       b.y += ny * overlap * (invB / sum);
     }
+  }
+
+  /** Masses park only with the PARK law on and below Feral (owner, 2026-12-10; 22 §Parking). */
+  private parkingOn(): boolean {
+    return this.laws.park && this.hooks.parkingEnabled();
+  }
+
+  /** Annihilation threshold (su/s relative speed): higher at Locked, lowest at Feral (owner, 2026-12-10). */
+  private annihilateSpeed(): number {
+    const k = !this.hooks.parkingEnabled() ? T.annihilateFeral : this.hooks.captureBand() >= 0.06 - 1e-9 ? T.annihilateLocked : 1;
+    return T.annihilateSpeed * k;
+  }
+
+  /**
+   * Destroy a Mass in an impact: it dies at once (its units return to the pool through the Governor's
+   * release) and throws up to annihilateSparks audible Sparks, only into free population room (nothing
+   * else is evicted), radiating at a fraction of the impact speed.
+   */
+  private annihilate(m: Body, relSpeed: number, time: number): void {
+    if (m.gone) return;
+    let audible = 0;
+    for (const b of this.bodies) if (!b.gone && b.kind === Kind.Spark && b.flags & Flag.Audible) audible++;
+    const n = Math.max(0, Math.min(T.annihilateSparks, this.limitOf(Kind.Spark) - audible));
+    const a0 = this.rng.range(0, TWO_PI);
+    for (let i = 0; i < n; i++) {
+      const sp = this.alloc(Kind.Spark, time, m.owner);
+      const ang = a0 + (TWO_PI * i) / n + this.rng.range(-0.3, 0.3);
+      const v = relSpeed * T.annihilateSparkSpeed * (1 + this.rng.range(-T.sparkSpeedJitter, T.sparkSpeedJitter));
+      sp.x = m.x + Math.cos(ang) * m.radius;
+      sp.y = m.y + Math.sin(ang) * m.radius;
+      sp.vx = m.vx * 0.3 + Math.cos(ang) * v;
+      sp.vy = m.vy * 0.3 + Math.sin(ang) * v;
+      sp.px = sp.x;
+      sp.py = sp.y;
+      sp.radius = T.sparkRadius;
+      sp.mass = sp.radius * sp.radius;
+      sp.flags |= Flag.Audible | Flag.Free | (m.flags & (Flag.Temporary | Flag.GhostMade));
+      sp.halfLife = T.hlSpark;
+      sp.temperature = Math.max(sp.temperature, m.temperature);
+      this.born(sp, time);
+    }
+    // Dies at the step's end, not the contact time: a Pulse strike computed earlier in this step may land
+    // after the contact, and must reach the Governor before the death (else it would claim a dead voice).
+    this.kill(m, this.t1, DiedBy.annihilated, T.fadeS);
   }
 
   private fuse(a: Body, b: Body): void {
@@ -2210,7 +2308,7 @@ export class World implements WorldAccess {
         v.rimCursor = 0;
       }
       for (const b of this.bodies) {
-        if (b.gone || !(this.isMovable(b) || (b.kind === Kind.Visitor && b.trappable))) continue; // Visitors hook: a trapped Visitor's sound is captured
+        if (b.gone || !((this.isMovable(b) && !this.crunchLoose(b)) || (b.kind === Kind.Visitor && b.trappable))) continue; // parked Masses aren't swallowed mid-Crunch; Visitors hook: a trapped Visitor's sound is captured
         const d = hyp(b.x - v.x, b.y - v.y);
         if (d > v.coreRadius + b.radius * 0.5) continue;
         const base = Math.max(0, v.rimSlot) * T.rimPages;
@@ -2261,7 +2359,8 @@ export class World implements WorldAccess {
     const mode = this.laws.edges;
     const hw = this.w / 2;
     const hh = this.h / 2;
-    const e = Math.max(this.laws.elasticity, this.laws.restitutionFloor);
+    // Walls are lively (owner, 2026-12-10: thrown matter keeps moving): at least edgeRestitution, whatever the Elasticity.
+    const e = Math.max(this.laws.elasticity, this.laws.restitutionFloor, T.edgeRestitution);
     for (const b of this.bodies) {
       if (b.gone) continue;
       if (b.kind === Kind.Stream) {
@@ -2602,7 +2701,7 @@ export class World implements WorldAccess {
       } else {
         setCentre(cx, cy);
         if (o.kind === Kind.String) this.clampString(b);
-        if (o.kind === Kind.Mass && (o.flags & Flag.Free || !this.hooks.parkingEnabled())) this.free(b, 0, 0);
+        if (o.kind === Kind.Mass && (o.flags & Flag.Free || !this.parkingOn())) this.free(b, 0, 0);
         else this.park(b, true);
       }
       made[i] = b;

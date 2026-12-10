@@ -9,6 +9,7 @@ import type { FlashWriter } from '../core/sim-contract';
 import { Kind, Flag, Macro, LIMITS, Source } from '../core/types';
 import { WorkingMemory } from '../memory/working-memory';
 import { ROM_INSTALLERS } from '../app/rom';
+import { L } from '../memory/tables';
 import { Governor } from '../governor/governor';
 import { VISITOR_UNIT_CAP } from '../governor/classify';
 import { SimCore } from '../world/sim-core';
@@ -31,7 +32,8 @@ class RecFlash implements FlashWriter {
 }
 
 function make(o: { seed?: number; strangeness?: number; playedS?: number; masses?: number; firstSaucerDone?: boolean } = {}) {
-  const wm = WorkingMemory.create(ROM_INSTALLERS, false, 23);
+  // PARK on: these scenes place Masses to be abducted and returned, not to fall into each other.
+  const wm = WorkingMemory.create([...ROM_INSTALLERS, (rom) => (rom[L.park] = 1)], false, 23);
   const flash = new RecFlash();
   const core = new SimCore({ sampleRate: SR, wm, firstVisit: false, seed: o.seed ?? 23, governor: (g) => new Governor(g), flash, w: 1.6, h: 1, playedS: o.playedS, firstSaucerDone: o.firstSaucerDone });
   core.intent(Intent.contact, 0, [0, 0, 1, 0]);

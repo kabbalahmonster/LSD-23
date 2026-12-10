@@ -432,6 +432,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       edge(SH.elasticity, snap, (v) => (ui.laws.elasticity = v));
       edge(SH.timeMul, snap, (v) => (ui.laws.timeMul = v || 1));
       edge(SH.interference, snap, (v) => (ui.laws.interference = v));
+      edge(SH.park, snap, (v) => (ui.laws.park = v));
       edge(SH.bpm, snap, (v) => v > 0 && (ui.time.bpm = Math.round(v)));
       edge(SH.swing, snap, (v) => v > 0 && (ui.time.swing = v));
       edge(SH.key, snap, (v) => (ui.time.key = v));
