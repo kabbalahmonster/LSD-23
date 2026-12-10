@@ -2,8 +2,8 @@
 
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
-DOC NO.     LSD-OG-0023               REV   23 (of 4)
-MATCHES     build 0.1.0, d8afffa     (Phase 4, part way)
+DOC NO.     LSD-OG-0023               REV   23 (of 6)
+MATCHES     build 0.1.0, d6de645     (Phase 4, built)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
 DISTRIBUTION  Licensee. Also the kitchen noticeboard.
@@ -1135,9 +1135,9 @@ A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masse
 
 **[19]** *it's on time. — F.*
 
-### Share links: same network, for now
+### Share links: as far as the address goes
 
-The link holds the whole universe, and opening it loads it. **The link only works where that address does.** When the unit is running from a computer on your local network, a link says **SAME NETWORK ONLY**, because that's how far it'll go. If you opened the unit as `localhost`, the link moves to the computer's network address when the server can name one, and says the same. If it can't, the link would only reach that one machine, so it tells you and shows you the link rather than send it off to fail. **Open the unit by its network address, or send the file.**
+The link holds the whole universe, and opening it loads it. **The link only works where that address does.** When the unit is on a public address, the link works anywhere and the message says nothing extra. When the unit is running from a computer on your local network, a link says **SAME NETWORK ONLY**, because that's how far it'll go. If you opened the unit as `localhost`, the link moves to the computer's network address when the server can name one, and says the same. If it can't, the link would only reach that one machine, so it tells you and shows you the link rather than send it off to fail. **Open the unit by its network address, or send the file.**
 
 Opening a link replaces your session, and the old autosave goes into a rollback slot. There's currently no handle on the slot (ticket #0184). **Save anything you love first.**
 
@@ -1152,7 +1152,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **NO CARTRIDGE IN THE SLOT** | Nothing to save yet | **Touch the void first** |
 | **SAVED AS** and a catalogue number | It's on the shelf | Nothing |
 | **FILE SAVED**, **WAV SAVED** | Check your downloads | Nothing |
-| **INSERTED** and a title | That Cartridge is going in | **Touch the screen to start** |
+| **INSERTED** and a catalogue number | That Cartridge is going in | **Touch the screen to start** |
 | **LINK COPIED** or **LINK SENT** | It worked. May add SAME NETWORK ONLY. | Paste it |
 | **TOO BIG FOR A LINK. FILE SAVED.** | Saved as a file instead | **Send the file** |
 | **TOO BIG TO SHIP** | Too big even for that | **Remove a Ghost** |
@@ -1556,5 +1556,6 @@ It's enough for a kick.
 | 23 (of 3) | 0.1.0, 067f89e | Added the Swarm, Mimic, Gardener, Hive, Oracle and Parasite to the Visitor table, with how each is drawn on Nebula, Glyph and Horizon, and Attract Mode (Section 10). Cast lights now stay lit on the device once a Visitor is met (Sections 7, 10). Oracle UNDO in the Inspector and at the top of the Laws panel (Sections 6, 7). Corruption stages 4 MUTINY and 5 FAKE CRASH, with the Fake Crash's safety behaviour (Sections 3, 10); the Parasite raises the stage. Tilt gravity (Section 7). Gamepad and MIDI in, with a SERVICE MENU setting (Sections 7, 12). Prism, Cathode and Horizon written up (Section 9), marked as built but not yet in the tray, with the Halcyon and Prism Cross-Bus link (Section 7) and the Dimensions that ask for them (Section 8). Service Manual in the SERVICE MENU, address-bearing fault lines and a glossary row (applied earlier this session, recorded here). Running count, troubleshooting and glossary updated. Footnotes in Section 11 renumbered to [18] and [19]. |
 | 23 (of 4) | 0.1.0, d8afffa | All seven video chips now in the tray. Added Copper and Silt (Section 9), and removed every "not in the tray yet" line for Prism, Cathode and Horizon. Hardware Bay stock, all eight Consoles, and the Cross-Bus (what Mnemosyne and Dust find in each video chip's memory; Tin Whisker and Copper backordered) (Section 7). Every Dimension's video chip and Console in the table (Section 8). Swarm and Hive drawing on the four chips that don't show the flock or cells (Section 10). Silt as an accessibility option (Section 14). Troubleshooting for hot phones, Copper streaks and Silt tearing (Section 15). Running count and glossary (Copper List, Raster bars, Refresh band; Tick reworded). Chip datasheets marked backordered. Ticket #0552's boot list now says every video chip. |
 | 23 (of 5) | 0.1.0, build/s5 | Every video chip now draws the Swarm's flock and the Hive's cells (Section 10). Silt presented as the calm, low-stimulation option (Section 14, owner). Cathode's PHOSPHOR and SCOPE controls arrived (LSD-VB23 ADJUSTMENTS, under VIDEO in the Bay; owner): Scope mode written up in Section 9, the VIDEO socket's adjustments in Section 7, and the Cross-Bus line now says how to see Cathode's link. Hardware Bay: Swap, and dragging a sound chip onto the other socket, move the two chips between sockets, each keeping its share and pin (Section 7, messages table in Section 11). The Kit row shows the selected sound socket's names (Section 7). Dice CHIP now gives Sound B a new chip instead of emptying it (Section 7). PATCH removed from the anchor's Inspector ring (Sections 6, 7). Ticket #0322 closed, with a field note in Section 17. Chip datasheets arrived: DATASHEET in the Hardware Bay opens a sheet for any of the fourteen chips, generated from the chip's data, with CLOSE, Escape, < > and [ ] (Sections 7, 9). Tin Whisker and Copper's Cross-Bus link arrived: the wire flips Copper's line colours (Sections 7 and 9), and its backordered line is gone. Safe Light now holds what's about to flash, cell by cell, from the first frame (Section 3). Exports report any dropout instead of losing it silently (Audio Export, Section 15). Panels scroll on a vertical swipe, even from a slider (Section 7). |
+| 23 (of 6) | 0.1.0, d6de645 | Fixes to the guide alone, from the release check against the code. The control block now matches the changelog (it still said 23 of 4, at d8afffa). INSERTED shows a catalogue number, not a title (messages table, Section 11). Share links: a link from a public address works anywhere and adds nothing to LINK COPIED or LINK SENT; the subsection is retitled (Section 11). Keys, gamepad, MIDI, gesture thresholds, Panic, Hold, Capture and save limits re-read against the code and unchanged. |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*
