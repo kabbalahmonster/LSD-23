@@ -11,6 +11,15 @@
 export const PACER_WATCHDOG_S = 4;
 
 /**
+ * A backlog only counts once the oldest frame still in flight is this old (s). Counting frames alone
+ * skipped frames on healthy phones: on a 90 or 120 Hz screen, a fence whose status comes back through
+ * the browser two or three ticks late is three frames in flight at only 25 to 35 ms. Every skip then
+ * read as a missed frame to adaptive quality, which stepped the resolution down and never climbed back.
+ * A genuinely slow GPU (SwiftShader: 300 ms a frame) is still held.
+ */
+export const PACER_BACKLOG_S = 0.075;
+
+/**
  * Frames allowed in flight. A fence reads as signalled a tick or two late even on an idle GPU (the status
  * comes back through the browser), so a healthy GPU needs three to never skip. A slow one gets fewer,
  * which keeps the touch-to-light delay short.
@@ -64,7 +73,8 @@ export class GpuPacer {
       } else break;
     }
     if (now < this.restUntil) return true;
-    return this.fences.length >= maxInFlight(this.fenceMs);
+    if (this.fences.length < maxInFlight(this.fenceMs)) return false;
+    return now - this.fences[0].at >= PACER_BACKLOG_S;
   }
 
   /** Call after the frame's last GL command. */

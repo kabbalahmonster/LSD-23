@@ -77,6 +77,8 @@ export interface RenderStats {
   /** GPU back-pressure: fence latency (ms) and ticks skipped so far. */
   fenceMs: number;
   skippedFrames: number;
+  /** Fraction of native (DPR ≤ 2) resolution the quality level renders at. */
+  renderScale: number;
 }
 
 const BOOT_FS = `#version 300 es
@@ -113,6 +115,9 @@ interface TimerExt {
   TIME_ELAPSED_EXT: number;
   GPU_DISJOINT_EXT: number;
 }
+
+/** A frame interval over this (ms) counts as a missed frame for adaptive quality (1.5 ticks at 60 Hz). */
+export const MISSED_FRAME_MS = 25;
 
 export class RenderCore {
   readonly canvas: AnyCanvas;
@@ -483,6 +488,7 @@ export class RenderCore {
       contextLost: this.lostCtx,
       fenceMs: this.pacer.fenceMs,
       skippedFrames: this.skippedTotal,
+      renderScale: this.mode === '2d' ? 1 : this.profile.renderScale,
     };
   }
 
@@ -544,12 +550,21 @@ export class RenderCore {
 
   /** One frame. Public for tests/lab stepping. */
   frame(): void {
-    const t0 = performance.now();
+    let t0 = performance.now();
     const wall = this.wall();
     // The GPU is behind: draw nothing this tick, so its queue can't grow and starve input (rule 2).
     if (this.gl && !this.lostCtx && !this.rec && this.pacer.behind(this.gl, wall)) {
       this.skipFrame(wall);
       return;
+    }
+    // Probe frames (fast-climb window, no GPU timer): 1 frame in 8 is timed on the GPU. Drain the queue
+    // first, so the probe times this frame alone, not this frame plus the ones still in flight (on a
+    // phone that latency is two or three frames, and read as cost it stepped quality down).
+    const fast = wall < this.adaptive.fastUntil && this.qualityAuto && this.mode === 'webgl2';
+    const probe = fast && this.gpuMs <= 0 && this.gl !== null && !this.lostCtx && (this.probeN++ & 7) === 0;
+    if (probe) {
+      this.gl!.readPixels(0, 0, 1, 1, this.gl!.RGBA, this.gl!.UNSIGNED_BYTE, this.probePx);
+      t0 = performance.now();
     }
     const rawDt = this.lastWall < 0 ? 1 / 60 : wall - this.lastWall;
     this.lastWall = wall;
@@ -671,13 +686,13 @@ export class RenderCore {
     // Probe frames (fast-climb window, no GPU timer): wait for the GPU on 1 frame in 8, so the climb is
     // judged on real cost, never on submit time alone.
     let synced = -1;
-    const fast = wall < this.adaptive.fastUntil && this.qualityAuto && this.mode === 'webgl2';
-    if (fast && this.gpuMs <= 0 && this.gl && (this.probeN++ & 7) === 0) {
+    if (probe && this.gl) {
       this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, this.probePx);
       synced = performance.now() - t0;
     }
-    // The adaptive metric: GPU time where measurable; else a missed frame shows as a long interval.
-    let metric = this.gpuMs > 0 ? Math.max(this.cpuMs, this.gpuMs) : synced >= 0 ? synced : rawDt * 1000 > 18 ? rawDt * 1000 : this.cpuMs;
+    // The adaptive metric: GPU time where measurable; else a missed frame shows as a long interval. Only
+    // a real miss (MISSED_FRAME_MS, 1.5 ticks at 60 Hz) counts as one: rAF start times jitter by a few ms.
+    let metric = this.gpuMs > 0 ? Math.max(this.cpuMs, this.gpuMs) : synced >= 0 ? synced : rawDt * 1000 > MISSED_FRAME_MS ? rawDt * 1000 : this.cpuMs;
     // Frames were skipped waiting for the GPU: the real cost is the whole interval.
     const paced = this.skipped > 0;
     if (paced) metric = Math.max(metric, rawDt * 1000);

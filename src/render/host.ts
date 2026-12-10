@@ -74,6 +74,7 @@ const EMPTY: RenderStats = {
   contextLost: false,
   fenceMs: 0,
   skippedFrames: 0,
+  renderScale: 1,
 };
 
 function defaultReducedMotion(): boolean {
