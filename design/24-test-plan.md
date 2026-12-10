@@ -47,7 +47,7 @@ A tool in `tools/crawler/`. For every Style and sound chip combination (23 × 7 
 | **Under Pressure** | Rerun with a crowded script: still valid, stage 4 reached. If the pattern contains K and the Leash is below Feral, the Keeper's kick is still present. |
 | **Under Corruption** | Rerun at each Corruption stage: still valid, and clean again after a Reseat |
 
-Output: a table listing each combination's result and loudness, plus a contact sheet of spectrograms. It runs for video chips as well, using scripted scenes and screenshots, in Playwright: every video chip with the same world, on three screen shapes. The full 1,127 combinations don't need separate audio runs, because video doesn't affect audio.
+Output: a table listing each combination's result and loudness, plus a contact sheet of spectrograms. It runs for video chips as well, using scripted scenes and screenshots, in Playwright: every video chip with the same world, on the four screen shapes of the Definition of Done (portrait phone, landscape phone, desktop, ultrawide). The full 1,127 combinations don't need separate audio runs, because video doesn't affect audio.
 
 ### Safety tests
 
@@ -72,7 +72,7 @@ Runs after every video chip, on the final image.
 - **Canvas 2D fallback:** applies the same logic in JavaScript.
 - **Testing:** recorded frames from test scenes get replayed offline through a reference analyser in JavaScript, using the same definition.
 - **Off switch:** only in settings, with a clear warning. Never changed by Cartridge, Dimension or Dice.
-- **Reduced motion:** when the system preference is set, reduce field shoves, screen shake and fast flicker.
+- **Reduced motion:** when the system preference is set, reduce field shoves and fast flicker (there is no global screen shake; if one is ever added, reduced motion removes it).
 - **Before public release:** run recorded video of worst-case scenes through a dedicated analyser, such as PEAT. Automated checks are a safeguard, not a certificate.
 
 ### Browser tests
