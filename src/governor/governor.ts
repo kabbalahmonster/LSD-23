@@ -61,7 +61,7 @@ import { Rng, hash01 } from './rng';
 import { SocketOp, UI_BLIP_ID, UI_BLIP_IDS } from '../audio/ids';
 import { chimeForConsole, consoleFor } from '../data/consoles';
 import { crossBusFor } from '../data/cross-bus';
-import { abducteeGain, visitorGlide, visitorLevel, visitorPitchMul } from './visitors'; // Visitors routing
+import { abducteeGain, drainGain, drainedTier, drainedUnits, visitorGlide, visitorLevel, visitorPitchMul } from './visitors'; // Visitors routing
 
 /**
  * Socket op that selects the installed sound chip's kit (0..2): (id unused) kit.
@@ -194,6 +194,9 @@ class Voice {
   patch = -1;
   /** Latest sound time of a Strike sent on this voice: a release never lands before it. */
   lastStrike = -Infinity;
+  /** Visitors routing: units a Parasite has drained from its matter, and the tier it had before. */
+  drained = 0;
+  baseTier: Tier = Tier.Thin;
 }
 
 const LAYER_ROLES: Role[] = [Role.Hat, Role.Pad, Role.Lead, Role.Pluck, Role.Bell, Role.Snare, Role.Clang, Role.Tom, Role.Bass];
@@ -1234,6 +1237,7 @@ export class Governor {
     v.since = t;
     v.patch = -1;
     v.lastStrike = -Infinity;
+    v.drained = 0;
     v.units = visitor ? tierUnits(this.visitorChip, tier) : 0;
     v.index = this.list.length;
     this.list.push(v);
@@ -1314,6 +1318,21 @@ export class Governor {
     if (this.currentLead === v.id) this.currentLead = -1;
     v.id = -1;
     this.pool.push(v);
+  }
+
+  /** Visitors routing: a Parasite's host is re-claimed a tier down as it loses units, and back up once it's free. */
+  private drainRetier(v: Voice, m: Matter, t: number): void {
+    const d = drainedUnits(m);
+    if (d === v.drained || v.id === this.keeperId) return;
+    if (v.drained === 0) v.baseTier = v.tier;
+    v.drained = d;
+    const socket = socketForKind(v.kind);
+    const chip = socket === 1 && this.chips.soundB >= 0 ? this.chips.soundB : this.chips.soundA;
+    const tier = drainedTier(chip >= 0 ? chip : 0, v.baseTier, d);
+    if (tier === v.tier) return;
+    v.tier = tier;
+    this.req.claim(t, v.id, tier, TUNING.defaultPriority, v.role, false, false, socket);
+    v.patch = -99; // the claim carries no patch: send it again
   }
 
   /** Visitor tier, thinned to fit the 7-unit cap. */
@@ -1899,7 +1918,7 @@ export class Governor {
     // 4. Quantize
     const st = (flags & ON_TIME) !== 0 ? t : this.quantize(t, (flags & DIRECT) !== 0);
     // 3. Density (decided at the sound time's beat)
-    let s = strength * this.ownerGain(owner) * this.duckGain(x, y, flashId);
+    let s = strength * this.ownerGain(owner) * this.duckGain(x, y, flashId) * drainGain(m); // Visitors routing: a Parasite's host decays
     if (this.kindMuted(kind, st)) s = 0;
     if (!exempt && !this.admit(role, st, s)) s *= TUNING.flickerGain;
     // Taboos
@@ -1952,6 +1971,7 @@ export class Governor {
         continue;
       }
       const m = this.world.get(v.id);
+      if (m && v.id === m.id && !v.visitor && (v.drained !== 0 || (m as { drained?: number }).drained)) this.drainRetier(v, m, t); // Visitors routing: a Parasite drains its host
       if (m && m.patchOverride !== v.patch && v.id === m.id) this.sendPatch(v, m.patchOverride, t);
       if (!v.sustained) continue;
       if (!m) continue;

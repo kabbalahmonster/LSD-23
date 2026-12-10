@@ -177,11 +177,11 @@ describe('Visitor director', () => {
   it('per-type enable flags: a disabled type leaves and never comes', () => {
     const { core } = make({ strangeness: 1 });
     core.visitors.spawn(Visitor.Saucer, core.simTime);
-    core.intent(Intent.setVisitorEnabled, -1, [Visitor.Saucer, 0]);
-    core.intent(Intent.setVisitorEnabled, -1, [Visitor.Surveyor, 0]);
+    // The whole cast is built now: keep every type out.
+    for (let t = 0; t < 9; t++) core.intent(Intent.setVisitorEnabled, -1, [t, 0]);
     run(core, core.simTime + 24 * BAR);
     expect(core.visitors.count).toBe(0);
-    expect(snap(core)[SH.visitorEnabledMask] & 3).toBe(0);
+    expect(snap(core)[SH.visitorEnabledMask] & 0x1ff).toBe(0);
   });
 
   it('Visitors are snapshot objects of kind Visitor, with their type, mood and state', () => {
