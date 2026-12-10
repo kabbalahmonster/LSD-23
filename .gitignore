@@ -4,6 +4,7 @@ dist/
 test-results/
 playwright-report/
 tools/crawler/out/
+tools/crawler/out-park-off/
 *.local
 .DS_Store
 

@@ -9,6 +9,7 @@
  *   npm run crawl -- --slots 19,6,23           # some Styles (by Dimension slot); other rows are kept
  *   npm run crawl -- --bars 8 --stages 3       # shorter; one Corruption stage
  *   npm run crawl -- --stages none --no-png    # skip the Corruption reruns / the contact sheets
+ *   npm run crawl -- --park off                # the standard performance with PARK off (the shipped default)
  *   npm run crawl -- --report                  # no rendering: rebuild the outputs from the rows on disk
  *   npm run crawl -- --daughterboard           # only the Daughterboard samples (24), a table on the console
  *
@@ -40,6 +41,7 @@ const arg = (k: string): string | undefined => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 const bars = Number(arg('--bars') ?? 23);
+const park = arg('--park') === 'off' ? 0 : 1;
 const corruptBars = Number(arg('--corrupt-bars') ?? 8);
 const slots = (arg('--slots') ?? '').split(',').filter(Boolean).map(Number);
 const slotList = slots.length ? slots : Array.from({ length: 23 }, (_, i) => i + 1);
@@ -52,9 +54,9 @@ const stages =
 const png = !args.includes('--no-png');
 const resume = args.includes('--resume');
 const reportOnly = args.includes('--report');
-const OUT = 'tools/crawler/out';
+const OUT = park ? 'tools/crawler/out' : 'tools/crawler/out-park-off';
 const ROWS = `${OUT}/rows`;
-const settings = `bars ${bars}, Corruption stages ${stages.join(' ') || 'none'} (${corruptBars} bars)`;
+const settings = `bars ${bars}, PARK ${park ? 'on' : 'off'}, Corruption stages ${stages.join(' ') || 'none'} (${corruptBars} bars)`;
 
 interface Row {
   slot: number;
@@ -189,7 +191,7 @@ for (const chip of chips) {
         // Not done yet.
       }
     }
-    const r = runCombo(slot, chip, standardScript(bars), bars, { log: true });
+    const r = runCombo(slot, chip, standardScript(bars, park), bars, { log: true });
     const c = runCombo(slot, chip, crowdedScript(0.33, Math.min(12, bars)), Math.min(12, bars), { log: true });
     const corr = stages.map((st) => runCorrupted(slot, chip, st, corruptBars, 3, { log: false }));
     const lostF = r.kicks - r.keeperKicks - (r.kicksHeard - r.keeperKicksHeard);

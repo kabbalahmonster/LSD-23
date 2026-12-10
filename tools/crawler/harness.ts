@@ -115,14 +115,14 @@ export class ScriptBuilder {
 }
 
 /** The standard performance: every kind of matter and every gesture, ending in a Panic (23 bars in 4/4). */
-export function standardScript(bars = 23): Script {
+export function standardScript(bars = 23, park = 1): Script {
   const b = new ScriptBuilder();
   const end = bars * 4;
   b.tap(0, 0.1, 0.05);
   // The reference performance was written for parking ("space is time"): it pins PARK on, so the crawl
   // baseline and every panel test that compares against it stay meaningful. PARK off (the shipped
-  // default) is covered by the world, impact and Bang tests.
-  b.intent(0, Intent.setLaw, [Law.Park, 1]);
+  // default) is covered by the world, impact and Bang tests, and by `npm run crawl -- --park off`.
+  b.intent(0, Intent.setLaw, [Law.Park, park]);
   b.pulsar(0.5, 0, 0);
   b.tap(1.5, -0.4, 0.2);
   b.tap(2.5, 0.4, -0.1);
