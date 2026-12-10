@@ -106,13 +106,17 @@ Prism, Cathode, Copper, Horizon, Silt; the full Visitor cast and Attract Mode; C
 ### Session 6: Release readiness (release checklist)
 
 Run as five parallel specialists on worktrees, integrated on `build/s6` (2026-12-10).
-- [ ] **QA:** audit every row of [24](24-test-plan.md) against a test (`docs/TEST-PLAN-AUDIT.md`); fill the gaps, safety tests first
-- [ ] **Video performance:** cut Copper's and Horizon's frame cost; refresh perf figures; measure Horizon brightness (no look change); PEAT capture kit (`tools/peat/`, `docs/PEAT-RUN.md`)
-- [ ] **Interface & accessibility:** audit 06/07 commitments (`docs/ACCESSIBILITY-AUDIT.md`); press-and-hold keys vs swipe; datasheet Escape; Bay row on narrow phones
-- [ ] **Systems:** Hive centre without a Pulsar; transferable buffers for fallback recording; findings on shared patch bytes and Surveyor markers
-- [ ] **Release docs:** licence review (`docs/LICENCES.md`); H14/H16 pack and pending-checkpoint index (`docs/CHECKPOINTS-SESSION-6.md`); Operator's Guide against the code; Play Store and privacy drafts (prepare only)
+- [x] **QA:** audit every row of [24](24-test-plan.md) against a test (`docs/TEST-PLAN-AUDIT.md`); fill the gaps, safety tests first
+- [x] **Video performance:** cut Copper's and Horizon's frame cost; refresh perf figures; measure Horizon brightness (no look change); PEAT capture kit (`tools/peat/`, `docs/PEAT-RUN.md`)
+- [x] **Interface & accessibility:** audit 06/07 commitments (`docs/ACCESSIBILITY-AUDIT.md`); press-and-hold keys vs swipe; datasheet Escape; Bay row on narrow phones
+- [x] **Systems:** Hive centre without a Pulsar; transferable buffers for fallback recording; findings on shared patch bytes and Surveyor markers
+- [x] **Release docs:** licence review (`docs/LICENCES.md`); H14/H16 pack and pending-checkpoint index (`docs/CHECKPOINTS-SESSION-6.md`); Operator's Guide against the code; Play Store and privacy drafts (prepare only)
 - [ ] **Lead:** integrate, full unit/browser suites, full crawl, log, state report
-- [ ] **N0 lab** (D58, [26](26-navigable-space.md)): `experiments/N-camera/`, after the Session 6 merge; owner checkpoint on the feel
+- [x] **N0 lab** (D58, [26](26-navigable-space.md)): `experiments/N-camera/`, after the Session 6 merge; owner checkpoint on the feel
+- [x] **Owner-directed additions:** Surveyor drag, SIZE/SNAP, Shake (Reseat or Panic), ROLLBACK, guide in the app, desktop resolution floor, Space focus, the Bang, annihilation, PARK law off by default (D59)
+
+**Session 6 result (2026-12-10):** agent-side release checklist done; see the state report. Unit 1,681 passed, browser 108 passed (62 skipped by design), crawl CRAWL_RESULTS. Checkpoints PENDING.
+
 - **Owner-only:** checkpoint verdicts, PEAT run, phone budgets, public deployment, Play Store, sign-off
 
 ## Quality bar (every session)

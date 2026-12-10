@@ -159,3 +159,19 @@ From [09](../design/09-roadmap-and-experiments.md). Agents can prepare these, bu
 | Licence review | Read [LICENCES.md](LICENCES.md); one MPL-2.0 build tool needs your OK | pending your OK |
 | Play Store | [PLAY-STORE.md](PLAY-STORE.md): everything is drafted, nothing is submitted | pending |
 | **Owner sign-off** | Yours alone | pending |
+
+## Added later in Session 6 (try these first)
+
+Reload the app first (restart the dev server with `--force` if it looks unchanged).
+
+| # | What to try | What to judge | Verdict |
+|---|---|---|---|
+| S6-1 | **H3 re-run.** Hand the phone to someone new: no instructions, 60 seconds. PARK now starts OFF, so things move under gravity. | Do they sound good in 60 s? Is the moving world fun or chaotic? | PENDING |
+| S6-2 | Make several Masses and watch them. Throw one hard into another. | Do they fall, attract and orbit? Does a hard hit annihilate with a satisfying crack and spray? Too easy or too hard to trigger? | PENDING |
+| S6-3 | Hold Space or Big Crunch for 2 s, let go. Repeat with the Crunch macro high. | Do things crash together under the rising buzz? Does the Bang read as an explosion, seen and heard? | PENDING |
+| S6-4 | SERVICE MENU: Shake on, try RESEAT and PANIC; walk around with it on. | Does a firm shake trigger it (note shows `Shake N of 13`)? No false triggers? | PENDING |
+| S6-5 | On desktop: SERVICE MENU, read the VIDEO line. Look at the picture on each video chip. | Sharp, not zoomed? Note the Q level. | PENDING |
+| S6-6 | In a scrolling panel, swipe starting on Stress or Big Crunch; then press and hold them. | Swipe scrolls without pressing; a press still feels instant (100 ms commit)? | PENDING |
+| S6-7 | When a Surveyor visits, drag its markers along and off its ring. | Big enough to grab on the phone? | PENDING |
+| S6-8 | Hold a Mass to open the Inspector: try SIZE and SNAP. | Does the 7-item ring fit on a narrow phone? | PENDING |
+| S6-9 | The N0 navigation lab: see [CHECKPOINT-N0.md](CHECKPOINT-N0.md). | Go or no-go for N1 in v1.1 | PENDING |
