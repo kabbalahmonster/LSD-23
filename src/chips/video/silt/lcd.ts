@@ -24,7 +24,7 @@ import { SH, OF, OE, VF, EF, Evt, EVT_SLOT, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS
 import { Kind, Flag } from '../../../core/types';
 import { VState, Visitor } from '../../../visitors/types';
 import type { VideoFrame } from '../types';
-import { harshStep, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED } from '../shared';
+import { harshStep, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { FrameSignals, hash01 } from '../signals';
 import { PAT, PITCH_PATTERNS, ROW_DEAD, ROW_INVERT, SILT_ROW_SLOTS, type SiltTable } from './table';
 
@@ -78,6 +78,9 @@ export class SiltLcd {
   private speckCursor = 0;
   private partner = new Int32Array(256);
   private interf = [0, 0, 0, 0, 0];
+  /** The Swarm's motes churn on their own clock, which stops in Hold (motion 0) and slows for reduced motion. */
+  private moteClock = 0;
+  private readonly vp = { x: 0, y: 0 };
   private seed = 0x5117;
   /** Particle density (quality: 0 = off). */
   particleScale = 1;
@@ -126,6 +129,7 @@ export class SiltLcd {
     this.tick = sig.tick;
     this.glitch = sig.glitch;
     const motion = (f.reducedMotion ? 0.3 : 1) * sig.holdMotion;
+    this.moteClock = (this.moteClock + Math.max(0, f.dt) * motion) % 3600;
     if (sig.started) this.world(f, sig, motion);
     else {
       // Before the first touch: one breathing point, and nothing else.
@@ -530,10 +534,70 @@ export class SiltLcd {
             this.line(vx + (tx - vx) * (1 - sw) - rw, ry, vx + (tx - vx) * (1 - sw) + rw, ry, I * 0.9, I * 0.9, PAT.bayer, 0, 0, true);
           }
         }
+        const vt = s[o + OE.visitor.type];
+        if (vt === Visitor.Swarm) this.swarmMotes(s, o, I, amp);
+        else if (vt === Visitor.Hive) this.hiveCells(s, o, I, amp, spacing, sig);
         break;
       }
       default:
         break;
+    }
+  }
+
+  /**
+   * The Swarm's silent boids (e4 flock size; e5 of them are real Sparks, drawn as Sparks): a single mint pixel per
+   * boid, deeper into the shades while its hat cloud plays (rule 1: caused by a sound). They're raster like
+   * everything else, so they only reach the glass through the 23-rows-a-tick refresh: a moving flock tears and
+   * ghosts with the rest of the screen. They thin with the particle budget.
+   */
+  private swarmMotes(s: Float64Array, o: number, I: number, amp: number): void {
+    const flock = Math.max(0, Math.min(64, s[o + OF.e4] | 0));
+    const silent = Math.floor(Math.max(0, flock - Math.max(0, s[o + OF.e5] | 0)) * this.particleScale);
+    if (silent <= 0) return;
+    const x = s[o + OF.x];
+    const y = s[o + OF.y];
+    const t = this.moteClock;
+    const p = this.vp;
+    const Im = Math.min(1, I * 0.45 + amp * 0.5);
+    for (let m = 0; m < silent; m++) {
+      swarmMote(m, flock, x, y, t, p);
+      this.disc(this.px(p.x), this.py(p.y), 0.5, Im, PAT.bayer, 0, true);
+    }
+  }
+
+  /**
+   * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells; ring r step s = bit 16r + s):
+   * a 3 × 3 dithered mint block per live cell, driven a shade deeper as the once-a-bar sweep crosses it (when it
+   * ticks). No cells, or no Pulsar in the snapshot: nothing.
+   */
+  private hiveCells(s: Float64Array, o: number, I: number, amp: number, spacing: number, sig: FrameSignals): void {
+    const ci = sig.idIndex.get(s[o + OE.visitor.target]);
+    const cells = s[o + OF.e4];
+    if (ci === undefined || !(cells > 0)) return;
+    const co = SNAP_HEADER + ci * OBJ_STRIDE;
+    const cx = s[co + OF.x];
+    const cy = s[co + OF.y];
+    const bars = s[SH.beat] / (s[SH.beatsPerBar] || 4);
+    const cur = Math.floor((bars - Math.floor(bars)) * 16) % 16;
+    const p = this.vp;
+    const W = this.w;
+    for (let ring = 0; ring < 3; ring++) {
+      for (let st = 0; st < 16; st++) {
+        if (!hiveLive(cells, ring, st)) continue;
+        hiveCellPos(cx, cy, spacing, ring, st, p);
+        const on = st === cur;
+        const k = on ? Math.min(1.1, I * 0.8 + amp * 0.4) : I * (0.42 - ring * 0.05);
+        const bx = Math.floor(this.px(p.x)) - 1;
+        const by = Math.floor(this.py(p.y)) - 1;
+        for (let dy = 0; dy < 3; dy++) {
+          for (let dx = 0; dx < 3; dx++) {
+            const ix = bx + dx;
+            const iy = by + dy;
+            this.add(ix, iy, k, PAT.coarse, 0);
+            if (ix >= 0 && iy >= 0 && ix < W && iy < this.h) this.vis[iy * W + ix] = 1;
+          }
+        }
+      }
     }
   }
 

@@ -25,7 +25,7 @@ import { Kind, Flag } from '../../../core/types';
 import { panFromX } from '../../../core/units';
 import { HDR } from '../../../memory/map';
 import type { VideoFrame } from '../types';
-import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED } from '../shared';
+import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { WorldRead, hash01, pitchOctaves } from '../world-read';
 import { VectorRom, SH_, glyphOf } from './rom';
 
@@ -116,6 +116,10 @@ export class CathodeBeam {
   private vGr = new Float32Array(16);
   private vPh = new Float32Array(16);
   private scopeT = NaN;
+  /** The Swarm's motes churn on their own clock, which stops in Hold (motion 0) and slows for reduced motion. */
+  private moteClock = 0;
+  private readonly vp = { x: 0, y: 0 };
+  private readonly vq = { x: 0, y: 0 };
   /** Tests: when set, what each kind was drawn with ("kind:what"). */
   tags: Set<string> | null = null;
   private curKind = -1;
@@ -318,6 +322,7 @@ export class CathodeBeam {
     const n = Wd.n;
     const rm = f.reducedMotion;
     const motion = (rm ? 0.25 : 1) * Wd.motionMul;
+    this.moteClock = (this.moteClock + Math.max(0, f.dt) * motion) % 3600;
     const mem = f.memory;
     this.glitch = mem ? Math.min(1, (mem[HDR.videoGlitch] ?? 0) / 255) : 0;
     this.stage = Math.max(0, Math.min(5, Math.max(f.hasWorld ? s[SH.corruptionStage] | 0 : 0, mem ? (mem[HDR.corruptionStage] ?? 0) % 6 : 0)));
@@ -646,10 +651,83 @@ export class CathodeBeam {
           this.move(rx - nx * wide * u, ry - ny * wide * u);
           this.draw(rx + nx * wide * u, ry + ny * wide * u, 1.1, CH.mint);
         }
+        const vt = s[o + OE.visitor.type];
+        if (vt === Visitor.Swarm) this.swarmMotes(s, o, I, amp);
+        else if (vt === Visitor.Hive) this.hiveCells(s, o, I, amp, spacing);
         break;
       }
       default:
         break;
+    }
+  }
+
+  /**
+   * The Swarm's silent boids (e4 flock size; e5 of them are real Sparks, drawn as Sparks): short mint strokes, each
+   * one the last moment of its boid's path, brighter while the hat cloud plays (rule 1: caused by a sound). They are
+   * on the display list like everything else, so they cost beam (a few hundredths of a screen-length for the whole
+   * flock, plus the blank moves between them): a busy screen with a flock refreshes a little slower. They thin with
+   * the particle budget.
+   */
+  private swarmMotes(s: Float64Array, o: number, I: number, amp: number): void {
+    const flock = Math.max(0, Math.min(64, s[o + OF.e4] | 0));
+    const silent = Math.floor(Math.max(0, flock - Math.max(0, s[o + OF.e5] | 0)) * this.particleScale);
+    if (silent <= 0) return;
+    const x = s[o + OF.x];
+    const y = s[o + OF.y];
+    const t = this.moteClock;
+    const p = this.vp;
+    const q = this.vq;
+    const Im = Math.min(1.2, I * 0.4 + amp * 0.6);
+    this.tag('mote');
+    for (let i = 0; i < silent; i++) {
+      swarmMote(i, flock, x, y, t, p);
+      swarmMote(i, flock, x, y, t - 0.035, q);
+      let dx = p.x - q.x;
+      let dy = p.y - q.y;
+      const len = Math.hypot(dx, dy);
+      // Never longer than 6 thousandths of a su, never shorter than 2 (a still flock in Hold shows as dots).
+      const L = Math.max(0.002, Math.min(0.006, len));
+      if (len > 1e-6) {
+        dx = (dx / len) * L;
+        dy = (dy / len) * L;
+      } else {
+        dx = L;
+        dy = 0;
+      }
+      this.move(p.x - dx, p.y - dy);
+      this.draw(p.x, p.y, Im * (0.75 + 0.25 * ((i * 7) % 4) / 3), CH.mint);
+    }
+  }
+
+  /**
+   * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells; ring r step s = bit 16r + s):
+   * a short mint stroke across the ring per live cell, longer and brighter as the once-a-bar sweep crosses it (when
+   * it ticks). Strokes, not circles, so 48 cells cost little beam. No cells, or no Pulsar in the snapshot: nothing.
+   */
+  private hiveCells(s: Float64Array, o: number, I: number, amp: number, spacing: number): void {
+    const ci = this.world.idIndex.get(s[o + OE.visitor.target]);
+    const cells = s[o + OF.e4];
+    if (ci === undefined || !(cells > 0)) return;
+    const co = SNAP_HEADER + ci * OBJ_STRIDE;
+    const cx = s[co + OF.x];
+    const cy = s[co + OF.y];
+    const bars = s[SH.beat] / (s[SH.beatsPerBar] || 4);
+    const cur = Math.floor((bars - Math.floor(bars)) * 16) % 16;
+    const p = this.vp;
+    this.tag('cell');
+    for (let ring = 0; ring < 3; ring++) {
+      for (let st = 0; st < 16; st++) {
+        if (!hiveLive(cells, ring, st)) continue;
+        hiveCellPos(cx, cy, spacing, ring, st, p);
+        const on = st === cur;
+        // Radial: across the ring, so it reads as a mark on it, not a piece of it.
+        const ux = p.x - cx;
+        const uy = p.y - cy;
+        const r = Math.hypot(ux, uy) || 1;
+        const h = on ? 0.009 : 0.005;
+        this.move(p.x - (ux / r) * h, p.y - (uy / r) * h);
+        this.draw(p.x + (ux / r) * h, p.y + (uy / r) * h, on ? Math.min(1.4, I * 0.9 + amp * 0.5) : I * (0.6 - ring * 0.08), CH.mint);
+      }
     }
   }
 

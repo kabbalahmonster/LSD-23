@@ -28,7 +28,7 @@ import { Kind, Flag } from '../../../core/types';
 import { HDR } from '../../../memory/map';
 import { CHAR_ROM } from '../../../ui/font/charrom';
 import type { VideoFrame } from '../types';
-import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED } from '../shared';
+import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { WorldRead, hash01, pitchOctaves } from '../world-read';
 import { PT, BALLS, PRISM_TILES, PRISM_ATLAS_BYTES, BAYER, readAtlas, type Pattern } from './patterns';
 import { CRAM, CRAM_SIZE, HUE, buildCram, buildShadeLut } from './cram';
@@ -145,6 +145,9 @@ export class PrismPPU {
   private glitch = 0;
   private stage = 0;
   private sinkBound = (type: number, x: number, y: number, st: number, id: number, kind: number) => this.onEvent(type, x, y, st, id, kind);
+  /** The Swarm's motes churn on their own clock, which stops in Hold (motion 0) and slows for reduced motion. */
+  private moteClock = 0;
+  private readonly vp = { x: 0, y: 0 };
 
   constructor() {
     buildShadeLut(this.lut);
@@ -383,6 +386,7 @@ export class PrismPPU {
     const dt = f.dt;
     const rm = f.reducedMotion;
     const motion = (rm ? 0.25 : 1) * Wd.motionMul;
+    this.moteClock = (this.moteClock + dt * motion) % 3600;
     const mem = f.memory;
     this.glitch = mem ? Math.min(1, (mem[HDR.videoGlitch] ?? 0) / 255) : 0;
     const snapStage = f.hasWorld ? s[SH.corruptionStage] | 0 : 0;
@@ -752,10 +756,65 @@ export class PrismPPU {
           const ry = vy + (by - vy) * u;
           this.line(rx - nx * wide * u, ry - ny * wide * u, rx + nx * wide * u, ry + ny * wide * u, Kind.Visitor, 1.1, 1.1);
         }
+        const vt = s[o + OE.visitor.type];
+        if (vt === Visitor.Swarm) this.swarmMotes(s, o, sMode, amp);
+        else if (vt === Visitor.Hive) this.hiveCells(s, o, amp, spacing);
         break;
       }
       default:
         break;
+    }
+  }
+
+  /**
+   * The Swarm's silent boids (e4 flock size; e5 of them are real Sparks, drawn as Sparks): one-tile mint sprites
+   * churning round the body, a palette brighter while its hat cloud plays (rule 1: caused by a sound). They are
+   * ordinary sprites that take turns (class 1): on a crowded line they rotate out with everything else that takes
+   * turns, and they can never push out a finger or a Void core, which claim their slots first. They thin with the
+   * particle budget.
+   */
+  private swarmMotes(s: Float64Array, o: number, mode: number, amp: number): void {
+    const flock = Math.max(0, Math.min(64, s[o + OF.e4] | 0));
+    const silent = Math.floor(Math.max(0, flock - Math.max(0, s[o + OF.e5] | 0)) * this.particleScale);
+    if (silent <= 0) return;
+    const x = s[o + OF.x];
+    const y = s[o + OF.y];
+    const t = this.moteClock;
+    const p = this.vp;
+    const shift = amp > 0.5 ? 2 : amp > 0.12 ? 1 : 0;
+    for (let i = 0; i < silent; i++) {
+      swarmMote(i, flock, x, y, t, p);
+      this.sprite(PT.dot, this.pxX(p.x), this.pxY(p.y), Kind.Visitor, (i & 3) === 0 ? Math.min(3, shift + 1) : shift, mode, 1, -2, Kind.Visitor);
+    }
+  }
+
+  /**
+   * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells; ring r step s = bit 16r + s):
+   * a 2 × 2 mint block per live cell on the ring layer (like the Surveyor's markers, so they take no sprite slots),
+   * brighter as the once-a-bar sweep crosses it (when it ticks). No cells, or no Pulsar in the snapshot: nothing.
+   */
+  private hiveCells(s: Float64Array, o: number, amp: number, spacing: number): void {
+    const ci = this.world.idIndex.get(s[o + OE.visitor.target]);
+    const cells = s[o + OF.e4];
+    if (ci === undefined || !(cells > 0)) return;
+    const co = SNAP_HEADER + ci * OBJ_STRIDE;
+    const cx = s[co + OF.x];
+    const cy = s[co + OF.y];
+    const bars = s[SH.beat] / (s[SH.beatsPerBar] || 4);
+    const cur = Math.floor((bars - Math.floor(bars)) * 16) % 16;
+    const p = this.vp;
+    for (let ring = 0; ring < 3; ring++) {
+      for (let st = 0; st < 16; st++) {
+        if (!hiveLive(cells, ring, st)) continue;
+        hiveCellPos(cx, cy, spacing, ring, st, p);
+        const L = st === cur ? 1.1 + 0.4 * amp : 0.5 - ring * 0.06;
+        const mx = Math.round(this.pxX(p.x)) - 1;
+        const my = Math.round(this.pxY(p.y)) - 1;
+        this.plot(mx, my, Kind.Visitor, L);
+        this.plot(mx + 1, my, Kind.Visitor, L);
+        this.plot(mx, my + 1, Kind.Visitor, L);
+        this.plot(mx + 1, my + 1, Kind.Visitor, L);
+      }
     }
   }
 
