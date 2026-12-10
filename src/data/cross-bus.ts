@@ -68,6 +68,12 @@ export const VIDEO_MEMORY: Partial<Record<number, readonly [number, number]>> = 
   [VideoChipId.Prism]: [0x7800, 0x8800],
   /** Cathode's vector ROM: registers, shape table, stroke font (src/chips/video/cathode/rom.ts). */
   [VideoChipId.Cathode]: [0x8800, 0x9000],
+  /** Copper's program: registers, bar profile, sine, kind table, line waits, colour masks (copper/program.ts). */
+  [VideoChipId.Copper]: [0x9000, 0x9500],
+  /** Horizon's mesh table: 6 templates × 23 facets (horizon/mesh.ts). */
+  [VideoChipId.Horizon]: [0xb000, 0xb4e0],
+  /** Silt's tints, dither patterns and row drivers (silt/table.ts). */
+  [VideoChipId.Silt]: [0xb800, 0xba00],
 };
 
 /**

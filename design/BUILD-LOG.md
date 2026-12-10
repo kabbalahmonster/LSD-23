@@ -596,3 +596,14 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Cathode:** "screen-length" is the long side; blank travel costs a third; rolling refresh when over budget, fingers first. Short pictures burn brighter (0.7–1.5). Scope mode rebuilds the signal from the Chip Report (a true sample tap would need a new channel). Phosphor auto picks amber/green/white from the Dimension accent; Visitors stay mint. A LONG coordinate flag the factory ROM never sets makes Corruption throw long stray lines.
 - **Open:** Cathode's phosphor ($8802) and scope ($8803) registers have no touch control yet (rule 11 says every musical result by touch; these are visual, flagged for the owner).
 - **Verified:** shaders compile and both boot screens play in lab E on SwiftShader. Flash checks pass before Safe Light. Frame rates under load (~14–18 fps on SwiftShader, quality 3) aren't trustworthy; Prism's CPU side ~25 ms/frame under load 8–13, unmeasured on a quiet core.
+
+### Copper and Silt (specialist report, merged)
+- **Copper:** 240 lines on the short side; its 23 are colour writes per line. Every sounding voice is a group of raster bars at its height (pitch = spacing, loudness = brightness, harshness = per-line noise, kick = jump). Over budget, whole spans are kept by importance; one leftover write lets the next span's colour bleed right, once per line. Program at **$9000–$94FF**.
+- **Silt:** 144 px short side, 4 shades, ordered dither, a dark backlit panel (unlit = black, so "loudness → darkness" reads as driven deeper into the shades). Its 23: at most 23 changed rows rewritten per tick, so busy scenes tear. Tables at **$B800–$B9FF**.
+- **Conflict resolved (13, 17 updated):** the docs said the Copper List is rebuilt each frame inside Working Memory, exempt from healing. Mnemosyne and Dust read video memory, so the picture would feed back into sound (rule 5). Built instead: the program lives in Working Memory and heals; the per-line list is expanded from it each frame in the renderer's own memory.
+- **Not built:** Tin Whisker + Copper Cross-Bus (a sound-chip write range would have to live in live scratch memory).
+- **Numbers (loaded machine):** Copper 2.5–10 ms CPU a frame, the main phone risk; Silt 2.5–4 ms. Raw flash analysis before Safe Light: 0 frames flagged on both.
+
+### All seven video chips in stock (lead)
+- `session5Chips` and `BUILT_CHIPS`: every chip in the design is now built. Video revisions 1 for all seven; `VIDEO_MEMORY` rows for Copper, Horizon, Silt; all six table installers in `ROM_INSTALLERS`. New test `src/app/video-rom-ranges.test.ts`: each installer writes only inside its own range in the video region, and no ranges overlap.
+- Crawler harness now takes availability from `BUILT_CHIPS`, so it can't fall behind the app again. The Dimension test now checks each Dimension opens on its catalogue video chip.

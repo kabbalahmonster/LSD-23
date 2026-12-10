@@ -137,7 +137,7 @@ Every chip gets the same report from the sound chip. Each one has to answer the 
 
 *Inspired by the demoscene's raster-bar tricks. There's no picture stored at all. A tiny program changes the colour registers as the beam crosses each line.*
 
-**Its 23:** register writes per scanline. Each line can have only 23 changes, so anything crossing it has to fit. The list of writes, a **Copper List**, is a table in Working Memory ([13](13-corruption.md)), rebuilt each frame and read by the renderer. It has its own simple format, and isn't a Tick Program.
+**Its 23:** register writes per scanline. Each line can have only 23 changes, so anything crossing it has to fit. The **Copper program** (bar registers, profile, sine, per-kind table, line waits, colour masks) is a table in Working Memory ([13](13-corruption.md)) that heals like any other; each frame the renderer expands it, in its own memory, into the per-line list of writes, the **Copper List**. The list can't live in Working Memory: Mnemosyne and Dust read video memory, so the picture would feed back into sound (rule 5; Session 5). It has its own simple format, and isn't a Tick Program.
 
 | Parameter | Range |
 |---|---|

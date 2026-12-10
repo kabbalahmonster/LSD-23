@@ -29,7 +29,8 @@ import type { SoundChip } from '../../src/audio/socket';
 import type { RomInstaller } from '../../src/memory/working-memory';
 import { LIMITER_CEILING } from '../../src/safety/limiter';
 import { LOUDNESS_TARGET } from '../../src/audio/bus';
-import { dimensionBySlot, session4Chips } from '../../src/data/dimensions';
+import { dimensionBySlot } from '../../src/data/dimensions';
+import { BUILT_CHIPS } from '../../src/app/chips';
 import { STYLES } from '../../src/data/styles';
 import { G, decBpm, patternHasSteps, readStep } from '../../src/governor/tables';
 import { LeashLevel } from '../../src/memory/corruption';
@@ -450,7 +451,7 @@ export class Harness {
       requests: this.tee,
       flash: this.fx,
       report: this.renderer.channels.reportSim,
-      governor: (g) => (gov = new Governor({ ...g, chipAvailable: (kind, id) => (kind === 'sound' ? isSoundChipBuilt(id) : session4Chips(kind, id)) })),
+      governor: (g) => (gov = new Governor({ ...g, chipAvailable: (kind, id) => (kind === 'sound' ? isSoundChipBuilt(id) : BUILT_CHIPS(kind, id)) })),
       seed: o.seed ?? 23,
       w: o.w ?? 16 / 9,
       h: o.h ?? 1,

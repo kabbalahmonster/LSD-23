@@ -41,7 +41,7 @@ This gives genuine self-modification. A Tick Program is just data, so a corrupte
 | `$2000–$3FFF` | 8 KB | Sound chip patches and parameters. With two chips, each gets half. | Flicker |
 | `$4000–$5FFF` | 8 KB | Tick Programs | Rot |
 | `$6000–$6FFF` | 4 KB | **The Shared Zone:** palettes. A sound chip applies any **difference from the Clean Image** here as a timbre offset, so clean memory has no effect on sound, and legitimate palette changes don't either. | Flicker |
-| `$7000–$BFFF` | 20 KB | Video chip tables: character ROM, tiles, Copper List | Slip |
+| `$7000–$BFFF` | 20 KB | Video chip tables: character ROM, tiles, the Copper program, meshes, LCD drivers | Slip |
 | `$C000–$D6FF` | 5,888 B | DAC memory: 23 pages of 256 bytes. Mnemosyne's pages and Void rim memory. | Rot |
 | `$D700–$FFFF` | ~10 KB | Scratch for chip and Visitor state | Mutiny |
 
@@ -52,7 +52,7 @@ Patches and palettes **share memory**, as they might on a real console. A damage
 ## Healing: why it's never permanent
 
 - **Constant repair.** A background process copies clean bytes from the **Clean Image** back into Working Memory, so a player's gravity change is never undone by healing. All damage fades unless something keeps causing it.
-- **Exempt from healing:** live data, namely DAC captures, the rebuilt-each-frame Copper List, and scratch. Only their own Corruption effects damage them, and they renew themselves or get overwritten.
+- **Exempt from healing:** live data, namely DAC captures and scratch. (The Copper List is expanded each frame in the renderer's own memory from the Copper program, which heals; Session 5.) Only their own Corruption effects damage them, and they renew themselves or get overwritten.
 - **Saved work is always clean.** Cartridges store the clean recipe and never the damage. Reloading the app always brings everything back.
 - **Reseat the cartridge.** A deliberate full reset, using the Reseat button in the Action Row, or R on the keyboard. Shaking the phone also works, if enabled in settings (three firm shakes within a second, to avoid false triggers while drumming). Everything snaps back, with a satisfying clunk and boot chime on the next downbeat.
 
