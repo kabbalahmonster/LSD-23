@@ -145,6 +145,35 @@ export function kitNames(chipA: number): readonly string[] {
   return KITS[chipA] ?? ['Kit 1', 'Kit 2', 'Kit 3'];
 }
 
+/**
+ * Whose kit names the Kit row shows: the selected sound socket's chip. The kit is one choice (the Style's) that every
+ * seated chip plays from its own three, so with SOUND B selected the row reads B's names for the same position.
+ * VIDEO selected, or an empty B, reads Sound A's.
+ */
+export function kitChip(sel: number, chipA: number, chipB: number): number {
+  return sel === 1 && chipB >= 0 ? chipB : chipA;
+}
+
+/**
+ * SWAP (the Bay's one move between sockets): the two sound chips change places on the next downbeat. Socket A is
+ * given B's chip first, which is how the Governor knows it's a swap, so each chip keeps its own pips and its pin.
+ * Nothing to do with one chip seated, or while either socket is still waiting on a change.
+ */
+export function swapIntents(chipA: number, chipB: number, pending: readonly number[]): Array<[socket: number, chip: number]> {
+  if (chipA < 0 || chipB < 0 || chipA === chipB || pending[0] !== -1 || pending[1] !== -1) return [];
+  return [
+    [0, chipB],
+    [1, chipA],
+  ];
+}
+
+/** The sound socket a drag ends over, from the element under the finger (`data-socket` on the Bay's sockets), or −1. */
+export function dropSocket(el: Element | null): number {
+  const s = el?.closest('[data-socket]')?.getAttribute('data-socket');
+  const n = s == null ? NaN : Number(s);
+  return n === 0 || n === 1 ? n : -1;
+}
+
 // ───────────── Boot screen ─────────────
 
 export interface BootText {

@@ -172,6 +172,31 @@ describe('the Dice', () => {
   });
 });
 
+describe('Dice CHIP with a Daughterboard', () => {
+  it('a seated, unpinned Sound B gets a new chip on the downbeat, never an empty socket; a pinned one stays', () => {
+    const { core, gov, tr } = setup(allChips);
+    core.intent(Intent.installChip, -1, [1, SoundChipId.Sparrow, 9]);
+    core.runUntil(tr.sampleAtBeat(4.2));
+    expect(gov.soundChips).toMatchObject({ soundA: SoundChipId.Halcyon, soundB: SoundChipId.Sparrow, splitA: 9 });
+    for (let i = 0; i < 6; i++) {
+      const before = { ...gov.soundChips };
+      core.intent(Intent.roll, -1, [DiceScope.Chip]);
+      core.runUntil(tr.nextDownbeat(core.simTime) + 10);
+      const c = gov.soundChips;
+      expect(c.soundB).toBeGreaterThanOrEqual(0);
+      expect(c.soundB).not.toBe(c.soundA);
+      expect(c.soundA).not.toBe(before.soundA);
+      expect(c.splitA).toBe(9);
+    }
+    const b = gov.soundChips.soundB;
+    core.intent(Intent.pinChip, -1, [1, 1]);
+    core.intent(Intent.roll, -1, [DiceScope.Chip]);
+    core.runUntil(tr.nextDownbeat(core.simTime) + 10);
+    expect(gov.soundChips.soundB).toBe(b);
+    expect(gov.soundChips.soundA).not.toBe(b);
+  });
+});
+
 describe('Flight Plan', () => {
   it('steps on bar lines, fills SH.flightStep, emits Evt.flightStep and crossfades numbers over one bar', () => {
     const { core, gov, tr, rec, wm, snap } = setup();

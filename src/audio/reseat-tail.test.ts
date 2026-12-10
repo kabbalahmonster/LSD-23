@@ -1,5 +1,5 @@
 /**
- * A chip seated again during its own tail (15 §Hot-swap), over the real path: a Dice chip roll ejects socket B, and
+ * A chip seated again during its own tail (15 §Hot-swap), over the real path: a Dice chip roll puts a new chip in socket B, and
  * Undo brings it back inside the 0.6 s the old chip is still ringing out.
  */
 import { describe, it, expect } from 'vitest';
@@ -45,7 +45,7 @@ describe('Undo inside a chip’s tail', () => {
               r(out, start, end, f);
             };
           }
-          if (undoneAt < 0 && chip && host.chipB === null) {
+          if (undoneAt < 0 && chip && host.chipB !== chip) {
             x.core.intent(Intent.roll, -1, [DiceScope.Undo]);
             undoneAt = host.frame;
           }
