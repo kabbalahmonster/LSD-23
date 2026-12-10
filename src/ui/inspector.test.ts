@@ -50,7 +50,8 @@ describe('Inspector model', () => {
 
   it('offers the right items per kind', () => {
     const ids = (id: number): string[] => ringItems(readTarget(snap, id)!).map((i) => i.id);
-    expect(ids(7)).toEqual(['rate', 'trim', 'patch', 'lock', 'mute', 'delete']);
+    // The anchor has no PATCH (ticket #0322): it plays the kit's drums, each its own recipe.
+    expect(ids(7)).toEqual(['rate', 'trim', 'lock', 'mute', 'delete']);
     expect(ids(9)).toEqual(['tension', 'patch', 'lock', 'mute', 'immortal', 'delete']);
     expect(ids(11)).toEqual(['patch', 'lock', 'mute', 'immortal', 'delete']);
     expect(ids(14)).toEqual(['immortal', 'delete']);
@@ -60,6 +61,15 @@ describe('Inspector model', () => {
     expect(p.find((i) => i.id === 'rate')!.value).toBe(RATE_NAMES[3]);
     expect(p.find((i) => i.id === 'mute')!.spoken).toMatch(/anchor/);
     expect(ringItems(readTarget(snap, 11)!).find((i) => i.id === 'immortal')!.on).toBe(true);
+  });
+
+  it('a Pulsar that is not the anchor keeps PATCH; the anchor (by id or by flag) has none', () => {
+    const other = readTarget(snap, 7)!;
+    other.anchor = false;
+    expect(ringItems(other).map((i) => i.id)).toEqual(['rate', 'trim', 'patch', 'lock', 'mute', 'delete']);
+    const flagged = readTarget(snapWith([{ id: 3, kind: Kind.Pulsar, flags: Flag.Anchor }]), 3)!;
+    expect(flagged.anchor).toBe(true);
+    expect(ringItems(flagged).some((i) => i.id === 'patch')).toBe(false);
   });
 
   it('toggles set/clear flags through setObjectValue fields 4/5', () => {

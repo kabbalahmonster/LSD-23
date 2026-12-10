@@ -91,6 +91,42 @@ describe('the Dice', () => {
     const all = rollDice(DiceScope.Chip, new Rng(4).fn(), { ...ctx, avail: () => true });
     expect(all.chips!.soundA).not.toBe(0);
   });
+  it('chip scope keeps the Bay’s shape: one chip stays one, a Daughterboard gets a new B and keeps its split', () => {
+    const avail = () => true;
+    const r = new Rng(9);
+    for (let i = 0; i < 200; i++) {
+      const one = rollDice(DiceScope.Chip, r.fn(), { ...ctx, avail, chips: { soundA: 0, soundB: -1, video: 0, splitA: 23 } }).chips!;
+      expect(one.soundB).toBe(-1);
+      expect(one.soundA).not.toBe(0);
+      const cur = { soundA: 0, soundB: 1, video: 0, splitA: 16 };
+      const two = rollDice(DiceScope.Chip, r.fn(), { ...ctx, avail, chips: cur }).chips!;
+      expect(two.soundB).toBeGreaterThanOrEqual(0); // never emptied
+      expect(two.soundB).not.toBe(two.soundA);
+      expect(two.soundA).not.toBe(0);
+      expect(two.soundB).not.toBe(1);
+      expect(two.splitA).toBe(16);
+    }
+  });
+  it('chip scope keeps clear of pinned sockets, and never asks for one chip in both', () => {
+    const avail = () => true;
+    const r = new Rng(11);
+    const cur = { soundA: 2, soundB: 5, video: 3, splitA: 9 };
+    for (let i = 0; i < 200; i++) {
+      const pinA = rollDice(DiceScope.Chip, r.fn(), { ...ctx, avail, chips: cur, pinned: 1 }).chips!;
+      expect(pinA.soundA).toBe(2);
+      expect([2, 5]).not.toContain(pinA.soundB);
+      const pinB = rollDice(DiceScope.Chip, r.fn(), { ...ctx, avail, chips: cur, pinned: 2 }).chips!;
+      expect(pinB.soundB).toBe(5);
+      expect([2, 5]).not.toContain(pinB.soundA);
+      expect(pinB.splitA).toBe(9);
+      const pinV = rollDice(DiceScope.Chip, r.fn(), { ...ctx, avail, chips: cur, pinned: 4 }).chips!;
+      expect(pinV.video).toBe(3);
+    }
+    // Only two sound chips built: a Daughterboard swaps them rather than lose one.
+    const two = (k: 'sound' | 'video', id: number) => id <= 1 || k === 'video';
+    const roll = rollDice(DiceScope.Chip, new Rng(3).fn(), { ...ctx, avail: two, chips: { soundA: 0, soundB: 1, video: 0, splitA: 16 } }).chips!;
+    expect(roll).toMatchObject({ soundA: 1, soundB: 0, splitA: 16 });
+  });
   it('is repeatable from a seed', () => {
     expect(rollDice(0, new Rng(23).fn(), ctx)).toEqual(rollDice(0, new Rng(23).fn(), ctx));
   });

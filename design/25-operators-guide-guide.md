@@ -135,7 +135,7 @@ Keep these consistent. Add to this list when you add to them.
 | #0253 | Tempo slider range | Closed: slider 40 to 190. |
 | #0276 | PATCH names on Sparrow | Closed: `patchNamesOf`, `chipForObject` in `chip-controls.ts`. |
 | #0299 | Edits on an unseated chip | Closed: `unseated` edits save in the Cartridge. |
-| #0322 | PATCH on the anchor does nothing | `sendPatch` only reaches voices in `Governor.list`, and `updateAnchor` drops the anchor's. Inspector and PATCH BY KIND both set it. |
+| #0322 | PATCH on the anchor does nothing | Closed: the anchor's ring has no PATCH (`ringItems` in `inspector.ts`), since its drums are the kit's role recipes and the Governor never patches the anchor. PATCH BY KIND still skips it, and the guide says so. Closed in a dated field note in Section 17, after the LEAVE IT lines. |
 | #0552 | OPERATOR 24 ... NO RESPONSE | `bootText` in `bay.ts`. **Stays open forever.** 552 is 23 × 24. |
 | #2323 | Wrong black | Closed. Every Dimension has its own void tint. 2323 is 23 × 101. |
 
@@ -246,13 +246,14 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Operator Strip | 6 | `src/ui/OperatorStrip.svelte` | 13cf216 |
 | Corner glyphs, Workbench | 6 | `src/ui/CornerGlyphs.svelte`, `src/ui/Panel.svelte`, `src/ui/groove.ts` | f7e7edb |
 | Macro Deck, macros, Action Row | 6 | `src/ui/MacroDeck.svelte`, `src/ui/controls/ActionKey.svelte`, `src/ui/controls/PhysSlider.svelte` | 13cf216 |
-| Inspector, all items | 6, 10 | `src/ui/inspector.ts`, `src/ui/Inspector.svelte`, `src/governor/governor.ts` (`sendPatch`) | 13cf216 |
+| Inspector, all items (no PATCH on the anchor) | 6, 10 | `src/ui/inspector.ts` (`ringItems`), `src/ui/Inspector.svelte`, `src/governor/governor.ts` (`sendPatch`) | build/s5 |
 | Time panel, Capture, Ghost list, Flight Plan | 7 | `src/ui/panels/TimePanel.svelte`, `src/ui/groove.ts`, `src/world/ghosts.ts` | 13cf216 |
-| Chip panel, Hardware Bay, kits, Mix, Stress, Hack Library | 7 | `src/ui/panels/ChipPanel.svelte`, `src/ui/bay.ts` | 13cf216 |
+| Chip panel, Hardware Bay, kits (the selected socket's names), Mix, Stress, Hack Library | 7 | `src/ui/panels/ChipPanel.svelte`, `src/ui/bay.ts` (`kitChip`) | build/s5 |
+| Swap and drag between sound sockets | 7, 11 | `src/ui/bay.ts` (`swapIntents`, `dropSocket`), `src/ui/panels/ChipPanel.svelte`, `src/governor/governor.ts` (`pendingSwap`, `installChips`) | build/s5 |
 | ADJUSTMENTS, BENCH WORK, FACTORY SETTINGS | 7, 9 | `src/ui/panels/ChipControls.svelte`, `src/ui/chip-controls.ts`, `src/chips/sound/*/panel.ts` | 13cf216 |
 | Laws panel | 7 | `src/ui/panels/LawsPanel.svelte` | f7e7edb |
 | Dimensions panel, Threshold pair, cast, To file, WAV | 7, 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/governor/threshold.ts`, `src/governor/governor.ts` | 13cf216 |
-| Dice | 6, 7 | `src/governor/dice.ts`, `src/ui/MacroDeck.svelte`, `src/ui/groove.ts` | 13cf216 |
+| Dice (CHIP keeps the Bay's shape) | 6, 7 | `src/governor/dice.ts` (`rollChips`), `src/ui/MacroDeck.svelte`, `src/ui/groove.ts` | build/s5 |
 | SERVICE MENU | 7, 14 | `src/ui/SettingsSheet.svelte`, `src/ui/settings.ts` | f7e7edb |
 | Bare view | 7 | `src/ui/UIRoot.svelte`, `src/ui/bridge.ts` | f7e7edb |
 | X-Ray view, 24th pip | 6, 7 | `src/ui/xray/index.ts`. **Hard limit 1 applies.** Never mention the OP 24 row or Socket 24 (D53). | 13cf216 |
@@ -269,7 +270,7 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Psalm | 9 | `src/chips/sound/psalm/`, `src/ui/bay.ts` | 13cf216 |
 | Dust | 9 | `src/chips/sound/dust/`, `src/ui/bay.ts` | 13cf216 |
 | Sound B, SPLIT, routing | 6, 7, 12 | `src/ui/panels/ChipPanel.svelte`, `src/ui/panels/SplitControl.svelte`, `src/ui/chip-controls.ts` (`chipForObject`), `src/audio/bus.ts` (output colour by share) | 13cf216 |
-| Threshold crossing by pips, pinned B, Bay changes mid-crossing | 7 | `src/governor/threshold.ts` (`crossingSeats`), `src/governor/governor.ts` (`seatCrossing`, `stepCrossing`) | 13cf216 |
+| Threshold crossing by pips, pinned B, Bay changes mid-crossing (Swap keeps the walk) | 7 | `src/governor/threshold.ts` (`crossingSeats`), `src/governor/governor.ts` (`seatCrossing`, `stepCrossing`, `installChips`) | build/s5 |
 | Consoles (all eight seatable) | 7 | `src/data/consoles.ts`, `src/ui/bay.ts` (`consoleName`, `CONSOLE_BOOT`), `src/ui/panels/ChipPanel.svelte` | d8afffa |
 | Cross-Bus, Psalm + Glyph fragments, what each video chip keeps in memory | 7, 9 | `src/data/cross-bus.ts` (`CROSS_BUS`, `VIDEO_MEMORY`), `src/chips/video/glyph/words.ts` | d8afffa |
 | Halcyon + Prism Cross-Bus | 7, 9 | `src/data/cross-bus.ts` (`PALETTE_MIRRORS`), `src/chips/video/prism/mirror.ts` | 067f89e |

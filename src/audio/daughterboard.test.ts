@@ -16,6 +16,7 @@ import { loadavg } from 'node:os';
 import { socketForKind } from '../governor/classify';
 import { SocketOp } from './ids';
 import { crossingSeats } from '../governor/threshold';
+import { PIN } from '../governor/governor';
 import { chimeForConsole, CHIMES, CONSOLES, consoleFor, MAX_CHIME_NOTES } from '../data/consoles';
 import { crossBusFor, CROSS_BUS, CROSS_TEXT_BASE } from '../data/cross-bus';
 import type { SoundChip } from './socket';
@@ -368,6 +369,82 @@ describe('crossingSeats: what the sockets hold at each Threshold', () => {
     const m = crossingSeats(D, Z, 0.5);
     expect([m.soundA, m.soundB]).toEqual([H, SoundChipId.Marrow]);
   });
+});
+
+describe('the Hardware Bay SWAP: two Intents → one downbeat → host', () => {
+  /** What the Bay's SWAP sends (bay.ts `swapIntents`): socket A gets B's chip, then B gets A's. */
+  const swap = (b: ScriptBuilder, beat: number, a: number, bChip: number) => {
+    b.intent(beat, Intent.installChip, [0, bChip]);
+    b.intent(beat, Intent.installChip, [1, a]);
+  };
+
+  it('the chips change sockets on one downbeat, each keeping its own pips, its pin and the 23', () => {
+    const h = new Harness({ slot: 2, pinChip: false, log: true }); // Arcade Cathedral: Halcyon 16 + Sparrow 7
+    const b = new ScriptBuilder();
+    b.tap(0, 0.1, 0.05);
+    b.pulsar(0.25, 0, 0);
+    b.mass(1, -0.3, 0.2, 0.06);
+    b.intent(2, Intent.pinChip, [1, 1]); // Sparrow pinned in B
+    swap(b, 5, H, S);
+    let before: number[] = [];
+    let bad = 0;
+    const hooks: { beat: number; fn: (x: Harness) => void }[] = [{ beat: 7.5, fn: (x) => void (before = [x.renderer.host.report[RH.chipA], x.renderer.host.report[RH.chipB], x.renderer.host.shareA, x.gov.pinned]) }];
+    for (let k = 0; k < 12 * 16; k++)
+      hooks.push({
+        beat: k / 16,
+        fn: (x: Harness) => {
+          const host = x.renderer.host;
+          if (pool(host.chip).n + (host.chipB ? pool(host.chipB).n : 0) !== 23) bad++;
+          const p = pipSplit(host.report);
+          if (p.a + p.b !== 23) bad++;
+        },
+      });
+    const r = h.run(b.build(), 3, 0, hooks);
+    const host = h.renderer.host;
+    expect(before).toEqual([H, S, 16, PIN.soundB]); // nothing moves before the downbeat
+    expect(r.exceptions).toEqual([]);
+    expect(r.nonFinite).toBe(0);
+    expect(r.conservationFailures).toBe(0);
+    expect(bad).toBe(0);
+    expect(host.report[RH.chipA]).toBe(S);
+    expect(host.report[RH.chipB]).toBe(H);
+    expect(host.shareA).toBe(7);
+    expect(pipSplit(host.report)).toEqual({ a: 7, b: 16 });
+    expect(h.gov.soundChips).toMatchObject({ soundA: S, soundB: H, splitA: 7 });
+    expect(h.gov.pinned).toBe(PIN.soundA); // the pin went with Sparrow
+    // Both seated chips changed: two installs on the same sample, socket A first.
+    const inst = h.tee.log.filter((e) => e[0] === Op.installChip);
+    expect(inst.length).toBeGreaterThanOrEqual(2);
+    expect(r.kicksHeard).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('mid-crossing, a SWAP keeps the walk: each chip takes its pips, and the far end still empties the near chip', () => {
+    const h = new Harness({ slot: 5, pinChip: false, log: false }); // Halcyon (5) ↔ Sparrow (1)
+    const b = new ScriptBuilder();
+    b.tap(0, 0.1, 0.05);
+    b.pulsar(0.25, 0, 0);
+    b.mass(1, -0.3, 0.2, 0.06);
+    b.intent(2, Intent.setThresholdPair, [5, 1]);
+    b.macro(6, Macro.Threshold, 0.25);
+    swap(b, 17, H, S);
+    b.macro(22, Macro.Threshold, 1);
+    let mid: { soundA: number; soundB: number; splitA: number } | null = null;
+    let swapped: { soundA: number; soundB: number; splitA: number } | null = null;
+    const r = h.run(b.build(), 10, 0, [
+      { beat: 16, fn: (x) => (mid = { ...x.gov.soundChips }) },
+      { beat: 21, fn: (x) => (swapped = { ...x.gov.soundChips }) },
+    ]);
+    expect(r.exceptions).toEqual([]);
+    expect(r.conservationFailures).toBe(0);
+    expect(mid).toMatchObject({ soundA: H, soundB: S });
+    const m = mid!.splitA;
+    expect(m).toBeGreaterThan(12); // a quarter of the way: Halcyon has most
+    expect(swapped).toEqual({ soundA: S, soundB: H, splitA: 23 - m, video: expect.any(Number) });
+    // At the Sparrow end, every pip is Sparrow's, which now sits in A.
+    const host = h.renderer.host;
+    expect(h.gov.soundChips).toMatchObject({ soundA: S, soundB: H });
+    expect(host.shareA).toBe(23);
+  }, 90_000);
 });
 
 describe('migration across Threshold: the real Governor → ring → host path', () => {

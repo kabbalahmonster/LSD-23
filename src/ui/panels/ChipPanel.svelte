@@ -17,7 +17,7 @@
   import { ICON } from '../font/charrom';
   import { hex } from '../physics';
   import SplitControl from './SplitControl.svelte';
-  import { SOUND_CHIPS, VIDEO_CHIPS, chipAbbr as abbr, chipInfo, consoleName, hackLibrary, kitNames, type ChipInfo } from '../bay';
+  import { SOUND_CHIPS, VIDEO_CHIPS, chipAbbr as abbr, chipInfo, consoleName, dropSocket, hackLibrary, kitChip, kitNames, swapIntents, type ChipInfo } from '../bay';
   import { chipDesc, chipForObject, patchNamesOf } from '../chip-controls';
 
   const STAGES = ['', 'Abundant', 'Thin', 'Share', 'Crush'];
@@ -66,7 +66,10 @@
   const loadPct = $derived(Math.round(Math.min(1.5, ui.load) * 100));
   const peakPct = $derived(Math.round(Math.min(1.5, ui.peakLoad) * 100));
   const held = $derived(23 - ui.freeUnits);
-  const kits = $derived(chipDesc(ui.chipA)?.kits ?? kitNames(ui.chipA));
+  /** The selected sound socket's chip names the kits: one choice, which each seated chip plays from its own three. */
+  const kitId = $derived(kitChip(sel, ui.chipA, ui.chipB));
+  const kits = $derived(chipDesc(kitId)?.kits ?? kitNames(kitId));
+  const kitLabel = $derived(ui.chipB >= 0 ? `Kit: ${chipInfo('sound', kitId)?.name ?? ''}` : 'Kit');
   /** The Hack Library is the selected sound socket's chip. */
   const hacks = $derived(hackLibrary(sel === 1 && ui.chipB >= 0 ? ui.chipB : ui.chipA));
   const infoA = $derived(chipInfo('sound', ui.chipA));
@@ -94,6 +97,69 @@
     actions.send(Intent.installChip, 1, -1);
     if (pinned(1)) actions.send(Intent.pinChip, 1, 0); // A pin holds a chip across Dimensions: nothing left to hold.
   }
+
+  /** SWAP: the two sound chips change sockets on the next downbeat, each with its own pips and pin (one gesture, 15 "Hot-swap"). */
+  const canSwap = $derived(swapIntents(ui.chipA, ui.chipB, ui.swapPending).length > 0);
+  const socketEl = (socket: number): HTMLElement | null => document.querySelector<HTMLElement>(`[data-socket="${socket}"]`);
+  function swapSound(el: HTMLElement | null): void {
+    const calls = swapIntents(ui.chipA, ui.chipB, ui.swapPending);
+    if (!calls.length) return;
+    now = performance.now();
+    for (const [socket, chip] of calls) {
+      ui.swapPending[socket] = chip;
+      setTimeout(() => ui.swapPending[socket] === chip && (ui.swapPending[socket] = -1), SWAP_GIVE_UP_MS);
+      actions.send(Intent.installChip, socket, chip);
+    }
+    if (el) {
+      const r = el.getBoundingClientRect();
+      actions.blip(el, 0.5, ((r.left + r.width / 2) / innerWidth) * 2 - 1, { steps: 7, force: true });
+    }
+  }
+
+  /** Drag a seated sound chip onto the other sound socket: the same SWAP. A short press is still a tap (select). */
+  const DRAG_PX = 10;
+  let drag = $state<{ from: number; pid: number; x0: number; y0: number; dx: number; dy: number; over: number; moved: boolean } | null>(null);
+  let dragged = false;
+  /** The other sound socket under the finger. The lifted socket follows the finger, so it's looked past. */
+  const dropTarget = (e: PointerEvent, from: number): number => {
+    for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+      const s = dropSocket(el);
+      if (s >= 0 && s !== from) return s;
+    }
+    return -1;
+  };
+  function dragDown(e: PointerEvent, socket: number): void {
+    if (socket > 1 || installed(socket) < 0 || e.button > 0) return;
+    drag = { from: socket, pid: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, over: -1, moved: false };
+  }
+  function dragMove(e: PointerEvent): void {
+    const d = drag;
+    if (!d || e.pointerId !== d.pid) return;
+    d.dx = e.clientX - d.x0;
+    d.dy = e.clientY - d.y0;
+    if (!d.moved) {
+      if (Math.hypot(d.dx, d.dy) < DRAG_PX) return;
+      d.moved = true;
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    }
+    const over = dropTarget(e, d.from);
+    if (over !== d.over) {
+      d.over = over;
+      // It fits: one blip as the chip comes over the other socket.
+      if (over >= 0 && over !== d.from && canSwap) actions.blip(e.currentTarget, 0.64, (e.clientX / innerWidth) * 2 - 1, { force: true });
+    }
+  }
+  function dragUp(e: PointerEvent): void {
+    const d = drag;
+    if (!d || e.pointerId !== d.pid) return;
+    drag = null;
+    if (!d.moved) return;
+    dragged = true; // the click that follows a drag isn't a tap
+    setTimeout(() => (dragged = false), 0);
+    const over = dropTarget(e, d.from);
+    if (over >= 0 && over !== d.from) swapSound(socketEl(over));
+  }
+  const lift = (socket: number, v: 'dx' | 'dy'): number => (drag?.moved && drag.from === socket ? drag[v] : 0);
 </script>
 
 <!-- ── Hardware Bay ── -->
@@ -107,13 +173,21 @@
       class:sel={sel === s.socket}
       class:empty={!info}
       class:waiting={ui.swapPending[s.socket] !== -1}
-      style="--hue:{hex(s.hue)};transform:translateY({(seat(s.socket) * 3).toFixed(2)}px)"
+      class:lifted={drag?.moved && drag.from === s.socket}
+      class:target={drag?.moved && s.socket < 2 && drag.from !== s.socket && drag.over === s.socket && canSwap}
+      data-socket={s.socket}
+      style="--hue:{hex(s.hue)};transform:translate({lift(s.socket, 'dx').toFixed(1)}px, {(lift(s.socket, 'dy') + seat(s.socket) * 3).toFixed(2)}px)"
       aria-pressed={sel === s.socket}
       aria-label="{s.label} socket: {info ? info.name : 'empty'}{pinned(s.socket) ? ', pinned' : ''}"
       onclick={() => {
+        if (dragged) return;
         sel = s.socket;
         focusChip = null;
       }}
+      onpointerdown={(e) => dragDown(e, s.socket)}
+      onpointermove={dragMove}
+      onpointerup={dragUp}
+      onpointercancel={() => (drag = null)}
     >
       <span class="pkg" class:lit={!!info} style="--glow:{seat(s.socket).toFixed(3)}">
         <PixelText text={info ? abbr(info) : '---'} size={1} color={info ? hex(s.hue) : 'var(--line)'} glow={!!info} decorative />
@@ -176,6 +250,9 @@
         ontap={() => actions.send(Intent.pinChip, sel, pinned(sel) ? 0 : 1)}
       />
     {/if}
+    {#if sel < 2 && ui.chipB >= 0}
+      <PadButton label="Swap" aria="Swap the chips in Sound A and Sound B" hue={cur.hue} disabled={!canSwap} silent ontap={() => swapSound(socketEl(sel === 0 ? 1 : 0))} />
+    {/if}
     {#if sel === 1 && ui.chipB >= 0}
       <PadButton label="Eject" aria="Eject Sound B" hue={cur.hue} ontap={eject} />
     {/if}
@@ -227,7 +304,7 @@
 
 <div class="rule" role="presentation"></div>
 <Segmented
-  label="Kit"
+  label={kitLabel}
   hue={0xffb22e}
   value={ui.kit}
   options={kits.map((k, i) => ({ value: i, label: k }))}
@@ -387,6 +464,19 @@
     padding: 6px 0 4px;
     border-radius: 2px;
     cursor: pointer;
+  }
+  /* Sound sockets can be dragged sideways onto each other (SWAP); the panel still scrolls up and down. */
+  .socket {
+    touch-action: pan-y;
+  }
+  .socket.lifted {
+    z-index: 2;
+    opacity: 0.85;
+  }
+  .socket.target {
+    box-shadow:
+      0 0 0 1px var(--hue),
+      0 0 10px color-mix(in srgb, var(--hue) 45%, transparent);
   }
   .socket.sel {
     background: color-mix(in srgb, var(--hue) 7%, transparent);

@@ -127,8 +127,13 @@ export function ringItems(t: InspectTarget, armedDelete = false, patchNames: rea
     items.push({ id: 'tension', type: 'step', label: 'TENSION', spoken: 'Tension', value: String(v), valueSpoken: `${v} percent` });
   }
   if (t.kind !== Kind.Void) {
-    const name = patchNames[t.patch + 1] ?? 'OWN';
-    items.push({ id: 'patch', type: 'step', label: 'PATCH', spoken: 'Timbre patch', value: name, valueSpoken: name.toLowerCase() });
+    // The anchor plays the Style's pattern on the kit's drum recipes, kick, snare and hat each its own: one patch over
+    // all three would make them one sound (rule 12), so the Governor never applies one, and the ring doesn't offer it.
+    // Its timbre is the Kit row (Chip panel). Ticket #0322.
+    if (!t.anchor) {
+      const name = patchNames[t.patch + 1] ?? 'OWN';
+      items.push({ id: 'patch', type: 'step', label: 'PATCH', spoken: 'Timbre patch', value: name, valueSpoken: name.toLowerCase() });
+    }
     items.push({ id: 'lock', type: 'toggle', label: 'LOCK', spoken: 'Pitch lock (ignore height)', on: has(Flag.PitchLocked) });
     items.push({ id: 'mute', type: 'toggle', label: 'MUTE', spoken: t.anchor ? 'Mute the anchor (passes the kick on)' : 'Mute', on: has(Flag.Muted) });
   }

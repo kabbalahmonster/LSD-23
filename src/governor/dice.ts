@@ -46,6 +46,8 @@ export interface DiceContext {
   kit: number;
   chips: StyleChips;
   avail?: ChipAvailable;
+  /** SH.pinned bits (sound A 1, sound B 2, video 4); a roll keeps clear of a pinned chip. */
+  pinned?: number;
 }
 
 const pick = <T>(rnd: () => number, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math.floor(rnd() * xs.length))];
@@ -74,20 +76,36 @@ function rollKit(rnd: () => number, current: number): number {
   return (current + 1 + Math.floor(rnd() * 2)) % 3;
 }
 
-function rollChips(rnd: () => number, current: StyleChips, avail: ChipAvailable): StyleChips {
+/** SH.pinned bits, as the Governor's PIN: sound A, sound B, video. */
+const PIN_A = 1;
+const PIN_B = 2;
+const PIN_V = 4;
+
+/**
+ * CHIP scope: a new chip in every unpinned socket, keeping the Bay's shape (15). One sound chip stays one; a
+ * Daughterboard stays a Daughterboard with a new second chip and the same split. Sound B is never emptied by a
+ * roll, and no roll asks for the same chip in both sockets, pinned or not. Pins are also applied by the Governor
+ * when the roll lands; here they only keep the picks clear of a pinned chip.
+ */
+function rollChips(rnd: () => number, current: StyleChips, avail: ChipAvailable, pinned: number): StyleChips {
   const sounds = SOUND_CHIP_KEYS.map((_, i) => i).filter((i) => avail('sound', i));
   const videos = VIDEO_CHIP_KEYS.map((_, i) => i).filter((i) => avail('video', i));
-  const others = sounds.filter((i) => i !== current.soundA);
+  const hasB = current.soundB >= 0;
+  const pinB = (pinned & PIN_B) !== 0;
+  let soundA = current.soundA;
+  if (!(pinned & PIN_A)) {
+    const others = sounds.filter((i) => i !== current.soundA && !(pinB && hasB && i === current.soundB));
+    if (others.length) soundA = pick(rnd, others);
+  }
+  let soundB = current.soundB;
+  if (hasB && !pinB) {
+    const fresh = sounds.filter((i) => i !== soundA && i !== current.soundB);
+    const any = sounds.filter((i) => i !== soundA);
+    soundB = fresh.length ? pick(rnd, fresh) : any.length ? pick(rnd, any) : -1;
+  }
   const vOthers = videos.filter((i) => i !== current.video);
-  return resolveChips(
-    {
-      soundA: others.length ? pick(rnd, others) : current.soundA,
-      soundB: -1,
-      video: vOthers.length ? pick(rnd, vOthers) : current.video,
-      splitA: 23,
-    },
-    avail,
-  );
+  const video = (pinned & PIN_V) !== 0 || !vOthers.length ? current.video : pick(rnd, vOthers);
+  return resolveChips({ soundA, soundB, video, splitA: soundB >= 0 ? current.splitA : 23 }, avail);
 }
 
 export function rollDice(scope: number, rnd: () => number, ctx: DiceContext): DiceRoll {
@@ -100,7 +118,7 @@ export function rollDice(scope: number, rnd: () => number, ctx: DiceContext): Di
     case DiceScope.Laws:
       return { scope: DiceScope.Laws, laws: rollLaws(rnd) };
     case DiceScope.Chip:
-      return { scope: DiceScope.Chip, chips: rollChips(rnd, ctx.chips, avail) };
+      return { scope: DiceScope.Chip, chips: rollChips(rnd, ctx.chips, avail, ctx.pinned ?? 0) };
     default: {
       // All: a random Dimension's values as the starting point, then jitter inside safe ranges.
       const base = pick(rnd, STYLES);

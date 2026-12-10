@@ -354,7 +354,7 @@ Nothing here is required. No object needs configuring.
 | **RATE** | Pulsar | Its rate, as listed in Section 4 |
 | **TRIM** | Pulsar | Nudges the rate by up to ±1%, in 0.1% steps. **Put two Pulsars slightly apart and they drift in and out of phase.** |
 | **TENSION** | String | 0 to 100, in 5s. Tightens the pitch. |
-| **PATCH** | All but Void and Visitors | Its timbre: OWN, then eight names from the chip voicing it (Section 9). With two chips, routing decides which chip that is (Section 7). On the anchor, it does nothing (ticket #0322). |
+| **PATCH** | All but Void, Visitors and the anchor | Its timbre: OWN, then eight names from the chip voicing it (Section 9). With two chips, routing decides which chip that is (Section 7). The anchor hasn't got one: its kick, snare and hat are the Kit's, each its own sound. **To change how the anchor sounds, change the Kit** (Chip panel). |
 | **LOCK** | All but Void and Visitors | Pitch lock: it ignores its height |
 | **MUTE** | All but Void and Visitors | Silences it. On the anchor, it passes the job to the next oldest Pulsar. |
 | **IMMORTAL** | All but Pulsars and Visitors | Never cools. Pulsars don't cool anyway, so they don't get one. |
@@ -404,6 +404,8 @@ Brace yourself. This is my favourite one.
 
 **The Hardware Bay.** Three sockets: **SOUND A, SOUND B, VIDEO.** **Tap a socket, then tap a chip in the tray below.** It seats on the next downbeat (SEATING ON THE DOWNBEAT), with a clunk and a boot screen, and play carries on. The tray lists every chip by three letters. All seven sound chips are in stock: **HAL, SPA, TIN, MNE, MAR, PSA, DST.** All seven video chips are in stock as well: **NEB, PRI, CAT, GLY, COP, HOR, SIL.** That's the whole catalogue. I signed for every one of them (Section 9). A chip can't sit in both sound sockets, so the one that's already in the other reads IN THE OTHER SOCKET.
 
+**To move the two sound chips between sockets: press Swap, or drag one sound socket's chip onto the other socket.** Swap appears beside Pin once both sound sockets are seated. Both chips change places on the next downbeat, with a clunk and a boot screen. Each chip takes its own share of the 23 and its pin with it, so HAL 16 + SPA 7 becomes SPA 7 + HAL 16. Halfway through a Threshold crossing, the pips carry on walking from where they are. On a touch screen, a drag up or down from a socket scrolls the panel instead.
+
 **Sound B** is the Daughterboard. It starts out reading SOCKET EMPTY. SEAT A SECOND CHIP. THEY SHARE THE 23. **Tap SOUND B, then tap a chip.** **Press Eject** to take it out again. Two chips don't get you more of anything. They get you the same 23, cut in two.
 
 **SPLIT** appears once two chips are seated: one row of 23 pips, reading something like HAL 16 + SPA 7. **Drag or tap the row, or use the arrows at each end, to move the join.** It reads LANDS ON THE DOWNBEAT until it does. A second chip starts at 16 + 7, and each chip always keeps at least 1. Moving the split makes no clunk and drops no voices. Each chip's output colour applies in proportion to its share, so a small share colours the mix a little. The boot screen prints the split as well, `DAUGHTERBOARD ... 16 + 7`, which is twenty-three. I checked. Then it prints the next line, which is ticket #0552.
@@ -414,12 +416,12 @@ Brace yourself. This is my favourite one.
 |---|---|
 | The anchor and its Keeper, Masses, Streams, Strings, Voids | Pulses, other Pulsars, Sparks, Visitors |
 
-**So put your bass and melody chip in A, and your hits and glitter chip in B.** Keep 16 + 7 for a big A with a small B on top, or push the split towards the chip you're asking the most of.
+**So put your bass and melody chip in A, and your hits and glitter chip in B.** The wrong way round? **Press Swap.** Keep 16 + 7 for a big A with a small B on top, or push the split towards the chip you're asking the most of.
 
 - **Pin** keeps that socket's chip when you change Dimension, so you can **play every Dimension on Sparrow** if you like. An empty Sound B has nothing to pin.
 - **CONSOLE** shows the machine's name if Sound A and VIDEO make one. A named Console has its own boot chime and boot screen. There are eight, and all eight can be seated: **MODEL 23** (HAL, NEB), **SIXTEEN** (HAL, PRI), **POCKET** (SPA, SIL), **TERMINAL** (TIN, GLY), **CABINET** (MAR, CAT), **DEMO MACHINE** (MNE, COP), **DELUXE** (PSA, HOR) and **OBSERVATORY** (DST, NEB). A chip in Sound B adds WITH A DAUGHTERBOARD. Everything else reads NO NAME ON THE CASE.
 - **UNITS, LOAD and PRESSURE** are live readings: how many of the 23 are held, how hard the audio is working, and the Pressure stage.
-- **Kit** chooses a drum and voice set, landing on the beat. Section 9 has each chip's three. The row shows Sound A's names, and a chip in Sound B moves to the same position in its own three.
+- **Kit** chooses a drum and voice set, landing on the beat. Section 9 has each chip's three. It's one choice: each seated chip plays the same position from its own three. The row shows the names of the selected sound socket's chip, and with two chips it says whose they are, as in KIT: SPARROW. **Tap SOUND B to see B's names.** With VIDEO selected, it shows Sound A's.
 
 **ADJUSTMENTS.** The heading carries the chip's part number (LSD-FM23 ADJUSTMENTS, LSD-PN23 ADJUSTMENTS). They're that chip's own controls, and Section 9 has what each one does. **To reach the second chip's, and its Bench Work, tap SOUND B.** **To reach the video chip's, tap VIDEO.** Of the seven, only Cathode has any (LSD-VB23 ADJUSTMENTS: PHOSPHOR and SCOPE, Section 9). The rest came with nothing to adjust, and say nothing.
 
@@ -432,7 +434,7 @@ Any change lights up **FACTORY SETTINGS**, which shows how many bytes you are "o
 
 **MIX.** Every role has a level slider and an **M**. Mutes land on the next grid point.
 
-**PATCH BY KIND.** Sets the patch for every Mass, Stream, String or Pulsar at once, using the arrows. The names belong to whichever chip plays that kind. The anchor ignores it (ticket #0322).
+**PATCH BY KIND.** Sets the patch for every Mass, Stream, String or Pulsar at once, using the arrows. The names belong to whichever chip plays that kind. The anchor ignores it: its drums are the Kit's.
 
 **MACHINE.** **Speaker voicing** (keeps the bass audible on small speakers), **X-Ray**, **Bare**, and:
 
@@ -493,7 +495,7 @@ There isn't a panel. It's in the Action Row, and it deserves its own heading bec
 - **Hold Dice for half a second:** choose **ALL, SCALE, KIT, LAWS** or **CHIP.**
 - **UNDO ROLL** appears for about 4 seconds, once. **Tap it** if you liked what you had.
 
-**ALL** also seats the chips of whichever Style it took as a base, which can mean two sound chips. **CHIP** picks a new Sound A and a new video chip, and empties Sound B. **Pin a socket to keep it out of this.** The Dice never touch the Leash, your safety settings or your saved Cartridges. Chromatic isn't on the Dice.
+**ALL** also seats the chips of whichever Style it took as a base, which can mean two sound chips. **CHIP** puts a new chip in every socket that isn't pinned, and keeps the shape of the Bay. One sound chip stays one. With two, Sound B gets a new chip as well, never the one in Sound A, and the split stays where it was. It never empties Sound B. **Pin a socket to keep it out of this.** The Dice never touch the Leash, your safety settings or your saved Cartridges. Chromatic isn't on the Dice.
 
 ### SERVICE MENU
 
@@ -1160,7 +1162,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **NOTHING ON THE TAPE. PLAY SOMETHING.** | Capture found nothing in those bars | **Play something, then capture again** |
 | **ALL 23 GHOSTS TAKEN. DELETE ONE FIRST.** | The Ghost list is full | **Delete a Ghost** in the Time panel |
 | **NOTHING TO CROSS TO. CHOOSE A B** | Threshold has no B | **Tap the B end, then a slot** |
-| **IN THE OTHER SOCKET** | That chip's already in the other sound socket | **Choose another chip,** or change the other socket first |
+| **IN THE OTHER SOCKET** | That chip's already in the other sound socket | **Choose another chip,** or **press Swap** to change the two over |
 | **SOUND A: DUST R1 NOT FITTED. USING HALCYON R1** (X-Ray, NOTE row; names vary) | A Cartridge asked for a chip or revision this build hasn't got | Nothing. It played on what's here. |
 | **OPERATOR 24 ... NO RESPONSE** | Last line of every boot screen. See #0552. | Nothing. It doesn't affect anything I can measure. |
 
@@ -1450,6 +1452,13 @@ After the boxes came, the Queue let me close seven in a single sitting. Here's w
 - **#0276.** It reads each chip's own names now. I'd told you, in print, that a Sparrow had BRASS. It has never had BRASS.
 - **#0299.** The edits stay, seated or not. Your bench work is safe in a socket it isn't in.
 
+**Field note, 10 December, from the van.** The Queue still reaches me out here. It found me at a lay-by.
+
+- **#0322.** I've taken PATCH off the anchor's ring. It was never going to listen. The anchor plays the kit's kick, snare and hat, each its own recipe, and one patch over all three would make them one sound. **To change the anchor, change the Kit.** I should have printed that the first time.
+- **The Kit row** used to show Sound A's names whichever socket you'd picked. It now reads the selected chip, and says whose names they are.
+- **The Dice** used to take Sound B away on a CHIP roll. Now Sound B gets a new chip instead, unless it's pinned, and then it stays.
+- **Swap** moves the two sound chips between sockets in one go. It used to take an Eject and three taps, and I lost my place every time.
+
 | Ticket | Subject | Status |
 |---|---|---|
 | **#0023** | Extra pip | Open. Leave it. |
@@ -1465,7 +1474,7 @@ After the boxes came, the Queue let me close seven in a single sitting. Here's w
 | **#0253** | Tempo slider stops at 60 and 180, and two Dimensions don't | Closed |
 | **#0276** | PATCH names are Halcyon's, and show on Sparrow too | Closed |
 | **#0299** | Edits on a chip that isn't seated when you save are lost | Closed |
-| **#0322** | PATCH on the anchor does nothing. The ring takes the name, and the kick ignores it. | Open |
+| **#0322** | PATCH on the anchor does nothing. The ring takes the name, and the kick ignores it. | Closed: it's the Kit's |
 | **#0552** | OPERATOR 24 ... NO RESPONSE | Open. Leave it. |
 | **#2323** | The void is the wrong black | See below |
 
@@ -1542,6 +1551,6 @@ It's enough for a kick.
 | 23 (of 2) | 0.1.0, 13cf216 | Added Tin Whisker, Mnemosyne, Marrow, Psalm and Dust (Section 9). Bay rewritten for Sound B, SPLIT, routing, Consoles, per-chip Hack Library and the Cross-Bus (Section 7). Threshold now has a Choose B button and crosses sound chips by pips. Action Row key renamed Big Crunch. Tempo slider now 40 to 190. PATCH names follow the chip. IMMORTAL removed from Pulsars. Ghost capture now gives messages. Unseated chip edits now save. Dimension table, Keeper costs, Dice, messages, running count, glossary and troubleshooting updated. Tickets #0092, #0115, #0161, #0230, #0253, #0276 and #0299 closed; #0322 and #0552 added. Also: Psalm and Glyph's phoneme fragments, Void captures going to Mnemosyne, Dust clouds dropping under kicks, output colour following a chip's share, and what pins and Bay changes do during a crossing. |
 | 23 (of 3) | 0.1.0, 067f89e | Added the Swarm, Mimic, Gardener, Hive, Oracle and Parasite to the Visitor table, with how each is drawn on Nebula, Glyph and Horizon, and Attract Mode (Section 10). Cast lights now stay lit on the device once a Visitor is met (Sections 7, 10). Oracle UNDO in the Inspector and at the top of the Laws panel (Sections 6, 7). Corruption stages 4 MUTINY and 5 FAKE CRASH, with the Fake Crash's safety behaviour (Sections 3, 10); the Parasite raises the stage. Tilt gravity (Section 7). Gamepad and MIDI in, with a SERVICE MENU setting (Sections 7, 12). Prism, Cathode and Horizon written up (Section 9), marked as built but not yet in the tray, with the Halcyon and Prism Cross-Bus link (Section 7) and the Dimensions that ask for them (Section 8). Service Manual in the SERVICE MENU, address-bearing fault lines and a glossary row (applied earlier this session, recorded here). Running count, troubleshooting and glossary updated. Footnotes in Section 11 renumbered to [18] and [19]. |
 | 23 (of 4) | 0.1.0, d8afffa | All seven video chips now in the tray. Added Copper and Silt (Section 9), and removed every "not in the tray yet" line for Prism, Cathode and Horizon. Hardware Bay stock, all eight Consoles, and the Cross-Bus (what Mnemosyne and Dust find in each video chip's memory; Tin Whisker and Copper backordered) (Section 7). Every Dimension's video chip and Console in the table (Section 8). Swarm and Hive drawing on the four chips that don't show the flock or cells (Section 10). Silt as an accessibility option (Section 14). Troubleshooting for hot phones, Copper streaks and Silt tearing (Section 15). Running count and glossary (Copper List, Raster bars, Refresh band; Tick reworded). Chip datasheets marked backordered. Ticket #0552's boot list now says every video chip. |
-| 23 (of 5) | 0.1.0, build/s5 | Every video chip now draws the Swarm's flock and the Hive's cells (Section 10). Silt presented as the calm, low-stimulation option (Section 14, owner). Cathode's PHOSPHOR and SCOPE controls arrived (LSD-VB23 ADJUSTMENTS, under VIDEO in the Bay; owner): Scope mode written up in Section 9, the VIDEO socket's adjustments in Section 7, and the Cross-Bus line now says how to see Cathode's link. |
+| 23 (of 5) | 0.1.0, build/s5 | Every video chip now draws the Swarm's flock and the Hive's cells (Section 10). Silt presented as the calm, low-stimulation option (Section 14, owner). Cathode's PHOSPHOR and SCOPE controls arrived (LSD-VB23 ADJUSTMENTS, under VIDEO in the Bay; owner): Scope mode written up in Section 9, the VIDEO socket's adjustments in Section 7, and the Cross-Bus line now says how to see Cathode's link. Hardware Bay: Swap, and dragging a sound chip onto the other socket, move the two chips between sockets, each keeping its share and pin (Section 7, messages table in Section 11). The Kit row shows the selected sound socket's names (Section 7). Dice CHIP now gives Sound B a new chip instead of emptying it (Section 7). PATCH removed from the anchor's Inspector ring (Sections 6, 7). Ticket #0322 closed, with a field note in Section 17. |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*
