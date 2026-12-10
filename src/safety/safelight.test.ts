@@ -148,16 +148,15 @@ describe('Safe Light state math (CPU port of the shader)', () => {
     expect(blendWeight(0, 1, 1 / 60, 1)).toBeLessThan(0.03);
   });
 
-  it('turns a 5 Hz full-screen strobe into a fade that passes the analyser', () => {
+  it('turns a 5 Hz full-screen strobe into a fade that passes the analyser, from its very first frame', () => {
     const sl = new SafeLightCpu();
     const outFrames: RecordedFrame[] = [];
     let prev = new Uint8Array(W * H * 4);
     let maxStep = 0;
     for (let i = 0; i < 300; i++) {
       const cur = strobe(5)(i);
-      sl.analyse(cur, 1 / 60);
       const out = new Uint8Array(W * H * 4);
-      sl.blendRGBA(prev, cur.data, out, 1 / 60);
+      sl.protect(prev, cur.data, out, W, H, 1 / 60);
       if (i > 0) {
         const d = Math.abs(relLuminance(out[0] / 255, out[1] / 255, out[2] / 255) - relLuminance(prev[0] / 255, prev[1] / 255, prev[2] / 255));
         // The first flashes (before 3 per second are reached) pass through untouched by design.
@@ -167,10 +166,11 @@ describe('Safe Light state math (CPU port of the shader)', () => {
       prev = out;
     }
     expect(maxStep).toBeLessThan(0.1);
-    // Judge the steady state once the limiter has engaged (the first second contains the allowed
-    // flashes that triggered it).
-    const r = analyseFrames(outFrames.slice(60), 60);
+    // The whole output, onset included: the output guard holds the flash that would have made it 3 per second
+    // (before Session 5 only the steady state passed; the onset went to 100% of cells for ~0.6 s).
+    const r = analyseFrames(outFrames, 60);
     expect(r.passes).toBe(true);
+    expect(analyseFrames(outFrames.slice(60), 60).passes).toBe(true);
   });
 
   it('leaves non-flashing content untouched', () => {
@@ -179,9 +179,8 @@ describe('Safe Light state math (CPU port of the shader)', () => {
     for (let i = 0; i < 120; i++) {
       const v = enc(0.5 + 0.5 * Math.sin(i / 30));
       const cur = frame(() => [v, v, v]);
-      sl.analyse(cur, 1 / 60);
       const out = new Uint8Array(W * H * 4);
-      sl.blendRGBA(prev, cur.data, out, 1 / 60);
+      sl.protect(prev, cur.data, out, W, H, 1 / 60);
       expect(out[0]).toBe(v);
       prev = out;
     }

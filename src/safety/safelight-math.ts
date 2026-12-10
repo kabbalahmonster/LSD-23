@@ -16,6 +16,8 @@
  * Either tracker's transition records an age slot. A cell has "reached 3 flashes per second" when
  * 6 transitions (3 pairs) have ages ≤ 1 s. If more than 25% of cells have, the final pass blends with
  * the previous output so that the luminance change per frame stays under 10%.
+ * Since Session 5 the blend is per cell and in linear light, and an output guard (below) holds any cell that is one
+ * transition short of the limit while such cells are widespread, so the OUTPUT itself never goes over it.
  */
 
 /** Analysis grid (24: "a 32 × 18 texture of luminance and redness"). */
@@ -197,6 +199,87 @@ export function blendWeight(prevLum: number, curLum: number, dt: number, e: numb
   const alpha = 1 - Math.exp(-Math.max(0, dt) / LIMIT_TAU_S);
   const k = Math.min(alpha, d > 1e-6 ? maxStep / d : 1);
   return 1 + (k - 1) * e;
+}
+
+// ── The output guard (Session 5: the root cause of the "one frame past 25%" excursions) ──
+//
+// TRACED (Session 5, src/safety/safelight-excursion.test.ts): the limiter above acts on the INPUT reaching the
+// limit, so the frame where >25% of cells reach their 6th transition is shown at the strength of an engagement
+// that only starts ramping on that same frame (12/s: 0.2 at 60 fps). The output therefore reaches 6 transitions
+// in those cells too: a one-frame (often longer) excursion. It happens from cold (a strobe starting), and after
+// a release: when an aliased or paused strobe lets the input count age out, the limiter releases, the output
+// flashes again at full strength, and the re-engagement comes one transition too late. A second hole: the blend
+// mixed sRGB-encoded values, so in linear light a fall from a bright level ran ~2× faster than the low-pass
+// intended, and a 2.5–3.1 Hz square wave kept flashing at full engagement.
+//
+// The fix is closed-loop and in the same frame: Safe Light also tracks its own OUTPUT (the cells of what was
+// actually shown, with the same tracker as the reference analyser), and before showing a frame it predicts each
+// cell's next value. A cell one transition short of the limit ("at risk": need − 1 transitions within the window)
+// may not make that transition while at-risk cells cover more than GUARD_AREA × the area limit. Because the blend
+// is per cell and in linear light, a cell's mean moves on a straight line from the previous output to the chip's
+// image, so the prediction is exact up to quantisation (GUARD_* margins cover that). Proof sketch: while the guard
+// is off, at most GUARD_AREA × limit of cells can be at risk, so at most that many can become flashing; while it
+// is on, no at-risk cell transitions, so no new cell becomes flashing. Either way flashing ≤ GUARD_AREA × limit.
+
+/** The guard treats a change this large as a transition (prediction margin for 8-bit and half-float quantisation). */
+export const GUARD_LUM = LUM_DELTA * 0.7;
+export const GUARD_RED = RED_DELTA * 0.7;
+/** …and the darker state as "dark" up to this (stricter than DARK_MAX). */
+export const GUARD_DARK = DARK_MAX + 0.02;
+/** Fraction of the area limit at which at-risk cells are held (the same margin as engagement). */
+export const GUARD_AREA = ENGAGE_MARGIN;
+/** Candidate weights tried for an at-risk cell: w, w/2, … (GUARD_STEPS of them), then 0 (hold). */
+export const GUARD_STEPS = 4;
+
+/** Redness of a mean linear colour (same formula as the analysis pass). */
+export function rednessLinear(R: number, G: number, B: number): number {
+  const s = R + G + B;
+  return s > 1e-6 && R / s >= 0.8 ? Math.max(0, R - G - B) : 0;
+}
+
+/** Luminance of a mean linear colour. */
+export function lumLinear(R: number, G: number, B: number): number {
+  return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+}
+
+/** Could moving the tracker (ext, dir) to `v` count as a transition, by the guard's stricter thresholds? */
+export function guardSafe(ext: number, dir: number, v: number, delta: number, darkCheck: boolean): boolean {
+  if (dir >= 0) return !(ext - v >= delta && (!darkCheck || v < GUARD_DARK));
+  return !(v - ext >= delta && (!darkCheck || ext < GUARD_DARK));
+}
+
+/** Transitions within the window held by cell `c` (no aging applied). */
+export function cellCount(s: CellState, c: number): number {
+  let n = 0;
+  const base = c * AGE_SLOTS;
+  for (let k = 0; k < AGE_SLOTS; k++) if (s.ages[base + k] <= WINDOW_S) n++;
+  return n;
+}
+
+/** Fraction of cells one transition (or less) from the flash limit. */
+export function riskFraction(s: CellState, flashesLimit = FLASHES_LIMIT): number {
+  const cells = s.lumExt.length;
+  const need = flashesLimit * 2 - 1;
+  let n = 0;
+  for (let c = 0; c < cells; c++) if (cellCount(s, c) >= need) n++;
+  return n / cells;
+}
+
+/**
+ * The guard for one at-risk cell: the largest of w, w/2, … whose predicted cell (prev + (cur − prev) × w, mean linear
+ * RGB) can't be a transition of the output tracker; 0 (hold: exactly the previous output) if none is.
+ * `out` (output tracker) is read at cell `c`.
+ */
+export function guardWeight(w: number, pR: number, pG: number, pB: number, cR: number, cG: number, cB: number, out: CellState, c: number): number {
+  let cand = w;
+  for (let i = 0; i < GUARD_STEPS; i++) {
+    const R = pR + (cR - pR) * cand;
+    const G = pG + (cG - pG) * cand;
+    const B = pB + (cB - pB) * cand;
+    if (guardSafe(out.lumExt[c], out.lumDir[c], lumLinear(R, G, B), GUARD_LUM, true) && guardSafe(out.redExt[c], out.redDir[c], rednessLinear(R, G, B), GUARD_RED, false)) return cand;
+    cand *= 0.5;
+  }
+  return 0;
 }
 
 /** Settings of the Safe Light stage. `enabled` is only ever changed from the settings screen. */

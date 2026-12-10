@@ -69,7 +69,7 @@ export interface UIDeps {
   /** Insert a (validated) Cartridge from the library, a file or a link into the running world. */
   onLoad?(cart: Cartridge): void;
   /** The audio engine's recorder, once it exists (WAV export). */
-  recorder?(): { startRecording(): void; stopRecording(): Promise<Blob>; readonly recording: boolean } | null;
+  recorder?(): { startRecording(): void; stopRecording(): Promise<Blob>; readonly recording: boolean; readonly recordingDropped?: number; readonly sampleRate?: number } | null;
   /** The Cartridge this session opened with: panels that mirror the Sim start from it. */
   restored?: Cartridge | null;
   /** Which chips are built (default: the data/dimensions availability hook). */
@@ -222,6 +222,9 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     const blob = await rec.stopRecording();
     const { downloadBlob, wavName } = await import('./cartridges');
     downloadBlob(blob, wavName());
+    // Never a silent gap: if the machine couldn't keep up, the WAV is saved anyway and says how much it lost.
+    const lost = rec.recordingDropped ?? 0;
+    if (lost > 0) pushFault(dropoutText(lost, rec.sampleRate ?? 48000));
     return true;
   };
   actions.showFault = (kind, detail) => showFault(kind, detail);
@@ -662,6 +665,10 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     bootSocket = socket;
     const n = (ui.boot?.n ?? 0) + 1;
     ui.boot = { ...bootText({ socket, chip, soundA: ui.chipA, soundB: ui.chipB, video: ui.video, reseat, crash, splitA: ui.splitA }), n };
+  }
+
+  function dropoutText(frames: number, sampleRate: number): string {
+    return `TAPE DROPOUT: ${(frames / sampleRate).toFixed(2)} S LOST. WAV SAVED ANYWAY.`;
   }
 
   function pushFault(text: string): void {

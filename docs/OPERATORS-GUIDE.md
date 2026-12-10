@@ -89,7 +89,7 @@ I'm going to stop being funny for a section.
 
 **Flashing light.** LSD-23 is built around bright, moving, sometimes rapidly changing light. Flashing can trigger seizures in people with photosensitive epilepsy, and it can affect people who have never had a seizure. **If you or anyone who can see the screen has photosensitive epilepsy, or a history of seizures, take care, and get medical advice if you're unsure. If you feel unwell, stop and look away.**
 
-**Safe Light** is on by default. It sits after the video chips, on the final picture. It watches for large-area flashing at 3 or more flashes per second, and it turns that flashing into slower fades. Saturated red gets extra care. With **Reduced motion** on, the limits get stricter (2 flashes per second, over a smaller area). No chip, Cartridge, Style, Dice roll or Corruption can reach it or turn it off. That includes the Fake Crash (Section 10): a dim, still screen of tiles that changes the picture once when it starts and once when it ends, and Safe Light checks it like everything else.
+**Safe Light** is on by default. It sits after the video chips, on the final picture. It watches for large-area flashing at 3 or more flashes per second, and it turns that flashing into slower fades. It also watches what it has actually put on the screen: if a large part of the picture is one flash away from that limit, those parts hold still for a moment, up to a second, instead of flashing again. So a strobe that starts suddenly gets two flashes, then a pause, then fades. Saturated red gets extra care. With **Reduced motion** on, the limits get stricter (2 flashes per second, over a smaller area). No chip, Cartridge, Style, Dice roll or Corruption can reach it or turn it off. That includes the Fake Crash (Section 10): a dim, still screen of tiles that changes the picture once when it starts and once when it ends, and Safe Light checks it like everything else.
 
 Safe Light reduces risk. It can't promise there's none, and it hasn't yet been through an independent flash analyser.
 
@@ -486,7 +486,7 @@ I've read this several times. I've put it on the fridge.
 
 **CARTRIDGES.** Section 11 covers them. **Type a TITLE, press Save.** Also **Share, To file** and **Open file.** Your shelf is listed below. **Tap a Cartridge to insert it.**
 
-**AUDIO EXPORT.** **Press Record, play, press Stop.** You get a WAV, up to 23 minutes, recorded after the limiter. It's real time, so a 23-minute recording takes 23 minutes. If the sound hasn't started, you'll see NO SOUND BUS YET. TOUCH THE VOID FIRST.
+**AUDIO EXPORT.** **Press Record, play, press Stop.** You get a WAV, up to 23 minutes, recorded after the limiter. It's real time, so a 23-minute recording takes 23 minutes. Recording never slows the sound down. If the sound hasn't started, you'll see NO SOUND BUS YET. TOUCH THE VOID FIRST. If the device was too busy to keep up (it can fall about ten seconds behind before that happens), the WAV is still saved, and the bottom of the screen says how much is missing, such as TAPE DROPOUT: 0.42 S LOST. WAV SAVED ANYWAY. The gap is a jump in the file, not silence, and nothing in it is out of order.
 
 ### The Dice
 
@@ -1161,6 +1161,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **FAULT 0x05: NO AUDIO BUS** | This browser can't run the sound engine | **Open the unit in a current browser** |
 | **VIDEO BUS RESET** | The graphics context was lost and reloaded | Nothing. It clears itself, and the sound keeps going. |
 | **NOTHING ON THE TAPE. PLAY SOMETHING.** | Capture found nothing in those bars | **Play something, then capture again** |
+| **TAPE DROPOUT: 0.42 S LOST. WAV SAVED ANYWAY.** (number varies) | The device fell too far behind while recording, and that much audio is missing from the WAV | **Record again with fewer other apps or tabs running.** Keep the tab in front while it records. |
 | **ALL 23 GHOSTS TAKEN. DELETE ONE FIRST.** | The Ghost list is full | **Delete a Ghost** in the Time panel |
 | **NOTHING TO CROSS TO. CHOOSE A B** | Threshold has no B | **Tap the B end, then a slot** |
 | **IN THE OTHER SOCKET** | That chip's already in the other sound socket | **Choose another chip,** or **press Swap** to change the two over |

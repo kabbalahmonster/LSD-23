@@ -284,3 +284,123 @@ export class SharedBlock {
     return false;
   }
 }
+
+/** Serializable description of a PcmRing. */
+export interface PcmRingInit {
+  kind: 'pcm';
+  buffer: ArrayBuffer | SharedArrayBuffer;
+  capacity: number;
+  shared: boolean;
+}
+
+/**
+ * Single-producer single-consumer ring of interleaved stereo 16-bit frames (the audio export, Session 5).
+ * Real-time safe on the producer side: `write` never allocates, locks or waits; when there isn't room for a whole
+ * block it writes none of it and counts its frames as dropped (never a partial or reordered block).
+ *
+ * Control words (Int32): [0] read frame (consumer), [1] write frame (producer), [2] dropped frames (producer),
+ * [3..7] AUX words for a small handshake between the two ends (`aux` / `setAux`).
+ * Frame counters are monotonic and wrap through `| 0`; the capacity is a power of two.
+ *
+ * Meant for shared memory: without cross-origin isolation the producer posts its own buffers instead (the worklet).
+ */
+export class PcmRing {
+  static readonly AUX = 5;
+  readonly capacity: number;
+  readonly shared: boolean;
+  readonly buffer: ArrayBuffer | SharedArrayBuffer;
+  private readonly ctl: Int32Array;
+  /** Interleaved L, R. */
+  readonly data: Int16Array;
+  private readonly mask: number;
+
+  constructor(capacityPow2: number, shared = hasSharedMemory(), buffer?: ArrayBuffer | SharedArrayBuffer) {
+    if ((capacityPow2 & (capacityPow2 - 1)) !== 0) throw new Error('capacity must be a power of two');
+    this.capacity = capacityPow2;
+    this.shared = shared;
+    const ctlBytes = 32;
+    this.buffer = buffer ?? makeBuffer(ctlBytes + capacityPow2 * 4, shared);
+    this.ctl = new Int32Array(this.buffer, 0, 8);
+    this.data = new Int16Array(this.buffer, ctlBytes, capacityPow2 * 2);
+    this.mask = capacityPow2 - 1;
+  }
+
+  static from(init: PcmRingInit): PcmRing {
+    return new PcmRing(init.capacity, init.shared, init.shared ? init.buffer : undefined);
+  }
+
+  toInit(): PcmRingInit {
+    return { kind: 'pcm', buffer: this.buffer, capacity: this.capacity, shared: this.shared };
+  }
+
+  private load(i: number): number {
+    return this.shared ? Atomics.load(this.ctl, i) : this.ctl[i];
+  }
+  private store(i: number, v: number): void {
+    if (this.shared) Atomics.store(this.ctl, i, v);
+    else this.ctl[i] = v;
+  }
+
+  /** Frames waiting for the consumer. */
+  available(): number {
+    return (this.load(1) - this.load(0)) | 0;
+  }
+
+  /** Frames dropped since the last `resetConsumer`. */
+  dropped(): number {
+    return this.load(2);
+  }
+
+  /** Consumer, only while the producer is idle: forget anything unread and zero the drop count. */
+  resetConsumer(): void {
+    this.store(0, this.load(1));
+    this.store(2, 0);
+  }
+
+  aux(k: number): number {
+    return this.load(3 + k);
+  }
+  setAux(k: number, v: number): void {
+    this.store(3 + k, v | 0);
+  }
+
+  /**
+   * Producer: append `n` frames from float channels (clamped to ±1, NaN as 0, ×32767, rounded). All or nothing:
+   * returns false, and counts `n` dropped frames, if they don't fit.
+   */
+  write(l: ArrayLike<number>, r: ArrayLike<number>, n: number): boolean {
+    const w = this.load(1);
+    if (((w - this.load(0)) | 0) + n > this.capacity) {
+      this.store(2, (this.load(2) + n) | 0);
+      return false;
+    }
+    const d = this.data;
+    const m = this.mask;
+    for (let i = 0; i < n; i++) {
+      const o = ((w + i) & m) * 2;
+      const a = l[i];
+      const b = r[i];
+      d[o] = Math.round((a > 1 ? 1 : a < -1 ? -1 : a === a ? a : 0) * 32767);
+      d[o + 1] = Math.round((b > 1 ? 1 : b < -1 ? -1 : b === b ? b : 0) * 32767);
+    }
+    this.store(1, (w + n) | 0);
+    return true;
+  }
+
+  /** Consumer: copy up to `maxFrames` waiting frames into `out` (interleaved) and release them. Returns frames read. */
+  read(out: Int16Array, maxFrames = out.length >> 1): number {
+    const r = this.load(0);
+    const n = Math.max(0, Math.min(maxFrames, out.length >> 1, (this.load(1) - r) | 0));
+    const d = this.data;
+    const m = this.mask;
+    let done = 0;
+    while (done < n) {
+      const at = (r + done) & m;
+      const run = Math.min(n - done, this.capacity - at);
+      out.set(d.subarray(at * 2, (at + run) * 2), done * 2);
+      done += run;
+    }
+    this.store(0, (r + n) | 0);
+    return n;
+  }
+}
