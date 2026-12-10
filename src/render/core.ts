@@ -16,7 +16,7 @@ import { detectCaps, FULLSCREEN_VS, Program, Target, type GlCaps } from './gl';
 import { createVideoChip, hasVideoChip } from '../chips/video/registry';
 import type { VideoChip, VideoFrame, ScreenInfo } from '../chips/video/types';
 import { newPalette, readPalette } from '../chips/video/palette';
-import { Glyph2D } from '../chips/video/glyph/canvas2d';
+import { Fallback2D } from './safelight-2d';
 import { SafeLightGpu } from '../safety/safelight';
 import { SL_CELLS } from '../safety/safelight-math';
 import { ChipPlan, WEAK_LEVEL } from './chip-plan';
@@ -146,7 +146,7 @@ export class RenderCore {
   private target: Target | null = null;
   private bootProg: Program | null = null;
   private bootVao: WebGLVertexArrayObject | null = null;
-  private fallback: Glyph2D | null = null;
+  private fallback: Fallback2D | null = null;
   private mode: RenderStats['mode'] = 'none';
   private lostCtx = false;
   private bootUntil = 0;
@@ -245,8 +245,8 @@ export class RenderCore {
     // No WebGL2 (20 §3): the Canvas 2D version of Glyph, with the same Safe Light logic in JavaScript.
     const ctx = c.getContext('2d', { alpha: false }) as CanvasRenderingContext2D | null;
     if (ctx) {
-      this.fallback = new Glyph2D(ctx);
-      this.fallback.px.crash = this.crash;
+      this.fallback = new Fallback2D(ctx);
+      this.fallback.chip.px.crash = this.crash;
       this.fallback.setQuality(this.profile);
       this.fallback.setSettings(this.settings);
       this.mode = '2d';
@@ -656,7 +656,8 @@ export class RenderCore {
       const gs = this.dejaVu.strength(f.sample);
       if (gs > 0.002 && this.dejaVu.ghostAt(f.sample, this.ghostSnap)) this.fallback.setGhost(this.ghostFrame(f), gs);
       else this.fallback.setGhost(null, 0);
-      this.fallback.render(f);
+      this.fallback.light.debug = this.rec !== null;
+      this.fallback.render(f, dt);
       if (this.rec) {
         const mk = () => new Float32Array(SL_CELLS);
         const il = mk(), ir = mk(), ol = mk(), or = mk();

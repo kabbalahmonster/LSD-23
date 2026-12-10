@@ -120,7 +120,6 @@ describe('Glyph character ROM in Working Memory ($7000)', () => {
     const rig = new Rig();
     const m = memWithRom();
     const px = new GlyphPixels();
-    px.setSettings({ safeLight: false, reducedMotion: false });
     for (let i = 0; i < 30; i++) px.frame(rig.next({ memory: m }));
     const clean = px.cur.slice();
     // Flip every bit of the '#' and '.' glyphs (kick rings and trails are everywhere).
@@ -264,7 +263,6 @@ describe('Déjà vu on the Canvas 2D path', () => {
     const live = new Rig();
     const ghost = new Rig();
     const P = new GlyphPixels();
-    P.setSettings({ safeLight: true, reducedMotion: false });
     // The ghost's world is busy; the live one is the same scene a moment later.
     for (let i = 0; i < 90; i++) ghost.next();
     let f = live.next();
