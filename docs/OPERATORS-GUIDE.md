@@ -518,12 +518,17 @@ There isn't a panel. It's in the Action Row, and it deserves its own heading bec
 | **One-Finger Mode** | Off | Adds String and Void keys |
 | **Workbench** | On | Wide screens: panels stay open |
 | **MIDI in** | Off | Notes and knobs from a MIDI controller (Section 12). Turning it on asks the browser. The note reads Listening, No device yet, Access refused or Not in this browser. |
+| **Shake to Reseat** | Off | Three firm shakes, back and forth, within a second: a Reseat, on the next downbeat. Some phones ask first whether the unit may read the motion sensor. The note reads Listening, Waiting for the sensor, Motion refused or Not on this device. Shakes don't count while Gravity is Tilt. |
+| **ROLLBACK** | | Appears only when a share link has replaced your session (Section 11). Swaps your old universe back in. |
 | **INSTALL THIS UNIT** | | Appears when your browser offers it. WORKS OFFLINE. |
+| **OPERATOR'S GUIDE** | | Above the Service Manual, marked LSD-OG-0023. Opens this document in its own tab. Works offline. |
 | **SERVICE MANUAL** | | At the very bottom, marked LSD-23-SM REV.C. Downloads the Service Manual, a separate document. Not this one. |
 
 Settings stay on this device and aren't in Cartridges, so nobody can send you their Safe Light. Or anything else.
 
 The **Service Manual** is for service personnel, which isn't me, apparently. It's a file, so it opens wherever your device opens files, and it works offline. Its safety section says the same things as Section 3, plainly. The rest of it is in a different voice from mine, and I've been asked not to summarise it.
+
+**The Operator's Guide** is in there too now, just above it. It's this. You're reading it. If you opened it from the SERVICE MENU, the unit is still playing in the other tab, which is more than I can say for most documentation.
 
 ### Bare view (B)
 
@@ -1015,9 +1020,10 @@ The boot screen afterwards starts `WARM START ... NOTHING HAPPENED`. **[17]**
 
 - **Healing is automatic and constant.** Clean bytes get copied back all the time, so all damage fades unless something's still causing it. Bad Sector and Deep Field heal slowly on purpose.
 - **To clear it all: press Reseat** in the Action Row, or **R**. It lands on the next downbeat with a clunk and a boot screen: `CHIP RESEATED ... CONTACTS CLEAN`.
+- **Or shake it:** turn on **Shake to Reseat** in the SERVICE MENU, then give the phone three firm shakes, back and forth, within a second. Not while Gravity is Tilt, because then you're shaking the snow globe, and that's allowed.
 - **Saved work is always clean.** Cartridges store the recipe, never the damage.
 
-Corruption **can't reach** the limiter, volume, Safe Light, touch response, Reseat, your settings or your saved Cartridges. That's by design and I've checked. The design docs say you can also shake the phone to Reseat. I shook the phone. It's backordered (ticket #0207).
+Corruption **can't reach** the limiter, volume, Safe Light, touch response, Reseat, your settings or your saved Cartridges. That's by design and I've checked. Shaking works now, if you switch it on (ticket #0207).
 
 > **Note taped inside the Reseat key, signed FT5:** *Bad bits. Stuck values. I've seen worse on a good unit. Reseat it, then have a sandwich.*
 
@@ -1139,7 +1145,7 @@ A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masse
 
 The link holds the whole universe, and opening it loads it. **The link only works where that address does.** When the unit is on a public address, the link works anywhere and the message says nothing extra. When the unit is running from a computer on your local network, a link says **SAME NETWORK ONLY**, because that's how far it'll go. If you opened the unit as `localhost`, the link moves to the computer's network address when the server can name one, and says the same. If it can't, the link would only reach that one machine, so it tells you and shows you the link rather than send it off to fail. **Open the unit by its network address, or send the file.**
 
-Opening a link replaces your session, and the old autosave goes into a rollback slot. There's currently no handle on the slot (ticket #0184). **Save anything you love first.**
+Opening a link replaces your session, and the old autosave goes into a rollback slot. **To get it back: open the SERVICE MENU and tap ROLLBACK.** The unit reboots into your old universe, and the one from the link goes into the slot instead, so you can swap back the same way. There's only one slot. **Save anything you love first.**
 
 ### Messages you might see
 
@@ -1167,6 +1173,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **ALL 23 GHOSTS TAKEN. DELETE ONE FIRST.** | The Ghost list is full | **Delete a Ghost** in the Time panel |
 | **NOTHING TO CROSS TO. CHOOSE A B** | Threshold has no B | **Tap the B end, then a slot** |
 | **IN THE OTHER SOCKET** | That chip's already in the other sound socket | **Choose another chip,** or **press Swap** to change the two over |
+| **ROLLBACK REFUSED. THE SLOT IS AS IT WAS.** | Browser storage said no to the swap | Nothing changed. **Save to the shelf or to file**, then try again |
 | **SOUND A: DUST R1 NOT FITTED. USING HALCYON R1** (X-Ray, NOTE row; names vary) | A Cartridge asked for a chip or revision this build hasn't got | Nothing. It played on what's here. |
 | **OPERATOR 24 ... NO RESPONSE** | Last line of every boot screen. See #0552. | Nothing. It doesn't affect anything I can measure. |
 
@@ -1341,6 +1348,13 @@ That's the Fake Crash (Section 10). Nothing is broken.
 2. **Does the panel say TILT: SENSOR REFUSED. DOWN INSTEAD?** You said no. Allow motion access for this page in your browser's site settings, then **tap Tilt again.**
 3. **Does it say TILT: SENSOR NOT FITTED?** This device has no sensor the browser can read. It plays as Down.
 
+### Shaking doesn't Reseat
+
+1. **Is Shake to Reseat on** in the SERVICE MENU? Read its note.
+2. **Motion refused?** Allow motion access for this page in your browser's site settings, then switch it off and on again.
+3. **Is Gravity set to Tilt?** Then shakes are the snow globe's, not the Reseat's.
+4. **Shake harder, and back and forth:** three times within a second. Taps on the table don't count, on purpose. The Reseat key and **R** always work.
+
 ### MIDI does nothing
 
 1. **Is MIDI in on** in the SERVICE MENU? Read its note.
@@ -1402,6 +1416,7 @@ Your video chip may be doing what it does.
 | **Operator** | One of the 23 on Halcyon. The budget. |
 | **Operator 24** | I can't define this. See #0552. |
 | **Operator Strip** | The row of pips at the top |
+| **Operator's Guide** | This. Also in the SERVICE MENU. |
 | **Panic** | Clears the world. No undo. |
 | **Parked, free** | Parked stays on its beat, ignoring gravity. Free obeys every Law. |
 | **Patch** | A set of timbre settings |
@@ -1413,11 +1428,13 @@ Your video chip may be doing what it does.
 | **Read head** | Mnemosyne's right to be heard. It has four. |
 | **Refresh band** | The rows Silt has just rewritten. The rest still show the last picture. |
 | **Reseat** | Clears all Corruption on the next downbeat |
+| **Rollback slot** | Where your session goes when a share link replaces it. SERVICE MENU, ROLLBACK. |
 | **Routing** | Which of two sound chips plays which kind of matter |
 | **Safe Light** | The flash limiter. See Section 3. |
 | **Scanline** | One row of Prism's picture. There are 224 along the short side. |
 | **Service Manual** | The other document. SERVICE MENU, at the bottom. |
 | **SERVICE MENU** | The settings. Bottom of the Chip panel. |
+| **Shake to Reseat** | Three firm shakes, a Reseat. SERVICE MENU, off by default. |
 | **Silicon** | Marrow's filter curve: one per browser, on each device |
 | **Split** | How the 23 divide between two sound chips. Each keeps at least 1. |
 | **Sprite** | On Prism, a small stamped picture on top of the layers. 23 to a line. |
@@ -1462,6 +1479,8 @@ After the boxes came, the Queue let me close seven in a single sitting. Here's w
 - **The Kit row** used to show Sound A's names whichever socket you'd picked. It now reads the selected chip, and says whose names they are.
 - **The Dice** used to take Sound B away on a CHIP roll. Now Sound B gets a new chip instead, unless it's pinned, and then it stays.
 - **Swap** moves the two sound chips between sockets in one go. It used to take an Eject and three taps, and I lost my place every time.
+- **#0184.** The rollback slot has a handle. SERVICE MENU, ROLLBACK. It only shows up when there's something in the slot, which is the most considerate thing anything here has ever done.
+- **#0207.** Shake to Reseat came in. Off unless you turn it on, in the SERVICE MENU. Three firm shakes in a second. I tested it on the bus and it didn't go off, which is the point. I tested it in the kitchen and it did, which is also the point.
 
 | Ticket | Subject | Status |
 |---|---|---|
@@ -1472,8 +1491,8 @@ After the boxes came, the Queue let me close seven in a single sitting. Here's w
 | **#0115** | Threshold says cross when there's no B | Closed |
 | **#0138** | Blank row | Open. Leave it. |
 | **#0161** | Sound B and Arcade Cathedral | Closed |
-| **#0184** | Rollback slot has no handle | Open |
-| **#0207** | Shake to Reseat | Backordered |
+| **#0184** | Rollback slot has no handle | Closed: SERVICE MENU, ROLLBACK |
+| **#0207** | Shake to Reseat | Closed: SERVICE MENU, off until you want it |
 | **#0230** | Ghost capture says nothing when it can't | Closed |
 | **#0253** | Tempo slider stops at 60 and 180, and two Dimensions don't | Closed |
 | **#0276** | PATCH names are Halcyon's, and show on Sparrow too | Closed |
@@ -1556,6 +1575,6 @@ It's enough for a kick.
 | 23 (of 3) | 0.1.0, 067f89e | Added the Swarm, Mimic, Gardener, Hive, Oracle and Parasite to the Visitor table, with how each is drawn on Nebula, Glyph and Horizon, and Attract Mode (Section 10). Cast lights now stay lit on the device once a Visitor is met (Sections 7, 10). Oracle UNDO in the Inspector and at the top of the Laws panel (Sections 6, 7). Corruption stages 4 MUTINY and 5 FAKE CRASH, with the Fake Crash's safety behaviour (Sections 3, 10); the Parasite raises the stage. Tilt gravity (Section 7). Gamepad and MIDI in, with a SERVICE MENU setting (Sections 7, 12). Prism, Cathode and Horizon written up (Section 9), marked as built but not yet in the tray, with the Halcyon and Prism Cross-Bus link (Section 7) and the Dimensions that ask for them (Section 8). Service Manual in the SERVICE MENU, address-bearing fault lines and a glossary row (applied earlier this session, recorded here). Running count, troubleshooting and glossary updated. Footnotes in Section 11 renumbered to [18] and [19]. |
 | 23 (of 4) | 0.1.0, d8afffa | All seven video chips now in the tray. Added Copper and Silt (Section 9), and removed every "not in the tray yet" line for Prism, Cathode and Horizon. Hardware Bay stock, all eight Consoles, and the Cross-Bus (what Mnemosyne and Dust find in each video chip's memory; Tin Whisker and Copper backordered) (Section 7). Every Dimension's video chip and Console in the table (Section 8). Swarm and Hive drawing on the four chips that don't show the flock or cells (Section 10). Silt as an accessibility option (Section 14). Troubleshooting for hot phones, Copper streaks and Silt tearing (Section 15). Running count and glossary (Copper List, Raster bars, Refresh band; Tick reworded). Chip datasheets marked backordered. Ticket #0552's boot list now says every video chip. |
 | 23 (of 5) | 0.1.0, build/s5 | Every video chip now draws the Swarm's flock and the Hive's cells (Section 10). Silt presented as the calm, low-stimulation option (Section 14, owner). Cathode's PHOSPHOR and SCOPE controls arrived (LSD-VB23 ADJUSTMENTS, under VIDEO in the Bay; owner): Scope mode written up in Section 9, the VIDEO socket's adjustments in Section 7, and the Cross-Bus line now says how to see Cathode's link. Hardware Bay: Swap, and dragging a sound chip onto the other socket, move the two chips between sockets, each keeping its share and pin (Section 7, messages table in Section 11). The Kit row shows the selected sound socket's names (Section 7). Dice CHIP now gives Sound B a new chip instead of emptying it (Section 7). PATCH removed from the anchor's Inspector ring (Sections 6, 7). Ticket #0322 closed, with a field note in Section 17. Chip datasheets arrived: DATASHEET in the Hardware Bay opens a sheet for any of the fourteen chips, generated from the chip's data, with CLOSE, Escape, < > and [ ] (Sections 7, 9). Tin Whisker and Copper's Cross-Bus link arrived: the wire flips Copper's line colours (Sections 7 and 9), and its backordered line is gone. Safe Light now holds what's about to flash, cell by cell, from the first frame (Section 3). Exports report any dropout instead of losing it silently (Audio Export, Section 15). Panels scroll on a vertical swipe, even from a slider (Section 7). |
-| 23 (of 6) | 0.1.0, d6de645 | Fixes to the guide alone, from the release check against the code. The control block now matches the changelog (it still said 23 of 4, at d8afffa). INSERTED shows a catalogue number, not a title (messages table, Section 11). Share links: a link from a public address works anywhere and adds nothing to LINK COPIED or LINK SENT; the subsection is retitled (Section 11). Keys, gamepad, MIDI, gesture thresholds, Panic, Hold, Capture and save limits re-read against the code and unchanged. The Hive draws its cells even with no Pulsar on screen, round itself (Section 10). A swipe that starts on Stress or Big Crunch scrolls a scrollable panel instead of pressing (Section 7). Escape closes a datasheet before its panel; the Bay's buttons wrap on narrow phones (Section 7). |
+| 23 (of 6) | 0.1.0, d6de645 | Fixes to the guide alone, from the release check against the code. The control block now matches the changelog (it still said 23 of 4, at d8afffa). INSERTED shows a catalogue number, not a title (messages table, Section 11). Share links: a link from a public address works anywhere and adds nothing to LINK COPIED or LINK SENT; the subsection is retitled (Section 11). Keys, gamepad, MIDI, gesture thresholds, Panic, Hold, Capture and save limits re-read against the code and unchanged. The Hive draws its cells even with no Pulsar on screen, round itself (Section 10). A swipe that starts on Stress or Big Crunch scrolls a scrollable panel instead of pressing (Section 7). Escape closes a datasheet before its panel; the Bay's buttons wrap on narrow phones (Section 7). Operator's Guide in the SERVICE MENU, above the Service Manual, works offline (Section 7). Shake to Reseat, opt-in (Sections 7, 10, troubleshooting). ROLLBACK swaps back the session a share link replaced (Sections 7, 11). Tickets #0184 and #0207 closed (Section 17). Glossary updated. |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*
