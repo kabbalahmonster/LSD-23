@@ -866,7 +866,7 @@ A String is drawn as its own wave. A Mass is a ring with a smaller hot ring insi
 **LSD-VB23 ADJUSTMENTS.** **Seat Cathode, then tap VIDEO in the Bay.** Two rows of buttons:
 
 - **PHOSPHOR** picks the tube's colour. **AUTO** matches the Dimension, as above, and it's where the chip ships. **GREEN, AMBER** and **WHITE** fix it whatever the Dimension. **DUO** fits two tubes: green for the world, amber for Pulses and Pulsars. Visitors stay mint on all five.
-- **SCOPE** lets the stereo sound steer the beam itself, so the sound draws itself on the screen. **OFF** is where it ships. **OVERLAY** traces the sound behind the world. The world always stays drawn on top: there's no setting that hides it. Mono stands upright, a wide stereo sound spreads it sideways, and with no sound there's no trace.
+- **SCOPE** lets the stereo sound steer the beam itself, so the sound draws itself on the screen. **OFF** is where it ships. **OVERLAY** traces the sound behind the world. **SCOPE** turns it round: the trace is bright and the world sits faint behind it, about a fifth as bright, with your fingers' crosses at full strength. Nothing is ever hidden: whatever you hear, you can still find. Mono stands upright, a wide stereo sound spreads it sideways, and with no sound there's no trace.
 
 Both settings are two bytes in the vector table. Corruption can still find them and knock them about, but they heal back to whatever you picked, a Reseat keeps your pick, and so does a Cartridge. **To go back, tap AUTO and OFF.**
 

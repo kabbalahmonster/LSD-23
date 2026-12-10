@@ -295,6 +295,28 @@ describe('Cathode: vector beam (17 §Cathode)', () => {
     expect(b.ne).toBeGreaterThan(0);
   });
 
+  it('Scope (D57): the trace leads at full strength and the world stays faint behind it', () => {
+    const rig = new FrameRig();
+    const b = new CathodeBeam();
+    b.scopePts = 300;
+    const objs = [
+      { id: 1, kind: Kind.Mass, x: -0.6, y: 0 },
+      { id: 2, kind: Kind.Mass, x: 0.6, y: 0 },
+    ];
+    b.build(setWorld(rig.next({ memory: romMem(0) }), objs));
+    const plain = b.ne;
+    b.build(setVoices(setWorld(rig.next({ memory: romMem(2) }), objs), [
+      { id: 1, amp: 0.8, pitch: 220 },
+      { id: 2, amp: 0.8, pitch: 330 },
+    ]));
+    expect(b.stats.scopePoints).toBe(300);
+    expect(b.ne).toBeGreaterThan(plain + 250);
+    // With no sound there's no trace, and the world is still there, faint.
+    b.build(setWorld(rig.next({ memory: romMem(2) }), objs));
+    expect(b.stats.scopePoints).toBe(0);
+    expect(b.ne).toBeGreaterThan(0);
+  });
+
   it('rule 1 (D57): no scope byte, damaged or not, stops the world being drawn', () => {
     const rig = new FrameRig();
     const b = new CathodeBeam();

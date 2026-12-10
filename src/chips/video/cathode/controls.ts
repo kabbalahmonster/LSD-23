@@ -24,7 +24,7 @@ export const CATHODE_CONTROLS: ReadonlyArray<ChipParameter> = [
     min: 0,
     max: SCOPE.length - 1,
     decode: 'enum',
-    // Same order as SCOPE: off, overlay (the sound draws itself behind the world). No scope-only mode (D57).
-    options: ['Off', 'Overlay'],
+    // Same order as SCOPE: off, overlay (the trace behind the world), scope (the trace leads, the world faint behind; D57).
+    options: ['Off', 'Overlay', 'Scope'],
   },
 ];

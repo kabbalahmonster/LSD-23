@@ -104,7 +104,7 @@
 | D54 | **Each chip gets a datasheet, viewable through a browser inside the app,** with the look of a technical spec sheet. Low priority, near the end of Phase 4, after H15 settles which chips stay. Prefer generating sheets from each chip's descriptor, so they can't drift. | Owner |
 | D55 | **Cathode's phosphor colour and scope mode get a touch control in the Chip panel** (rule 11), like a sound chip's controls. Auto phosphor stays the default. | Owner |
 | D56 | **Silt is presented as the calm, low-stimulation option** in the Operator's Guide's Accessibility section. Safe Light still runs after it; it never replaces it. No measured battery claim until it's measured. | Owner |
-| D57 | **No scope-only mode on Cathode; rule 1 is upheld.** Scope is Off or Overlay: the trace overlays the world, never replaces it. The mode is gone from the chip itself, so no byte (damaged or not) can hide the world. | Owner |
+| D57 | **Cathode keeps a Scope mode, and rule 1 is upheld.** SCOPE is Off, Overlay or Scope. In Scope the sound's trace leads at full strength and the world stays faintly drawn behind it (0.2 of its brightness; fingers at full). No byte, damaged or not, can hide the world. | Owner |
 
 ## Accepted risks
 

@@ -27,7 +27,7 @@ import { HDR } from '../../../memory/map';
 import type { VideoFrame } from '../types';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { WorldRead, hash01, pitchOctaves } from '../world-read';
-import { VectorRom, SH_, glyphOf } from './rom';
+import { VectorRom, SH_, glyphOf, SCOPE_WORLD_DIM } from './rom';
 
 /** Cathode's 23: screen-lengths of beam per 1/60 s. */
 export const BEAM_SCREENS = 23;
@@ -397,7 +397,11 @@ export class CathodeBeam {
       }
       this.particles(motion);
     }
-    if (scopeMode > 0) this.scope(f, 0.55);
+    if (scopeMode === 2) {
+      // SCOPE: the sound's trace leads; the world stays faintly drawn behind it, never hidden (rule 1, D57).
+      for (let i = this.fixedN; i < this.np; i++) this.path[i * PS + 4] *= SCOPE_WORLD_DIM;
+    }
+    if (scopeMode > 0) this.scope(f, scopeMode === 1 ? 0.55 : 1);
     this.applyBudget(f, motion);
   }
 
