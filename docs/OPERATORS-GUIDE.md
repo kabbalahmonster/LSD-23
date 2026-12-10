@@ -2,8 +2,8 @@
 
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
-DOC NO.     LSD-OG-0023               REV   23 (of 3)
-MATCHES     build 0.1.0, 067f89e     (Phase 4, part way)
+DOC NO.     LSD-OG-0023               REV   23 (of 4)
+MATCHES     build 0.1.0, d8afffa     (Phase 4, part way)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
 DISTRIBUTION  Licensee. Also the kitchen noticeboard.
@@ -402,7 +402,7 @@ It reads IN FLIGHT STEP n as it goes, or NO PLAN FILED if there isn't one. Swing
 
 Brace yourself. This is my favourite one.
 
-**The Hardware Bay.** Three sockets: **SOUND A, SOUND B, VIDEO.** **Tap a socket, then tap a chip in the tray below.** It seats on the next downbeat (SEATING ON THE DOWNBEAT), with a clunk and a boot screen, and play carries on. The tray lists every chip by three letters. All seven sound chips are in stock: **HAL, SPA, TIN, MNE, MAR, PSA, DST.** On video, **NEB** and **GLY** are in stock, and the other five read **NOT FABRICATED**. Three of those are built and boxed, waiting on the other two (Section 9). The other two are backordered, along with the supplier. A chip can't sit in both sound sockets, so the one that's already in the other reads IN THE OTHER SOCKET.
+**The Hardware Bay.** Three sockets: **SOUND A, SOUND B, VIDEO.** **Tap a socket, then tap a chip in the tray below.** It seats on the next downbeat (SEATING ON THE DOWNBEAT), with a clunk and a boot screen, and play carries on. The tray lists every chip by three letters. All seven sound chips are in stock: **HAL, SPA, TIN, MNE, MAR, PSA, DST.** All seven video chips are in stock as well: **NEB, PRI, CAT, GLY, COP, HOR, SIL.** That's the whole catalogue. I signed for every one of them (Section 9). A chip can't sit in both sound sockets, so the one that's already in the other reads IN THE OTHER SOCKET.
 
 **Sound B** is the Daughterboard. It starts out reading SOCKET EMPTY. SEAT A SECOND CHIP. THEY SHARE THE 23. **Tap SOUND B, then tap a chip.** **Press Eject** to take it out again. Two chips don't get you more of anything. They get you the same 23, cut in two.
 
@@ -417,7 +417,7 @@ Brace yourself. This is my favourite one.
 **So put your bass and melody chip in A, and your hits and glitter chip in B.** Keep 16 + 7 for a big A with a small B on top, or push the split towards the chip you're asking the most of.
 
 - **Pin** keeps that socket's chip when you change Dimension, so you can **play every Dimension on Sparrow** if you like. An empty Sound B has nothing to pin.
-- **CONSOLE** shows the machine's name if Sound A and VIDEO make one. A named Console has its own boot chime and boot screen. Three can be seated today: **MODEL 23** (HAL, NEB), **TERMINAL** (TIN, GLY) and **OBSERVATORY** (DST, NEB). Another five are backordered with their video chips. A chip in Sound B adds WITH A DAUGHTERBOARD. Everything else reads NO NAME ON THE CASE.
+- **CONSOLE** shows the machine's name if Sound A and VIDEO make one. A named Console has its own boot chime and boot screen. There are eight, and all eight can be seated: **MODEL 23** (HAL, NEB), **SIXTEEN** (HAL, PRI), **POCKET** (SPA, SIL), **TERMINAL** (TIN, GLY), **CABINET** (MAR, CAT), **DEMO MACHINE** (MNE, COP), **DELUXE** (PSA, HOR) and **OBSERVATORY** (DST, NEB). A chip in Sound B adds WITH A DAUGHTERBOARD. Everything else reads NO NAME ON THE CASE.
 - **UNITS, LOAD and PRESSURE** are live readings: how many of the 23 are held, how hard the audio is working, and the Pressure stage.
 - **Kit** chooses a drum and voice set, landing on the beat. Section 9 has each chip's three. The row shows Sound A's names, and a chip in Sound B moves to the same position in its own three.
 
@@ -440,7 +440,7 @@ Any change lights up **FACTORY SETTINGS**, which shows how many bytes you are "o
 
 **HACK LIBRARY** is a folded, read-only list of old chip tricks and where this machine uses them. It's a different list per chip, and it follows the selected sound socket.
 
-**The Cross-Bus** has no control. It's what happens when chips share memory. Mnemosyne's read heads now and then wander into the video chip's memory and play it as a wave, and a share of Dust's grains do the same, never a kick's. **To hear it: seat one of those two, then change the VIDEO socket and listen for what changes.** **To see the other one: seat Psalm in either sound socket and Glyph in VIDEO.** As it plays, dotted fragments of phoneme letters appear in the Glyph grid, like `D.T.K.P` or `OO.OH.AW`, at most one every 0.7 s. Nebula doesn't get them. It can't spell a word: a fragment is all consonants or all vowels. Prism and Cathode have links of their own, for when they're in the tray. **Seat Halcyon and Prism together, then raise Strangeness:** Prism's colour words sit on Halcyon's patch table, so when Corruption breaks a timbre, a colour goes wrong at the same moment, and they heal back together. A Bench Work edit to a Halcyon patch shifts a colour the same way. Cathode's link, the sound steering the beam, comes with Scope mode (Section 9), whose switch is backordered. Copper's is backordered with Copper.
+**The Cross-Bus** has no control. It's what happens when chips share memory. Mnemosyne's read heads now and then wander into the video chip's memory and play it as a wave, and a share of Dust's grains do the same, never a kick's. Every video chip keeps something different there: Glyph its characters, Prism its tiles, Cathode its shapes and lettering, Copper its program, Horizon its meshes, Silt its tints and dither patterns, and Nebula, which keeps its fluid elsewhere, only its palette. **To hear it: seat one of those two, then change the VIDEO socket and listen for what changes.** **To see the other one: seat Psalm in either sound socket and Glyph in VIDEO.** As it plays, dotted fragments of phoneme letters appear in the Glyph grid, like `D.T.K.P` or `OO.OH.AW`, at most one every 0.7 s. Nebula doesn't get them. It can't spell a word: a fragment is all consonants or all vowels. Prism and Cathode have links of their own. **Seat Halcyon and Prism together, then raise Strangeness:** Prism's colour words sit on Halcyon's patch table, so when Corruption breaks a timbre, a colour goes wrong at the same moment, and they heal back together. A Bench Work edit to a Halcyon patch shifts a colour the same way. Cathode's link, the sound steering the beam, comes with Scope mode (Section 9), whose switch is backordered. Tin Whisker and Copper are meant to have one too, the wire flipping Copper's colours. That's backordered, and Copper doesn't seem to mind.
 
 **SERVICE MENU** is at the very bottom, and it's where the settings live.
 
@@ -616,32 +616,32 @@ What happens when you ask for more than twenty-three. Nothing fails. It degrades
 
 A **Style** is a genre rewritten as physics: tempo, scale, pattern, Laws and a list of **Taboos** (things the Governor blocks while the Leash is tight). A **Dimension** is a slot holding a Style with a palette and a kit. There's a one-to-one mapping of 23 to 23, which I've checked, because I check.
 
-Every Style names the chips it wants, and a Dimension opens on them if they're in stock. **Every sound chip is, so each one opens on its own.** The table names any that aren't Halcyon. Most of the video chips they want aren't in the tray yet, so they open on **Nebula**. Arcade Cathedral, Bounce Cellar and Iron Gallop ask for Prism. Accretion, Squelch Orbit, Chrome Signal and Slow Phase ask for Cathode. Neon Tomorrow, Slow Collapse and Endless Road ask for Horizon (Section 9). **Battle Circle** and **Bad Sector** get the **Glyph** they asked for.
+Every Style names the chips it wants, and a Dimension opens on them if they're in stock. **Every chip is in stock now, so every Dimension opens on its own sound chip and its own video chip.** The table names any sound chip that isn't Halcyon, any video chip that isn't Nebula, and the Console the pair makes, if it makes one. Pin a socket (Section 7) to keep your own instead.
 
 | # | Dimension | Style | BPM | What it does | Intern's note |
 |---|---|---|---|---|---|
-| 01 | Coin Slot | Chiptune | 150 | C major, bouncy, no gravity. At most 4 sounding voices. No echo tails. **On Sparrow.** | Every note has two jobs. So do I. |
-| 02 | Arcade Cathedral | 16-Bit FM | 132 | E minor, gentle Well, syncopated kick, some swing. **On Halcyon and Sparrow, split 16 + 7.** | Metal out of math, with a Sparrow in the other socket. Its paperwork said so all along. |
-| 03 | Row Zero | Tracker | 125 | A minor pentatonic, gravity down, **edges wrap**. Timing stays strictly on grid. **On Mnemosyne.** | Things fall off the bottom and land on your head again. |
-| 04 | Neon Tomorrow | Synthwave | 100 | A minor, thick Viscosity, swing forbidden. **On Marrow.** | Nostalgia for a future we also failed to maintain. |
-| 05 | **Nursery** | House | 124 | A Dorian, swing, gentle Well, kick protected. Visitors stay away until you raise Strangeness. **The world opens here.** | Everyone's welcome. It says so on the rota. |
-| 06 | Accretion | Techno | 132 | F minor pentatonic, four on the floor, one chord, melody locked to root and fifth, strong Well | Change one thing, slowly. I changed a lightbulb. |
-| 07 | Squelch Orbit | Acid | 128 | A minor pentatonic. One lead at a time, no chords, no Tides. **On Marrow.** | One line and one knob, on a chip with one filter. Try Bench Work. |
-| 08 | Event Horizon | Trance | 138 | F minor, no swing, 3 reflections, Drop Epochs | Everything serves the moment after the breakdown. I've had that week. |
-| 09 | Chrome Signal | Electro | 120 | D Phrygian, no gravity, bouncy, syncopated. **On Psalm.** | The robot has funk. It's in my job description. |
-| 10 | Bounce Cellar | Jungle | 170 | G minor, strong Down, very bouncy, hot and crunchy. **On Mnemosyne.** | Throw things and let the floor write the breakbeat. |
+| 01 | Coin Slot | Chiptune | 150 | C major, bouncy, no gravity. At most 4 sounding voices. No echo tails. **On Sparrow and Silt: a Pocket.** | Every note has two jobs. So do I. |
+| 02 | Arcade Cathedral | 16-Bit FM | 132 | E minor, gentle Well, syncopated kick, some swing. **On Halcyon and Sparrow, split 16 + 7, with Prism: a Sixteen, with a Daughterboard.** | Metal out of math, with a Sparrow in the other socket. Its paperwork said so all along. |
+| 03 | Row Zero | Tracker | 125 | A minor pentatonic, gravity down, **edges wrap**. Timing stays strictly on grid. **On Mnemosyne and Copper: a Demo Machine.** | Things fall off the bottom and land on your head again. |
+| 04 | Neon Tomorrow | Synthwave | 100 | A minor, thick Viscosity, swing forbidden. **On Marrow and Horizon.** | Nostalgia for a future we also failed to maintain. |
+| 05 | **Nursery** | House | 124 | A Dorian, swing, gentle Well, kick protected. Visitors stay away until you raise Strangeness. **A Model 23. The world opens here.** | Everyone's welcome. It says so on the rota. |
+| 06 | Accretion | Techno | 132 | F minor pentatonic, four on the floor, one chord, melody locked to root and fifth, strong Well. **On Cathode.** | Change one thing, slowly. I changed a lightbulb. |
+| 07 | Squelch Orbit | Acid | 128 | A minor pentatonic. One lead at a time, no chords, no Tides. **On Marrow and Cathode: a Cabinet.** | One line and one knob, on a chip with one filter. Try Bench Work. |
+| 08 | Event Horizon | Trance | 138 | F minor, no swing, 3 reflections, Drop Epochs. **A Model 23.** | Everything serves the moment after the breakdown. I've had that week. |
+| 09 | Chrome Signal | Electro | 120 | D Phrygian, no gravity, bouncy, syncopated. **On Psalm and Cathode.** | The robot has funk. It's in my job description. |
+| 10 | Bounce Cellar | Jungle | 170 | G minor, strong Down, very bouncy, hot and crunchy. **On Mnemosyne and Prism.** | Throw things and let the floor write the breakbeat. |
 | 11 | Skip Protocol | UK Garage | 134 | C Dorian, heavy swing is compulsory. **On Psalm.** | The groove is what's been left out. Like my contract. |
 | 12 | Deep Pressure | Dubstep | 140 | F Phrygian, strong Well, thick, sparse. Density halved. **On Marrow.** | The sub, and the silence round it. Bring a big Mass. |
-| 13 | Slow Collapse | Trap | 140 | F Phrygian, light Down, thick. Density halved. **On Mnemosyne.** | Slow bass, fast hats. Try flicking. |
+| 13 | Slow Collapse | Trap | 140 | F Phrygian, light Down, thick. Density halved. **On Mnemosyne and Horizon.** | Slow bass, fast hats. Try flicking. |
 | 14 | Battle Circle | Footwork | 160 | D minor pentatonic, no gravity, **edges absorb**, no tails. **On Mnemosyne and Glyph.** | Rhythm for feet. Whatever leaves the screen is gone. |
-| 15 | Dust Crate | Boom Bap | 80 | D Dorian, heavy swing, crunchy, loose Leash. **On Mnemosyne.** | It feels human because it's wrong. I felt seen. |
-| 16 | Cartridge Burn | Gabber | 180 | A minor pentatonic, strong Well, near-molten, near-blown. Visitors expected. Kick protected. **On Tin Whisker.** | The kick is everything, including the threat. By default it also stops everything else. |
-| 17 | No Permission | Punk | 170 | E Mixolydian, I IV V, strong Down, hot, loud, loose. **On Tin Whisker.** | If it falls apart, keep going. I've laminated this. |
-| 18 | Iron Gallop | Thrash | 190 | E Phrygian, tight Leash, strictly on grid, strong Well | The chaos is under control. Whose, it doesn't say. |
+| 15 | Dust Crate | Boom Bap | 80 | D Dorian, heavy swing, crunchy, loose Leash. **On Mnemosyne and Silt.** | It feels human because it's wrong. I felt seen. |
+| 16 | Cartridge Burn | Gabber | 180 | A minor pentatonic, strong Well, near-molten, near-blown. Visitors expected. Kick protected. **On Tin Whisker and Copper.** | The kick is everything, including the threat. By default it also stops everything else. |
+| 17 | No Permission | Punk | 170 | E Mixolydian, I IV V, strong Down, hot, loud, loose. **On Tin Whisker and Silt.** | If it falls apart, keep going. I've laminated this. |
+| 18 | Iron Gallop | Thrash | 190 | E Phrygian, tight Leash, strictly on grid, strong Well. **On Prism: a Sixteen.** | The chaos is under control. Whose, it doesn't say. |
 | 19 | Bad Sector | Glitch / IDM | 110 | Chromatic, edges wrap, loose Leash, **Corruption on by default, healing at a quarter speed. On Dust and Glyph.** | The error is the composition. It's also the department. |
 | 20 | Echo Chamber | Dub | 85 | G minor pentatonic, 6 reflections, swing, almost no pattern. Density halved. **On Marrow.** | Taking things away is the performance. **Use the Mix mutes.** |
-| 21 | Endless Road | Krautrock | 125 | E Mixolydian, **Wind**, edges wrap, no breaks or fills. **On Marrow.** | A steady beat is a road that goes on. I've seen the road. |
-| 22 | Slow Phase | Minimalism | 120 | C major pentatonic, no gravity, edges absorb, no interruptions | Set it going. **Try TRIM on two Pulsars.** |
+| 21 | Endless Road | Krautrock | 125 | E Mixolydian, **Wind**, edges wrap, no breaks or fills. **On Marrow and Horizon.** | A steady beat is a road that goes on. I've seen the road. |
+| 22 | Slow Phase | Minimalism | 120 | C major pentatonic, no gravity, edges absorb, no interruptions. **On Cathode.** | Set it going. **Try TRIM on two Pulsars.** |
 | 23 | Deep Field | Ambient | 40 | C major pentatonic, edges wrap, very thick, nearly Feral. **No drum pattern, no anchor.** Healing at a tenth speed. **On Dust, which makes it an Observatory.** | It doesn't ask for your attention. It brings no drums of its own. |
 
 I'd also point out that that's twenty-three.
@@ -799,17 +799,17 @@ Everything's made of grains, short fragments of 5 to 100 ms. **Its 23 are grain 
 
 ### Nebula (LSD-FX23): video. *"A fluid that should not exist."*
 
-Liquid light. **Its 23 are fluid injectors:** points where matter pours light into the fluid. Past 23, objects share and their colours go muddy. Kicks shove the fluid. It's the default, and the most demanding of the two on your device. **Crunch turns it from smooth glow into hard, chunky pixels.**
+Liquid light. **Its 23 are fluid injectors:** points where matter pours light into the fluid. Past 23, objects share and their colours go muddy. Kicks shove the fluid. It's the default, and it was designed to be the most demanding chip in the tray. Copper, on the bench, turned out to work the processor hard too (Section 15). **Crunch turns it from smooth glow into hard, chunky pixels.**
 
 ### Glyph (LSD-CR23): video. *"The world, typed."*
 
 The world as characters. **Its 23 are cells across the short side.** Each cell has one symbol and two colours, so when objects overlap they fight over colour. That's called attribute clash, and here it's a law. It costs very little to run, which makes it **the first thing to try on a hot phone.** Under Corruption the character set itself decays. Keep an eye on it. It may say things. I don't know why, and it isn't a bug, and I'm not filing it.
 
-The other five video chips in the tray read NOT FABRICATED. Two are still backordered: Copper and Silt. Marketing has prepared a very exciting announcement for when they exist, and it's written on the back of my hand.
+The other five came the way the sound chips did: unmarked boxes on the kitchen counter, with FT5's tape inside. Three came first, and I signed for them before anyone asked. Then two more boxes, the same week: *slow on purpose. — FT5* in one, and in the other a list of numbers that turned out to be the chip. F. had written *sign.* on both. I signed. As Goods In.
 
-The other three came this week, in unmarked boxes on the kitchen counter, with FT5's tape inside. I signed for them before anyone asked. Goods In is still me.
+**All seven video chips are in the tray now, and every Dimension opens on the one it asks for** (Section 8). Marketing had a very exciting announcement ready for this. It was written on the back of my hand, and I've washed since. This is it.
 
-**Not in the tray yet: Prism, Cathode and Horizon are built and boxed, but the Bay reads NOT FABRICATED for them, and nothing opens on them, until Copper and Silt arrive.** What follows is what each one does once it's in.
+Each chip is supposed to come with a datasheet. The datasheets are backordered. The chips came with tape.
 
 ### Prism (LSD-SP23): video. *"Sprites and palettes."*
 
@@ -841,7 +841,7 @@ Bass wobbles the back layer more than the front one. Light lingers round soundin
 
 **Crunch** shrinks the palette from 512 possible colours to 64, then to 8, tears sprites across the line, and makes motion step at the chip's tick rate. **Corruption:** its shapes live in a pattern table in the unit's memory, so damage draws the wrong tiles, and video glitches swap palettes on whole sprites. In a Fake Crash its own background tiles turn to garbage too, so even the holes you punch show some. It all heals.
 
-Arcade Cathedral, Bounce Cellar and Iron Gallop ask for it. Seat it with Halcyon for a **Sixteen**, and see the Cross-Bus (Section 7).
+Arcade Cathedral, Bounce Cellar and Iron Gallop open on it. Seat it with Halcyon for a **Sixteen**, and see the Cross-Bus (Section 7).
 
 ### Cathode (LSD-VB23): video. *"Vector beam, warm phosphor."*
 
@@ -865,7 +865,7 @@ A String is drawn as its own wave. A Mass is a ring with a smaller hot ring insi
 
 **Scope mode** lets the stereo sound steer the beam itself, so the sound draws itself on the screen. The switch for it is backordered. It lives in the vector table, though, which means Corruption can find it before I do.
 
-Accretion, Squelch Orbit, Chrome Signal and Slow Phase ask for it. Seat it with Marrow for a **Cabinet**.
+Accretion, Squelch Orbit, Chrome Signal and Slow Phase open on it. Seat it with Marrow for a **Cabinet**.
 
 ### Horizon (LSD-PG23): video. *"Flat-shaded depth."*
 
@@ -884,15 +884,75 @@ Visitors are made of 23 too. The Saucer's seven lamps fold into its beam while i
 
 On a weaker device it drops the reflections in the floor first, then thins the loose shards that are only decoration, then the glow. The 23 stay. Nobody has measured it on your phone, including me.
 
-Neon Tomorrow, Slow Collapse and Endless Road ask for it. Seat it with Psalm for a **Deluxe**.
+Neon Tomorrow, Slow Collapse and Endless Road open on it. Seat it with Psalm for a **Deluxe**.
 
 > **Tape inside the Horizon box, signed FT5:** *The floor is not there.*
 
 I've walked on it, on screen. It held.
 
+### Copper (LSD-RL23): video. *"Raster bars."*
+
+There's no picture in here at all. **Its 23 are register writes per line.** The screen is about 240 lines on the short side, and each line is a short list of instructions: "from here on, this colour." It gets 23 of them. A line starts black. A Pulse crossing a line costs 2 writes on each side it crosses. A Mass costs about 4. Voids and your finger are always first in the queue.
+
+**Every sounding voice is a group of raster bars at its height.** Height is pitch, so the bars sit on the line where the note lives.
+
+| You hear | Copper shows |
+|---|---|
+| Pitch | Bar spacing. **Low notes make wide, slow bars; high notes make tight ones.** |
+| Loudness | Bar brightness |
+| Harshness | The bar's lines flicker at the tick rate, and tear |
+| The kick | The bars jump, then settle |
+| Bass | A plasma of colour running through the bars, never between them |
+| Echo | Faint ghost rings inside a Pulse |
+| Over budget | **Lines fall back to the previous colour** |
+
+The centre bar of a group wears the voice's own colour. The bars out from it walk round the colour wheel. Masses bulge the bars around them. Pulses ripple them sideways as they pass.
+
+**Over budget:** when a line asks for more than 23 writes, the quietest things on that line simply don't get drawn there. If one write is left over, the next thing gets its "start" and not its "stop", and its colour runs on to the right until something else writes. That's the classic way this chip fails. **To see it: park several Masses side by side at the same height.** **To avoid it: spread things up and down the screen,** so no line carries too much. Beat Rings only get the writes nobody else wanted, so they come and go first.
+
+**Touch guide.** The picture doesn't look much like a map, so **your finger lights the whole line it's on,** with a short tick above and below it. That line is the pitch a note would land on.
+
+**Crunch:** low is clean bars and a soft glow. High, the bars lose sync and roll down the screen in steps, and the colour drops to fewer and fewer shades. Lower Crunch and they lock back on.
+
+**Corruption:** the picture is a program, kept in the unit's memory with everything else, so damage makes it *run differently*. Lines borrow another line's bars, bars split, the plasma tears, a line goes the wrong colour. Your matter stays exactly where it is, so you can still touch it. It all heals.
+
+Its boot screen is the list testing itself: 23 colour bars, one per write, counted down the screen.
+
+Row Zero and Cartridge Burn open on it. Seat it with Mnemosyne for a **Demo Machine**.
+
+Compliance asked what was in the box. I said a list. Compliance asked of what. I said writes. Compliance has asked me to stop answering.
+
+### Silt (LSD-LC23): video. *"Green, slow, haunted."*
+
+The handheld's screen. About 144 pixels on the short side, four shades, and a slow crystal. **Its 23 are rows refreshed per tick.** On every tick of the sound chip (40 to 60 times a second, depending on which one is seated), the screen rewrites at most 23 rows that have changed, working down from where it last stopped. Rows that haven't changed cost nothing.
+
+So a calm screen keeps up. A busy one can't: the rows it hasn't reached yet still show the old picture, and **fast motion tears.** A big flash that covers the whole screen rolls down it as a band instead of arriving all at once.
+
+The crystal is slow on purpose. Pixels come on quickly and fade slowly, so **everything leaves a ghost,** and the ghost lasts about as long as the sound's decay: more **Elasticity**, longer ghosts. The screen runs dark: an unlit pixel is black.
+
+| You hear | Silt shows |
+|---|---|
+| Pitch | The dither pattern. **Low notes in coarse blobs, high notes in a fine checker.** |
+| Loudness | How deep into the four shades a thing is driven |
+| Harshness | The dither turns rough and changes every tick |
+| The kick | The picture smears down a pixel or two, then settles |
+| Over budget | **Refresh falls behind and motion tears** |
+
+**How to play it:** **move things slowly** for clean trails. **Throw things** for smears. **Pile on** and watch the refresh fall behind. Visitors are the one thing it draws in mint. When you press the glass, a bloom and a ring appear under your finger straight away. It doesn't wait for the refresh.
+
+**The tint follows the Dimension:** grey for a grey Dimension, a sickly backlight blue for a blue one, olive for the rest.
+
+**Crunch:** low is a clean panel with short ghosts. High, the ghosts get much heavier and the contrast washes out.
+
+**Corruption:** dead rows that stop refreshing and keep whatever they last showed, stuck pixels, and bands where the light and dark shades swap. It all heals, and a dead row starts again when it does.
+
+It was built down to a price, and it shows. That's also why it's the other one to try on a hot phone, with Glyph.
+
+Coin Slot, Dust Crate and No Permission open on it. Seat it with Sparrow for a **Pocket**.
+
 > **TICKET #0552. OPERATOR 24 ... NO RESPONSE.**
 > **Reporter:** Not recorded. **Assignee:** Blank. I assign it to myself on Mondays. By Tuesday it's blank.
-> I went to fix the boot screen and found this already open. It's the last line of every boot: every sound chip, both video chips, every Reseat. It says Operator on Tin Whisker, which has no operators. It says it on Dust, which has no operators. It says 24, straight after counting to 23. There's no entry for it in the self-test table. The parts list stops at 23 on every chip we've got.
+> I went to fix the boot screen and found this already open. It's the last line of every boot: every sound chip, every video chip, every Reseat. It says Operator on Tin Whisker, which has no operators. It says it on Dust, which has no operators. It says 24, straight after counting to 23. There's no entry for it in the self-test table. The parts list stops at 23 on every chip we've got.
 > **The Queue:** Won't let me close it. Won't let me merge it with anything. Issued this number ahead of the ones around it, and doesn't keep a date.
 > **Compliance:** Requests that the line be removed, on the grounds that it isn't anything. Compliance has also done the division on the ticket number, and has moved its desk again.
 > **F.:** *leave it.*
@@ -1005,6 +1065,8 @@ The first Saucer has a special contract. **After five minutes of total play, one
 | **Nebula** | Pinpoints of mint | Mint dots, and a thin spoke for the sweep |
 | **Glyph** | Drifting `'` `` ` `` `,` `.` | Shade blocks, densest where the sweep is |
 | **Horizon** (Section 9) | Fifteen loose polygons, however big the flock. That's all it has to spare. | Lit tiles on the floor that stand up as the sweep crosses them |
+
+On Prism, Cathode, Copper and Silt you see the Swarm and the Hive themselves, and the Swarm's Sparks, but not the rest of the flock or the cells. They're all still there, and you can still hear them. Those four chips haven't been told how to draw them yet.
 
 If the Hive can't find a Pulsar of yours, you'll only see it hopping round the empty spot where its rings would be.
 
@@ -1187,7 +1249,7 @@ Clock sync is backordered.
 
 Compliance asked me to stop keeping this. So far, the things that are twenty-three:
 
-Operators. Tone cells. Time slots on one wire. Memory pages. Circuit units. Formant resonators. Grain generators. Fluid injectors. Cells across Glyph. Psalm's phonemes. Three full voices and a filter on Marrow. Four full voices and a vaguer one on Psalm. Pips on the SPLIT row, and both sides of any split, added up. Fault 0x17, in hexadecimal. Dimensions. Styles. Ghosts. Flight Plan steps. Minutes of WAV. Seconds between autosaves. Bars in an Epoch. Bytes per tick of healing. Masses. The default random seed. Ticks round the Inspector ring, which I counted with a ruler. Bytes per second at stage 3. Bars between Fake Crashes, at least. Bars between the Oracle's readings. The smallest Swarm. MIDI pads that strike. Sprites on one line of Prism. Screen-lengths of Cathode's beam in a frame. Polygons in anything on Horizon. The name of the product.
+Operators. Tone cells. Time slots on one wire. Memory pages. Circuit units. Formant resonators. Grain generators. Fluid injectors. Cells across Glyph. Psalm's phonemes. Three full voices and a filter on Marrow. Four full voices and a vaguer one on Psalm. Pips on the SPLIT row, and both sides of any split, added up. Fault 0x17, in hexadecimal. Dimensions. Styles. Ghosts. Flight Plan steps. Minutes of WAV. Seconds between autosaves. Bars in an Epoch. Bytes per tick of healing. Masses. The default random seed. Ticks round the Inspector ring, which I counted with a ruler. Bytes per second at stage 3. Bars between Fake Crashes, at least. Bars between the Oracle's readings. The smallest Swarm. MIDI pads that strike. Sprites on one line of Prism. Screen-lengths of Cathode's beam in a frame. Polygons in anything on Horizon. Writes on every line of Copper. Rows Silt can rewrite in a tick. The name of the product.
 
 I've also been here twenty-three weeks. I don't think that's anything.
 
@@ -1204,6 +1266,7 @@ I'm a bit less funny here too, because these matter and they ought to be easy to
 - **Keyboard and screen readers.** Panels can be tabbed through, and controls have text names. The Strip has hidden buttons that appear on keyboard focus: **Macro Deck**, and a **Mute** for each kind in use. Safety warnings use plain readable type, not pixel font.
 - **Everything musical is reachable by one finger or one mouse.** A few things are quicker with keys: Shift for no snap, and the wheel for size.
 - **Haptics** are a bonus. Nothing depends on them.
+- **For a picture that changes more slowly: Chip panel, tap VIDEO, then tap SIL** (Silt). It can't rewrite more than 23 rows a tick, so a change that covers the whole screen rolls down it as a band over several ticks, rather than arriving at once. That happens before Safe Light, which still runs after it, as on every chip. It doesn't replace Safe Light. Its ghosts linger: **lower Elasticity** for shorter ones, and **keep Crunch low.** **Pin the VIDEO socket** so Dimensions don't swap it back.
 
 ---
 
@@ -1234,7 +1297,7 @@ This applies when the unit runs from your own computer. It needs a secure connec
 
 The picture adapts by itself: when frames run slow it lowers quality in steps, and it climbs back after a good stretch, which can take a minute or more. **Sound and physics aren't affected by it.** To help:
 
-1. **Seat Glyph** in the VIDEO socket. It's the lighter of the two by design.
+1. **Seat Glyph or Silt** in the VIDEO socket. They were built to be the cheapest to run. **Pin it** so Dimensions don't swap it back.
 2. **Clear some matter,** especially long Streams and lots of Sparks. **Panic** if you're fed up.
 3. **Check LOAD** in the Chip panel. If it's high, the audio's working hard: **remove objects or Ghosts.**
 4. **Still high? Press Eject on Sound B, or swap Sound A, and compare LOAD.** Nobody's measured which sound chip costs the most. Two chips running together, and big Dust clouds, are where I'd look first, and LOAD will tell you whether I'm right.
@@ -1242,7 +1305,7 @@ The picture adapts by itself: when frames run slow it lowers quality in steps, a
 
 ### It's getting hot
 
-Nebula is the most demanding thing on the unit. **Seat Glyph, and Pin it** so that Dimensions don't swap it back. **Check LOAD as well,** and try a single sound chip if it's high. **Take the phone out of the sun.** Nobody has yet measured this on your particular phone, including me.
+Nebula was designed to be the most demanding thing on the unit, and Copper does a lot of its drawing on the processor. **Seat Glyph or Silt, and Pin it** so that Dimensions don't swap it back. **Check LOAD as well,** and try a single sound chip if it's high. **Take the phone out of the sun.** Nobody has yet measured this on your particular phone, including me.
 
 ### The music keeps stopping, or going quiet
 
@@ -1272,12 +1335,14 @@ That's the Fake Crash (Section 10). Nothing is broken.
 1. **Is MIDI in on** in the SERVICE MENU? Read its note.
 2. **Not in this browser:** use a current browser that offers MIDI. **Access refused:** allow MIDI for this page in the browser's site settings, then switch MIDI in off and on. **No device yet:** plug the controller in, or switch it on.
 
-### Things blink, or the picture goes dim and flickery
+### Things blink, streak or tear, or the picture goes dim
 
 Your video chip may be doing what it does.
 
 1. **Prism: things are blinking.** More than 23 sprites share a line. **Spread them out up and down the screen,** or let a few Masses fuse.
 2. **Cathode: the picture is dim and flickery.** It has more than 23 screen-lengths to draw. **Remove some Pulses and Masses,** or slow a Pulsar's rate. A Dimension with lots of Pulsars will do this on purpose.
+3. **Copper: streaks running off to the right.** That's a line over its 23 writes, with one colour running on. **Spread your matter up and down the screen,** or **mute something** on that line. If the bars roll, **lower Crunch.**
+4. **Silt: moving things tear, or the screen smears.** More than 23 rows changed in a tick, so the refresh fell behind. **Move things more slowly,** or **clear some matter.** For shorter ghosts, **lower Elasticity** and **lower Crunch.**
 
 ### It doesn't match on another device
 
@@ -1297,7 +1362,8 @@ Your video chip may be doing what it does.
 | **Bench Work** | Folded Chip panel section. Voids the warranty. |
 | **Big Crunch, Bang** | Everything falls to the centre, then flies out on a downbeat |
 | **Cartridge** | A saved universe: the recipe, not the audio |
-| **Console** | A named pairing of Sound A and VIDEO chips |
+| **Console** | A named pairing of Sound A and VIDEO chips. There are eight. |
+| **Copper List** | Copper's program for each line: up to 23 colour writes |
 | **Corruption** | Temporary damage to the machine's live data |
 | **Cross-Bus** | Sound and video chips sharing memory |
 | **Crunch** | The fidelity macro. Not the Big Crunch key. See #0092. |
@@ -1332,7 +1398,9 @@ Your video chip may be doing what it does.
 | **Phosphor** | What Cathode's beam lights up. It glows, then fades. |
 | **Pressure** | How overloaded the pool is: Abundant, Thin, Share, Crush |
 | **Queue, the** | Our ticketing system. Only issues multiples of 23. I've asked. That was #0529. |
+| **Raster bars** | Copper's bands of colour, one group per sounding voice, at its pitch's height |
 | **Read head** | Mnemosyne's right to be heard. It has four. |
+| **Refresh band** | The rows Silt has just rewritten. The rest still show the last picture. |
 | **Reseat** | Clears all Corruption on the next downbeat |
 | **Routing** | Which of two sound chips plays which kind of matter |
 | **Safe Light** | The flash limiter. See Section 3. |
@@ -1347,7 +1415,7 @@ Your video chip may be doing what it does.
 | **Style** | A genre rewritten as physics |
 | **Taboo** | What a Style blocks under a tight Leash |
 | **Threshold** | Morphs between two Dimensions |
-| **Tick** | The chip's heartbeat: 60 or 50 times a second |
+| **Tick** | The sound chip's heartbeat, a few dozen times a second. Silt refreshes on it too. |
 | **Tide** | Slow chord movement |
 | **Time slot** | A turn on Tin Whisker's one wire |
 | **Unit** | A chip's word for one of its 23 |
@@ -1468,5 +1536,6 @@ It's enough for a kick.
 | 23 (of 1) | 0.1.0, f7e7edb | First printing. Everything. |
 | 23 (of 2) | 0.1.0, 13cf216 | Added Tin Whisker, Mnemosyne, Marrow, Psalm and Dust (Section 9). Bay rewritten for Sound B, SPLIT, routing, Consoles, per-chip Hack Library and the Cross-Bus (Section 7). Threshold now has a Choose B button and crosses sound chips by pips. Action Row key renamed Big Crunch. Tempo slider now 40 to 190. PATCH names follow the chip. IMMORTAL removed from Pulsars. Ghost capture now gives messages. Unseated chip edits now save. Dimension table, Keeper costs, Dice, messages, running count, glossary and troubleshooting updated. Tickets #0092, #0115, #0161, #0230, #0253, #0276 and #0299 closed; #0322 and #0552 added. Also: Psalm and Glyph's phoneme fragments, Void captures going to Mnemosyne, Dust clouds dropping under kicks, output colour following a chip's share, and what pins and Bay changes do during a crossing. |
 | 23 (of 3) | 0.1.0, 067f89e | Added the Swarm, Mimic, Gardener, Hive, Oracle and Parasite to the Visitor table, with how each is drawn on Nebula, Glyph and Horizon, and Attract Mode (Section 10). Cast lights now stay lit on the device once a Visitor is met (Sections 7, 10). Oracle UNDO in the Inspector and at the top of the Laws panel (Sections 6, 7). Corruption stages 4 MUTINY and 5 FAKE CRASH, with the Fake Crash's safety behaviour (Sections 3, 10); the Parasite raises the stage. Tilt gravity (Section 7). Gamepad and MIDI in, with a SERVICE MENU setting (Sections 7, 12). Prism, Cathode and Horizon written up (Section 9), marked as built but not yet in the tray, with the Halcyon and Prism Cross-Bus link (Section 7) and the Dimensions that ask for them (Section 8). Service Manual in the SERVICE MENU, address-bearing fault lines and a glossary row (applied earlier this session, recorded here). Running count, troubleshooting and glossary updated. Footnotes in Section 11 renumbered to [18] and [19]. |
+| 23 (of 4) | 0.1.0, d8afffa | All seven video chips now in the tray. Added Copper and Silt (Section 9), and removed every "not in the tray yet" line for Prism, Cathode and Horizon. Hardware Bay stock, all eight Consoles, and the Cross-Bus (what Mnemosyne and Dust find in each video chip's memory; Tin Whisker and Copper backordered) (Section 7). Every Dimension's video chip and Console in the table (Section 8). Swarm and Hive drawing on the four chips that don't show the flock or cells (Section 10). Silt as an accessibility option (Section 14). Troubleshooting for hot phones, Copper streaks and Silt tearing (Section 15). Running count and glossary (Copper List, Raster bars, Refresh band; Tick reworded). Chip datasheets marked backordered. Ticket #0552's boot list now says every video chip. |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*
