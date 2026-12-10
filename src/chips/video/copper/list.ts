@@ -15,6 +15,9 @@
  * left, the next span gets its start without its restore and its colour bleeds right (at most once a
  * line), the classic Copper failure. Stack objects side by side to watch it happen.
  *
+ * Tin Whisker + Copper (Cross-Bus): while Tin Whisker is seated, each line where its one-bit wire was high takes the
+ * program's wire mask on its lit writes (wire.ts). The writes themselves, and so the 23, are unchanged.
+ *
  * Pure CPU, allocation-free in steady state. The GPU only reads the finished list (two small textures).
  */
 import { SH, RH, OF, OE, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE, REPORT_VOICES_BASE, REPORT_VOICE_STRIDE, REPORT_MAX_VOICES } from '../../../core/protocol';
@@ -25,6 +28,7 @@ import type { VideoFrame } from '../types';
 import { harshStep, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { FrameSignals, hash01, SIGNAL_HITS } from '../signals';
 import { CP_LINE_SLOTS, progProfile, progSine, type CopperProgram } from './program';
+import { CopperWire } from './wire';
 
 /** Lines along the short side (17: about 240). */
 export const COPPER_LINES = 240;
@@ -155,6 +159,8 @@ export class CopperList {
   /** The Swarm's motes churn on their own clock, which stops in Hold (motion 0) and slows for reduced motion. */
   private moteClock = 0;
   private readonly vp = { x: 0, y: 0 };
+  /** Tin Whisker's wire, read from the Cross-Bus ring each frame (wire.ts). */
+  readonly wire = new CopperWire();
 
   resize(worldW: number, worldH: number): void {
     const w = Math.max(1, Math.ceil(worldW * this.k - 1e-6));
@@ -236,6 +242,7 @@ export class CopperList {
     }
     this.touches(f);
     this.background(f, prog, sig);
+    this.wire.read(f, this.lines);
     this.compose(f, prog, sig);
   }
 
@@ -1173,6 +1180,8 @@ export class CopperList {
     const qLevels = crunch > 0.88 ? 4 : crunch > 0.7 ? 8 : 0;
     const collapse = this.collapse > 0.5;
     const glitch = sig.glitch;
+    const wireMask = this.wire.on ? prog.wireMask : 0;
+    const wireBits = this.wire.bits;
     let maxUsed = 0;
     let over = 0;
     this.dropped = 0;
@@ -1283,7 +1292,10 @@ export class CopperList {
         kX[b + 1] = v;
       }
       // Run them: each write's colour is what the picture wants just after it.
-      const mask = prog.mask[l & (CP_LINE_SLOTS - 1)] ^ (glitch > 0.004 && hash01(l, sig.tick >> 3, 0x51) < glitch * 0.05 ? (hash01(l, sig.tick >> 3, 0x52) * 255) | 0 : 0);
+      const mask =
+        prog.mask[l & (CP_LINE_SLOTS - 1)] ^
+        (glitch > 0.004 && hash01(l, sig.tick >> 3, 0x51) < glitch * 0.05 ? (hash01(l, sig.tick >> 3, 0x52) * 255) | 0 : 0) ^
+        (wireMask && l < wireBits.length && wireBits[l] ? wireMask : 0);
       const ob = l * LIST_STRIDE;
       let w = 0;
       let pr = 0,

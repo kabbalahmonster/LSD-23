@@ -283,7 +283,8 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Horizon | 8, 9, 10 | `src/chips/video/horizon/`, `src/ui/bay.ts`, [17](17-video-chips.md) | 067f89e (stock lines d8afffa) |
 | Copper | 7, 8, 9, 13, 15, 16 | `src/chips/video/copper/` (`list.ts`, `program.ts`), `src/ui/bay.ts`, [17](17-video-chips.md) | d8afffa |
 | Silt | 7, 8, 9, 13, 14, 15, 16 | `src/chips/video/silt/` (`lcd.ts`, `table.ts`, `shaders.ts`), `src/ui/bay.ts`, [17](17-video-chips.md) | d8afffa |
-| Tin Whisker + Copper Cross-Bus, chip datasheets (both backordered) | 7, 9 | `src/data/cross-bus.ts` (Waiting), D54 in [10](10-decisions.md) | d8afffa |
+| Tin Whisker + Copper Cross-Bus (the wire flips line colours; Reduced motion slows it) | 7, 9 | `src/data/cross-bus.ts` (`CROSS_BUS` row, `CROSS_WIRE_*`), `src/chips/sound/tinwhisker/tinwhisker.ts` (`tap`, `setCrossBus`), `src/chips/video/copper/wire.ts`, `src/chips/video/copper/program.ts` (`CP.wireMask`) | build/s5 |
+| Chip datasheets (backordered) | 7, 9 | D54 in [10](10-decisions.md) | d8afffa |
 | Corruption stages, Leash limits | 10 | `src/memory/corruption.ts`, `src/ui/bay.ts`, `src/ui/FaultStrip.svelte` | f7e7edb |
 | Mutiny (stage 4) and the Fake Crash (stage 5), its safety behaviour | 3, 10, 15 | `src/memory/corruption.ts`, `src/render/fake-crash.ts`, `src/render/core.ts`, `src/audio/socket-host.ts` (`SocketOp.fakeCrash`), `src/ui/bay.ts` (`bootText` `crash`) | 067f89e |
 | Fault lines with addresses | 10 | `src/memory/corruption-faults.ts` (`FAULT_CODES`), `src/ui/bay.ts`, `src/ui/FaultStrip.svelte`. **Never list the rare fault readings (D53).** | 067f89e |
