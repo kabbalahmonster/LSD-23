@@ -71,6 +71,7 @@
   class:down
   class:active
   class:holding
+  class:momentary={!!onpress}
   style="--hue:{hex(hue)}"
   aria-label={label}
   aria-pressed={active}
@@ -88,6 +89,10 @@
 </button>
 
 <style>
+  /* Press-and-hold keys (Big Crunch) own the touch from the first instant: a scroll mustn't fire them. */
+  .key.momentary {
+    touch-action: none;
+  }
   .key {
     all: unset;
     box-sizing: border-box;
@@ -98,7 +103,8 @@
     min-width: 48px;
     padding: 4px 2px 2px;
     cursor: pointer;
-    touch-action: none;
+    /* A swipe that starts on a key still scrolls the Deck (the browser cancels the press, so no tap). */
+    touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
   .face {

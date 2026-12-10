@@ -17,6 +17,7 @@
   import { ICON } from '../font/charrom';
   import { hex } from '../physics';
   import SplitControl from './SplitControl.svelte';
+  import { verdict } from '../controls/axis-drag';
   import DatasheetButton from '../datasheet/DatasheetButton.svelte';
   import { SOUND_CHIPS, VIDEO_CHIPS, chipAbbr as abbr, chipInfo, consoleName, dropSocket, hackLibrary, kitChip, kitNames, swapIntents, type ChipInfo } from '../bay';
   import { chipDesc, chipForObject, patchNamesOf } from '../chip-controls';
@@ -139,7 +140,12 @@
     d.dx = e.clientX - d.x0;
     d.dy = e.clientY - d.y0;
     if (!d.moved) {
-      if (Math.hypot(d.dx, d.dy) < DRAG_PX) return;
+      const v = verdict(d.dx, d.dy, 'x', DRAG_PX);
+      if (v === 'pending') return;
+      if (v === 'scroll' && e.pointerType === 'touch') {
+        drag = null; // mostly up or down: the panel is scrolling, not a swap
+        return;
+      }
       d.moved = true;
       (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     }

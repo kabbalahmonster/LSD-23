@@ -2,12 +2,15 @@
   A slider with mass (06 "Physical controls"): the cap chases the finger on a slightly underdamped
   spring (small overshoot), keeps its momentum when flung, bounces softly off the ends and settles
   into named detents. The value sent is the cap's physical position, so sound follows what you see.
-  Each slider captures its own pointer: one finger can hold it while others play.
+  Each slider captures its own pointer: one finger can hold it while others play. A touch on a
+  horizontal slider only becomes a drag once it moves sideways (axis-drag.ts); a vertical swipe
+  scrolls the panel and leaves the value alone.
 -->
 <script lang="ts">
   import { Spring, onFrame, hex } from '../physics';
   import { ui, wake, actions } from '../state.svelte';
   import { panAt } from '../blip';
+  import { AxisDrag, holdScroll, type PointerLike } from './axis-drag';
   import PixelText from '../font/PixelText.svelte';
 
   interface Stop {
@@ -140,14 +143,14 @@
     });
   }
 
-  function down(e: PointerEvent): void {
-    e.preventDefault();
-    e.stopPropagation();
-    wake();
-    track?.setPointerCapture(e.pointerId);
-    const v = valueAt(e.clientX, e.clientY);
+  /** Where the value stood when a drag began, for a drag the browser takes back (pointercancel). */
+  let before = 0;
+
+  function grabAt(p: PointerLike): void {
+    const v = valueAt(p.clientX, p.clientY);
     const onCap = Math.abs(v - spring.x) * usable < capW * 0.8;
-    grab = { id: e.pointerId, off: onCap ? v - spring.x : 0, lastX: v, lastT: e.timeStamp, v: 0 };
+    before = Math.min(1, Math.max(0, spring.target));
+    grab = { id: p.pointerId, off: onCap ? v - spring.x : 0, lastX: v, lastT: performance.now(), v: 0 };
     spring.k = 900;
     spring.c = 38;
     spring.target = Math.min(1.04, Math.max(-0.04, v - grab.off));
@@ -156,19 +159,20 @@
     run();
   }
 
-  function move(e: PointerEvent): void {
-    if (!grab || grab.id !== e.pointerId) return;
-    const v = valueAt(e.clientX, e.clientY);
-    const dt = Math.max(1, e.timeStamp - grab.lastT) / 1000;
+  function dragTo(p: PointerLike): void {
+    if (!grab || grab.id !== p.pointerId) return;
+    const v = valueAt(p.clientX, p.clientY);
+    const now = performance.now();
+    const dt = Math.max(1, now - grab.lastT) / 1000;
     grab.v = 0.6 * grab.v + 0.4 * ((v - grab.lastX) / dt);
     grab.lastX = v;
-    grab.lastT = e.timeStamp;
+    grab.lastT = now;
     spring.target = Math.min(1.04, Math.max(-0.04, v - grab.off));
-    lastTouch = performance.now();
+    lastTouch = now;
   }
 
-  function up(e: PointerEvent): void {
-    if (!grab || grab.id !== e.pointerId) return;
+  function letGo(p: PointerLike): void {
+    if (!grab || grab.id !== p.pointerId) return;
     const flung = grab.v;
     grab = null;
     lastTouch = performance.now();
@@ -181,6 +185,35 @@
       mode = 'settle';
     }
     run();
+  }
+
+  /** The browser took the touch away mid-drag: the value goes back where it was. */
+  function putBack(): void {
+    if (!grab) return;
+    grab = null;
+    lastTouch = performance.now();
+    spring.target = before;
+    spring.k = 500;
+    spring.c = 30;
+    mode = 'settle';
+    run();
+  }
+
+  // Panels scroll up and down, so a touch on a horizontal slider waits to see which way it's going
+  // (axis-drag.ts). A vertical fader drags along the scroll axis itself, so it grabs at once.
+  const gesture = new AxisDrag('x', { capture: (id) => track?.setPointerCapture(id), grab: grabAt, move: dragTo, release: letGo, cancel: putBack });
+  $effect.pre(() => {
+    gesture.axis = vertical ? 'y' : 'x';
+    gesture.touchWaits = !vertical;
+  });
+
+  function down(e: PointerEvent): void {
+    if (e.button > 0) return;
+    e.stopPropagation();
+    // Mouse and pen: no text selection or focus jump. Touch is left alone so the panel can still scroll.
+    if (e.pointerType !== 'touch') e.preventDefault();
+    wake();
+    gesture.down(e);
   }
 
   function key(e: KeyboardEvent): void {
@@ -242,10 +275,11 @@
     aria-valuemax={100}
     aria-valuenow={Math.round(fill * 100)}
     aria-valuetext={spoken}
+    use:holdScroll={gesture}
     onpointerdown={down}
-    onpointermove={move}
-    onpointerup={up}
-    onpointercancel={up}
+    onpointermove={(e) => gesture.move(e)}
+    onpointerup={(e) => gesture.up(e)}
+    onpointercancel={(e) => gesture.cancel(e)}
     onkeydown={key}
   >
     <span class="rail"></span>
@@ -288,11 +322,12 @@
   .hitap:focus-visible {
     outline: 1px dashed var(--focus);
   }
+  /* A swipe up or down on a slider still scrolls the panel: only a sideways drag is the slider's. */
   .slider {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    touch-action: none;
+    touch-action: pan-y;
   }
   .head,
   .ends {
@@ -305,7 +340,7 @@
     position: relative;
     height: 30px;
     cursor: grab;
-    touch-action: none;
+    touch-action: pan-y;
     outline: none;
   }
   .hidden {
@@ -411,6 +446,10 @@
   }
   .blank {
     height: 7px;
+  }
+  .vertical,
+  .vertical .track {
+    touch-action: none;
   }
   .vertical .track {
     height: auto;
