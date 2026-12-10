@@ -2,8 +2,8 @@
 
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
-DOC NO.     LSD-OG-0023               REV   23 (of 2)
-MATCHES     build 0.1.0, 13cf216     (Phase 4, part way)
+DOC NO.     LSD-OG-0023               REV   23 (of 3)
+MATCHES     build 0.1.0, 067f89e     (Phase 4, part way)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
 DISTRIBUTION  Licensee. Also the kitchen noticeboard.
@@ -89,7 +89,7 @@ I'm going to stop being funny for a section.
 
 **Flashing light.** LSD-23 is built around bright, moving, sometimes rapidly changing light. Flashing can trigger seizures in people with photosensitive epilepsy, and it can affect people who have never had a seizure. **If you or anyone who can see the screen has photosensitive epilepsy, or a history of seizures, take care, and get medical advice if you're unsure. If you feel unwell, stop and look away.**
 
-**Safe Light** is on by default. It sits after the video chips, on the final picture. It watches for large-area flashing at 3 or more flashes per second, and it turns that flashing into slower fades. Saturated red gets extra care. With **Reduced motion** on, the limits get stricter (2 flashes per second, over a smaller area). No chip, Cartridge, Style, Dice roll or Corruption can reach it or turn it off.
+**Safe Light** is on by default. It sits after the video chips, on the final picture. It watches for large-area flashing at 3 or more flashes per second, and it turns that flashing into slower fades. Saturated red gets extra care. With **Reduced motion** on, the limits get stricter (2 flashes per second, over a smaller area). No chip, Cartridge, Style, Dice roll or Corruption can reach it or turn it off. That includes the Fake Crash (Section 10): a dim, still screen of tiles that changes the picture once when it starts and once when it ends, and Safe Light checks it like everything else.
 
 Safe Light reduces risk. It can't promise there's none, and it hasn't yet been through an independent flash analyser.
 
@@ -362,6 +362,7 @@ Nothing here is required. No object needs configuring.
 | **PIN** | Visitor | Stays until dismissed, or until Strangeness drops to Alone |
 | **SEED** | Visitor | Rerolls its chance, so it makes different choices |
 | **DISMISS** | Visitor | Sends it away. Any others of its type go too. |
+| **UNDO** | The Oracle | Puts back the last thing it changed (Section 10) |
 
 **Value items (RATE, TRIM, TENSION, PATCH):** tap the item to select it, then use the **arrow keys beside the readout** (hold to repeat), tap the item again to step up, or use the mouse wheel.
 
@@ -401,7 +402,7 @@ It reads IN FLIGHT STEP n as it goes, or NO PLAN FILED if there isn't one. Swing
 
 Brace yourself. This is my favourite one.
 
-**The Hardware Bay.** Three sockets: **SOUND A, SOUND B, VIDEO.** **Tap a socket, then tap a chip in the tray below.** It seats on the next downbeat (SEATING ON THE DOWNBEAT), with a clunk and a boot screen, and play carries on. The tray lists every chip by three letters. All seven sound chips are in stock: **HAL, SPA, TIN, MNE, MAR, PSA, DST.** On video, **NEB** and **GLY** are in stock, and the other five read **NOT FABRICATED**. They're backordered, along with the supplier. A chip can't sit in both sound sockets, so the one that's already in the other reads IN THE OTHER SOCKET.
+**The Hardware Bay.** Three sockets: **SOUND A, SOUND B, VIDEO.** **Tap a socket, then tap a chip in the tray below.** It seats on the next downbeat (SEATING ON THE DOWNBEAT), with a clunk and a boot screen, and play carries on. The tray lists every chip by three letters. All seven sound chips are in stock: **HAL, SPA, TIN, MNE, MAR, PSA, DST.** On video, **NEB** and **GLY** are in stock, and the other five read **NOT FABRICATED**. Three of those are built and boxed, waiting on the other two (Section 9). The other two are backordered, along with the supplier. A chip can't sit in both sound sockets, so the one that's already in the other reads IN THE OTHER SOCKET.
 
 **Sound B** is the Daughterboard. It starts out reading SOCKET EMPTY. SEAT A SECOND CHIP. THEY SHARE THE 23. **Tap SOUND B, then tap a chip.** **Press Eject** to take it out again. Two chips don't get you more of anything. They get you the same 23, cut in two.
 
@@ -439,7 +440,7 @@ Any change lights up **FACTORY SETTINGS**, which shows how many bytes you are "o
 
 **HACK LIBRARY** is a folded, read-only list of old chip tricks and where this machine uses them. It's a different list per chip, and it follows the selected sound socket.
 
-**The Cross-Bus** has no control. It's what happens when chips share memory. Mnemosyne's read heads now and then wander into the video chip's memory and play it as a wave, and a share of Dust's grains do the same, never a kick's. **To hear it: seat one of those two, then change the VIDEO socket and listen for what changes.** **To see the other one: seat Psalm in either sound socket and Glyph in VIDEO.** As it plays, dotted fragments of phoneme letters appear in the Glyph grid, like `D.T.K.P` or `OO.OH.AW`, at most one every 0.7 s. Nebula doesn't get them. It can't spell a word: a fragment is all consonants or all vowels. The links for Prism, Cathode and Copper are backordered with those chips.
+**The Cross-Bus** has no control. It's what happens when chips share memory. Mnemosyne's read heads now and then wander into the video chip's memory and play it as a wave, and a share of Dust's grains do the same, never a kick's. **To hear it: seat one of those two, then change the VIDEO socket and listen for what changes.** **To see the other one: seat Psalm in either sound socket and Glyph in VIDEO.** As it plays, dotted fragments of phoneme letters appear in the Glyph grid, like `D.T.K.P` or `OO.OH.AW`, at most one every 0.7 s. Nebula doesn't get them. It can't spell a word: a fragment is all consonants or all vowels. Prism and Cathode have links of their own, for when they're in the tray. **Seat Halcyon and Prism together, then raise Strangeness:** Prism's colour words sit on Halcyon's patch table, so when Corruption breaks a timbre, a colour goes wrong at the same moment, and they heal back together. A Bench Work edit to a Halcyon patch shifts a colour the same way. Cathode's link, the sound steering the beam, comes with Scope mode (Section 9), whose switch is backordered. Copper's is backordered with Copper.
 
 **SERVICE MENU** is at the very bottom, and it's where the settings live.
 
@@ -451,7 +452,7 @@ I've read this several times. I've put it on the fridge.
 
 | Law | Options | Effect |
 |---|---|---|
-| **Gravity** | None, Down, Well, Wind | Well pulls to the centre, Wind pushes sideways. Tilt is greyed out: TILT: SENSOR NOT FITTED. Backordered. |
+| **Gravity** | None, Down, Well, Wind, Tilt | Well pulls to the centre, Wind pushes sideways. **Tilt follows the real floor: tilt the phone and everything slides that way. Lay it flat and things float.** |
 | **Strength** | 0 to 2x | How hard. Dimmed when Gravity is None. |
 | **Edges** | Reflect, Wrap, Absorb | What the screen edge does to free matter and Pulses |
 | **Reflections** | 0 to 8 | How many times a Pulse may bounce. Each bounce is a quieter, later echo. |
@@ -459,6 +460,10 @@ I've read this several times. I've put it on the fridge.
 | **Elasticity** | Dead to Bouncy | Bounce, and how long things ring |
 | **Time** | Half, Normal, Double | Scales physics and wave speed. **The tempo doesn't change,** so Beat Rings move closer or further apart. |
 | **Interference** | Off, On | Where rings from two Pulsars at the same rate overlap, there are loud spots and silent spots. **Position becomes a gate.** |
+
+**To use Tilt: choose Tilt.** Some phones ask first whether the unit may read the motion sensor. Say yes. If Tilt arrived in a Cartridge or a Dice roll, the phone asks on your next tap on the void. Turning the screen sideways is fine: down stays the real down. With no sensor, or if you said no, it acts like Down and the panel says TILT: SENSOR NOT FITTED (or TILT: SENSOR REFUSED. DOWN INSTEAD). Nothing else changes. Tilt is only greyed out in a browser with no motion support at all.
+
+**UNDO** appears at the top of the Laws panel only when the Oracle (Section 10) has changed something that can still be put back. The small marks beside it count how many, up to 8. **Tap UNDO** to put back the newest one. If you've changed that thing yourself since, the tap does nothing, and that change drops off the list. It goes away when there's nothing left.
 
 **Change Gravity and one test Spark falls through the scene to show you.** That was somebody's idea, years ago. It's the kindest thing in the codebase.
 
@@ -474,7 +479,7 @@ I've read this several times. I've put it on the fridge.
 
 **Changing the Bay mid-crossing:** a new SPLIT lands, then pips walk back to where Threshold says. An unpinned video chip you swap is undone by the next downbeat after Threshold moves. **Pin the video to keep it.**
 
-**VISITOR CAST.** A switch each for the Saucer and the Surveyor. **Tap to invite or keep one out.** Keeping one out sends it away. The rest read NOT YET SEEN.
+**VISITOR CAST.** A switch for each Visitor you've met. The Saucer and the Surveyor are always there. **Tap to invite or keep one out.** Keeping one out sends it away. The others read NOT YET SEEN until they first turn up, and then they stay lit on this device. Cartridges don't carry it.
 
 **CARTRIDGES.** Section 11 covers them. **Type a TITLE, press Save.** Also **Share, To file** and **Open file.** Your shelf is listed below. **Tap a Cartridge to insert it.**
 
@@ -507,6 +512,7 @@ There isn't a panel. It's in the Action Row, and it deserves its own heading bec
 | **High contrast** | Off | Stronger pips, labels and lines |
 | **One-Finger Mode** | Off | Adds String and Void keys |
 | **Workbench** | On | Wide screens: panels stay open |
+| **MIDI in** | Off | Notes and knobs from a MIDI controller (Section 12). Turning it on asks the browser. The note reads Listening, No device yet, Access refused or Not in this browser. |
 | **INSTALL THIS UNIT** | | Appears when your browser offers it. WORKS OFFLINE. |
 | **SERVICE MANUAL** | | At the very bottom, marked LSD-23-SM REV.C. Downloads the Service Manual, a separate document. Not this one. |
 
@@ -610,7 +616,7 @@ What happens when you ask for more than twenty-three. Nothing fails. It degrades
 
 A **Style** is a genre rewritten as physics: tempo, scale, pattern, Laws and a list of **Taboos** (things the Governor blocks while the Leash is tight). A **Dimension** is a slot holding a Style with a palette and a kit. There's a one-to-one mapping of 23 to 23, which I've checked, because I check.
 
-Every Style names the chips it wants, and a Dimension opens on them if they're in stock. **Every sound chip is, so each one opens on its own.** The table names any that aren't Halcyon. Most of the video chips they want are backordered, so they open on **Nebula**. **Battle Circle** and **Bad Sector** get the **Glyph** they asked for.
+Every Style names the chips it wants, and a Dimension opens on them if they're in stock. **Every sound chip is, so each one opens on its own.** The table names any that aren't Halcyon. Most of the video chips they want aren't in the tray yet, so they open on **Nebula**. Arcade Cathedral, Bounce Cellar and Iron Gallop ask for Prism. Accretion, Squelch Orbit, Chrome Signal and Slow Phase ask for Cathode. Neon Tomorrow, Slow Collapse and Endless Road ask for Horizon (Section 9). **Battle Circle** and **Bad Sector** get the **Glyph** they asked for.
 
 | # | Dimension | Style | BPM | What it does | Intern's note |
 |---|---|---|---|---|---|
@@ -799,7 +805,90 @@ Liquid light. **Its 23 are fluid injectors:** points where matter pours light in
 
 The world as characters. **Its 23 are cells across the short side.** Each cell has one symbol and two colours, so when objects overlap they fight over colour. That's called attribute clash, and here it's a law. It costs very little to run, which makes it **the first thing to try on a hot phone.** Under Corruption the character set itself decays. Keep an eye on it. It may say things. I don't know why, and it isn't a bug, and I'm not filing it.
 
-The other five video chips in the tray are backordered: Prism, Cathode, Copper, Horizon and Silt. Marketing has prepared a very exciting announcement, for when they exist, and it's written on the back of my hand. I've checked the counter. No boxes.
+The other five video chips in the tray read NOT FABRICATED. Two are still backordered: Copper and Silt. Marketing has prepared a very exciting announcement for when they exist, and it's written on the back of my hand.
+
+The other three came this week, in unmarked boxes on the kitchen counter, with FT5's tape inside. I signed for them before anyone asked. Goods In is still me.
+
+**Not in the tray yet: Prism, Cathode and Horizon are built and boxed, but the Bay reads NOT FABRICATED for them, and nothing opens on them, until Copper and Silt arrive.** What follows is what each one does once it's in.
+
+### Prism (LSD-SP23): video. *"Sprites and palettes."*
+
+The world as a sixteen-bit picture: 224 lines along the short side, two scrolling layers behind, and sprites on top. Rings, Strings, Streams and Void rims are drawn on the layers. Masses, motes, Sparks, Pulsars, Visitors, String pins, Void cores, your fingers and the little flecks thrown off by collisions are all sprites.
+
+**Its 23 are sprites per scanline.** Any one horizontal line of the picture can show 23 sprites. Past that, the rest of that line isn't drawn. The chip takes turns over who gets the 23, so a crowded line flickers instead of losing the same thing for good. Your fingers, the breathing point and Void cores are drawn first and never take turns.
+
+**To watch it happen: line Masses up side by side across the screen.** Count to 23. The ones after that start blinking, and big ones lose slices. A big Mass is several sprites stacked, so it needs more than one of the 23 on every line it crosses. Its motes are sprites too.
+
+**Masses snap between four sizes as they grow:** 8, 16, 32 and 64 pixels. Hold one and watch it step.
+
+```
+   one scanline, 23 slots
+   |o o O o o O o o o o O o o o o O o o o o O o o|o o o
+   |<------------------ 23 ------------------>|  ^ blinking
+```
+
+| You hear | Prism shows |
+|---|---|
+| Pitch | How fast a sounding sprite wobbles, line by line. Low notes sway, high notes shiver. |
+| Loudness | The whole palette gets brighter, in visible steps, and loud matter moves up a palette |
+| Harshness | The Stream colours run faster. Streams flow by palette cycling: no pixel moves. |
+| A kick | A shock runs through the lines from the anchor, and the picture ripples sideways |
+| Too many on a line | Sprites flicker and vanish |
+
+Bass wobbles the back layer more than the front one. Light lingers round sounding things as dithered tiles, for as long as the sound rings, then goes back to black.
+
+**Taking turns is a kind of blinking, so plainly:** with Safe Light on, the turns are slowed to about six a second (twenty with it off), and Safe Light still checks the whole picture after the chip, as it does on every chip.
+
+**Crunch** shrinks the palette from 512 possible colours to 64, then to 8, tears sprites across the line, and makes motion step at the chip's tick rate. **Corruption:** its shapes live in a pattern table in the unit's memory, so damage draws the wrong tiles, and video glitches swap palettes on whole sprites. In a Fake Crash its own background tiles turn to garbage too, so even the holes you punch show some. It all heals.
+
+Arcade Cathedral, Bounce Cellar and Iron Gallop ask for it. Seat it with Halcyon for a **Sixteen**, and see the Cross-Bus (Section 7).
+
+### Cathode (LSD-VB23): video. *"Vector beam, warm phosphor."*
+
+One electron beam drawing lines on phosphor. Nothing is filled in. The dark disc of a Void is just where the beam never goes.
+
+**Its 23 are screen-lengths of beam per frame.** Every sixtieth of a second the beam can travel 23 times the long side of your screen. Every line costs its length. Moving with the beam off costs a third of the distance. The part of a ring that's off the screen isn't drawn: the beam jumps across, beam off, to where the ring comes back.
+
+When a picture needs more than 23, the beam can't finish it in one frame. It carries on next frame from where it stopped, so each line gets drawn less often and fades a little between visits. **The picture dims and flickers.** That's the limit. **To see it: throw a lot of Masses, or let a Pulsar fill the screen with rings.** A short picture does the opposite: the beam has time to linger, and its lines burn brighter. **Your fingers' crosses are always drawn first,** before anything else gets any beam.
+
+| You hear | Cathode shows |
+|---|---|
+| Pitch | A wave drawn on the line. Higher notes put more waves round a Mass. |
+| Loudness | The beam gets brighter |
+| Harshness | The wave goes from smooth to jagged |
+| A kick | The whole picture jumps |
+| Too much to draw | The refresh falls, and the picture dims and flickers |
+
+A String is drawn as its own wave. A Mass is a ring with a smaller hot ring inside, and motes as little diamonds. A Pulsar is a starburst. Visitors are always mint. Everything else uses one or two phosphor colours picked to match the Dimension: warm ones get amber, green ones get green, blues and greys get white. The phosphor holds light for as long as the sound rings, so a wet scene smears and a dry one stays sharp. Its lines are thin, and Safe Light still checks the whole picture after the chip.
+
+**Crunch** makes the beam wobble with the load and the bass, blooms it, and coarsens its steps, so curves go stair-shaped. **Corruption:** the beam's coordinates get damaged and it shoots off across the screen, drawing long stray lines. Its shapes and its lettering live in a vector table in the unit's memory, so a bad byte can bend a Pulsar or a letter. It heals.
+
+**Scope mode** lets the stereo sound steer the beam itself, so the sound draws itself on the screen. The switch for it is backordered. It lives in the vector table, though, which means Corruption can find it before I do.
+
+Accretion, Squelch Orbit, Chrome Signal and Slow Phase ask for it. Seat it with Marrow for a **Cabinet**.
+
+### Horizon (LSD-PG23): video. *"Flat-shaded depth."*
+
+The void tips over and becomes a floor. It runs away from you to a horizon, and fog hides how little of it there really is. Pulses roll across it as ripples. Matter floats above it as faceted bodies, drawn at about 240 pixels on the short side, and every corner of every polygon snaps to that grid, so things wobble a little as they move. That's not a fault. It came out of the box like that.
+
+**Its 23 are polygons per object.** Every object is made of exactly 23, whatever its size, so a big Mass is as crude as a small one, only bigger. They're never added or thrown away. A polygon that isn't in place on its body is still drawn: circling it, flying off it, or lying on the floor under it. A Mass at rest keeps 20 on its body, and the other three orbit it as motes. A ring is 23 segments.
+
+- **Touch where you'd touch on any other chip.** Everything is exactly where it is on Nebula, so a finger lands on what's under it. The floor under your finger lights up while you touch, and a Mass you're charging shows its size there as a ring.
+- **Throw two Masses into each other.** Each throws shards of itself, its own polygons, and they fly home in about a second.
+- **Crowd the stage.** As Pressure rises, every body gives up polygons: 4 at stage 2, 8 at stage 3 and 13 at stage 4, never keeping fewer than 3. The ones it lost circle it. Rings and Strings get gaps, and the missing segments lie on the floor beneath them.
+- **Watch the floor.** A high note raises tall ripples under whatever is playing it, and a low one rolls long, low waves. Loud music lights the floor and the fog, and the horizon starts to glow. A harsh sound makes polygons jitter. The kick heaves the whole floor.
+
+Visitors are made of 23 too. The Saucer's seven lamps fold into its beam while it scans. The Surveyor lays its own polygons round its Pulsar as markers, one for each step it tends.
+
+**Crunch** takes pixels, colours and precision away: fewer colours, a coarser grid for the corners to snap to, polygons breaking off their bodies near the top, and motion that steps at the chip's tick rate. **Corruption** reaches its mesh table in the unit's memory, so shapes go wrong and come back as it heals, and a video glitch flings single corners off to wild places for a frame.
+
+On a weaker device it drops the reflections in the floor first, then thins the loose shards that are only decoration, then the glow. The 23 stay. Nobody has measured it on your phone, including me.
+
+Neon Tomorrow, Slow Collapse and Endless Road ask for it. Seat it with Psalm for a **Deluxe**.
+
+> **Tape inside the Horizon box, signed FT5:** *The floor is not there.*
+
+I've walked on it, on screen. It held.
 
 > **TICKET #0552. OPERATOR 24 ... NO RESPONSE.**
 > **Reporter:** Not recorded. **Assignee:** Blank. I assign it to myself on Mondays. By Tuesday it's blank.
@@ -826,15 +915,31 @@ The other five video chips in the tray are backordered: Prism, Cathode, Copper, 
 | Under 0.3 | None | Nothing | |
 | 0.3 to 0.55 | **1 FLICKER** | Rare, brief bit flips. Was that a glitch? | 1 byte every 2 s |
 | 0.55 to about 0.68 | **2 SLIP** | Voices swap patches, colours bleed | 4 bytes/s |
-| About 0.68 and up | **3 ROT** | Tables scramble, drum programs mutate | 23 bytes/s |
+| About 0.68 to 0.8 | **3 ROT** | Tables scramble, drum programs mutate | 23 bytes/s |
+| 0.8 to 0.9 | **4 MUTINY** | Drum programs overwrite each other. At Feral, the Governor's own tables get hit. | 230 bytes/s |
+| 0.9 and up | **5 FAKE CRASH** | Mutiny, and now and then the whole machine goes down. See below. | 230 bytes/s |
 
-Stages 4 and 5 are backordered. **Under 0.1 (Alone) there's no Corruption from any cause, except the Stress button.** Pressure stage 4, or Heat and Crunch both at maximum, raises the stage by one, up to the cap.
+**Under 0.1 (Alone) there's no Corruption from any cause, except the Stress button.** Pressure stage 4, Heat and Crunch both at maximum, or a Parasite near your things raises the stage by one, up to the cap. Most Styles cap it below 5. Only four Dimensions let it reach the Fake Crash: Arcade Cathedral, Cartridge Burn, No Permission and Bad Sector.
 
-**The Leash contains it.** At Locked, only timbre and colour can go wrong, and rhythm and key stay perfect. Groove adds drum programs and short disruptions. Drift lets tables and Laws be hit. At Feral, the Governor's own memory would be next, but that needs a stage that's backordered. **To enjoy it safely: raise Strangeness with the Leash tight.**
+**The Leash contains it.** At Locked, only timbre and colour can go wrong, and rhythm and key stay perfect. Groove adds drum programs and short disruptions. Drift lets tables and Laws be hit. At Feral, from stage 4, the Governor's own memory is in reach: the grid, the swing, the key and the scale itself. **To enjoy it safely: raise Strangeness with the Leash tight.**
 
 **Fault lines** appear at the bottom of the screen, such as `STAGE 2 SLIP`, `FAULT 0x17: CHECK THE WIRING` and `VOICE MAP SLIP AT $2044`. Many give the address in Working Memory that was hit. They block nothing, and they fade by themselves. Some of them refer you to appendices. I've looked for the appendices. There's a Service Manual in the SERVICE MENU now, and I've looked in that too.
 
 **[16]** *0x17 is twenty-three, in hexadecimal. Compliance has looked up 0x18, and isn't discussing it. — Compliance*
+
+### The Fake Crash
+
+**It isn't broken. It looks broken.** At stage 5, with the Leash at 0.5 or looser, the picture can lock into a screen of garbage tiles and the sound can freeze into a short, buzzing loop, for 1 or 2 bars. Then, on a downbeat, the machine boots again with its chime, and the groove comes back where it would have been.
+
+- **Touch still works.** **Touch the garbage** to punch a hole and see the world still going underneath. **Each new touch stutters the buzz.** Anything you make meanwhile is really there when it comes back.
+- **The reboot heals everything.** All damage and all stuck bits are gone, as if you'd pressed Reseat.
+- **To end it early: press Reseat** (or **R**). It ends on the next downbeat.
+- It happens at most once every 23 bars, and never in Hold. On a Leash tighter than 0.5 it never happens: you get Mutiny instead, because the Keeper's beat comes first. The panels stay usable the whole time.
+- **Safety, plainly:** the garbage is dim, and it doesn't move or flicker. It changes the screen once when it starts and once when it ends. Safe Light still checks it, like everything else. With **Reduced motion** on, it fades in and out instead of cutting. The buzz goes through the limiter like every other sound.
+
+The boot screen afterwards starts `WARM START ... NOTHING HAPPENED`. **[17]**
+
+**[17]** *Compliance agrees with the boot screen. — Compliance*
 
 ### Reseat, and healing
 
@@ -875,7 +980,7 @@ From stage 2 up, at most once in 46 bars, the last bar plays again, with its lig
 | **Drag it** | Moves it, against its protests |
 | **Throw matter into it** | Feeds it: it gets busier and stays longer |
 | **Throw it hard, or fling it off-screen** | It leaves, and may come back |
-| **Hold it** | Inspector: **PIN**, **SEED**, **DISMISS** |
+| **Hold it** | Inspector: **PIN**, **SEED**, **DISMISS**, and **UNDO** on the Oracle |
 | **Get it swallowed by a Void** | Traps it and captures its sound. It can't be swallowed mid-dart. |
 | **Turn it off in VISITOR CAST** | Keeps that type out |
 
@@ -883,11 +988,33 @@ From stage 2 up, at most once in 46 bars, the last bar plays again, with its lig
 |---|---|---|---|
 | **The Saucer** | Hovers, then darts at right angles. Scans a Mass with its beam for a bar, abducts it, holds it for 1 to 4 bars, then puts it back somewhere else with an altered patch. That wears off after 8 bars. Other voices using the same patch change too. | A gliding theremin. The beam is a rising sweep. | **Grab the Mass while it's being carried:** it's yours again, unaltered. **Reseat** ends an alteration early. It likes big Masses left alone for 8 bars, so touch them or don't. |
 | **The Surveyor** | Plants a temporary Pulsar firing a spaced-out rhythm of 3 to 7 hits in 16 steps, with markers lighting around it. It rechooses every 4 bars, and stays 8 to 16. | Clean ticks and tuned pings that interlock with your beat. | **Drag the Surveyor and drop it on its marker ring.** That step becomes fixed, and its rhythm works around it. Deleting its Pulsar sends it home. Your Pulsars outrank its one. |
+| **The Swarm** | A flock of 23 to 64 motes that fly together, steer round Masses and split round Voids. Up to 8 of them are real Sparks, and the rest are just the flock. Stays 6 to 16 bars. | A cloud of hats, thicker the bigger and busier the flock. Its Sparks tick on whatever they hit. | **Put a finger down and move it:** the flock follows, and keeps following for a second and a half after you lift. **Lead it across a String** to pluck it. **Throw matter into it** and the flock grows, up to 64. |
+| **The Mimic** | Listens to your taps and to anything you strike directly. Your Pulsars' rings don't count. After a bar of silence from you, it plays your last phrase back: as many notes as the phrase had (up to 8, within 2 bars), starting where it started, in an order it worked out from everything you've played lately. Every answer is a bit more wrong than the last: 5% of the notes at first, then 5% more each time, up to 30%. Stays 8 to 16 bars, and one more for each answer. | Your own heights and your own patch, slightly off. | **Play at least two notes, then stop for a bar.** Keep playing and it learns more. Ignore it for 16 bars and it loses interest. Anything you played more than 32 bars ago is forgotten. |
+| **The Gardener** | Lands and grows a branching plant out of Strings, one String a bar, at most 8, each new one growing from the end of an older one. It stays up to 32 bars, and its Strings go with it. | Plucks its Strings every bar, up and back down in eighths. More branches, busier pattern. Your rings and Sparks pluck them too. | **Delete one of its Strings** (hold it, then DELETE, twice) and everything that grew from it goes too. **Delete the first one** and the Gardener leaves. **Throw a Mass or Sparks into it** and it grows another String straight away. |
+| **The Hive** | Settles on the first three Beat Rings round your anchor Pulsar, as 16 cells on each. Once a bar, every cell lives or dies by its neighbours. A sweep goes round once a bar, and each live cell ticks as it passes. It starts from your anchor pattern: kicks on the inner ring, snares on the middle. A ring that dies out gets new cells. Stays 8 to 16 bars. | Ticks and blips, in step. The inner ring is loudest. | **Tap a cell** to add it or kill it. **Raise Heat:** from 0.5 the cells change twice a bar, and from 0.8 four times. |
+| **The Oracle** | Keeps to the edge of the screen, dim. Every bar whose number is a multiple of 23, it changes one thing at random: a Law, one chord of the Tide, or one step of the anchor pattern (never the first step). A bar before, it sinks low and rings one deep bell. It stays for one to three of these. | One deep bell, then the change. | **It can't be stopped.** **Hold it and tap UNDO** to put its last change back. **After it's gone, tap UNDO at the top of the Laws panel.** It remembers its last 8 changes. It won't undo something you've changed yourself since. |
+| **The Parasite** | Creeps towards your hottest Mass or String and clings on. Every 4 bars it takes one unit from it, up to 4: the thing goes quieter. Its timbre goes wrong too (real damage, in Working Memory), and a Mass it bumps into catches that for 8 bars. Corruption goes up one stage while it's attached or near your things. It holds no pips of its own. If nothing suits it for 16 bars, it gives up and goes. | Whatever it's attached to, fading. | **Throw the thing it's on, or drag it fast:** that shakes it off, and it leaves. **Drag the Parasite off** to free its host, though it'll go looking again. **Get it into a Void** while it's loose. If a Void swallows the thing it's on, it drops off right there. Once it lets go, the units come back and the damage heals. |
 | | | | |
 
 The first Saucer has a special contract. **After five minutes of total play, one passes through, once, whatever the Strangeness.** It stays a few bars, abducts nothing and ignores PIN. Then you've met.
 
-The other Visitors are backordered. Six lights in the cast list read NOT YET SEEN.
+**What you'll see.** The Swarm is a mint shape with its Sparks flying round it, and the rest of the flock as faint specks that light up when it plays. The Hive's live cells sit on the Beat Rings round your Pulsar, and each one flares as the sweep passes it. How they're drawn depends on the video chip:
+
+| Chip | The Swarm's flock | The Hive's cells |
+|---|---|---|
+| **Nebula** | Pinpoints of mint | Mint dots, and a thin spoke for the sweep |
+| **Glyph** | Drifting `'` `` ` `` `,` `.` | Shade blocks, densest where the sweep is |
+| **Horizon** (Section 9) | Fifteen loose polygons, however big the flock. That's all it has to spare. | Lit tiles on the floor that stand up as the sweep crosses them |
+
+If the Hive can't find a Pulsar of yours, you'll only see it hopping round the empty spot where its rings would be.
+
+Each light in the VISITOR CAST list reads NOT YET SEEN until that Visitor first turns up. **Once you've met one, it stays lit on this device,** and you can keep it out from then on. Cartridges don't carry it.
+
+Compliance has asked that nobody count the Swarm. I'd already done it. The number was fine. It was a different number the second time.
+
+> **Note taped inside the Oracle's housing, signed FT5:** *Serviced it. It said the service was always going to happen.*
+
+If the Gardener's plant spells something, it doesn't.
 
 > **TICKET #0138. Blank row in the Visitor table above.**
 > **Reporter:** Compliance. It's in the master copy too. I've deleted it four times. I've stopped deleting it.
@@ -902,6 +1029,14 @@ The other Visitors are backordered. Six lights in the cast list read NOT YET SEE
 *Site Rule 15: Facilities has keys.*
 
 *Site Rule 16: If you hear that bar again, carry on.*
+
+### Attract Mode
+
+**Leave it alone for 2.3 minutes** and the Visitors take over, like a cabinet in an empty arcade. A touch, or moving a control, resets the count. Changing a SERVICE MENU setting or loading a Dimension doesn't, so a Flight Plan can play to an empty room. They start turning up even at Alone, more of them the longer it runs, and they play a piece on their own. The Parasite doesn't come to these, and Corruption doesn't go up for it. The count stops while you're in Hold or stopped.
+
+**Touch anywhere to take back over.** Nothing stops when you do. Visitors who came during Attract Mode finish their stay and leave by themselves, and after that it's your Strangeness setting again.
+
+It makes a decent screensaver. Compliance has asked me to stop calling it that, because of the screens.
 
 ---
 
@@ -924,9 +1059,9 @@ A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masse
 
 **Your session saves itself every 23 seconds, and when you leave the tab.** Your last world comes back at the next first touch. You don't need to do anything. If it comes back with no Pulsar in it, the heartbeat comes in again, so there's always something keeping time. Twenty-three seconds is the only thing around here that's on time.
 
-**[17]** *No service level should be inferred. — Compliance*
+**[18]** *No service level should be inferred. — Compliance*
 
-**[18]** *it's on time. — F.*
+**[19]** *it's on time. — F.*
 
 ### Share links: same network, for now
 
@@ -1005,6 +1140,45 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 
 **On a slider with keyboard focus:** arrow keys move it, Shift moves it further, Page Up and Page Down jump, Home and End go to the ends. On the SPLIT row, arrow keys move the join one unit. **Tab** moves through panel controls. In the Inspector, arrow keys change the selected value, and Shift makes it five steps.
 
+### Gamepad
+
+**Plug things in. Nothing needs them.** Everything here does something you can already do with a finger. It's just quicker.
+
+**Press any button to wake it.** Two small rings appear: those are your two fingers. They fade when you leave the pad alone for a few seconds.
+
+| Control | What it does |
+|---|---|
+| **Left stick / right stick** | Move finger L / finger R |
+| **A or LB** (hold) | Finger L on the glass: tap, hold, drag, flick and throw, exactly like a finger |
+| **RB** (hold) | Finger R on the glass |
+| **LB and RB together** | Two fingers. **Let go for a String between them. Bring the sticks together for a Void.** |
+| **X** | Sparks at finger L, thrown along the left stick |
+| **Y** | Pulsar at finger L |
+| **B** (hold) | Void at finger L, growing while held |
+| **LT / RT** | Pull Crunch / Heat up from where it is. Let go and it goes back. |
+| **Start** | Hold. Twice: full stop. |
+| **Back** | Capture. Hold to arm Capture Next. |
+| **D-pad up** | Dice |
+| **D-pad down** (hold) | Big Crunch. Let go to Bang. |
+| **D-pad left** | Reseat |
+| **D-pad right** | Macro Deck |
+
+Only the first pad plays. Unplug it mid-gesture and everything it was holding lets go.
+
+### MIDI
+
+**Turn on MIDI in, in the SERVICE MENU, then play.** Any channel.
+
+| Input | What it does |
+|---|---|
+| **Notes 36 to 58** | Strike your objects in the order you made them, like the number row, as hard as you hit. That's 23 pads. A pad with no object to strike makes a Pulse instead. |
+| **Any other note** | A Pulse. The note's name sets how far across, and its octave how high up. |
+| **Sustain pedal** | Hold while it's down |
+| **CC 70 to 74** | Leash, Crunch, Heat, Threshold, Strangeness |
+| **CC 75 to 78** | Viscosity, Elasticity, gravity Strength, Reflections |
+
+Clock sync is backordered.
+
 *Site Rule 19: [Removed for servicing.]*
 
 ---
@@ -1013,7 +1187,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 
 Compliance asked me to stop keeping this. So far, the things that are twenty-three:
 
-Operators. Tone cells. Time slots on one wire. Memory pages. Circuit units. Formant resonators. Grain generators. Fluid injectors. Cells across Glyph. Psalm's phonemes. Three full voices and a filter on Marrow. Four full voices and a vaguer one on Psalm. Pips on the SPLIT row, and both sides of any split, added up. Fault 0x17, in hexadecimal. Dimensions. Styles. Ghosts. Flight Plan steps. Minutes of WAV. Seconds between autosaves. Bars in an Epoch. Bytes per tick of healing. Masses. The default random seed. Ticks round the Inspector ring, which I counted with a ruler. Bytes per second at stage 3. The name of the product.
+Operators. Tone cells. Time slots on one wire. Memory pages. Circuit units. Formant resonators. Grain generators. Fluid injectors. Cells across Glyph. Psalm's phonemes. Three full voices and a filter on Marrow. Four full voices and a vaguer one on Psalm. Pips on the SPLIT row, and both sides of any split, added up. Fault 0x17, in hexadecimal. Dimensions. Styles. Ghosts. Flight Plan steps. Minutes of WAV. Seconds between autosaves. Bars in an Epoch. Bytes per tick of healing. Masses. The default random seed. Ticks round the Inspector ring, which I counted with a ruler. Bytes per second at stage 3. Bars between Fake Crashes, at least. Bars between the Oracle's readings. The smallest Swarm. MIDI pads that strike. Sprites on one line of Prism. Screen-lengths of Cathode's beam in a frame. Polygons in anything on Horizon. The name of the product.
 
 I've also been here twenty-three weeks. I don't think that's anything.
 
@@ -1079,6 +1253,32 @@ Your chip may be doing what it does.
 3. **Is a pad pumping on Marrow?** That's the one filter. **Lower the kick's Grip in Bench Work, or mute the kick.**
 4. **Is the second chip barely there?** **Check SPLIT.** It may be holding very few units.
 
+### The screen froze into tiles, and it's buzzing
+
+That's the Fake Crash (Section 10). Nothing is broken.
+
+1. **Wait a bar or two.** It reboots by itself on a downbeat.
+2. **Press Reseat** (or **R**) to end it on the next downbeat.
+3. **To stop it coming back: tighten the Leash below 0.5, or lower Strangeness below 0.8.**
+
+### Tilt does nothing
+
+1. **Is Gravity set to Tilt** in the Laws panel? **Tap Tilt again** if the phone hasn't asked yet.
+2. **Does the panel say TILT: SENSOR REFUSED. DOWN INSTEAD?** You said no. Allow motion access for this page in your browser's site settings, then **tap Tilt again.**
+3. **Does it say TILT: SENSOR NOT FITTED?** This device has no sensor the browser can read. It plays as Down.
+
+### MIDI does nothing
+
+1. **Is MIDI in on** in the SERVICE MENU? Read its note.
+2. **Not in this browser:** use a current browser that offers MIDI. **Access refused:** allow MIDI for this page in the browser's site settings, then switch MIDI in off and on. **No device yet:** plug the controller in, or switch it on.
+
+### Things blink, or the picture goes dim and flickery
+
+Your video chip may be doing what it does.
+
+1. **Prism: things are blinking.** More than 23 sprites share a line. **Spread them out up and down the screen,** or let a few Masses fuse.
+2. **Cathode: the picture is dim and flickery.** It has more than 23 screen-lengths to draw. **Remove some Pulses and Masses,** or slow a Pulsar's rate. A Dimension with lots of Pulsars will do this on purpose.
+
 ### It doesn't match on another device
 
 **On Marrow, it won't quite.** Every browser has its own filter curve, and it doesn't travel in a Cartridge. **Other differences: check X-Ray for a NOTE row,** which means a chip it asked for isn't here.
@@ -1091,6 +1291,8 @@ Your chip may be doing what it does.
 |---|---|
 | **Action Row** | Capture, Hold, Dice, Big Crunch, Reseat and Panic, in the Macro Deck |
 | **Anchor** | The oldest Pulsar. Plays the Style's pattern. Guarded by the Keeper. |
+| **Attract Mode** | What the Visitors do when nobody's touching it |
+| **Beam** | On Cathode, the one point of light that draws everything. 23 screen-lengths a frame. |
 | **Beat Rings** | Circles around a Pulsar showing where each beat falls |
 | **Bench Work** | Folded Chip panel section. Voids the warranty. |
 | **Big Crunch, Bang** | Everything falls to the centre, then flies out on a downbeat |
@@ -1104,6 +1306,7 @@ Your chip may be doing what it does.
 | **Dimension** | One of 23 slots: a Style, palette, kit and chips |
 | **Epoch** | Slow change on a 23-bar arc |
 | **Facilities** | A person. I've asked. |
+| **Fake Crash** | Corruption stage 5. Looks broken. Isn't. Reboots on a downbeat. |
 | **Flight Plan** | A chain of Dimensions that plays itself |
 | **FM** | One oscillator bending another's pitch. Halcyon's whole deal. |
 | **Formant** | A resonance that makes a vowel a vowel. Psalm has 23 resonators to make them with. |
@@ -1126,16 +1329,19 @@ Your chip may be doing what it does.
 | **Parked, free** | Parked stays on its beat, ignoring gravity. Free obeys every Law. |
 | **Patch** | A set of timbre settings |
 | **Phoneme** | One of Psalm's 23 sounds of speech |
+| **Phosphor** | What Cathode's beam lights up. It glows, then fades. |
 | **Pressure** | How overloaded the pool is: Abundant, Thin, Share, Crush |
 | **Queue, the** | Our ticketing system. Only issues multiples of 23. I've asked. That was #0529. |
 | **Read head** | Mnemosyne's right to be heard. It has four. |
 | **Reseat** | Clears all Corruption on the next downbeat |
 | **Routing** | Which of two sound chips plays which kind of matter |
 | **Safe Light** | The flash limiter. See Section 3. |
+| **Scanline** | One row of Prism's picture. There are 224 along the short side. |
 | **Service Manual** | The other document. SERVICE MENU, at the bottom. |
 | **SERVICE MENU** | The settings. Bottom of the Chip panel. |
 | **Silicon** | Marrow's filter curve: one per browser, on each device |
 | **Split** | How the 23 divide between two sound chips. Each keeps at least 1. |
+| **Sprite** | On Prism, a small stamped picture on top of the layers. 23 to a line. |
 | **Strangeness** | How many Visitors, and how much Corruption |
 | **su** | The short side of your screen is 1 su |
 | **Style** | A genre rewritten as physics |
@@ -1261,5 +1467,6 @@ It's enough for a kick.
 |---|---|---|
 | 23 (of 1) | 0.1.0, f7e7edb | First printing. Everything. |
 | 23 (of 2) | 0.1.0, 13cf216 | Added Tin Whisker, Mnemosyne, Marrow, Psalm and Dust (Section 9). Bay rewritten for Sound B, SPLIT, routing, Consoles, per-chip Hack Library and the Cross-Bus (Section 7). Threshold now has a Choose B button and crosses sound chips by pips. Action Row key renamed Big Crunch. Tempo slider now 40 to 190. PATCH names follow the chip. IMMORTAL removed from Pulsars. Ghost capture now gives messages. Unseated chip edits now save. Dimension table, Keeper costs, Dice, messages, running count, glossary and troubleshooting updated. Tickets #0092, #0115, #0161, #0230, #0253, #0276 and #0299 closed; #0322 and #0552 added. Also: Psalm and Glyph's phoneme fragments, Void captures going to Mnemosyne, Dust clouds dropping under kicks, output colour following a chip's share, and what pins and Bay changes do during a crossing. |
+| 23 (of 3) | 0.1.0, 067f89e | Added the Swarm, Mimic, Gardener, Hive, Oracle and Parasite to the Visitor table, with how each is drawn on Nebula, Glyph and Horizon, and Attract Mode (Section 10). Cast lights now stay lit on the device once a Visitor is met (Sections 7, 10). Oracle UNDO in the Inspector and at the top of the Laws panel (Sections 6, 7). Corruption stages 4 MUTINY and 5 FAKE CRASH, with the Fake Crash's safety behaviour (Sections 3, 10); the Parasite raises the stage. Tilt gravity (Section 7). Gamepad and MIDI in, with a SERVICE MENU setting (Sections 7, 12). Prism, Cathode and Horizon written up (Section 9), marked as built but not yet in the tray, with the Halcyon and Prism Cross-Bus link (Section 7) and the Dimensions that ask for them (Section 8). Service Manual in the SERVICE MENU, address-bearing fault lines and a glossary row (applied earlier this session, recorded here). Running count, troubleshooting and glossary updated. Footnotes in Section 11 renumbered to [18] and [19]. |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*
