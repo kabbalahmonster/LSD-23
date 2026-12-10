@@ -588,3 +588,11 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Changed behaviour:** in Glyph, punctuation is exempt from the Visitor blink (otherwise dozens of motes would flash as solid cells); a Visitor's orbiting dot no longer blinks.
 - **Contract (lead):** `SH.attract = 61` and `SH.oracleUndo = 62` named in `protocol.ts`; the director and UI now read them from there.
 - **Open:** a Hive with no Pulsar has no centre in the snapshot, so no chip can draw its cells then.
+
+### Prism and Cathode (specialist report, merged)
+- **Memory:** Prism pattern atlas $7800–$87FF; Cathode vector ROM $8800–$8FFF (registers, 64 shapes, stroke font). Both installers in `ROM_INSTALLERS` (lead). Copper and Silt told to stay in $9000–$AFFF or $B4E0–$BFFF.
+- **Prism:** CPU compositor per scanline into a 224-line indexed picture; GPU does colour lookup, scale-up, glow. Atlas pixels are shade codes, sprites carry a hue; 9-bit colour. Sprites 8/16/32/64 px (64 uses 2 slots a line). Fingers and Void cores never rotate out. Flicker claim order turns at 6 Hz under Safe Light, 20 Hz without. Muted/dying matter in shadow mode.
+- **Halcyon + Prism Cross-Bus:** Halcyon's patch table folds onto Prism's colour RAM; only bytes that differ from the factory table XOR in, only with Halcyon's magic byte present; black and transparent never touched.
+- **Cathode:** "screen-length" is the long side; blank travel costs a third; rolling refresh when over budget, fingers first. Short pictures burn brighter (0.7–1.5). Scope mode rebuilds the signal from the Chip Report (a true sample tap would need a new channel). Phosphor auto picks amber/green/white from the Dimension accent; Visitors stay mint. A LONG coordinate flag the factory ROM never sets makes Corruption throw long stray lines.
+- **Open:** Cathode's phosphor ($8802) and scope ($8803) registers have no touch control yet (rule 11 says every musical result by touch; these are visual, flagged for the owner).
+- **Verified:** shaders compile and both boot screens play in lab E on SwiftShader. Flash checks pass before Safe Light. Frame rates under load (~14–18 fps on SwiftShader, quality 3) aren't trustworthy; Prism's CPU side ~25 ms/frame under load 8–13, unmeasured on a quiet core.
