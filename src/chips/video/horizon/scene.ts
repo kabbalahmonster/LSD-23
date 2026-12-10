@@ -21,6 +21,7 @@ import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_PO
 import { Kind, Flag, Role } from '../../../core/types';
 import { HDR } from '../../../memory/map';
 import type { VideoFrame } from '../types';
+import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { HorizonCamera, FOCAL, T_OBJ_MAX, T_FLOOR_MAX } from './camera';
 import { FACETS, MESH, MESH_COUNT, MESH_FLOATS, REST_BODY, readHorizonRom } from './mesh';
@@ -265,7 +266,69 @@ export function lossFor(stage: number, crunch: number, gather: number): number {
   return p + c + Math.round(gather * 10);
 }
 
+/** Stream energies (27) in the Dimension's kind colours: Plasma the Stream's, Fire the Mass's ember, Lightning the Pulse's, Acid the String's. */
+const ENERGY_KIND = [Kind.Stream, Kind.Mass, Kind.Pulse, Kind.String];
+
 export class HorizonScene {
+  /** Stream energies (27): shapes as glowing triangles hovering over the floor, in su (energy-shapes.ts). */
+  private eKinds: ArrayLike<number> = new Float32Array(24).fill(1);
+  private eK = Kind.Stream * 3;
+  private readonly eA = new Float64Array(3);
+  private readonly eB = new Float64Array(3);
+  private readonly eSink: EnergySink = {
+    line: (x0, y0, x1, y1, I, w) => this.eLine(x0, y0, x1, y1, Math.max(0.0015, w), I),
+    dot: (x, y, r, I) => {
+      if (!(I > 0.02)) return;
+      const c = this.eKinds;
+      const k = this.eK;
+      this.diamond(x, y, Math.max(0.003, r), c[k], c[k + 1], c[k + 2], I);
+    },
+    ring: (x, y, r, I) => {
+      if (!(I > 0.02)) return;
+      const N = 16;
+      for (let q = 0; q < N; q++) {
+        const a0 = (q / N) * Math.PI * 2;
+        const a1 = ((q + 1) / N) * Math.PI * 2;
+        this.eLine(x + Math.cos(a0) * r, y + Math.sin(a0) * r, x + Math.cos(a1) * r, y + Math.sin(a1) * r, 0.002, I);
+      }
+    },
+    tone: (e) => {
+      this.eK = (ENERGY_KIND[e] ?? Kind.Stream) * 3;
+    },
+  };
+
+  /** A thin glowing quad between two screen points, lifted to object height. */
+  private eLine(x0: number, y0: number, x1: number, y1: number, w: number, I: number): void {
+    if (!(I > 0.02) || this.glow.full(2)) return;
+    const cam = this.cam;
+    const A = this.eA;
+    const B = this.eB;
+    const t0 = cam.objectT(y0, w);
+    const t1 = cam.objectT(y1, w);
+    cam.point(x0, y0, t0, A);
+    cam.point(x1, y1, t1, B);
+    const dx = B[0] - A[0];
+    const dy = B[1] - A[1];
+    const d = Math.hypot(dx, dy);
+    if (!(d > 1e-7)) return;
+    const nx = (-dy / d) * w * 0.5;
+    const ny = (dx / d) * w * 0.5;
+    const c = this.eKinds;
+    const k = this.eK;
+    const r = c[k] * I;
+    const g = c[k + 1] * I;
+    const b = c[k + 2] * I;
+    const n0 = t0, n1 = t1;
+    const G = this.glow;
+    G.vert(A[0] + nx * n0, A[1] + ny * n0, A[2], r, g, b, 0);
+    G.vert(B[0] + nx * n1, B[1] + ny * n1, B[2], r, g, b, 0);
+    G.vert(B[0] - nx * n1, B[1] - ny * n1, B[2], r, g, b, 0);
+    G.vert(A[0] + nx * n0, A[1] + ny * n0, A[2], r, g, b, 0);
+    G.vert(B[0] - nx * n1, B[1] - ny * n1, B[2], r, g, b, 0);
+    G.vert(A[0] - nx * n0, A[1] - ny * n0, A[2], r, g, b, 0);
+    this.decoTris += 2;
+  }
+
   readonly cam = new HorizonCamera();
   readonly solid = new TriBuffer(9000);
   readonly glow = new TriBuffer(7000);
@@ -546,6 +609,9 @@ export class HorizonScene {
       }
     }
 
+    // ── Stream energies (27): Acid pools and drops, Lightning arcs ──
+    this.eKinds = f.palette.kinds;
+    drawEnergyFx(f.snap, f.sampleRate, 0.9, f.reducedMotion, this.eSink);
     // ── Transient ripples ──
     this.drawRipples();
     // ── Decorative debris (thrown by audible events only, rule 1) ──
@@ -1306,6 +1372,8 @@ export class HorizonScene {
     const t = cam.objectT(hy, width);
     this.lightUnder(hx, hy, t, width * 2, r, g, b, bright * 0.2 + amp * 0.6 + st.flash * 0.8);
     this.pitchRipple(hx, hy, pitch, amp, Kind.Stream, width * 2);
+    this.eKinds = f.palette.kinds;
+    drawStreamEnergy(s, o, f.time, bright, f.reducedMotion, this.eSink); // Fire, Lightning, Acid shapes (27)
   }
 
   /** A ribbon vertex: screen point (sx, sy) offset by (ox, oy) on screen and oz toward the camera, hovering. */

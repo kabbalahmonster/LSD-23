@@ -25,6 +25,7 @@ import { Kind, Flag } from '../../../core/types';
 import { VState, Visitor } from '../../../visitors/types';
 import type { Palette } from '../palette';
 import type { VideoFrame } from '../types';
+import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { FrameSignals, hash01, SIGNAL_HITS } from '../signals';
 import { CP_LINE_SLOTS, CP_PROFILE, progSine, type CopperProgram } from './program';
@@ -62,7 +63,38 @@ const PRIO_DECOR = 0.12;
 
 const tone = (v: number) => (v <= 0.85 ? v : 0.85 + 0.15 * (1 - Math.exp(-(v - 0.85) / 0.15)));
 
+/** Stream energies (27) in the Dimension's kind colours: Plasma the Stream's, Fire the Mass's ember, Lightning the Pulse's, Acid the String's. */
+const ENERGY_KIND = [Kind.Stream, Kind.Mass, Kind.Pulse, Kind.String];
+
 export class CopperList {
+  /** Stream energies (27): shapes as spans, in su through px / ln (energy-shapes.ts). */
+  private eKind: number = Kind.Stream;
+  private ePrio = 0;
+  private eTag = -4;
+  private readonly eSink: EnergySink = {
+    line: (x0, y0, x1, y1, I, w) => {
+      if (!(I > 0.02)) return;
+      const c = this.kindC;
+      const k = this.eKind * 3;
+      this.seg(this.px(x0), this.ln(y0), this.px(x1), this.ln(y1), Math.max(0.6, w * this.k * 0.5), c[k] * I, c[k + 1] * I, c[k + 2] * I, this.ePrio, this.eTag);
+    },
+    dot: (x, y, r, I) => {
+      if (!(I > 0.02)) return;
+      const c = this.kindC;
+      const k = this.eKind * 3;
+      this.disc(this.px(x), this.ln(y), Math.max(0.7, r * this.k), c[k] * I, c[k + 1] * I, c[k + 2] * I, 0, this.ePrio, this.eTag);
+    },
+    ring: (x, y, r, I) => {
+      if (!(I > 0.02)) return;
+      const c = this.kindC;
+      const k = this.eKind * 3;
+      this.ring(this.px(x), this.ln(y), r * this.k, 1, c[k] * I, c[k + 1] * I, c[k + 2] * I, this.ePrio, this.eTag, false, -1);
+    },
+    tone: (e) => {
+      this.eKind = ENERGY_KIND[e] ?? Kind.Stream;
+    },
+  };
+
   /** Lines and line width (low-res pixels). */
   lines = 0;
   width = 0;
@@ -229,6 +261,10 @@ export class CopperList {
       const spacing = snapSpacing(s);
       this.beatRings(f, spacing);
       for (let i = 0; i < n; i++) this.matter(f, prog, sig, i, spacing, motion);
+      // Stream energies (27): Acid pools and drops, Lightning arcs.
+      this.ePrio = prog.prio[Kind.Stream];
+      this.eTag = -4;
+      drawEnergyFx(s, f.sampleRate, 0.9, f.reducedMotion, this.eSink);
       this.eventsLight(f, sig);
     } else {
       // Before the first touch: one breathing point, and nothing else (silence looks like nothing).
@@ -961,6 +997,9 @@ export class CopperList {
         }
         const hI = Math.min(1.3, I * 1.15);
         this.disc(ax, ay, ht + 1.2, cr * hI, cg * hI, cb * hI, 0, prio, tag + 1);
+        this.ePrio = prio;
+        this.eTag = tag + 2;
+        drawStreamEnergy(s, o, f.time, I, f.reducedMotion, this.eSink); // Fire, Lightning, Acid shapes (27)
         break;
       }
       case Kind.Pulsar: {

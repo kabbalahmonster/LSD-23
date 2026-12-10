@@ -24,6 +24,7 @@ import { SH, OF, OE, VF, EF, Evt, EVT_SLOT, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS
 import { Kind, Flag } from '../../../core/types';
 import { VState, Visitor } from '../../../visitors/types';
 import type { VideoFrame } from '../types';
+import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { FrameSignals, hash01 } from '../signals';
 import { PAT, PITCH_PATTERNS, ROW_DEAD, ROW_INVERT, SILT_ROW_SLOTS, type SiltTable } from './table';
@@ -44,7 +45,21 @@ export function pitchPattern(pitch: number): number {
   return Math.max(0, Math.min(PITCH_PATTERNS - 1, Math.floor(u * PITCH_PATTERNS)));
 }
 
+/** Stream energies (27) on a one-colour LCD: a dither pattern each, on top of their shapes. */
+const ENERGY_PAT = [PAT.rows, PAT.cluster, PAT.fine, PAT.diagonal];
+
 export class SiltLcd {
+  /** Stream energies (27): shapes in LCD pixels, in su through px / py (energy-shapes.ts). */
+  private ePat: number = PAT.rows;
+  private readonly eSink: EnergySink = {
+    line: (x0, y0, x1, y1, I) => this.line(this.px(x0), this.py(y0), this.px(x1), this.py(y1), I, I, this.ePat, 0),
+    dot: (x, y, r, I) => this.disc(this.px(x), this.py(y), r * this.k, I, this.ePat, 0),
+    ring: (x, y, r, I) => this.ring(this.px(x), this.py(y), r * this.k, 1, I, this.ePat, 0, false),
+    tone: (e) => {
+      this.ePat = ENERGY_PAT[e] ?? PAT.rows;
+    },
+  };
+
   w = 0;
   h = 0;
   readonly k = SILT_PX;
@@ -302,6 +317,8 @@ export class SiltLcd {
     }
     interferencePartners(s, n, this.partner);
     for (let i = 0; i < n; i++) if ((s[SNAP_HEADER + i * OBJ_STRIDE + OF.kind] | 0) !== Kind.Void) this.matter(f, sig, i, spacing, motion);
+    // Stream energies (27): Acid pools and drops, Lightning arcs.
+    drawEnergyFx(s, f.sampleRate, 0.9, f.reducedMotion, this.eSink);
     this.events(f, sig);
     this.drawSpecks(f, motion);
     // The panic sweep and the Bang's shockwave.
@@ -447,6 +464,7 @@ export class SiltLcd {
           ay = by;
         }
         this.disc(ax, ay, 1.2, Math.min(1.3, I * 1.1), pat, rough);
+        drawStreamEnergy(s, o, f.time, I, f.reducedMotion, this.eSink); // Fire, Lightning, Acid shapes (27)
         break;
       }
       case Kind.Pulsar: {
