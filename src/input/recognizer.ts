@@ -10,6 +10,7 @@
  * Allocation: pointer records are pooled; hot paths don't allocate.
  */
 import { Intent } from '../core/protocol';
+import { Kind } from '../core/types';
 import { G } from './params';
 import { type Hit, type HitTest, newHit, copyHit } from './hittest';
 
@@ -398,6 +399,14 @@ export class Recognizer {
         return;
       case Phase.ObjPending:
         if (dist(x, y, p.downX, p.downY) >= G.movePx) {
+          if (p.hit.kind === Kind.Stream) {
+            // A Stream head is only held for the Inspector (27): a press that moves draws a new Stream, as on empty space.
+            p.phase = Phase.Moving;
+            p.pathN = 0;
+            p.pushPath(p.downX, p.downY);
+            p.pushPath(x, y);
+            return;
+          }
           p.phase = Phase.ObjMove;
           this.sendMoveObject(p);
         }

@@ -45,6 +45,7 @@ import type { FlashWriter } from '../core/sim-contract';
 import type { Transport } from '../core/transport';
 import { HDR, MEM_SIZE, PATCH_A, PATCH_B, PALETTE_BASE, PALETTE_BYTES, PALETTE_COLOURS, PROGRAM_BASE, PROGRAM_SLOT_BYTES, STYLE_A, STYLE_B, DAC_BASE, DAC_PAGE, DAC_PAGES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from './map';
 import { L, LAWS_BASE } from './tables';
+import { ENERGY_BASE, ENERGY_END } from './energies';
 import { decUnit } from './decode';
 import type { WorkingMemory } from './working-memory';
 import { G, GOV_END, SR, STYLE_RECORD_BYTES, SCALE_SLOT, decMaxCorruption, decHealMul } from '../governor/tables';
@@ -176,7 +177,7 @@ function zone(name: string, ranges: [number, number][], stage: number, leash: nu
 
 const LL = LeashLevel;
 /** Zone indices (stable). */
-export const Z = { patches: 0, shared: 1, video: 2, clock: 3, dac: 4, programs: 5, keeper: 6, style: 7, laws: 8, governor: 9, scratch: 10 } as const;
+export const Z = { patches: 0, shared: 1, video: 2, clock: 3, dac: 4, programs: 5, keeper: 6, style: 7, laws: 8, governor: 9, scratch: 10, energies: 11 } as const;
 export const ZONES: readonly Zone[] = [
   zone('patches', [[PATCH_A, PATCH_B + 0x1000]], 1, LL.Locked, 4),
   zone('shared', [[PALETTE_BASE, PALETTE_BASE + PALETTE_COLOURS * PALETTE_BYTES]], 1, LL.Locked, 2),
@@ -189,6 +190,8 @@ export const ZONES: readonly Zone[] = [
   zone('laws', [[LAWS_BASE, L.time], [L.time + 1, L.restitutionFloor + 1]], 3, LL.Drift, 1),
   zone('governor', [[G.grid, G.beatsPerBar], [G.key, GOV_END]], 4, LL.Feral, 2),
   zone('scratch', [[SCRATCH_SHARED_DELTA + SCRATCH_SHARED_DELTA_BYTES, MEM_SIZE]], 4, LL.Feral, 1, false),
+  // Stream energy recipes (27): a garbled energy moves and sounds stranger, and heals like the Laws.
+  zone('energies', [[ENERGY_BASE, ENERGY_END]], 3, LL.Drift, 0.5),
 ];
 
 /** True if a zone can be hit at this stage and Leash level. */

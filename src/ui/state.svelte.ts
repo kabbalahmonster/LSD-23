@@ -100,6 +100,8 @@ export const ui = $state({
   kit: 0,
   /** Patch slot per matter kind (−1 = own), applied by the Chip panel to every object of the kind. */
   kindPatch: [-1, -1, -1, -1, -1, -1, -1, -1] as number[],
+  /** The energy new Streams get (27: ENERGY key, V): 0 Plasma, 1 Fire, 2 Lightning, 3 Acid. Saved in Cartridges. */
+  energy: 0,
   /** Bit 0 sound A, bit 1 sound B, bit 2 video (SH.pinned). */
   pinned: 0,
   stress: false,
@@ -166,6 +168,10 @@ export const actions = {
   /** Audio export. Resolves false when there is no audio engine yet. */
   record: async (_on: boolean): Promise<boolean> => false,
   patchKind: (_kind: number, _slot: number): void => {},
+  /** ENERGY key / V (27): cycle the energy for new Streams, with a blip. */
+  cycleEnergy: (): void => {},
+  /** Set the energy for new Streams (0..3). */
+  setEnergy: (_e: number): void => {},
   chipAvailable: (_kind: 'sound' | 'video', _id: number): boolean => _id === 0,
   showFault: (_kind: FaultKind, _detail?: string): void => {},
   /** Swap the rollback slot back in (wired by main). */

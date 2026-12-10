@@ -5,7 +5,7 @@
  * Everything musical is read from Working Memory through safe decoders at the moment it's used.
  * No Style-specific code: Styles only differ by their bytes.
  */
-import { Evt, IF, Intent, Op } from '../core/protocol';
+import { Evt, EnergyAct, IF, Intent, Op } from '../core/protocol';
 import { installSoundChipClean, installSoundChipTables } from '../chips/sound';
 import type { FlashWriter, Matter, RequestWriter, WorldAccess, WorldEvent } from '../core/sim-contract';
 import { Flag, Kind, PulsarRate, Role, ROLE_COUNT, SettingId, Source, Tier, Leash as LeashPoint } from '../core/types';
@@ -14,6 +14,7 @@ import { decUnit } from '../memory/decode';
 import { HDR, PALETTE_BASE, PALETTE_BYTES, STYLE_A, STYLE_B } from '../memory/map';
 import { L, encodeLaws, encodeMacros, LAWS_BASE, newLaws, readLaws, type LawsView } from '../memory/tables';
 import type { WorkingMemory } from '../memory/working-memory';
+import { newEnergyTable, readEnergies, type EnergyRecipe } from '../memory/energies';
 import { STYLES } from '../data/styles';
 import { DIMENSIONS, START_SLOT, chipAvailable, dimensionBySlot, resolveChips, type ChipAvailable } from '../data/dimensions';
 import type { StyleChips } from '../data/styles';
@@ -181,6 +182,8 @@ export const TUNING = {
   slowToneLowHz: 2500,
   /** Flight Plan: numbers glide from the old Dimension to the new one over this many bars after the load. */
   flightCrossfadeBars: 1,
+  /** Fire + Lightning meeting (27): both Streams play this much louder for a beat. */
+  energyBoost: 1.5,
 } as const;
 
 /** Voice id of the shared Spark hat group. */
@@ -255,6 +258,9 @@ export class Governor {
   private readonly fx: FlashWriter;
   private readonly rng: Rng;
   private readonly seed: number;
+  /** Stream energy recipes (27), decoded from Working Memory each tick: patch and articulation are data. */
+  private readonly energies: EnergyRecipe[] = newEnergyTable();
+  private energyTick = 0;
   private readonly onRequestAnchor?: (time: number, x: number, y: number) => void;
   private readonly avail: ChipAvailable;
   private readonly legit = (a: number, b: number): void => this.wm.writeLegit(a, b);
@@ -518,6 +524,8 @@ export class Governor {
         return this.onCrunchStart(e);
       case Evt.panicSweep:
         return this.endCrunch(e.time);
+      case Evt.energy:
+        return this.onEnergy(e);
       default:
         return;
     }
@@ -546,6 +554,8 @@ export class Governor {
       if (!m || !this.eligibleAnchor(m)) this.updateAnchor(time);
     }
     this.updateKeeper(time);
+    readEnergies(this.mem, this.energies);
+    this.energyTick++;
     this.updateSustains(time);
     this.leakRims(time);
   }
@@ -1427,7 +1437,14 @@ export class Governor {
     if (!spec) return undefined;
     const tier = isVisitor ? this.visitorTier(spec.tier) : spec.tier;
     const sustained = m.kind === Kind.Mass || m.kind === Kind.Stream || m.kind === Kind.String || m.kind === Kind.Void || m.kind === Kind.Visitor; // Visitors routing
-    return this.addVoice(m.id, spec.role, tier, m.kind, isVisitor, sustained, t);
+    const v = this.addVoice(m.id, spec.role, tier, m.kind, isVisitor, sustained, t);
+    if (m.kind === Kind.Stream && (m.energy ?? 0) !== 0) {
+      // An energy's patch from its first note (27), not a tick later.
+      readEnergies(this.mem, this.energies);
+      const want = this.patchFor(m, v);
+      if (want !== v.patch) this.sendPatch(v, want, t);
+    }
+    return v;
   }
 
   private onBorn(e: WorldEvent): void {
@@ -1692,30 +1709,56 @@ export class Governor {
     const page = e.a | 0;
     const count = Math.max(1, e.b | 0);
     const capS = (count * 256) / TUNING.rimRateHz;
-    if (voidM) {
-      this.req.system(e.time, Op.captureVoid, voidM.id, role, page, count);
-      const tr = this.world.transport;
-      let r = this.rims.get(voidM.id);
-      if (!r) {
-        r = { pages: [], until: 0, ready: 0, last: -Infinity, cursor: 0, n: 0 };
-        this.rims.set(voidM.id, r);
-      }
-      for (let k = 0; k < count; k++) {
-        const pg = page + k;
-        const at = r.pages.indexOf(pg);
-        if (at >= 0) r.pages.splice(at, 1);
-        r.pages.push(pg);
-      }
-      while (r.pages.length > 6) r.pages.shift();
-      r.cursor = Math.max(0, r.pages.length - count);
-      r.ready = e.time + capS * tr.sampleRate;
-      r.until = e.time + TUNING.rimLeakBars * tr.samplesPerBar;
-    }
+    if (voidM) this.rimCapture(voidM.id, role, page, count, e.time);
     // Keep the swallowed voice sounding while the capture runs, then let it go.
     if (v && vid === e.id) {
       this.dropVoice(v, e.time, false);
       this.req.release(e.time + capS * this.world.transport.sampleRate, e.id);
     }
+  }
+
+  /** Rim memory: capture a role bus into a Void's DAC pages, and let fragments leak back for 2 bars. */
+  private rimCapture(voidId: number, role: Role, page: number, count: number, time: number): void {
+    const capS = (count * 256) / TUNING.rimRateHz;
+    this.req.system(time, Op.captureVoid, voidId, role, page, count);
+    const tr = this.world.transport;
+    let r = this.rims.get(voidId);
+    if (!r) {
+      r = { pages: [], until: 0, ready: 0, last: -Infinity, cursor: 0, n: 0 };
+      this.rims.set(voidId, r);
+    }
+    for (let k = 0; k < count; k++) {
+      const pg = page + k;
+      const at = r.pages.indexOf(pg);
+      if (at >= 0) r.pages.splice(at, 1);
+      r.pages.push(pg);
+    }
+    while (r.pages.length > 6) r.pages.shift();
+    r.cursor = Math.max(0, r.pages.length - count);
+    r.ready = time + capS * tr.sampleRate;
+    r.until = time + TUNING.rimLeakBars * tr.samplesPerBar;
+  }
+
+  /**
+   * Stream energy actions (27). The sounds of contacts already came through onStrike (the touched object's
+   * strike and the Stream's contact sound, World strike b = 4); here only what isn't a strike: a Lightning arc
+   * grounding into a Void, whose rim memory captures the zap from the lead bus.
+   */
+  private onEnergy(e: WorldEvent): void {
+    if (e.a !== EnergyAct.ground || e.id < 0) return;
+    const v = this.world.get(e.id);
+    if (!v || v.kind !== Kind.Void) return;
+    this.rimCapture(v.id, Role.Lead, e.b | 0, 1, e.time);
+  }
+
+  /** The patch slot a voice should play: the Inspector's, else (a Stream) its energy's for the seated chip, else its role's own (−1). */
+  private patchFor(m: Matter, v: Voice): number {
+    if (m.patchOverride >= 0) return m.patchOverride;
+    if (m.kind !== Kind.Stream) return -1;
+    const socket = socketForKind(v.kind);
+    const chip = socket === 1 && this.chips.soundB >= 0 ? this.chips.soundB : this.chips.soundA;
+    const r = this.energies[(m.energy ?? 0) & 3];
+    return chip >= 0 && chip < r.patch.length ? r.patch[chip] : -1;
   }
 
   private onFuse(e: WorldEvent): void {
@@ -2030,7 +2073,10 @@ export class Governor {
     if (m && m.kind === Kind.Void) return pitchFromHeight(this.mem, 0, BASE_OCTAVE[Role.Bass], o, false);
     if (!PITCHED[role]) return recipeHz(this.mem, role, y);
     const oct = BASE_OCTAVE[role] + (m && m.kind === Kind.Mass ? massRegister(m.radius) : 0);
-    return pitchFromHeight(this.mem, y, oct, o, role === Role.Lead || role === Role.Bell);
+    const hz = pitchFromHeight(this.mem, y, oct, o, role === Role.Lead || role === Role.Bell);
+    // Fire's warmth (27): up to +5 semitones, then snapped like any pitch.
+    const semis = m && m.kind === Kind.Mass ? (m.pitchSemis ?? 0) : 0;
+    return semis > 0 ? snapHz(this.mem, hz * Math.pow(2, Math.min(5, semis) / 12), o) : hz;
   }
 
   /** Stages 2–8 for one strike. Returns the sound time. */
@@ -2094,16 +2140,30 @@ export class Governor {
       }
       const m = this.world.get(v.id);
       if (m && v.id === m.id && !v.visitor && (v.drained !== 0 || (m as { drained?: number }).drained)) this.drainRetier(v, m, t); // Visitors routing: a Parasite drains its host
-      if (m && m.patchOverride !== v.patch && v.id === m.id) this.sendPatch(v, m.patchOverride, t);
+      if (m && v.id === m.id) {
+        const want = this.patchFor(m, v);
+        if (want !== v.patch) this.sendPatch(v, want, t);
+      }
       if (!v.sustained) continue;
       if (!m) continue;
       let level = this.sustainLevel(m, v, t);
       if (single && (v.role === Role.Lead || v.role === Role.Pluck) && this.currentLead >= 0 && v.id !== this.currentLead) level = 0;
       if (level > 0.001 && ++sounding > mv) level *= TUNING.flickerGain;
-      const hz = this.pitchFor(v.role, m.y, m) * visitorPitchMul(m); // Visitors routing: the beam's sweep
+      let hz = this.pitchFor(v.role, m.y, m) * visitorPitchMul(m); // Visitors routing: the beam's sweep
       const vg = visitorGlide(m, glide); // Visitors routing: the theremin glides
       const speed = Math.hypot(m.vx, m.vy);
-      const harsh = clamp01(speed / TUNING.harshSpeed);
+      let harsh = clamp01(speed / TUNING.harshSpeed);
+      if (m.kind === Kind.Stream) {
+        // Stream energy articulation (27): data from the recipe, the same for every chip.
+        const r = this.energies[(m.energy ?? 0) & 3];
+        const ageS = (t - m.birthTime) / this.world.transport.sampleRate;
+        const jitter = r.harshJitter > 0 && speed > 0.05 ? r.harshJitter * hash01(this.seed + m.id, this.energyTick) : 0;
+        harsh = clamp01(harsh + r.harshAdd + jitter + r.attackHarsh * Math.exp(-Math.max(0, ageS) / 0.25));
+        const cents = r.bendSemis * 100 * clamp01(speed / TUNING.harshSpeed) + r.detune + r.lfoCents * Math.sin(2 * Math.PI * r.lfoHz * ageS);
+        if (cents !== 0) hz *= Math.pow(2, cents / 1200);
+        level *= r.sustainMul;
+        if ((m.boostUntil ?? -1) > t) level = Math.min(1, level * TUNING.energyBoost);
+      }
       const pan = panFromX(m.x, this.world.w, this.world.h);
       if (
         Math.abs(hz - v.pitch) > TUNING.sustainPitchEps * hz ||

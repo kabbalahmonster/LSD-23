@@ -2,9 +2,11 @@
  * Law constants and Macros at $1000–$10FF: shared by the World (physics) and the Governor.
  * Read only through these decoders (rule 8). Law Leak corrupts these bytes; healing restores them.
  * Governor tables (grid, swing, scales, Tides) live at $1100–$1FFF, laid out in src/governor/tables.ts.
+ * Stream energy recipes live at $1020–$109F (src/memory/energies.ts).
  */
 import { decEnum, decRange, decUnit, encRange, encUnit } from './decode';
 import { Gravity, Edges } from '../core/types';
+import { installEnergyDefaults } from './energies';
 
 export const LAWS_BASE = 0x1000;
 export const L = {
@@ -138,4 +140,6 @@ export function installLawDefaults(rom: Uint8Array): void {
   const w = (a: number, b: number) => (rom[a] = b & 255);
   encodeLaws(newLaws(), w);
   encodeMacros(newMacros(), w);
+  // Stream energy recipes ($1020–$109F, 27): law constants for the Stream's kinds of matter.
+  installEnergyDefaults(rom);
 }

@@ -31,7 +31,7 @@ export const Intent = {
   beginMass: 3, // x, y, radius
   growMass: 4, // x, y, radius
   releaseMass: 5, // x, y, radius, vx, vy (su/s), parkNoSnap(0/1)
-  beginStream: 6, // x, y
+  beginStream: 6, // x, y, energy (Energy code, 27; 0 / missing = Plasma — additive, Session 7)
   extendStream: 7, // x, y
   endStream: 8, // x, y
   createPulsar: 9, // x, y, rateIndex (−1 = default)
@@ -98,6 +98,8 @@ export const Intent = {
    * Surveyor markers (player only): op 2 grab (step), op 3 drop (step, x, y su), op 4 cancel (step). Session 6, additive.
    */
   visitorControl: 56,
+  /** Stream energy (27, D60): objectId (a Stream), energy (Energy code). Inspector ENERGY item. Additive, Session 7. */
+  setEnergy: 57,
 } as const;
 export type IntentCode = (typeof Intent)[keyof typeof Intent];
 
@@ -213,6 +215,32 @@ export const Evt = {
   chipSwapped: 32, // a = socket, b = chip id (lands on a downbeat with a clunk + boot chime)
   abduct: 33, // id visitor, a = object id
   returned: 34, // id visitor, a = object id
+  /**
+   * Stream energy action (27, D60; additive, Session 7): id = the touched object (−1 for a pool), kind = its kind,
+   * a = EnergyAct code, b = the Stream's id. On the WorldEvent: other = the Stream's id, b = act-specific (ground: DAC page).
+   */
+  energy: 35,
+} as const;
+
+/** What a Stream energy did (Evt.energy a). Additive: never renumber. */
+export const EnergyAct = {
+  arc: 0,
+  ignite: 1,
+  corrode: 2,
+  pool: 3,
+  heat: 4,
+  burst: 5,
+  dissolve: 6,
+  burnThrough: 7,
+  snap: 8,
+  detune: 9,
+  charge: 10,
+  ground: 11,
+  hiss: 12,
+  boil: 13,
+  merge: 14,
+  flee: 15,
+  boost: 16,
 } as const;
 
 // ─────────────────────────── World snapshot (Sim → Render & Main) ───────────────────────────
@@ -220,9 +248,23 @@ export const SNAP_HEADER = 64;
 export const OBJ_STRIDE = 16;
 export const SNAP_MAX_OBJECTS = 256;
 export const SNAP_MAX_STREAM_POINTS = 8 * 64;
-export const SNAP_SIZE = SNAP_HEADER + SNAP_MAX_OBJECTS * OBJ_STRIDE + SNAP_MAX_STREAM_POINTS * 2;
 /** Offset of the stream point section (x, y pairs). */
 export const SNAP_POINTS_BASE = SNAP_HEADER + SNAP_MAX_OBJECTS * OBJ_STRIDE;
+/**
+ * Stream-energy effects section (27, D60; additive, Session 7), after the stream points. Not matter: bounded
+ * pools, drops and Lightning arcs, for the video chips. Times are sample times: age = SH.time − time.
+ *   +0 pool count, +1 drop count, +2 arc count, +3 reserved
+ *   pools  at FX.pools, FX_POOLS × 4: x, y, radius, birth time
+ *   drops  at FX.drops, FX_DROPS × 4: x, y, vy, birth time
+ *   arcs   at FX.arcs,  FX_ARCS × 6:  x0, y0, x1, y1, time, strength
+ */
+export const SNAP_FX_BASE = SNAP_POINTS_BASE + SNAP_MAX_STREAM_POINTS * 2;
+export const FX_POOLS = 8;
+export const FX_DROPS = 8;
+export const FX_ARCS = 12;
+export const FX = { poolCount: 0, dropCount: 1, arcCount: 2, pools: 4, drops: 4 + FX_POOLS * 4, arcs: 4 + FX_POOLS * 4 + FX_DROPS * 4 } as const;
+export const SNAP_FX_SIZE = FX.arcs + FX_ARCS * 6;
+export const SNAP_SIZE = SNAP_FX_BASE + SNAP_FX_SIZE;
 
 export const SH = {
   seq: 0,
@@ -337,7 +379,8 @@ export const OF = {
  *          (x, y = origin; radius = current ring radius)
  *  Spark:  e0 life remaining (s)
  *  Mass:   e0 anchor Pulsar id (−1), e1 park distance, e2 spin, e3 orbit parent id (−1), e4 units held (mirror), e5 strike glow 0..1
- *  Stream: e0 first point index in point section, e1 point count, e2 width, e3 units held
+ *  Stream: e0 first point index in point section, e1 point count, e2 width, e3 units held,
+ *          e4 energy (Energy code, 27; additive), e5 sample time of the energy's last beat (Lightning segment, Acid drip; else birth)
  *  Pulsar: e0 rate index, e1 rate trim, e2 phase 0..1 within its cycle, e3 last fire time, e4 last fire step kind (1 K, 2 S, 3 X)
  *  String: e0 x2, e1 y2, e2 tension, e3 vibration amplitude, e4 vibration phase, e5 units held
  *  Void:   e0 core radius, e1 pull radius, e2 rim fill 0..1, e3 last swallow time
@@ -348,7 +391,7 @@ export const OE = {
   pulse: { strength: 10, source: 11, ringKind: 12, birth: 13, reflectionsLeft: 14 },
   spark: { life: 10 },
   mass: { anchor: 10, parkDist: 11, spin: 12, orbitParent: 13, units: 14, glow: 15 },
-  stream: { first: 10, count: 11, width: 12, units: 13 },
+  stream: { first: 10, count: 11, width: 12, units: 13, energy: 14, energyTime: 15 },
   pulsar: { rate: 10, trim: 11, phase: 12, lastFire: 13, lastStep: 14 },
   string: { x2: 10, y2: 11, tension: 12, amp: 13, phase: 14, units: 15 },
   void: { core: 10, pull: 11, rim: 12, lastSwallow: 13 },

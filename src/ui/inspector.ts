@@ -6,7 +6,7 @@
  * Everything here is optional: no object needs configuring to work.
  */
 import { Intent, SH, OF, OE, SNAP_HEADER, OBJ_STRIDE, SNAP_MAX_OBJECTS } from '../core/protocol';
-import { Kind, Flag, PULSAR_RATE_COUNT } from '../core/types';
+import { Kind, Flag, PULSAR_RATE_COUNT, ENERGY_COUNT, ENERGY_LABELS, ENERGY_NAMES, toEnergy } from '../core/types';
 import { Visitor, VISITOR_NAMES } from '../governor/vocab';
 
 /** setObjectValue fields (protocol.ts). */
@@ -36,7 +36,7 @@ export const SIZE_MIN = 0.02;
 export const SIZE_MAX_MASS = 0.14;
 export const SIZE_MAX_VOID = 0.1;
 
-export type ItemId = 'patch' | 'lock' | 'mute' | 'immortal' | 'rate' | 'trim' | 'tension' | 'radius' | 'snap' | 'delete' | 'undo' | 'dismiss' | 'pin' | 'seed';
+export type ItemId = 'patch' | 'lock' | 'mute' | 'immortal' | 'rate' | 'trim' | 'tension' | 'radius' | 'snap' | 'energy' | 'delete' | 'undo' | 'dismiss' | 'pin' | 'seed';
 export type ItemType = 'toggle' | 'step' | 'action';
 
 export interface RingItem {
@@ -75,6 +75,8 @@ export interface InspectTarget {
   visitorType: number;
   /** Patch slot, −1 own (kept by the UI: the snapshot doesn't carry it). */
   patch: number;
+  /** Stream energy code (27), from the snapshot (OE.stream.energy); 0 for other kinds. */
+  energy: number;
 }
 
 /** Find an object in a snapshot; null if it's gone. */
@@ -97,6 +99,7 @@ export function readTarget(snap: Float64Array, id: number, patch = -1, out?: Ins
     t.tension = kind === Kind.String ? snap[o + OE.string.tension] : 0;
     t.visitorType = kind === Kind.Visitor ? snap[o + OE.visitor.type] | 0 : -1;
     t.patch = patch;
+    t.energy = kind === Kind.Stream ? toEnergy(snap[o + OE.stream.energy]) : 0;
     if (kind === Kind.String) {
       // Centre a String's ring on its midpoint.
       t.x = (t.x + snap[o + OE.string.x2]) / 2;
@@ -134,6 +137,11 @@ export function ringItems(t: InspectTarget, armedDelete = false, patchNames: rea
   if (t.kind === Kind.Mass || t.kind === Kind.Void) {
     const v = Math.round(t.radius * 100);
     items.push({ id: 'radius', type: 'step', label: 'SIZE', spoken: 'Size', value: String(v), valueSpoken: `size ${v}` });
+  }
+  if (t.kind === Kind.Stream) {
+    // Stream energy (27): Plasma, Fire, Lightning, Acid; it changes how the Stream moves, touches and sounds.
+    const e = toEnergy(t.energy);
+    items.push({ id: 'energy', type: 'step', label: 'ENERGY', spoken: 'Energy', value: ENERGY_LABELS[e], valueSpoken: ENERGY_NAMES[e].toLowerCase() });
   }
   if (t.kind === Kind.Mass || t.kind === Kind.String) {
     // Rule 11: the touch way to do what Shift does on desktop. Off, it parks exactly where it's let go.
@@ -194,6 +202,10 @@ export function stepIntent(t: InspectTarget, item: ItemId, dir: number): IntentC
       const v = ((((t.patch - PATCH_MIN + dir) % span) + span) % span) + PATCH_MIN; // wraps
       return [Intent.setObjectValue, t.id, Field.patch, v];
     }
+    case 'energy': {
+      const v = (((toEnergy(t.energy) + dir) % ENERGY_COUNT) + ENERGY_COUNT) % ENERGY_COUNT; // wraps
+      return [Intent.setEnergy, t.id, v];
+    }
     default:
       return null;
   }
@@ -201,6 +213,10 @@ export function stepIntent(t: InspectTarget, item: ItemId, dir: number): IntentC
 
 /** Apply a sent step locally (so the ring updates before the next snapshot). */
 export function applyLocal(t: InspectTarget, call: IntentCall): void {
+  if (call[0] === Intent.setEnergy) {
+    t.energy = toEnergy(call[2]);
+    return;
+  }
   if (call[0] !== Intent.setObjectValue) return;
   const [, , field, v] = call;
   if (field === Field.rate) t.rate = v;
@@ -233,6 +249,8 @@ export function stepPosition(t: InspectTarget, item: ItemId): number {
       return (t.radius - SIZE_MIN) / ((t.kind === Kind.Void ? SIZE_MAX_VOID : SIZE_MAX_MASS) - SIZE_MIN);
     case 'patch':
       return (t.patch - PATCH_MIN) / (PATCH_MAX - PATCH_MIN);
+    case 'energy':
+      return toEnergy(t.energy) / (ENERGY_COUNT - 1);
     default:
       return 0.5;
   }

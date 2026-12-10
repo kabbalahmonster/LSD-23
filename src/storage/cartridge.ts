@@ -6,12 +6,17 @@
  * Never stored: Working Memory damage, Corruption state, audio, Safe Light settings, personal data.
  */
 import { Intent } from '../core/protocol';
-import { Kind, LIMITS } from '../core/types';
+import { Kind, LIMITS, ENERGY_COUNT } from '../core/types';
 import { isChipEditable, isChipKey, isVideoEditable, MAX_CHIP_EDITS, type BenchEdit } from '../memory/chip-edits';
 import { MAX_VIDEO_EDITS } from '../chips/video/controls';
 import { PARK_DEFAULT } from '../memory/tables';
 
-export const CARTRIDGE_FORMAT = 1;
+/**
+ * Format 2 (Session 7, 27-stream-energies.md): adds `energy` (the energy for new Streams) and an optional
+ * per-object `energy`. Format 1 Cartridges still open (missing = Plasma); a format 2 one is refused by a
+ * format 1 machine ("from a newer machine"), so an energy is never silently dropped.
+ */
+export const CARTRIDGE_FORMAT = 2;
 export const APP_VERSION = '0.1.0';
 export const MAX_CARTRIDGE_BYTES = 64 * 1024;
 export const MAX_GHOSTS = 23;
@@ -81,6 +86,8 @@ export interface CartridgeObject {
   flags: number;
   /** Inspector patch slot (−1 = its role's own). */
   patch?: number;
+  /** Stream energy code (27; optional, missing = Plasma). Only Streams use it; other kinds keep 0. */
+  energy?: number;
 }
 
 export interface CartridgeGhost {
@@ -116,6 +123,8 @@ export interface Cartridge {
   threshold: { a: number; b: number };
   /** Chip panel: patch per matter kind (−1 = each object's own). */
   kindPatch: number[];
+  /** The energy new Streams get (27: ENERGY key, V). Format 2; missing = Plasma (0). */
+  energy: number;
   seed: number;
   shape: number; // aspect ratio it was made on (w / h)
   label: { title: string; catalogue: string };
@@ -196,6 +205,7 @@ export function validateCartridge(raw: unknown): Cartridge {
       tension: num(o.tension, 0, 1, 0.5),
       flags: int(o.flags, 0, 0xffff, 0),
       patch: int(o.patch, -1, 7, -1),
+      energy: kind === Kind.Stream ? int(o.energy, 0, ENERGY_COUNT - 1, 0) : 0,
     });
   }
   // Anchors must point at a Pulsar inside the list.
@@ -295,6 +305,7 @@ export function validateCartridge(raw: unknown): Cartridge {
     kit: int(r.kit, -1, 7, -1),
     threshold: { a: int(threshold.a, 0, 23, 0), b: int(threshold.b, 0, 23, 0) },
     kindPatch: Array.from({ length: 8 }, (_, i) => int(kindPatch[i], -1, 7, -1)),
+    energy: int(r.energy, 0, ENERGY_COUNT - 1, 0),
     seed: int(r.seed, 0, 0x7fffffff, 23),
     shape: num(r.shape, 0.1, 10, 1),
     label: { title: text(label.title, 48), catalogue: text(label.catalogue, 24) },

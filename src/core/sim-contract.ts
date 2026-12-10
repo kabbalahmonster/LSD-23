@@ -91,6 +91,14 @@ export interface Matter {
 
   /** Ghost local handle that created it (−1). */
   ghostHandle: number;
+
+  // ── Stream energies (27, D60; additive, Session 7) ──
+  /** Stream: Energy code (0 Plasma). Other kinds: 0. */
+  energy?: number;
+  /** Fire's warmth on a Mass: pitch offset in semitones (0..5), applied before the Governor snaps it. */
+  pitchSemis?: number;
+  /** Fire + Lightning meeting: both play louder until this sample time. */
+  boostUntil?: number;
 }
 
 /** A World Event (21-data-model.md). Reused from a pool: copy fields you need to keep. */

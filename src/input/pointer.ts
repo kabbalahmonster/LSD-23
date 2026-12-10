@@ -43,6 +43,8 @@ export interface InputListener {
   bare?(): void;
   /** The Dice key rolled (the UI offers Undo). */
   rolled?(scope: number): void;
+  /** V: cycle the energy for new Streams (27). */
+  energy?(): void;
 }
 
 export interface InputOptions extends InputListener {
@@ -133,6 +135,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
       crunch: (h) => (rec.externalCrunch = h || buttonCrunch),
       noSnap: (h) => (rec.noSnap = h),
       hover: (i) => call('hover', i),
+      energy: () => call('energy'),
     },
   );
   let buttonCrunch = false;
