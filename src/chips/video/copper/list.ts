@@ -1085,8 +1085,8 @@ export class CopperList {
   /**
    * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells; ring r step s = bit 16r + s):
    * a short mint span per live cell where it sits on its ring, two lines tall, wider and brighter as the once-a-bar
-   * sweep crosses it (when it ticks). Decoration like the Beat Rings they sit on: leftover writes only. No cells, or no
-   * Pulsar in the snapshot: nothing.
+   * sweep crosses it (when it ticks). Decoration like the Beat Rings they sit on: leftover writes only. No live cells:
+   * nothing. No Pulsar: e3 is the Hive's own id (it is its own centre and sits still), so the cells ring the body.
    */
   private hiveCells(s: Float64Array, o: number, i: number, I: number, amp: number, cr: number, cg: number, cb: number, spacing: number, sig: FrameSignals): void {
     const ci = sig.idIndex.get(s[o + OE.visitor.target]);

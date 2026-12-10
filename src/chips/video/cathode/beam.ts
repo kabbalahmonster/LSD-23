@@ -707,7 +707,8 @@ export class CathodeBeam {
   /**
    * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells; ring r step s = bit 16r + s):
    * a short mint stroke across the ring per live cell, longer and brighter as the once-a-bar sweep crosses it (when
-   * it ticks). Strokes, not circles, so 48 cells cost little beam. No cells, or no Pulsar in the snapshot: nothing.
+   * it ticks). Strokes, not circles, so 48 cells cost little beam. No live cells: nothing. No Pulsar: e3 is the
+   * Hive's own id (it is its own centre and sits still), so the cells ring the body.
    */
   private hiveCells(s: Float64Array, o: number, I: number, amp: number, spacing: number): void {
     const ci = this.world.idIndex.get(s[o + OE.visitor.target]);

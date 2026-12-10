@@ -906,7 +906,8 @@ export class GlyphRaster {
    * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells; ring r step s = bit 16r + s):
    * a shade block per live cell, the densest shade as the once-a-bar sweep crosses it (when it ticks). Shades, not
    * solid blocks, so the Visitor blink inverts them instead of blanking them. They're the sound's
-   * own pattern, so they clash like matter. No Pulsar in the snapshot (e3 = -1): only the diamond, hopping cell to cell.
+   * own pattern, so they clash like matter. No Pulsar: e3 is the
+   * Hive's own id (it is its own centre and sits still), so the cells ring the diamond.
    */
   private hiveCells(s: Float64Array, o: number, I: number, amp: number, spacing: number): void {
     const ci = this.idIndex.get(s[o + OE.visitor.target]);

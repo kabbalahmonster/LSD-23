@@ -1107,7 +1107,8 @@ export class NebulaScene {
   /**
    * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells, e5 = sweep step):
    * a dot per live cell, flaring as the once-a-bar sweep crosses it (that's when it ticks), and the sweep
-   * itself as a faint spoke. No Pulsar in the snapshot (e3 = −1): just the body, which hops cell to cell.
+   * itself as a faint spoke. No Pulsar: e3 is the Hive's own id
+   * (it is its own centre and sits still), so the cells ring the body.
    */
   private hiveCells(s: Float64Array, o: number, r: number, g: number, b: number, amp: number, bright: number): void {
     const ci = this.idIndex.get(s[o + OE.visitor.target]);

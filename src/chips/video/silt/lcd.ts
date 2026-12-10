@@ -568,7 +568,8 @@ export class SiltLcd {
   /**
    * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells; ring r step s = bit 16r + s):
    * a 3 × 3 dithered mint block per live cell, driven a shade deeper as the once-a-bar sweep crosses it (when it
-   * ticks). No cells, or no Pulsar in the snapshot: nothing.
+   * ticks). No live cells: nothing. No Pulsar: e3 is the
+   * Hive's own id (it is its own centre and sits still), so the cells ring the body.
    */
   private hiveCells(s: Float64Array, o: number, I: number, amp: number, spacing: number, sig: FrameSignals): void {
     const ci = sig.idIndex.get(s[o + OE.visitor.target]);
