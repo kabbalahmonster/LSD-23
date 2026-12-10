@@ -687,3 +687,6 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 
 ### Owner decision: faint text contrast (2026-12-10)
 - Default `--faint` text (2.6:1) stays as it is; the High contrast setting (7.7:1) is the accessible path, as 06 commits. Recorded in `docs/ACCESSIBILITY-AUDIT.md` row 10.
+
+### Owner decision: MPL-2.0 approved (2026-12-10)
+- lightningcss (Vite's build-time CSS tool) and axe-core (test-only) approved. Neither ships in `dist/`. axe-core added as a dev dependency with `tests/e2e/axe.spec.ts` (serious/critical violations fail; color-contrast off per the faint-text decision). `docs/LICENCES.md` updated.
