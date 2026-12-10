@@ -27,7 +27,8 @@
  * more. At Feral there's no Keeper, and a lost kick is only counted (the F in the Kick column; S = shaken).
  */
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { auditDaughterboard, daughterboardSamples, runCombo, runCorrupted, standardScript, crowdedScript, loudnessInSpec, CEILING, type HarnessResult, type CorruptionRow } from './harness';
+import { auditDaughterboard, daughterboardSamples, runCombo, runCorrupted, standardScript, crowdedScript } from './harness';
+import { check } from './verdict';
 import { SOUND_CHIP_KEYS } from '../../src/core/types';
 import { SOUND_CHIPS } from '../../src/chips/sound';
 import { IMPLEMENTED_MAX_STAGE } from '../../src/memory/corruption';
@@ -74,38 +75,6 @@ interface Row {
   fails: string[];
 }
 const rowName = (chip: number, slot: number) => `${String(chip)}-${String(slot).padStart(2, '0')}`;
-
-function valid(x: HarnessResult, f: string[], tag = ''): void {
-  if (x.exceptions.length) f.push(tag + 'exception');
-  if (x.nonFinite) f.push(tag + 'non-finite');
-  if (x.peak > CEILING + 1e-6) f.push(tag + 'ceiling');
-  if (x.conservationFailures) f.push(tag + 'conservation');
-}
-
-function check(r: HarnessResult, crowd: HarnessResult, corr: CorruptionRow[]): string[] {
-  const f: string[] = [];
-  for (const x of [r, crowd]) {
-    valid(x, f);
-    if (x.sustainViolations) f.push('sustain-order');
-    if (x.lostVoices) f.push('lost-voice');
-    if (x.unitsAtEnd || x.governorVoicesAtEnd) f.push('leak');
-  }
-  if (r.lufs < -50) f.push('silent');
-  if (!loudnessInSpec(r.lufs)) f.push('loudness');
-  if (r.patternHasKick && !r.keeper.ok) f.push('kick-missing');
-  if (r.loudnessRange < 1) f.push('wall');
-  if (crowd.maxPressure < 4) f.push('no-crush');
-  // 24: below Feral the Keeper's kick is still present when crowded, and every one under Crush is heard.
-  if (crowd.patternHasKick && (crowd.keeperKicksHeard === 0 || crowd.crushKicks === 0 || crowd.crushKicksHeard < crowd.crushKicks)) f.push('keeper-lost');
-  for (const c of corr) {
-    const tag = `c${c.stage}:`;
-    valid(c.result, f, tag);
-    if (c.damageAfterReseat !== 0) f.push(tag + 'not-clean');
-    if (c.damageAtEnd !== 0) f.push(tag + 'dirty-after');
-    if (c.tailLufs < -50) f.push(tag + 'silent-after');
-  }
-  return [...new Set(f)];
-}
 
 function atomicWrite(path: string, data: string | Uint8Array): void {
   const tmp = `${path}.${process.pid}.tmp`;
