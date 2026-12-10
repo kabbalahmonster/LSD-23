@@ -373,7 +373,11 @@ export class SimCore {
       const startsIt = (code === Intent.contact && num(2) > 0) || (this.isMatter(code) && code !== Intent.cancelGesture) || code === Intent.createPulsar;
       if (!startsIt) {
         if (code === Intent.setMacro || code === Intent.setLaw) this.controlIntent(code, rec, off, time);
-        else this.governor.handleIntent(code, rec, off, time);
+        else {
+          // Settings the World keeps (reduced motion, tilt) apply before the first touch too; the Governor takes its own (volume).
+          if (code === Intent.setSetting) this.world.applyIntent(code, rec, off, time);
+          this.governor.handleIntent(code, rec, off, time);
+        }
         return;
       }
       this.start(time, clamp(num(0), -this.world.w, this.world.w), clamp(num(1), -this.world.h, this.world.h));
