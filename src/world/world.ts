@@ -1093,7 +1093,7 @@ export class World implements WorldAccess {
     }
     if (b.kind === Kind.Mass) {
       const speed = hyp(vx, vy);
-      if (speed < T.parkSpeed && this.hooks.parkingEnabled()) this.park(b, noSnap);
+      if (speed < T.parkSpeed && this.parkingOn()) this.park(b, noSnap);
       else this.free(b, vx, vy);
       return;
     }
@@ -1342,7 +1342,7 @@ export class World implements WorldAccess {
     // Panic sweep.
     if (this.panicPulsarTime >= 0 || this.anyDoomed()) this.panicStep(t0, t1);
     // Feral: nothing parks.
-    if (!this.hooks.parkingEnabled()) for (const b of this.bodies) if (!b.gone && b.kind === Kind.Mass && b.flags & Flag.Parked) this.free(b, 0, 0);
+    if (!this.parkingOn()) for (const b of this.bodies) if (!b.gone && b.kind === Kind.Mass && b.flags & Flag.Parked) this.free(b, 0, 0);
 
     if (this.holdState !== HoldState.Running) {
       // Physics freezes; Pulses stop; Pulsars stop firing. Parked bodies still follow held Pulsars.
@@ -2197,6 +2197,11 @@ export class World implements WorldAccess {
     }
   }
 
+  /** Masses park only with the PARK law on and below Feral (owner, 2026-12-10; 22 §Parking). */
+  private parkingOn(): boolean {
+    return this.laws.park && this.hooks.parkingEnabled();
+  }
+
   /** Annihilation threshold (su/s relative speed): higher at Locked, lowest at Feral (owner, 2026-12-10). */
   private annihilateSpeed(): number {
     const k = !this.hooks.parkingEnabled() ? T.annihilateFeral : this.hooks.captureBand() >= 0.06 - 1e-9 ? T.annihilateLocked : 1;
@@ -2694,7 +2699,7 @@ export class World implements WorldAccess {
       } else {
         setCentre(cx, cy);
         if (o.kind === Kind.String) this.clampString(b);
-        if (o.kind === Kind.Mass && (o.flags & Flag.Free || !this.hooks.parkingEnabled())) this.free(b, 0, 0);
+        if (o.kind === Kind.Mass && (o.flags & Flag.Free || !this.parkingOn())) this.free(b, 0, 0);
         else this.park(b, true);
       }
       made[i] = b;

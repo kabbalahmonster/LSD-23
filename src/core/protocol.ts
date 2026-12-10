@@ -302,6 +302,8 @@ export const SH = {
   attract: 61,
   /** Oracle changes that UNDO can still put back (0 = none). */
   oracleUndo: 62,
+  /** PARK law: 1 on, 0 off. */
+  park: 63,
 } as const;
 
 /** Per-object record (16 × f64), common part. */

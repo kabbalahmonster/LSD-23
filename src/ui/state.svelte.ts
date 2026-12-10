@@ -64,7 +64,7 @@ export const ui = $state({
   sampleRate: 48000,
 
   macros: [0.33, 0.35, 0.5, 0, 0] as number[],
-  laws: { gravity: 0, gravityStrength: 1, edges: 0, reflections: 2, viscosity: 0.1, elasticity: 0.6, timeMul: 1, interference: 0 },
+  laws: { gravity: 0, gravityStrength: 1, edges: 0, reflections: 2, viscosity: 0.1, elasticity: 0.6, timeMul: 1, interference: 0, park: 0 },
   time: { bpm: 120, swing: 50, key: 0, scale: 0, beatsPerBar: 4, beat: 0, tideRoot: 0 },
   /** Capture: 0 idle, 1 armed, 2 recording (SH.capture). */
   capture: 0,
