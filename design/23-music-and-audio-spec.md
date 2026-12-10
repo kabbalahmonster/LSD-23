@@ -303,7 +303,7 @@ Keeps the mix working, no matter what's happening in the world.
 
 - **One sub at a time.** Only the loudest bass voice keeps frequencies below 120 Hz.
 - **Mono low end.** Everything under 120 Hz is summed to mono.
-- **Automatic gain.** Total voice gain scales down as more voices play, at the square root of the voice count.
+- **Automatic gain.** Total voice gain scales down as more voices play, at the square root of the voice count, except for 0.6 s after the Bang (`Op.bangHold`), when it may rise but not fall.
 - **Slotting.** Light per-role filtering keeps roles from masking each other: hats high-passed, pads with a dip in the mid-range when a lead is playing.
 
 ### Speaker voicing

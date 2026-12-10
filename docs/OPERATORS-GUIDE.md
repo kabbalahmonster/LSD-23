@@ -152,13 +152,13 @@ Every Pulsar fires a striking ring on the downbeat. **The ring takes one bar to 
 
 ### Parking
 
-A placed object would fall out of its beat if gravity had a say, so we park things.
+**Parking is a Law, and it starts OFF:** everything you make moves. Masses fall, swirl, pull on each other, bounce off the edges and crash. **Turn PARK ON in the Laws panel** to make "space is time" strict: a placed object would fall out of its beat if gravity had a say, so with PARK on we park things.
 
 - **Let go gently** (under 300 px/s) and a Mass **parks**: it stays at its distance from the nearest Pulsar, ignoring gravity, Void pull and kick shove. If you move that Pulsar, its objects come with it.
 - Strings, Voids and Pulsars are always parked.
 - **Near a Beat Ring, a parked object springs onto it.** The capture band follows the Leash: wide on Locked, narrow on Drift. **To skip the snap: hold Shift** on a keyboard, or **turn SNAP off** in a Mass's or String's Inspector, and it parks exactly where you let go.
 - **A hard hit knocks a parked Mass loose,** and then it's free.
-- **At the very top of the Leash, nothing parks.** All Masses are free.
+- **At the very top of the Leash, nothing parks, whatever PARK says.** All Masses are free.
 
 ### The Pulsar
 
@@ -191,7 +191,7 @@ Every touch gets an instant click and a glow before the machine knows what you m
 | **Flick** | Moved 12 px or more, lifted within 250 ms at 800 px/s or more | Sparks along the path |
 | **Drag** | Moved 12 px or more, and slower or longer than a flick | Stream, until you lift |
 | **Hold** | Still after 180 ms | Mass appears, growing to full size over 1.5 s |
-| **Release a Mass** | Under 300 px/s: parks. 300 px/s or more: thrown. | Parked or free |
+| **Release a Mass** | 300 px/s or more: thrown, at your finger's speed. Slower: parks if PARK is on, otherwise drifts off at that speed. | Free or parked |
 | **Two fingers** | Second finger within 120 ms of the first | At lift: String between your last positions |
 | **Pinch** | Two fingers, gap shrinks 30% or more (starting at least 24 px apart) | Void at the midpoint, growing as you pinch |
 | **Three fingers** | All down within 150 ms, held 300 ms | Big Crunch. Lift any finger to release. |
@@ -213,10 +213,12 @@ Only **Masses, Pulsars, Strings, Voids and Visitors** can be grabbed. Sparks, Pu
 
 A still press that lifts between 180 ms and 500 ms does nothing, on purpose. **To stretch a String: grab within 20% of either end** to move that end. Grab the middle to move the whole thing.
 
-### Collisions: fusing and splitting
+### Collisions: fusing, splitting, annihilating
 
 - **Fuse: let two Masses meet slowly** (under 0.1 su/s relative speed). They become one bigger Mass, up to a limit somewhat past the size you can charge.
 - **Split: hit a Mass hard** (over 1.5 su/s, and it needs a radius over 0.05 su). It breaks into two pieces at 70% and 30% of the mass.
+- **Annihilate: hit a Mass very hard** (over 2.5 su/s relative speed; a bit harder on Locked, easier on Feral). The smaller one is destroyed in a crack of noise and a spray of Sparks, and the other recoils. If they're about the same size and it's even faster, both go. Parked Masses aren't safe.
+- Thrown things keep going: the edges are lively, and Viscosity only slowly takes the speed off.
 
 Here "su" is the world's unit of length. The short side of your screen is always 1 su. I think that's lovely.
 
@@ -232,8 +234,8 @@ Masses have gravity, so **throw a small Mass past a bigger one** and it may go r
 
 ### Big Crunch and Bang
 
-- **To start: hold three fingers down, or hold the Big Crunch key in the Action Row, or hold Space.** Everything, parked things too, falls toward the centre. New touches are ignored until it's over.
-- **To release: lift a finger, or let go of the key.** Matter keeps falling until **the next downbeat** (at least a beat after you began), and then the Bang: free matter flies out and parked objects go home over one bar.
+- **To start: hold three fingers down, or hold the Big Crunch key in the Action Row, or hold Space.** Everything, parked things too, falls toward the centre and crashes together. The music ducks under a rising buzz. New touches are ignored until it's over.
+- **To release: lift a finger, or let go of the key.** Matter keeps falling until **the next downbeat** (at least a beat after you began), and then the Bang: every voice fires at once with a kick and a full-spectrum crash, free matter is blasted outward and coasts to a stop, and parked objects fly out past home and spring back, home again by the end of the bar. **The higher the Crunch macro, the bigger the blast.**
 
 Sparks and Pulses don't come back. Some phones claim three-finger gestures for themselves, which is why the Big Crunch key exists.
 
@@ -465,6 +467,7 @@ I've read this several times. I've put it on the fridge.
 | **Reflections** | 0 to 8 | How many times a Pulse may bounce. Each bounce is a quieter, later echo. |
 | **Viscosity** | Thin to Thick | Slows moving things, and glides pitches |
 | **Elasticity** | Dead to Bouncy | Bounce, and how long things ring |
+| **Park** | Off, On | Off (where it ships): nothing parks, everything moves under the Laws. On: Masses let go gently stay on their beat (Section 4). |
 | **Time** | Half, Normal, Double | Scales physics and wave speed. **The tempo doesn't change,** so Beat Rings move closer or further apart. |
 | **Interference** | Off, On | Where rings from two Pulsars at the same rate overlap, there are loud spots and silent spots. **Position becomes a gate.** |
 
@@ -1580,6 +1583,6 @@ It's enough for a kick.
 | 23 (of 3) | 0.1.0, 067f89e | Added the Swarm, Mimic, Gardener, Hive, Oracle and Parasite to the Visitor table, with how each is drawn on Nebula, Glyph and Horizon, and Attract Mode (Section 10). Cast lights now stay lit on the device once a Visitor is met (Sections 7, 10). Oracle UNDO in the Inspector and at the top of the Laws panel (Sections 6, 7). Corruption stages 4 MUTINY and 5 FAKE CRASH, with the Fake Crash's safety behaviour (Sections 3, 10); the Parasite raises the stage. Tilt gravity (Section 7). Gamepad and MIDI in, with a SERVICE MENU setting (Sections 7, 12). Prism, Cathode and Horizon written up (Section 9), marked as built but not yet in the tray, with the Halcyon and Prism Cross-Bus link (Section 7) and the Dimensions that ask for them (Section 8). Service Manual in the SERVICE MENU, address-bearing fault lines and a glossary row (applied earlier this session, recorded here). Running count, troubleshooting and glossary updated. Footnotes in Section 11 renumbered to [18] and [19]. |
 | 23 (of 4) | 0.1.0, d8afffa | All seven video chips now in the tray. Added Copper and Silt (Section 9), and removed every "not in the tray yet" line for Prism, Cathode and Horizon. Hardware Bay stock, all eight Consoles, and the Cross-Bus (what Mnemosyne and Dust find in each video chip's memory; Tin Whisker and Copper backordered) (Section 7). Every Dimension's video chip and Console in the table (Section 8). Swarm and Hive drawing on the four chips that don't show the flock or cells (Section 10). Silt as an accessibility option (Section 14). Troubleshooting for hot phones, Copper streaks and Silt tearing (Section 15). Running count and glossary (Copper List, Raster bars, Refresh band; Tick reworded). Chip datasheets marked backordered. Ticket #0552's boot list now says every video chip. |
 | 23 (of 5) | 0.1.0, build/s5 | Every video chip now draws the Swarm's flock and the Hive's cells (Section 10). Silt presented as the calm, low-stimulation option (Section 14, owner). Cathode's PHOSPHOR and SCOPE controls arrived (LSD-VB23 ADJUSTMENTS, under VIDEO in the Bay; owner): Scope mode written up in Section 9, the VIDEO socket's adjustments in Section 7, and the Cross-Bus line now says how to see Cathode's link. Hardware Bay: Swap, and dragging a sound chip onto the other socket, move the two chips between sockets, each keeping its share and pin (Section 7, messages table in Section 11). The Kit row shows the selected sound socket's names (Section 7). Dice CHIP now gives Sound B a new chip instead of emptying it (Section 7). PATCH removed from the anchor's Inspector ring (Sections 6, 7). Ticket #0322 closed, with a field note in Section 17. Chip datasheets arrived: DATASHEET in the Hardware Bay opens a sheet for any of the fourteen chips, generated from the chip's data, with CLOSE, Escape, < > and [ ] (Sections 7, 9). Tin Whisker and Copper's Cross-Bus link arrived: the wire flips Copper's line colours (Sections 7 and 9), and its backordered line is gone. Safe Light now holds what's about to flash, cell by cell, from the first frame (Section 3). Exports report any dropout instead of losing it silently (Audio Export, Section 15). Panels scroll on a vertical swipe, even from a slider (Section 7). |
-| 23 (of 6) | 0.1.0, d6de645 | Fixes to the guide alone, from the release check against the code. The control block now matches the changelog (it still said 23 of 4, at d8afffa). INSERTED shows a catalogue number, not a title (messages table, Section 11). Share links: a link from a public address works anywhere and adds nothing to LINK COPIED or LINK SENT; the subsection is retitled (Section 11). Keys, gamepad, MIDI, gesture thresholds, Panic, Hold, Capture and save limits re-read against the code and unchanged. The Hive draws its cells even with no Pulsar on screen, round itself (Section 10). A swipe that starts on Stress or Big Crunch scrolls a scrollable panel instead of pressing (Section 7). Escape closes a datasheet before its panel; the Bay's buttons wrap on narrow phones (Section 7). Operator's Guide in the SERVICE MENU, above the Service Manual, works offline (Section 7). Shake, opt-in, doing Reseat or Panic as you choose (Sections 7, 10, troubleshooting). ROLLBACK swaps back the session a share link replaced (Sections 7, 11). Tickets #0184 and #0207 closed (Section 17). Glossary updated. Surveyor markers draggable (Section 10); Inspector SIZE and SNAP (Sections 5, 6); Space no longer taken by mouse-clicked buttons (Section 12). Shake can do Reseat or Panic (Section 7). The picture never drops below three-quarters of the screen's sharpness, so desktops aren't soft any more; VIDEO line in the SERVICE MENU; Copper steps on the lowest levels (Sections 7, 15). |
+| 23 (of 6) | 0.1.0, d6de645 | Fixes to the guide alone, from the release check against the code. The control block now matches the changelog (it still said 23 of 4, at d8afffa). INSERTED shows a catalogue number, not a title (messages table, Section 11). Share links: a link from a public address works anywhere and adds nothing to LINK COPIED or LINK SENT; the subsection is retitled (Section 11). Keys, gamepad, MIDI, gesture thresholds, Panic, Hold, Capture and save limits re-read against the code and unchanged. The Hive draws its cells even with no Pulsar on screen, round itself (Section 10). A swipe that starts on Stress or Big Crunch scrolls a scrollable panel instead of pressing (Section 7). Escape closes a datasheet before its panel; the Bay's buttons wrap on narrow phones (Section 7). Operator's Guide in the SERVICE MENU, above the Service Manual, works offline (Section 7). Shake, opt-in, doing Reseat or Panic as you choose (Sections 7, 10, troubleshooting). ROLLBACK swaps back the session a share link replaced (Sections 7, 11). Tickets #0184 and #0207 closed (Section 17). Glossary updated. Surveyor markers draggable (Section 10); Inspector SIZE and SNAP (Sections 5, 6); Space no longer taken by mouse-clicked buttons (Section 12). Shake can do Reseat or Panic (Section 7). The picture never drops below three-quarters of the screen's sharpness, so desktops aren't soft any more; VIDEO line in the SERVICE MENU; Copper steps on the lowest levels (Sections 7, 15). PARK law, off by default: everything moves (Sections 4, 6). Throws leave at the finger's speed and keep going; annihilation (Section 4). The Big Crunch crashes things together under a rising buzz, and the Bang blasts them out (Section 4). |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*
