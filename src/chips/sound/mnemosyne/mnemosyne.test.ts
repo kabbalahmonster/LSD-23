@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { installMnemosyne, RECIPES, KITS_DATA, renderKitImage, KIT_NAMES } from './kit';
-import { M_HEADER, MHH, M_PATCHES, M_PATCH_BYTES, M_WAVES } from './layout';
+import { M_HEADER, MHH, MPF, M_PATCHES, M_PATCH_BYTES, M_WAVES } from './layout';
 import { Mnemosyne, MNEMOSYNE_DESC, HEADS, CAPTURE_ID } from './mnemosyne';
 import { MEM_SIZE, PATCH_A, PATCH_B, HDR, DAC_BASE, DAC_PAGE, DAC_PAGES, programAddr, programSlotFor } from '../../../memory/map';
 import { TickMachine, TState } from '../../../memory/tick-machine';
@@ -663,6 +663,22 @@ describe('Mnemosyne: Corruption heals', () => {
       mem[PATCH_A + M_HEADER + f] = keep[PATCH_A + M_HEADER + f];
     }
     expect(chip.pool.conserved()).toBe(true);
+  });
+
+  // Crawl 3-19 (Session 5): at Mutiny's rate a Table Scramble swapped the kick patch's strike-decay byte to 0 (0.03 s)
+  // while Clock Slip had the ticks at half speed; the Keeper's first tick fell to −80 dB before a sample was played.
+  it("the Keeper's kick is heard whatever its strike-decay byte says, at any clock", () => {
+    for (const decay of [0, 1, 255]) {
+      for (const div of [43, 86, 128, 255]) {
+        const { chip, run, mem } = makeChip();
+        mem[HDR.tickDivider] = div;
+        for (let kit = 0; kit < 3; kit++) mem[PATCH_A + M_PATCHES + kit * 10 * M_PATCH_BYTES + MPF.strikeDecay] = decay;
+        chip.claim(1, Tier.Keeper, 1, Role.Kick, true, false);
+        run(quantaFor(0.1));
+        chip.strike(1, Role.Kick, 55, 1, 0, false, 1, 0);
+        expect(run(quantaFor(0.06)).peak[Role.Kick], `decay ${decay}, divider ${div}`).toBeGreaterThan(0.01);
+      }
+    }
   });
 });
 

@@ -43,14 +43,14 @@
 import { Evt, RH, SH } from '../core/protocol';
 import type { FlashWriter } from '../core/sim-contract';
 import type { Transport } from '../core/transport';
-import { HDR, MEM_SIZE, PATCH_A, PATCH_B, PALETTE_BASE, PALETTE_BYTES, PALETTE_COLOURS, PROGRAM_BASE, PROGRAM_SLOT_BYTES, STYLE_A, STYLE_B, DAC_BASE, DAC_PAGE, DAC_PAGES, programSlotFor, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from './map';
+import { HDR, MEM_SIZE, PATCH_A, PATCH_B, PALETTE_BASE, PALETTE_BYTES, PALETTE_COLOURS, PROGRAM_BASE, PROGRAM_SLOT_BYTES, STYLE_A, STYLE_B, DAC_BASE, DAC_PAGE, DAC_PAGES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from './map';
 import { L, LAWS_BASE } from './tables';
 import { decUnit } from './decode';
 import type { WorkingMemory } from './working-memory';
 import { G, GOV_END, SR, STYLE_RECORD_BYTES, SCALE_SLOT, decMaxCorruption, decHealMul } from '../governor/tables';
-import { Role } from '../core/types';
 import { SocketOp } from '../audio/ids';
 import type { RequestWriter } from '../core/sim-contract';
+import { KEEPER_PROGRAM_SLOTS } from './tick-machine';
 import { Effect, FAULT_FOR_EFFECT, SELF_FAULT_ADDR, type EffectId } from './corruption-faults';
 
 export { Effect, EFFECT_NAMES, FAULT_CODES, faultMessage, readFault } from './corruption-faults';
@@ -162,7 +162,7 @@ export interface Zone {
 }
 
 const slotRange = (slot: number): [number, number] => [PROGRAM_BASE + slot * PROGRAM_SLOT_BYTES, PROGRAM_BASE + (slot + 1) * PROGRAM_SLOT_BYTES];
-const KEEPER_SLOTS = [programSlotFor(0, Role.Kick), programSlotFor(1, Role.Kick)];
+const KEEPER_SLOTS: readonly number[] = KEEPER_PROGRAM_SLOTS;
 function programRanges(keeper: boolean): [number, number][] {
   const out: [number, number][] = [];
   for (let s = 0; s < 32; s++) if (KEEPER_SLOTS.includes(s) === keeper) out.push(slotRange(s));

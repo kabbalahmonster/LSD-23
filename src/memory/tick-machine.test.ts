@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { TickMachine, TState, MAX_STEPS, CODE_START, RELEASE_MAX_TICKS, RELEASE_FADE_TICKS, assemble, TOp } from './tick-machine';
+import { TickMachine, TState, MAX_STEPS, CODE_START, RELEASE_MAX_TICKS, RELEASE_FADE_TICKS, KEEPER_PROGRAM_SLOTS, KEEPER_SHAKEN_LEASH_BYTE, assemble, TOp } from './tick-machine';
+import { L } from './tables';
+import { leashLevel, LeashLevel } from './corruption';
 import { MEM_SIZE, PROGRAM_BASE, PROGRAM_SLOT_BYTES, PROGRAM_SLOTS } from './map';
 
 function setup(cap = 4) {
@@ -126,6 +128,34 @@ describe('tick machine', () => {
       if (a >= PROGRAM_BASE + PROGRAM_SLOT_BYTES) neighbour++;
     }
     expect(neighbour).toBeGreaterThan(0);
+  });
+
+  it("at Mutiny, a neighbour's POKE never lands in the Keeper's slots below Drift, and can at Drift and looser", () => {
+    // The byte the guard uses is Drift's lower edge, as corruption.ts reads the Leash.
+    expect(leashLevel((KEEPER_SHAKEN_LEASH_BYTE - 1) / 255)).toBe(LeashLevel.Groove);
+    expect(leashLevel(KEEPER_SHAKEN_LEASH_BYTE / 255)).toBe(LeashLevel.Drift);
+    const hits = (leashByte: number) => {
+      const { mem, tm } = setup(2);
+      mem[L.leash] = leashByte;
+      tm.mutiny = true;
+      // Slots 1 and 9 sit beside the two Keeper slots (0 and 10); both POKE random bytes forever.
+      const prog = assemble([['PEEK', 2], ['RAND', 255], ['POKE', 0], ['JUMP', -3]]);
+      load(mem, 1, prog);
+      load(mem, 9, prog);
+      const loaded = mem.slice();
+      tm.start(0, 1);
+      tm.start(1, 9);
+      for (let t = 0; t < 2000; t++) {
+        tm.tick(0);
+        tm.tick(1);
+      }
+      let n = 0;
+      for (const k of KEEPER_PROGRAM_SLOTS) for (let a = PROGRAM_BASE + k * PROGRAM_SLOT_BYTES; a < PROGRAM_BASE + (k + 1) * PROGRAM_SLOT_BYTES; a++) if (mem[a] !== loaded[a]) n++;
+      return n;
+    };
+    expect(hits(0)).toBe(0); // Locked
+    expect(hits(KEEPER_SHAKEN_LEASH_BYTE - 1)).toBe(0); // Groove
+    expect(hits(KEEPER_SHAKEN_LEASH_BYTE)).toBeGreaterThan(0); // Drift: the Keeper can be shaken
   });
 
   it('LOOP repeats the last jump n times', () => {
