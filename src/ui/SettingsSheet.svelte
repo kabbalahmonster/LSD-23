@@ -23,7 +23,7 @@
           ? 'Not on this device'
           : ui.shakeStatus === 'denied'
             ? 'Motion refused'
-            : 'Tap the void',
+            : 'Waiting for the sensor',
   );
 
   let confirming = $state(false);
