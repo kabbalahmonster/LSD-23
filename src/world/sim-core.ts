@@ -95,6 +95,8 @@ export type CartridgeState = Pick<Cartridge, 'macros' | 'laws' | 'levels' | 'mut
   patchEdits?: Cartridge['patchEdits'];
   /** Edits on chips that aren't seated. */
   benchEdits?: Cartridge['benchEdits'];
+  /** Video chip control edits (D55). */
+  videoEdits?: Cartridge['videoEdits'];
   /** Threshold pair (slots, 0 = none). */
   threshold?: Cartridge['threshold'];
 };
@@ -576,6 +578,7 @@ export class SimCore {
       const seated = g.soundChips;
       this.chipEdits.restore(s.patchEdits, s.chips ? [s.chips.sound[0]?.id ?? -1, s.chips.sound[1]?.id ?? -1] : [seated?.soundA ?? 0, seated?.soundB ?? -1], g.soundSwapAt ?? t, s.benchEdits ?? []);
     }
+    if (s.videoEdits) this.chipEdits.restoreVideo(s.videoEdits);
     if (s.flightPlan !== undefined && g.loadFlightPlan) g.loadFlightPlan(s.flightPlan);
     if (s.ghosts) {
       const ids = this.ghosts.fromCartridge(s.ghosts);
@@ -654,6 +657,7 @@ export class SimCore {
       tempo: { bpm: decBpm(c[G.bpm]), swing: decSwing(c[G.swing]) },
       patchEdits: this.chipEdits.toCartridge(),
       benchEdits: this.chipEdits.benchToCartridge(),
+      videoEdits: this.chipEdits.videoToCartridge(),
       ghosts: this.ghosts.toCartridge(),
       flightPlan: (this.governor as GovernorExtras).flightPlanState ?? null,
       threshold: { a: Math.max(0, (this.governor as GovernorExtras).thresholdA ?? 0), b: Math.max(0, (this.governor as GovernorExtras).thresholdB ?? 0) },

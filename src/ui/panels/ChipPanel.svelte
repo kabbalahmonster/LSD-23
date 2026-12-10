@@ -13,6 +13,7 @@
   import PadButton from '../controls/PadButton.svelte';
   import PixelText from '../font/PixelText.svelte';
   import ChipControls from './ChipControls.svelte';
+  import VideoControls from './VideoControls.svelte';
   import { ICON } from '../font/charrom';
   import { hex } from '../physics';
   import SplitControl from './SplitControl.svelte';
@@ -218,6 +219,11 @@
     <PixelText text={STAGES[ui.pressure]?.toUpperCase() ?? ''} size={1} color={ui.pressure >= 4 ? 'var(--ember)' : 'var(--ink)'} glow={ui.pressure >= 4} decorative />
   </div>
 </div>
+
+<!-- The VIDEO socket's chip's own controls, when it has any (D55: Cathode's phosphor and scope). -->
+{#if sel === 2}
+  <VideoControls />
+{/if}
 
 <div class="rule" role="presentation"></div>
 <Segmented

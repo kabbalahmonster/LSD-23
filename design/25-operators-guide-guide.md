@@ -278,7 +278,7 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Nebula | 9, 15 | `src/chips/video/nebula/`, `src/ui/bay.ts`, [17](17-video-chips.md) | d8afffa |
 | Glyph | 9 | `src/chips/video/glyph/`, `src/ui/bay.ts`, [17](17-video-chips.md) | f7e7edb |
 | Prism | 8, 9, 15, 16 | `src/chips/video/prism/`, `src/ui/bay.ts`, [17](17-video-chips.md) | 067f89e (stock lines d8afffa) |
-| Cathode, Scope mode switch backordered | 8, 9, 15, 16 | `src/chips/video/cathode/` (`$8802`, `$8803` have no control), `src/ui/bay.ts`, [17](17-video-chips.md) | 067f89e (stock lines d8afffa) |
+| Cathode's PHOSPHOR and SCOPE controls (LSD-VB23 ADJUSTMENTS, D55) | 7, 8, 9, 15, 16 | `src/chips/video/cathode/controls.ts` (`$8802`, `$8803`), `src/chips/video/controls.ts`, `src/ui/panels/VideoControls.svelte`, `src/memory/chip-edits.ts` (`videoEdits`), [17](17-video-chips.md) | build/s5 (stock lines d8afffa) |
 | Horizon | 8, 9, 10 | `src/chips/video/horizon/`, `src/ui/bay.ts`, [17](17-video-chips.md) | 067f89e (stock lines d8afffa) |
 | Copper | 7, 8, 9, 13, 15, 16 | `src/chips/video/copper/` (`list.ts`, `program.ts`), `src/ui/bay.ts`, [17](17-video-chips.md) | d8afffa |
 | Silt | 7, 8, 9, 13, 14, 15, 16 | `src/chips/video/silt/` (`lcd.ts`, `table.ts`, `shaders.ts`), `src/ui/bay.ts`, [17](17-video-chips.md) | d8afffa |

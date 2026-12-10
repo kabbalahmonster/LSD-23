@@ -35,7 +35,7 @@ import { ui, actions, wake, panelOpen, PIP_COUNT, type FaultKind, type Pip } fro
 import { ghostsFromMasks, workbenchActive, shouldShowBoot, UndoOffer, ROLL_UNDO, UNDO_OFFER_MS, dimensionLanded, landingWaitMs } from './groove';
 import { bootText, faultText, CAPTURE_EMPTY, CAPTURE_FULL } from './bay';
 import { labelled } from './cartridges';
-import { loadPanelEdits } from './chip-controls-state.svelte';
+import { loadPanelEdits, loadVideoEdits } from './chip-controls-state.svelte';
 import { cartHash } from './label';
 import { chipAvailable as dataChipAvailable } from '../data/dimensions';
 import { catalogueNumber, type Cartridge } from '../storage/cartridge';
@@ -327,6 +327,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     ui.kindPatch = deps.restored.kindPatch.slice();
     if (deps.restored.kit >= 0) ui.kit = deps.restored.kit;
     loadPanelEdits(deps.restored.patchEdits, deps.restored.chips.sound, deps.restored.benchEdits);
+    loadVideoEdits(deps.restored.videoEdits);
     ui.splitA = deps.restored.chips.sound.length > 1 ? deps.restored.chips.split : 23;
     ui.thresholdA = deps.restored.threshold.a;
     ui.thresholdB = deps.restored.threshold.b;

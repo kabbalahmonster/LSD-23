@@ -14,6 +14,7 @@ import type { QualityProfile } from '../../../render/quality';
 import type { VideoChip, VideoChipContext, VideoChipDescriptor, VideoFrame, VideoTarget, VideoChipStats } from '../types';
 import { CathodeBeam, BEAM_SCREENS } from './beam';
 import { CATHODE_ROM_BASE, CATHODE_ROM_BYTES } from './rom';
+import { CATHODE_CONTROLS } from './controls';
 import { phosphorColours, DECAY_EPS } from './phosphor';
 import { DECAY_FS, LINE_VS, LINE_FS, DOWN_FS, OUT_FS } from './shaders';
 
@@ -39,6 +40,7 @@ export const CATHODE_DESCRIPTOR: VideoChipDescriptor = {
   },
   touchGuides: false,
   gpu: 'low',
+  controls: CATHODE_CONTROLS,
 };
 
 function bootLines(romOk: boolean): string[] {
