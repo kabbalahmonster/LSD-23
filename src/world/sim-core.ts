@@ -239,6 +239,7 @@ export class SimCore {
       chipA: () => (this.lastReport && this.lastReport.length >= REPORT_SIZE ? this.lastReport[RH.chipA] : 0),
       firstSaucerDone: o.firstSaucerDone,
       playedS: o.playedS,
+      corruption: this.corruption, // Visitors hook: a Parasite nearby raises Corruption by one (13)
     });
     this.world.onVisitors = (t0, t1) => this.visitors.step(t0, t1);
     this.ghosts = new GhostBank({
@@ -346,6 +347,7 @@ export class SimCore {
     const source = rec[off + IF.source] | 0;
     const p = off + IF.p0;
     const num = (i: number) => (Number.isFinite(rec[p + i]) ? rec[p + i] : 0);
+    this.visitors.noteInput(code, rec, off, time); // Visitors hook: Attract Mode's idle count, the finger, the Hive's cells
 
     // First touch starts everything (22 §Startup): bar 1 at the touch, Governor start, a Pulse there.
     if (code === Intent.setLevel || code === Intent.setMute) this.mirrorLevel(code, num(0), num(1));

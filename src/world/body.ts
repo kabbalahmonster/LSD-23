@@ -91,6 +91,8 @@ export interface Body extends Matter {
   patchHealsTo: number;
   stepMask: number;
   trappable: boolean;
+  /** Units a Parasite has drained from this matter, 0..4 (the Governor re-claims it a tier down). */
+  drained: number;
 }
 
 export function newBody(): Body {
@@ -188,6 +190,7 @@ export function resetBody(b: Body, id: number, kind: Kind): Body {
   b.abductedBy = -1;
   b.stepMask = 0;
   b.trappable = false;
+  b.drained = 0;
   if (kind === Kind.Stream) {
     if (!b.points) b.points = new Float32Array(LIMITS.streamPoints * 2);
     if (!b.pvel) b.pvel = new Float32Array(LIMITS.streamPoints * 2);

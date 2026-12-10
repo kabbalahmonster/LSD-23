@@ -41,10 +41,6 @@ export class Saucer extends VisitorBase {
     body.radius = VT.saucerRadius;
   }
 
-  private beatS(): number {
-    return this.tr.samplesPerBeat / this.tr.sampleRate;
-  }
-
   private now(s: StepInfo): number {
     return s.t1;
   }

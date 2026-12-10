@@ -11,11 +11,15 @@
  * Intent. The Intents that are the Visitors' own (abductObject, returnObject) and player Intents
  * aimed at a Visitor body are handled here (SimCore.route → `intercept`).
  *
+ * It also runs Fnord (bodyless: it just happens, rarely) and Attract Mode (12 §Attract Mode): left
+ * alone for 2.3 minutes, Visitors slowly take over; one touch gives control back without stopping
+ * anything (those who came stay until their time is up).
+ *
  * Deterministic: every choice comes from seeded RNGs (default seed 23).
  */
 import { Evt, IF, INTENT_SLOT, Intent, SH } from '../core/protocol';
 import type { WorldEvent } from '../core/sim-contract';
-import { Flag, Kind, LIMITS, Source, SoundChipId } from '../core/types';
+import { Flag, Kind, LIMITS, Law, Source, SoundChipId } from '../core/types';
 import { STYLE_A } from '../memory/map';
 import { SR, decVisitors } from '../governor/tables';
 import { ALL_VISITORS_MASK } from '../governor/vocab';
@@ -25,16 +29,30 @@ import type { World } from '../world/world';
 import type { Body } from '../world/body';
 import type { WorkingMemory } from '../memory/working-memory';
 import { alterPatch, pickAlterSlot } from './alter';
-import { VisitorBase, type StepInfo, type VisitorHost } from './base';
+import { VisitorBase, type Finger, type OracleChange, type StepInfo, type VisitorHost } from './base';
 import { Saucer } from './saucer';
 import { Surveyor } from './surveyor';
-import { IMPLEMENTED_MASK, VT, Visitor, bandOf } from './types';
+import { Swarm } from './swarm';
+import { Mimic } from './mimic';
+import { Gardener } from './gardener';
+import { Hive } from './hive';
+import { Oracle } from './oracle';
+import { Parasite } from './parasite';
+import { ARRIVING_MASK, ATTRACT_MASK, IMPLEMENTED_MASK, VT, Visitor, bandOf } from './types';
 
 /**
  * Snapshot header slot for "the first Saucer has been" (0/1), so the app can keep it in settings.
  * Requested as `SH.firstSaucerDone = 58` (protocol.ts has no name for it yet).
  */
 export const SNAP_FIRST_SAUCER_DONE = 58;
+/** Snapshot header slot: 1 while Attract Mode runs (requested as `SH.attract = 61`). */
+export const SNAP_ATTRACT = 61;
+/** Snapshot header slot: Oracle changes UNDO can still put back (requested as `SH.oracleUndo = 62`). */
+export const SNAP_ORACLE_UNDO = 62;
+/** Fnord's Intent source: a process with no parent. */
+export const FNORD_SOURCE = Source.VisitorBase + 899;
+/** Attract Mode's likely cast, beside the Style's: the ones that make a piece by themselves. */
+const ATTRACT_LIKELY = (1 << Visitor.Surveyor) | (1 << Visitor.Gardener) | (1 << Visitor.Hive);
 
 export interface DirectorOptions {
   world: World;
@@ -51,6 +69,8 @@ export interface DirectorOptions {
   firstSaucerDone?: boolean;
   /** Persisted: seconds of total play so far. */
   playedS?: number;
+  /** The Corruption engine's +1 raise "near a Parasite" (13), set each step. */
+  corruption?: { nearParasite: boolean };
 }
 
 interface Abduction {
@@ -68,6 +88,8 @@ interface Heal {
 }
 
 const DIED_SWALLOWED = 2; // world.ts DiedBy.swallowed
+/** Intents that aren't the player using the app (Attract Mode ignores them). */
+const NOT_INPUT = new Set<number>([Intent.setSetting, Intent.restoreState, Intent.stress, Intent.loadDimension]);
 const DIED_DELETED = 3; // world.ts DiedBy.deleted
 
 export class VisitorDirector implements VisitorHost {
@@ -78,7 +100,7 @@ export class VisitorDirector implements VisitorHost {
   firstSaucerDone: boolean;
   playedS: number;
 
-  private readonly mem: Uint8Array;
+  readonly mem: Uint8Array;
   private readonly wm: WorkingMemory | undefined;
   private wasAlone = true;
   private readonly seed: number;
@@ -96,6 +118,17 @@ export class VisitorDirector implements VisitorHost {
   private contactY = 0;
   private readonly info: StepInfo = { t0: 0, t1: 0, dt: 0, bar: 0, newBar: false, calm: false };
   private readonly rec = new Float64Array(INTENT_SLOT);
+  private readonly corruption: { nearParasite: boolean } | undefined;
+  private readonly fnordRng: Rng;
+  private readonly fing: Finger = { x: 0, y: 0, down: false, t: -Infinity };
+  /** Oracle changes, newest last, for UNDO. */
+  readonly oracleLog: OracleChange[] = [];
+  /** Seconds since the player last did anything. */
+  idleS = 0;
+  private attractOn = false;
+  private attractBars = 0;
+  /** Fnord's nudges so far (tests; nothing else can see it). */
+  fnords = 0;
 
   constructor(o: DirectorOptions) {
     this.world = o.world;
@@ -107,6 +140,8 @@ export class VisitorDirector implements VisitorHost {
     this.chipA = o.chipA ?? (() => SoundChipId.Halcyon);
     this.firstSaucerDone = o.firstSaucerDone ?? false;
     this.playedS = o.playedS ?? 0;
+    this.corruption = o.corruption;
+    this.fnordRng = new Rng((this.seed ^ 0xf0f0d) >>> 0);
   }
 
   get count(): number {
@@ -131,6 +166,50 @@ export class VisitorDirector implements VisitorHost {
     this.push(code, time, payload as number[], source);
   }
 
+  get attract(): boolean {
+    return this.attractOn;
+  }
+
+  finger(): Finger {
+    return this.fing;
+  }
+
+  recordOracle(c: OracleChange): void {
+    this.oracleLog.push(c);
+    while (this.oracleLog.length > VT.undoDepth) this.oracleLog.shift();
+  }
+
+  writeLegit(addr: number, byte: number): void {
+    if (this.wm) this.wm.writeLegit(addr, byte);
+    else this.mem[addr] = byte & 255;
+  }
+
+  /**
+   * Infection (the Parasite, 13 "infects objects by contact"): the same real damage as a Saucer's
+   * alteration, through Working Memory only. Called again by the same source, it holds it longer.
+   */
+  infect(id: number, source: number, rng: Rng, until: number, time: number): boolean {
+    const w = this.world;
+    const m = w.get(id);
+    if (!m || m.gone || m.kind === Kind.Visitor || m.owner >= Source.VisitorBase) return false;
+    for (const h of this.heals) {
+      if (h.id !== id) continue;
+      if (h.source !== source) return false; // already altered by someone else
+      h.at = Math.max(h.at, until);
+      if (this.wm) for (const a of h.addrs) this.wm.pins.set(a, Math.max(h.at, this.wm.pins.get(a) ?? 0));
+      return true;
+    }
+    if (this.abductions.has(id)) return false;
+    const prev = m.patchOverride;
+    const { slot, role } = pickAlterSlot(rng, prev);
+    const addrs = this.wm ? alterPatch(this.wm, this.chipA(), role, rng, until) : [];
+    this.send(source, Intent.setObjectValue, time, [id, 6, slot]);
+    m.flags |= Flag.Corrupted;
+    (m as Body).patchHealsTo = prev;
+    this.heals.push({ id, slot, prev, at: until, source, addrs });
+    return true;
+  }
+
   carrier(id: number): number {
     const a = this.abductions.get(id);
     return a ? a.saucer.body.id : -1;
@@ -151,6 +230,14 @@ export class VisitorDirector implements VisitorHost {
 
   // ───────────────────────── Step 3 ─────────────────────────
 
+  /** The Strangeness the Visitors act on: the player's, or Attract Mode's when that's higher. */
+  effectiveStrangeness(): number {
+    const s = this.world.macros.strangeness;
+    if (!this.attractOn) return s;
+    const a = Math.min(VT.attractTop, VT.attractFrom + VT.attractRise * Math.floor(this.attractBars / VT.arrivalEveryBars));
+    return Math.max(Number.isFinite(s) ? s : 0, a);
+  }
+
   step(t0: number, t1: number): void {
     const w = this.world;
     const tr = w.transport;
@@ -164,6 +251,14 @@ export class VisitorDirector implements VisitorHost {
     this.lastBar = s.bar;
     this.playedS += s.dt;
 
+    // Attract Mode: left alone (and running) long enough, Visitors take over.
+    if (w.holdState === 0) this.idleS += s.dt;
+    if (!this.attractOn && this.idleS >= VT.attractIdleS && w.holdState === 0) {
+      this.attractOn = true;
+      this.attractBars = 0;
+    }
+    if (this.attractOn && s.newBar) this.attractBars++;
+
     // Turned down to Alone: no Visitors, no Corruption (12). The first-visit Saucer passes regardless.
     const alone = bandOf(w.macros.strangeness).maxVisitors === 0;
     const goneAlone = alone && !this.wasAlone;
@@ -171,17 +266,22 @@ export class VisitorDirector implements VisitorHost {
     if (goneAlone) for (const v of this.visitors) if (!(v instanceof Saucer && v.passThrough)) v.leave();
 
     if (s.newBar) {
-      const band = bandOf(w.macros.strangeness);
+      const band = bandOf(this.effectiveStrangeness());
       this.overBand(band.maxVisitors);
       if (band.maxVisitors === 0) this.pendingType = -1;
-      else if (s.bar > 0 && s.bar % VT.arrivalEveryBars === 0) this.rollArrival(t1);
+      else if (s.bar > 0 && (s.bar % VT.arrivalEveryBars === 0 || (this.attractOn && this.visitors.length === 0))) this.rollArrival(t1, band.arrival);
       if (this.pendingType >= 0 && !s.calm) {
         const max = Math.min(band.maxVisitors, LIMITS.visitors);
         // The 7-unit share: new arrivals wait until it fits.
         if (this.visitors.length < max && this.unitsInUse() + this.unitsOf(this.pendingType) <= VISITOR_UNIT_CAP) {
-          if (this.spawn(this.pendingType, t1)) this.pendingType = -1;
+          const v = this.spawn(this.pendingType, t1);
+          if (v) {
+            this.pendingType = -1;
+            if (this.attractOn) v.guest = true;
+          }
         }
       }
+      if (!s.calm) this.fnord(t1);
     }
     // First visit: one Saucer passes through after 5 minutes of play, whatever the Strangeness.
     if (!this.firstSaucerDone && this.playedS >= VT.firstVisitS && !s.calm && this.enabledMask & (1 << Visitor.Saucer)) {
@@ -201,12 +301,14 @@ export class VisitorDirector implements VisitorHost {
     this.carry();
     this.feeding(t1);
     this.healing(t1, goneAlone);
+    if (this.corruption) this.corruption.nearParasite = this.nearParasite();
 
     // Departures.
     for (let i = this.visitors.length - 1; i >= 0; i--) {
       const v = this.visitors[i];
       if (!v.done) continue;
       this.visitors.splice(i, 1);
+      v.onGone(t1);
       for (const [id, a] of this.abductions) if (a.saucer === v) this.release(id, a.saucer.body.x, a.saucer.body.y, false, t1);
       const b = v.body;
       if (!b.gone && w.get(b.id) === b) w.kill(b, t1, DIED_DELETED, 0);
@@ -218,31 +320,54 @@ export class VisitorDirector implements VisitorHost {
   private overBand(max: number): void {
     if (max <= 0) return;
     let here = 0;
-    for (const v of this.visitors) if (!v.leaving) here++;
+    for (const v of this.visitors) if (!v.leaving && !(v.guest && !this.attractOn)) here++;
     if (here <= max) return;
     for (const v of this.visitors) {
-      if (v.leaving || v.stays || (v instanceof Saucer && v.passThrough)) continue;
+      // Attract Mode's guests finish their stay once the player's back ("without stopping anything").
+      if (v.leaving || v.stays || (v instanceof Saucer && v.passThrough) || (v.guest && !this.attractOn)) continue;
       v.leave();
       return;
     }
   }
 
-  private rollArrival(t: number): void {
-    const band = bandOf(this.world.macros.strangeness);
+  private rollArrival(t: number, chance: number): void {
     const lonely = this.lonelyMass(t) >= 0 && (this.enabledMask & (1 << Visitor.Saucer)) !== 0;
-    const p = band.arrival + (lonely ? VT.lonelyBonus : 0);
+    const hot = !this.attractOn && (this.enabledMask & (1 << Visitor.Parasite)) !== 0 && this.crowdedHot();
+    const p = chance + (lonely ? VT.lonelyBonus : 0) + (hot ? VT.lonelyBonus : 0);
     if (this.rng.next() >= p) return;
-    this.pendingType = this.pickType(lonely);
+    this.pendingType = this.pickType(lonely, hot);
   }
 
-  /** From the Style's likely list (equal weights) ∩ enabled ∩ built; a lonely big Mass calls a Saucer. */
-  pickType(lonely: boolean): number {
-    const likely = decVisitors(this.mem[STYLE_A + SR.visitors], this.mem[STYLE_A + SR.visitors + 1]);
-    let cand = likely & this.enabledMask & IMPLEMENTED_MASK;
-    // Phase 3: only the Saucer and Surveyor exist, so a Style whose cast isn't built yet gets them.
-    if (!cand) cand = this.enabledMask & IMPLEMENTED_MASK;
+  /** A crowded, hot scene (a Parasite's favourite): 8+ of the player's objects, averaging warm. */
+  crowdedHot(): boolean {
+    let n = 0;
+    let heat = 0;
+    this.world.forEach((m) => {
+      if (m.owner >= Source.VisitorBase) return;
+      if (m.kind !== Kind.Mass && m.kind !== Kind.String && m.kind !== Kind.Stream) return;
+      n++;
+      heat += m.temperature;
+    });
+    return n >= 8 && heat / n >= 0.5;
+  }
+
+  /**
+   * From the Style's likely list (equal weights) ∩ enabled ∩ built; a lonely big Mass calls a Saucer,
+   * a crowded hot scene a Parasite (if the Style has one in its cast). Attract Mode adds its own
+   * likely cast and keeps the Parasite out.
+   */
+  pickType(lonely: boolean, hot = false): number {
+    let likely = decVisitors(this.mem[STYLE_A + SR.visitors], this.mem[STYLE_A + SR.visitors + 1]);
+    let allowed = this.enabledMask & ARRIVING_MASK;
+    if (this.attractOn) {
+      likely |= ATTRACT_LIKELY;
+      allowed &= ATTRACT_MASK;
+    }
+    let cand = likely & allowed;
+    if (!cand) cand = allowed;
     if (!cand) return -1;
     if (lonely && cand & (1 << Visitor.Saucer)) return Visitor.Saucer;
+    if (hot && cand & (1 << Visitor.Parasite)) return Visitor.Parasite;
     let n = 0;
     for (let t = 0; t < 9; t++) if (cand & (1 << t)) n++;
     let k = Math.floor(this.rng.next() * n);
@@ -250,12 +375,12 @@ export class VisitorDirector implements VisitorHost {
     return -1;
   }
 
-  /** Bring a Visitor in from off-screen now. Returns it, or null if the type isn't built. */
+  /** Bring a Visitor in from off-screen now. Returns it, or null if the type has no body (Fnord). */
   spawn(type: number, time: number, passThrough = false): VisitorBase | null {
-    if (!(IMPLEMENTED_MASK & (1 << type))) return null;
+    if (!(ARRIVING_MASK & (1 << type))) return null;
     const w = this.world;
     const n = this.nextN++;
-    const source = Source.VisitorBase + (n % 900);
+    const source = Source.VisitorBase + (n % 899);
     const side = Math.floor(this.rng.next() * 4);
     const hw = w.w / 2 + VT.offscreen;
     const hh = w.h / 2 + VT.offscreen;
@@ -265,11 +390,175 @@ export class VisitorDirector implements VisitorHost {
     if (!Number.isFinite(x) || !Number.isFinite(y)) x = y = 0;
     const body = w.createVisitor(x, y, source, type, time);
     const seed = (Math.imul(this.seed, 7919) + Math.imul(n + 1, 104729)) >>> 0;
-    const v = type === Visitor.Saucer ? new Saucer(this, source, body, seed, passThrough) : new Surveyor(this, source, body, seed);
+    const v = this.make(type, source, body, seed, passThrough);
     v.enter();
     this.visitors.push(v);
     w.events.push(Evt.visitorArrive, time, body.id, -1, x, y, 1, Kind.Visitor, type, passThrough ? 1 : 0);
     return v;
+  }
+
+  private make(type: number, source: number, body: Body, seed: number, passThrough: boolean): VisitorBase {
+    switch (type) {
+      case Visitor.Saucer:
+        return new Saucer(this, source, body, seed, passThrough);
+      case Visitor.Surveyor:
+        return new Surveyor(this, source, body, seed);
+      case Visitor.Swarm:
+        return new Swarm(this, source, body, seed);
+      case Visitor.Mimic:
+        return new Mimic(this, source, body, seed);
+      case Visitor.Gardener:
+        return new Gardener(this, source, body, seed);
+      case Visitor.Hive:
+        return new Hive(this, source, body, seed);
+      case Visitor.Oracle:
+        return new Oracle(this, source, body, seed);
+      default:
+        return new Parasite(this, source, body, seed);
+    }
+  }
+
+  // ───────────────────────── Fnord, Attract Mode, the Parasite's reach ─────────────────────────
+
+  /**
+   * Fnord (12): about once in 230 bars at Contact or above, one object moves a little. No body, no
+   * arrival, no sound of its own, nothing to list.
+   */
+  private fnord(t: number): void {
+    if (!(this.enabledMask & (1 << Visitor.Fnord))) return;
+    const s = this.world.macros.strangeness;
+    if (!(s >= VT.fnordFrom)) return;
+    if (this.fnordRng.next() >= VT.fnordChance) return;
+    this.nudge(t);
+  }
+
+  /**
+   * Fnord's one act (tests call it directly): the player's Masses and Strings only, never one a finger
+   * holds or a Saucer carries, never the anchor. Returns the id moved, or −1.
+   */
+  nudge(t: number): number {
+    const r = this.fnordRng;
+    let n = 0;
+    const ok = (m: Body): boolean =>
+      (m.kind === Kind.Mass || m.kind === Kind.String) && m.owner < Source.VisitorBase && !(m.flags & (Flag.Held | Flag.Dying | Flag.Anchor)) && !this.abductions.has(m.id);
+    this.world.forEach((m) => {
+      if (ok(m as Body)) n++;
+    });
+    if (!n) return -1;
+    let k = Math.floor(r.next() * n);
+    let pick: Body | undefined;
+    this.world.forEach((m) => {
+      if (!pick && ok(m as Body) && k-- === 0) pick = m as Body;
+    });
+    if (!pick) return -1;
+    const p = pick as Body;
+    const a = r.next() * Math.PI * 2;
+    const d = r.range(VT.fnordNudge[0], VT.fnordNudge[1]);
+    const x = p.x + Math.cos(a) * d;
+    const y = p.y + Math.sin(a) * d;
+    this.push(Intent.moveObject, t, [p.id, x, y, 0], FNORD_SOURCE);
+    this.push(Intent.releaseObject, t, [p.id, x, y, 0, 0, 1], FNORD_SOURCE);
+    this.fnords++;
+    return p.id;
+  }
+
+  /**
+   * Every Intent, as SimCore routes it (one call at the top of route). The player doing anything ends
+   * Attract Mode and restarts the idle count; their finger is tracked for the Swarm, and a finger
+   * coming down may land on one of the Hive's cells.
+   */
+  noteInput(code: number, rec: ArrayLike<number>, off: number, time: number): void {
+    const source = rec[off + IF.source] | 0;
+    if (source !== Source.Player || NOT_INPUT.has(code)) return;
+    this.idleS = 0;
+    this.attractOn = false;
+    const p = off + IF.p0;
+    const at = (i: number): number => (Number.isFinite(rec[p + i]) ? rec[p + i] : 0);
+    const f = this.fing;
+    const t = time >= 0 && Number.isFinite(time) ? time : this.info.t1;
+    switch (code) {
+      case Intent.contact:
+        f.x = at(0);
+        f.y = at(1);
+        f.down = at(2) > 0;
+        f.t = t;
+        if (f.down) for (const v of this.visitors) if (v.onTouch(f.x, f.y, t)) break;
+        return;
+      case Intent.moveObject:
+        f.x = at(1);
+        f.y = at(2);
+        f.t = t;
+        return;
+      case Intent.createPulse:
+      case Intent.createSparks:
+      case Intent.beginMass:
+      case Intent.growMass:
+      case Intent.beginStream:
+      case Intent.extendStream:
+      case Intent.createPulsar:
+      case Intent.beginVoid:
+      case Intent.growVoid:
+        f.x = at(0);
+        f.y = at(1);
+        f.t = t;
+        return;
+    }
+  }
+
+  /** A Parasite attached to the player's matter, or loose within reach of it. */
+  nearParasite(): boolean {
+    for (const v of this.visitors) {
+      if (!(v instanceof Parasite) || v.leaving) continue;
+      if (v.attached) return true;
+      const b = v.body;
+      let near = false;
+      const r2 = VT.nearSu * VT.nearSu;
+      this.world.forEach((m) => {
+        if (near || m.owner >= Source.VisitorBase || m.kind === Kind.Pulse || m.kind === Kind.Spark) return;
+        const dx = m.x - b.x;
+        const dy = m.y - b.y;
+        if (dx * dx + dy * dy <= r2) near = true;
+      });
+      if (near) return true;
+    }
+    return false;
+  }
+
+  /** A Law's current value in setLaw units. */
+  private lawValue(id: number): number {
+    const l = this.world.laws;
+    switch (id) {
+      case Law.Gravity:
+        return l.gravity;
+      case Law.GravityStrength:
+        return l.gravityStrength;
+      case Law.Edges:
+        return l.edges;
+      case Law.Reflections:
+        return Math.round(l.reflections);
+      case Law.Viscosity:
+        return l.viscosity;
+      case Law.Elasticity:
+        return l.elasticity;
+      case Law.Time:
+        return l.timeMul;
+      default:
+        return l.interference ? 1 : 0;
+    }
+  }
+
+  /** UNDO the Oracle's last change (12): the value it replaced comes back, unless the player has changed it since. */
+  undoOracle(time: number): boolean {
+    const c = this.oracleLog.pop();
+    if (!c) return false;
+    if (c.what === 0) {
+      if (Math.abs(this.lawValue(c.id) - c.set) > 0.02) return false;
+      this.push(Intent.setLaw, time, [c.id, c.prev], Source.Player);
+      return true;
+    }
+    if (this.mem[c.id] !== c.set) return false;
+    this.writeLegit(c.id, c.prev);
+    return true;
   }
 
   private byBody(id: number): VisitorBase | undefined {
@@ -303,6 +592,8 @@ export class VisitorDirector implements VisitorHost {
     const m = this.world.get(id);
     if (!m || m.gone || m.kind !== Kind.Mass || m.owner >= Source.VisitorBase) return;
     if (m.flags & (Flag.Held | Flag.Temporary | Flag.Dying) || this.abductions.has(id)) return;
+    // A Parasite's host stays put (two alterations at once wouldn't heal back in order).
+    if ((m as Body).drained > 0 || this.visitors.some((x) => x instanceof Parasite && x.hostId === id)) return;
     // Taken again before it healed: the original patch is what it heals back to.
     let prevPatch = m.patchOverride;
     for (const h of this.heals) if (h.id === id && h.slot === m.patchOverride) prevPatch = h.prev;
@@ -428,6 +719,9 @@ export class VisitorDirector implements VisitorHost {
         }
         return true;
       }
+      case Intent.undoOracle:
+        this.undoOracle(time);
+        return true;
       case Intent.abductObject:
         if (source >= Source.VisitorBase) this.abduct(f(0) | 0, f(1) | 0, source, time);
         return true;
@@ -451,7 +745,8 @@ export class VisitorDirector implements VisitorHost {
     const id = f(0) | 0;
     const v = this.byBody(id);
     if (v) {
-      if (source >= Source.VisitorBase) return true;
+      // A Visitor may strike its own body (its notes) and set its own patch; nothing else from Visitors.
+      if (source >= Source.VisitorBase) return !(source === v.source && (code === Intent.strikeObject || (code === Intent.setObjectValue && (f(1) | 0) === 6)));
       switch (code) {
         case Intent.strikeObject:
           // A Visitor is strikeable (22): the World strikes it, and the Governor plays that as any strike.
@@ -503,7 +798,12 @@ export class VisitorDirector implements VisitorHost {
           }
         }
         return;
+      case Evt.strike:
+      case Evt.collision:
+        for (const v of this.visitors) v.onWorld(e);
+        return;
       case Evt.objectBorn: {
+        for (const v of this.visitors) v.onWorld(e);
         const m = this.world.get(e.id);
         if (!m || m.owner < Source.VisitorBase || m.kind === Kind.Visitor) return;
         for (const v of this.visitors) if (v.source === m.owner) v.onPlanted(m.id, m.kind);
@@ -527,6 +827,8 @@ export class VisitorDirector implements VisitorHost {
     h[SH.visitorCount] = this.visitors.length;
     h[SH.visitorEnabledMask] = this.enabledMask;
     h[SNAP_FIRST_SAUCER_DONE] = this.firstSaucerDone ? 1 : 0;
+    h[SNAP_ATTRACT] = this.attractOn ? 1 : 0;
+    h[SNAP_ORACLE_UNDO] = this.oracleLog.length;
   }
 
   /** Persisted settings: the lead keeps these across sessions. */

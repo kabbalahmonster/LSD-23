@@ -12,8 +12,15 @@ import { Visitor } from '../governor/vocab';
 
 export { Visitor };
 
-/** Visitor types this build implements (the other seven are Phase 4). */
-export const IMPLEMENTED_MASK = (1 << Visitor.Saucer) | (1 << Visitor.Surveyor);
+/** Visitor types this build implements: the whole cast (12). */
+export const IMPLEMENTED_MASK = (1 << 9) - 1;
+/**
+ * Types that arrive through the normal 8-bar roll. Fnord doesn't: it has no body and no arrival, it
+ * just happens (12 §Starting parameters), so the director handles it on its own.
+ */
+export const ARRIVING_MASK = IMPLEMENTED_MASK & ~(1 << Visitor.Fnord);
+/** Attract Mode's cast: no Parasite (it drains a scene nobody is watching) and no Fnord. */
+export const ATTRACT_MASK = ARRIVING_MASK & ~(1 << Visitor.Parasite);
 
 /**
  * Snapshot `OE.visitor.state` codes (requested as a protocol comment):
@@ -37,6 +44,24 @@ export const VState = {
   Surveying: 9,
   /** Flung off-screen by the player. */
   Flung: 10,
+  /** Swarm: flocking (e4 = flock size, e5 = audible Sparks). */
+  Flocking: 11,
+  /** Mimic: listening (e4 = notes it remembers, e5 = error rate 0..1). */
+  Listening: 12,
+  /** Mimic: answering (e3 = −1, e4 = notes left in the reply). */
+  Answering: 13,
+  /** Gardener: growing (e3 = newest String, e4 = Strings grown, e5 = Strings planned). */
+  Growing: 14,
+  /** Hive: cells on three Beat Rings (e3 = centre Pulsar, e4 = cells, 48 bits: ring r step s = bit 16r + s, e5 = sweep step). */
+  Colonising: 15,
+  /** Oracle: waiting for the reading (e4 = bars to the next one). */
+  Waiting: 16,
+  /** Oracle: the bell has rung; the change lands on the next downbeat. */
+  Casting: 17,
+  /** Parasite: looking for a host (e3 = the one it's creeping to, −1). */
+  Seeking: 18,
+  /** Parasite: attached (e3 = host id, e4 = units drained 0..4). */
+  Attached: 19,
 } as const;
 export type VState = (typeof VState)[keyof typeof VState];
 
@@ -61,6 +86,8 @@ export interface VisitorBodyFields {
   stepMask: number;
   /** Visitor: a Void core can swallow it now (not while darting, arriving or leaving). */
   trappable: boolean;
+  /** Any matter: units a Parasite has drained from it (0..4). */
+  drained: number;
 }
 
 /** Strangeness bands (12 §Strangeness). */
@@ -158,4 +185,112 @@ export const VT = {
   hopS: 0.06,
   /** Keep its Pulsar this far from other Pulsars. */
   plantClear: 0.15,
+
+  // ── Swarm ──
+  swarmRadius: 0.03,
+  swarmStay: [6, 16] as const,
+  flockMin: 23,
+  flockMax: 64,
+  /** Audible Sparks it keeps (Visible-World boids beyond these are silent). */
+  audibleMax: 8,
+  /** Boid rules (su, su/s, per-second weights). */
+  boidSee: 0.09,
+  boidSep: 0.022,
+  boidSpeed: 0.32,
+  boidSpeedMood: 0.2,
+  boidCohesion: 1.4,
+  boidAlign: 1.2,
+  boidSeparate: 4,
+  boidLead: 2.2,
+  boidAvoid: 6,
+  /** A finger is followed for this long after its last movement (s). */
+  fingerS: 1.5,
+  /** Hat cloud: chance per 16th = flock fraction × (base + mood ×). */
+  hatBase: 0.3,
+  hatMood: 0.6,
+  hatStrength: [0.2, 0.5] as const,
+  feedBoids: 6,
+  /** Its Sparks follow their boid with this spring (1/s). */
+  sparkFollow: 12,
+
+  // ── Mimic ──
+  mimicRadius: 0.028,
+  mimicStay: [8, 16] as const,
+  /** Learns from the last this many bars, and forgets over `forgetBars`. */
+  listenBars: 8,
+  forgetBars: 32,
+  /** Answers after this much player silence (bars). */
+  silenceBars: 1,
+  errorStart: 0.05,
+  errorStep: 0.05,
+  errorMax: 0.3,
+  phraseMin: 2,
+  phraseMax: 8,
+  /** Height per scale degree (matches the Governor: degree = round(y / 0.1)). */
+  degreeSu: 0.1,
+  /** Bars without a note before it starts to lose interest. */
+  boredBars: 16,
+
+  // ── Gardener ──
+  gardenerRadius: 0.026,
+  gardenerStayBars: 32,
+  maxStrings: 8,
+  /** Turtle: branch angle (rad) ± jitter, segment length (su). */
+  branchAngle: 0.45,
+  branchJitter: 0.15,
+  segment: [0.07, 0.11] as const,
+  /** Arpeggio notes per string on each bar, at eighths. */
+  arpStrength: [0.35, 0.6] as const,
+
+  // ── Hive ──
+  hiveRadius: 0.024,
+  hiveStay: [8, 16] as const,
+  hiveRings: 3,
+  /** A tap this close to a cell toggles it (su). */
+  cellTapSu: 0.035,
+  /** Generations per bar by Heat: below 0.5 one, below 0.8 two, else four. */
+  heatTwo: 0.5,
+  heatFour: 0.8,
+  /** A ring that dies is reseeded after this many generations. */
+  reseedAfter: 2,
+
+  // ── Oracle ──
+  oracleRadius: 0.02,
+  /** Readings land on bars that are multiples of this. */
+  oracleBars: 23,
+  /** It stays for 1 to 3 readings (bars, rolled to land just after one). */
+  oracleReadings: [1, 3] as const,
+  /** Keeps this many changes to undo, even after it has gone. */
+  undoDepth: 8,
+
+  // ── Parasite ──
+  parasiteRadius: 0.016,
+  /** Gives up looking after this many bars without a host. */
+  parasiteSeekBars: 16,
+  parasiteCreep: 0.06,
+  /** One unit drained per this many bars attached, up to `drainMax`. */
+  drainBars: 4,
+  drainMax: 4,
+  /** A host moving at least this fast (su/s) shakes it off. */
+  shakeSpeed: 1.1,
+  /** Near this (su) to the player's matter, Corruption rises by one. */
+  nearSu: 0.25,
+  /** A host's touch infects what it hits, at most once per this many bars. */
+  spreadBars: 2,
+  /** Sound of a drained host: × (1 − this per unit). */
+  drainGain: 0.15,
+
+  // ── Fnord ──
+  /** Chance per bar at Contact or above (about once in 230 bars). */
+  fnordChance: 1 / 230,
+  fnordFrom: 0.55,
+  fnordNudge: [0.006, 0.018] as const,
+
+  // ── Attract Mode ──
+  /** Idle this long (s) and Visitors take over. */
+  attractIdleS: 138,
+  /** The Strangeness they act on: from this, rising by `attractRise` per 8 bars, to `attractTop`. */
+  attractFrom: 0.35,
+  attractRise: 0.05,
+  attractTop: 0.75,
 } as const;
