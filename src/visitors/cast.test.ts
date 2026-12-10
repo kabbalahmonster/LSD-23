@@ -5,7 +5,7 @@
  * Intents, Corruption only reaches Working Memory and heals, everything is seeded.
  */
 import { describe, it, expect } from 'vitest';
-import { Intent, Evt, SH, SNAP_SIZE, SNAP_HEADER, OBJ_STRIDE } from '../core/protocol';
+import { Intent, Evt, SH, OF, OE, SNAP_SIZE, SNAP_HEADER, OBJ_STRIDE } from '../core/protocol';
 import type { FlashWriter, RequestWriter } from '../core/sim-contract';
 import { Kind, Flag, Macro, Law, Source, Tier, SoundChipId } from '../core/types';
 import { WorkingMemory } from '../memory/working-memory';
@@ -376,6 +376,31 @@ describe('The Hive', () => {
     const g = v.generations;
     run(core, core.simTime + BAR);
     expect(v.generations - g).toBeGreaterThanOrEqual(3);
+  });
+
+  it('with no Pulsar it is its own centre: it sits on its spot and the snapshot names its own id', () => {
+    const { core } = make();
+    for (const p of bodies(core, Kind.Pulsar)) core.world.kill(p, core.simTime, 0, 0);
+    run(core, core.simTime + SR * 0.1);
+    expect(bodies(core, Kind.Pulsar).filter((p) => !p.gone).length).toBe(0);
+    const v = core.visitors.spawn(Visitor.Hive, core.simTime) as Hive;
+    run(core, core.simTime + 3 * BAR);
+    expect(v.state).toBe(VState.Colonising);
+    expect(v.centre).toBe(-1);
+    // It no longer hops cell to cell: the body stays within its hover wobble of the centre.
+    expect(Math.hypot(v.body.x - v.cx, v.body.y - v.cy)).toBeLessThan(0.01);
+    const f = new Float64Array(SNAP_SIZE);
+    core.writeSnapshot(f);
+    let o = -1;
+    for (let i = 0; i < f[SH.objectCount]; i++) if (f[SNAP_HEADER + i * OBJ_STRIDE + OF.id] === v.body.id) o = SNAP_HEADER + i * OBJ_STRIDE;
+    expect(o).toBeGreaterThanOrEqual(0);
+    expect(f[o + OE.visitor.target]).toBe(v.body.id);
+    // Dropped elsewhere, it stays there with its rings round it.
+    v.drag(0.3, -0.2);
+    v.release(0, 0, core.simTime);
+    run(core, core.simTime + BAR / 4); // a beat (a protesting Hive may soon leave after being dragged)
+    expect(Math.hypot(v.body.x - 0.3, v.body.y + 0.2)).toBeLessThan(0.01);
+    expect(Math.hypot(v.cx - 0.3, v.cy + 0.2)).toBeLessThan(1e-9);
   });
 });
 
