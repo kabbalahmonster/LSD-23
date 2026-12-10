@@ -11,6 +11,7 @@
   import PixelText from '../font/PixelText.svelte';
   import { ICON } from '../font/charrom';
   import { clampSplit, splitAt } from '../bay';
+  import { AxisDrag, holdScroll, type PointerLike } from '../controls/axis-drag';
 
   interface Props {
     /** Three-letter names on the two sockets. */
@@ -69,24 +70,38 @@
     pick(shown + dir, row ?? el);
     commit();
   }
-  const at = (e: PointerEvent): number => {
+  const at = (e: PointerLike): number => {
     const r = row!.getBoundingClientRect();
     return splitAt(e.clientX - r.left, r.width);
   };
+  /** What was shown before a drag, for a drag the browser takes back (pointercancel). */
+  let before: number | null = null;
+  // The Chip panel scrolls up and down: a touch only drags the split once it moves sideways (axis-drag.ts).
+  const gesture = new AxisDrag('x', {
+    capture: (id) => row?.setPointerCapture(id),
+    grab: (p) => {
+      before = wanted;
+      dragging = true;
+      pick(at(p), row);
+    },
+    move: (p) => {
+      if (dragging) pick(at(p), row);
+    },
+    release: () => {
+      if (!dragging) return;
+      dragging = false;
+      commit();
+    },
+    cancel: () => {
+      dragging = false;
+      wanted = before;
+    },
+  });
   function down(e: PointerEvent): void {
-    e.preventDefault();
+    if (e.button > 0) return;
     e.stopPropagation();
-    row!.setPointerCapture(e.pointerId);
-    dragging = true;
-    pick(at(e), row);
-  }
-  function move(e: PointerEvent): void {
-    if (dragging) pick(at(e), row);
-  }
-  function up(): void {
-    if (!dragging) return;
-    dragging = false;
-    commit();
+    if (e.pointerType !== 'touch') e.preventDefault();
+    gesture.down(e);
   }
   function key(e: KeyboardEvent): void {
     const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
@@ -118,10 +133,11 @@
       aria-valuemax={22}
       aria-valuenow={shown}
       aria-valuetext="{aName} {shown}, {bName} {23 - shown}"
+      use:holdScroll={gesture}
       onpointerdown={down}
-      onpointermove={move}
-      onpointerup={up}
-      onpointercancel={up}
+      onpointermove={(e) => gesture.move(e)}
+      onpointerup={(e) => gesture.up(e)}
+      onpointercancel={(e) => gesture.cancel(e)}
       onkeydown={key}
     >
       {#each Array.from({ length: 23 }, (_, i) => i) as i (i)}
@@ -158,7 +174,7 @@
     align-items: center;
     gap: 1px;
     cursor: ew-resize;
-    touch-action: none;
+    touch-action: pan-y;
     outline: none;
   }
   .row:focus-visible {

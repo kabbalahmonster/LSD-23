@@ -376,6 +376,8 @@ Nothing here is required. No object needs configuring.
 
 ## 7. The Panels
 
+**To scroll a panel, swipe up or down anywhere in it, even on a slider.** A slider only moves when you drag it sideways, or tap it. A swipe that starts on a button scrolls too, and doesn't press it. The exceptions are **Stress** and **Big Crunch**: they react the moment you touch them.
+
 ### Time (top left)
 
 | Control | What it does | Worth knowing |
