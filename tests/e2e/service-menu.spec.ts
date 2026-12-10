@@ -65,7 +65,7 @@ test("the Operator's Guide is in the SERVICE MENU, next to the Service Manual, a
   const order = await page.evaluate(() => [...document.querySelectorAll('.sheet a')].map((a) => a.getAttribute('aria-label')));
   expect(order.slice(-2)).toEqual(["Operator's Guide (opens in a new tab)", 'Service Manual (download)']);
   // The Shake to Reseat setting is there too, off by default.
-  await expect(page.getByRole('switch', { name: 'Shake to Reseat' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('switch', { name: 'Shake' })).toHaveAttribute('aria-checked', 'false');
   const [guide] = await Promise.all([context.waitForEvent('page'), link.click()]);
   await guide.waitForLoadState();
   await expect(guide).toHaveTitle("LSD-23 Operator's Guide");

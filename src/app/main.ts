@@ -179,7 +179,7 @@ async function boot(): Promise<void> {
   // Shake to Reseat (13, #0207): opt-in from the SERVICE MENU, never listening before the first touch. The same
   // Reseat as the key. Ignored while Gravity is Tilt, where shaking the snow globe is the point.
   const shake = new ShakeSensor(
-    () => ui?.send(Intent.reseat),
+    () => ui?.send(ui.settings.shakeAction === 1 ? Intent.panic : Intent.reseat),
     () => !ui?.state.started || ui.state.laws.gravity === Gravity.Tilt,
     (m) => ui && (ui.state.shakePeak = Math.round(m)),
   );

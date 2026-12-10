@@ -101,7 +101,18 @@
         on={ui.settings.midi}
         onchange={(v) => actions.setSettings({ midi: v })}
       />
-      <Toggle label="Shake to Reseat" note={shakeNote} on={ui.settings.shakeReseat} onchange={(v) => actions.setSettings({ shakeReseat: v })} />
+      <Toggle label="Shake" note={shakeNote} on={ui.settings.shakeReseat} onchange={(v) => actions.setSettings({ shakeReseat: v })} />
+      {#if ui.settings.shakeReseat}
+        <Segmented
+          label="A shake does"
+          value={ui.settings.shakeAction}
+          options={[
+            { value: 0, label: 'Reseat' },
+            { value: 1, label: 'Panic' },
+          ]}
+          onchange={(v) => actions.setSettings({ shakeAction: v })}
+        />
+      {/if}
       {#if ui.rollback}
         <!-- The rollback slot (#0184): the universe a shared link replaced. Swapping keeps the one you leave. -->
         <button type="button" class="install rollback" aria-label="Rollback: swap back the universe the link replaced" onclick={() => actions.rollback()}>

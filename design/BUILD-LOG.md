@@ -720,3 +720,6 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 ### Shake to Reseat retuned (owner report: nothing happened)
 - A good shake did nothing on the owner's phone. Changed: jolt 20 → 13 m/s² (~1.3 g), re-arm 10 → 6, two shakes (three alternating jolts) instead of three, window 1000 → 1200 ms, longest gap 400 → 500 ms. **Bug found:** at 60 Hz a fast shake can swing through the re-arm zone between samples, so it never re-armed; a hard reading pointing the other way now re-arms at once.
 - The SERVICE MENU note shows the last second's strongest reading against the threshold (`Listening. Shake N of 13`), so the owner can see what the phone reports. Walking test (≈1 g) still passes.
+
+### Owner decision: the shake is assignable (2026-12-10)
+- The owner expected a shake to clear the world. SERVICE MENU **Shake** now has **A shake does: RESEAT / PANIC** (`settings.shakeAction`, default Reseat as 13 says). 13 updated. Panic by shake has no undo; the guide says so.
