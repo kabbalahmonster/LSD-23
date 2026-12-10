@@ -544,3 +544,134 @@ describe('Inspector controls (12: pin, dismiss, change seed)', () => {
     expect(live.rng.next()).not.toBe(copy.next());
   });
 });
+
+describe('Session 6: drag the Surveyor\'s markers (12 "Drag its markers; it\'ll work around them")', () => {
+  const at = (p: Body, step: number, r: number = VT.markerSu): [number, number] => {
+    const a = markerAngle(step);
+    return [p.x + Math.cos(a) * r, p.y + Math.sin(a) * r];
+  };
+  const grab = (core: SimCore, v: Surveyor, step: number): void => void core.intent(Intent.visitorControl, -1, [v.body.id, 2, step], 0, 70);
+  const drop = (core: SimCore, v: Surveyor, step: number, x: number, y: number): void => void core.intent(Intent.visitorControl, -1, [v.body.id, 3, step, x, y], 0, 70);
+  const setup = () => {
+    const { core } = make();
+    const v = core.visitors.spawn(Visitor.Surveyor, core.simTime) as Surveyor;
+    v.stayBars = 32;
+    run(core, core.simTime + 2 * BAR);
+    const p = core.world.get(v.pulsar)!;
+    return { core, v, p };
+  };
+  const visitorRec = (core: SimCore, id: number): number => {
+    const f = snap(core);
+    for (let i = 0; i < (f[SH.objectCount] | 0); i++) {
+      const o = SNAP_HEADER + i * OBJ_STRIDE;
+      if (f[o + OF.id] === id) return f[o + OF.e5];
+    }
+    return NaN;
+  };
+
+  it('picking a marker up shows it held in the snapshot (e5 bits 16+), and a cancel puts it back unchanged', () => {
+    const { core, v, p } = setup();
+    let step = 0;
+    while (!((p.stepMask >> step) & 1)) step++;
+    const mask0 = p.stepMask;
+    grab(core, v, step);
+    core.step();
+    expect(v.held).toBe(step);
+    expect((visitorRec(core, v.body.id) | 0) >> 16).toBe(step + 1);
+    expect(visitorRec(core, v.body.id) & 0xffff).toBe(0);
+    core.intent(Intent.visitorControl, -1, [v.body.id, 4, step], 0, 70);
+    core.step();
+    expect(v.held).toBe(-1);
+    expect(visitorRec(core, v.body.id)).toBe(0);
+    expect(p.stepMask).toBe(mask0);
+    // A rest has no marker to grab.
+    let rest = 0;
+    while ((p.stepMask >> rest) & 1) rest++;
+    grab(core, v, rest);
+    core.step();
+    expect(v.held).toBe(-1);
+  });
+
+  it('an onset dragged to another step on the ring moves there, stays placed, and the rhythm works around it', () => {
+    const { core, v, p } = setup();
+    let from = 0;
+    while (!((p.stepMask >> from) & 1)) from++;
+    let to = (from + 1) % 16;
+    while ((p.stepMask >> to) & 1) to = (to + 1) % 16;
+    grab(core, v, from);
+    core.step();
+    // Dropped a little off the ring's radius and angle still snaps to the nearest step on it.
+    const [x, y] = at(p, to + 0.3, VT.markerSu + 0.03);
+    drop(core, v, from, x, y);
+    run(core, core.simTime + SR * 0.1);
+    expect(v.pinned).toBe(1 << to);
+    expect((p.stepMask >> to) & 1).toBe(1);
+    expect(v.held).toBe(-1);
+    run(core, core.simTime + 9 * BAR);
+    expect((p.stepMask >> to) & 1).toBe(1);
+  });
+
+  it('a placed marker dragged along the ring moves its pin; dragged off the ring it is removed, and that step kept clear', () => {
+    const { core, v, p } = setup();
+    let rest = 0;
+    while ((p.stepMask >> rest) & 1) rest++;
+    // A tap (grab and drop in place) on an onset places it.
+    let onset = 0;
+    while (!((p.stepMask >> onset) & 1)) onset++;
+    grab(core, v, onset);
+    drop(core, v, onset, ...at(p, onset));
+    run(core, core.simTime + SR * 0.05);
+    expect(v.pinned).toBe(1 << onset);
+    // Move it to the rest.
+    grab(core, v, onset);
+    drop(core, v, onset, ...at(p, rest));
+    run(core, core.simTime + SR * 0.05);
+    expect(v.pinned).toBe(1 << rest);
+    expect((p.stepMask >> rest) & 1).toBe(1);
+    // Off the ring (well outside it): gone.
+    grab(core, v, rest);
+    drop(core, v, rest, ...at(p, rest, VT.markerSu * 3));
+    run(core, core.simTime + SR * 0.05);
+    expect(v.pinned).toBe(0);
+    expect(v.removed & (1 << rest)).toBeTruthy();
+    expect((p.stepMask >> rest) & 1).toBe(0);
+    expect(popcount(p.stepMask)).toBeGreaterThanOrEqual(VT.kMin);
+    // Into the middle counts as off the ring too.
+    let o2 = 0;
+    while (!((p.stepMask >> o2) & 1)) o2++;
+    grab(core, v, o2);
+    drop(core, v, o2, p.x, p.y);
+    run(core, core.simTime + SR * 0.05);
+    expect((p.stepMask >> o2) & 1).toBe(0);
+  });
+
+  it('dropping the Surveyor itself on its ring past kMax markers no longer wipes them all', () => {
+    const { core, v, p } = setup();
+    v.pinned = 0b0101_0101_0101_0100; // kMax (7) placed markers
+    expect(popcount(v.pinned)).toBe(VT.kMax);
+    const pinned = v.pinned;
+    let rest = 0;
+    while ((pinned >> rest) & 1) rest++;
+    const [x, y] = at(p, rest);
+    core.intent(Intent.moveObject, -1, [v.body.id, x, y, 0], 0, 60);
+    core.step();
+    core.intent(Intent.releaseObject, -1, [v.body.id, x, y, 0, 0, 0], 0, 60);
+    run(core, core.simTime + SR * 0.1);
+    expect(v.pinned).toBe(pinned);
+  });
+
+  it('only the player moves markers: a Visitor source is ignored', () => {
+    const { core, v, p } = setup();
+    let onset = 0;
+    while (!((p.stepMask >> onset) & 1)) onset++;
+    core.intent(Intent.visitorControl, -1, [v.body.id, 2, onset], Source.VisitorBase + 5, 70);
+    core.step();
+    expect(v.held).toBe(-1);
+  });
+});
+
+function firstOnset(mask: number): number {
+  let s = 0;
+  while (s < 16 && !((mask >> s) & 1)) s++;
+  return s;
+}

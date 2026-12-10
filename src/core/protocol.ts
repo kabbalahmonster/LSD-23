@@ -93,7 +93,10 @@ export const Intent = {
   ghostControl: 54, // ghost id 1..23, op (0 mute, 1 unmute, 2 delete, 3 level=value)
   /** Chip panel edit, a legitimate Working Memory write: address (a sound chip's own tables only), byte. */
   chipEdit: 55,
-  /** Inspector on a Visitor: body id, op (0 toggle pin, 1 new seed). A pinned Visitor shows Flag.Immortal and doesn't leave by itself. */
+  /**
+   * Inspector on a Visitor: body id, op (0 toggle pin, 1 new seed). A pinned Visitor shows Flag.Immortal and doesn't leave by itself.
+   * Surveyor markers (player only): op 2 grab (step), op 3 drop (step, x, y su), op 4 cancel (step). Session 6, additive.
+   */
   visitorControl: 56,
 } as const;
 export type IntentCode = (typeof Intent)[keyof typeof Intent];
@@ -336,6 +339,7 @@ export const OF = {
  *  String: e0 x2, e1 y2, e2 tension, e3 vibration amplitude, e4 vibration phase, e5 units held
  *  Void:   e0 core radius, e1 pull radius, e2 rim fill 0..1, e3 last swallow time
  *  Visitor: e0 visitor type, e1 mood, e2 state, e3 target id
+ *           (Surveyor: e4 16-step mask, e5 bits 0..15 player-placed markers, bits 16..20 held marker step + 1, 0 none)
  */
 export const OE = {
   pulse: { strength: 10, source: 11, ringKind: 12, birth: 13, reflectionsLeft: 14 },

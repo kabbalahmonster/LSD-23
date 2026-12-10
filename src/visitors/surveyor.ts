@@ -5,27 +5,24 @@
  * Pulsar light in time as decoration; the Surveyor itself hops marker to marker on each onset.
  * Every 4 bars it chooses again. Sound: the Pulsar's tuned pings on its Thin bell claim.
  *
- * Drag its markers: drop the Surveyor on its marker ring and that step becomes a fixed marker;
- * its next rhythms are built around the markers you placed.
+ * Drag its markers (12): each marker is grabbable (hit-tested in input/hittest.ts, sent as
+ * Intent.visitorControl ops 2 grab, 3 drop, 4 cancel). A marker dropped on the ring moves to the
+ * nearest step there and stays as a placed marker; dropped off the ring it's removed, and that step
+ * is kept clear. Dropping the Surveyor itself on its ring places a marker too. Its next rhythms are
+ * built around the markers you placed. Snapshot: e4 step mask, e5 bits 0..15 placed markers,
+ * bits 16..20 the held marker's step + 1 (0 = none held).
  */
 import { Kind, PulsarRate } from '../core/types';
 import { Intent } from '../core/protocol';
 import type { Body } from '../world/body';
 import { VisitorBase, type StepInfo, type VisitorHost } from './base';
 import { VState, VT, Visitor } from './types';
-import { STEPS, aroundMarkers, popcount } from './euclid';
+import { STEPS, aroundMarkers, popcount, markerAngle, stepAt } from './euclid';
 
-/** Angle of marker `step` (step 0 at the top, clockwise). */
-export function markerAngle(step: number): number {
-  return Math.PI / 2 - (step / STEPS) * Math.PI * 2;
-}
+export { markerAngle, stepAt };
 
-/** Step nearest to the angle from (cx, cy) to (x, y). */
-export function stepAt(cx: number, cy: number, x: number, y: number): number {
-  const a = Math.atan2(y - cy, x - cx);
-  const u = (Math.PI / 2 - a) / (Math.PI * 2);
-  return ((Math.round(u * STEPS) % STEPS) + STEPS) % STEPS;
-}
+/** Snapshot e5: placed markers in bits 0..15, the held marker's step + 1 from bit 16. */
+export const HELD_SHIFT = 16;
 
 export class Surveyor extends VisitorBase {
   /** Its planted Pulsar (−1 until born). */
@@ -34,6 +31,10 @@ export class Surveyor extends VisitorBase {
   mask = 0;
   /** Steps whose markers the player placed. */
   pinned = 0;
+  /** Steps whose markers the player dragged away: kept clear where a rotation allows. */
+  removed = 0;
+  /** The marker step a finger holds, or −1. */
+  held = -1;
   private cycleEnd = 0;
   private plantAt = -1;
   private planted = false;
@@ -96,7 +97,7 @@ export class Surveyor extends VisitorBase {
     if (s.newBar && s.bar >= this.cycleEnd) this.choose(t, s.bar);
     b.vtarget = this.pulsar;
     b.vaux = this.mask;
-    b.vaux2 = this.pinned;
+    b.vaux2 = this.markersField();
     // Hop to the marker of each onset as it plays.
     const beat = this.tr.beatAt(t);
     const bpb = this.tr.beatsPerBar;
@@ -130,8 +131,9 @@ export class Surveyor extends VisitorBase {
   }
 
   private applyMask(t: number): void {
-    this.mask = aroundMarkers(this.k, this.pinned, this.rot);
+    this.mask = aroundMarkers(this.k, this.pinned, this.rot, this.removed);
     this.body.vaux = this.mask;
+    this.body.vaux2 = this.markersField();
     if (this.pulsar >= 0) this.send(Intent.setObjectValue, t, [this.pulsar, 7, this.mask]);
   }
 
@@ -163,15 +165,77 @@ export class Surveyor extends VisitorBase {
     const d = Math.hypot(this.bx - p.x, this.by - p.y);
     if (d <= VT.markerGrabSu) {
       // A marker placed by the player: it stays, and the rhythm works around it.
+      // Already holding kMax markers: nothing new is placed (drag one off the ring to make room).
       const step = stepAt(p.x, p.y, this.bx, this.by);
-      if (popcount(this.pinned) >= VT.kMax) this.pinned = 0;
-      this.pinned |= 1 << step;
-      this.k = Math.max(this.k, popcount(this.pinned));
-      this.applyMask(time);
+      if (this.place(step)) this.applyMask(time);
       this.hopStep = step;
     }
     const a = markerAngle(this.hopStep);
     this.moveTo(p.x + Math.cos(a) * VT.markerSu, p.y + Math.sin(a) * VT.markerSu, 0.25);
+  }
+
+  /** e5 for the snapshot: placed markers, plus the held step + 1 above bit 16. */
+  markersField(): number {
+    return this.pinned | (this.held >= 0 ? (this.held + 1) << HELD_SHIFT : 0);
+  }
+
+  /** Mark `step` as placed (if there's room). Returns true if the pattern needs re-sending. */
+  private place(step: number): boolean {
+    const bit = 1 << step;
+    if (this.pinned & bit) return false;
+    if (popcount(this.pinned) >= VT.kMax) return false;
+    this.pinned |= bit;
+    this.removed &= ~bit;
+    this.k = Math.max(this.k, popcount(this.pinned));
+    return true;
+  }
+
+  /** A finger picked up the marker on `step` (an onset or a placed marker). Returns false if there's none. */
+  markerGrab(step: number): boolean {
+    step |= 0;
+    if (this.leaving || this.pulsar < 0 || step < 0 || step >= STEPS) return false;
+    if (!(((this.mask | this.pinned) >> step) & 1)) return false;
+    this.held = step;
+    this.body.vaux2 = this.markersField();
+    return true;
+  }
+
+  /** The finger let go without a drop (pointer cancelled): the marker stays where it was. */
+  markerCancel(): void {
+    this.held = -1;
+    this.body.vaux2 = this.markersField();
+  }
+
+  /**
+   * The held marker (from `step`) was dropped at (x, y) su. On the ring: it moves to the nearest step
+   * there and stays placed. Off it: it's removed, and that step is kept clear.
+   */
+  markerDrop(step: number, x: number, y: number, time: number): void {
+    step |= 0;
+    const from = this.held >= 0 ? this.held : step;
+    this.held = -1;
+    const p = this.pulsar >= 0 ? this.host.world.get(this.pulsar) : undefined;
+    if (!p || p.gone || this.leaving || from < 0 || from >= STEPS || !Number.isFinite(x) || !Number.isFinite(y)) {
+      this.body.vaux2 = this.markersField();
+      return;
+    }
+    const fromBit = 1 << from;
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (Math.abs(d - VT.markerSu) <= VT.markerBandSu) {
+      const to = stepAt(p.x, p.y, x, y);
+      if (to !== from) {
+        const had = (this.pinned & fromBit) !== 0;
+        this.pinned &= ~fromBit;
+        if (!this.place(to) && had) this.pinned |= fromBit; // no room: it stays put
+        else if (!(this.pinned & fromBit)) this.removed |= fromBit; // the onset moved away from here
+      } else this.place(to); // put back where it was (or tapped): it's placed now
+    } else {
+      // Off the ring: gone, one onset fewer (never under kMin), and its step kept clear.
+      this.pinned &= ~fromBit;
+      this.removed |= fromBit;
+      this.k = Math.max(VT.kMin, popcount(this.pinned), this.k - 1);
+    }
+    this.applyMask(time);
   }
 
   protected override onStartle(_x: number, _y: number, _time: number): void {
