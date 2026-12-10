@@ -41,9 +41,9 @@ Written to Play's limits and its metadata policy: no claims of "best" or "number
 
 **App name** (30 characters max)
 
-> LSD-23 Liminal Sonic Dimension
+> Liminal Sonic Dimension - 23
 
-(30 characters. Alternative: `Liminal Sonic Dimension - 23`, 28 characters, which leads with the words rather than the acronym. See the name risk below.)
+(28 characters. **Owner decision (2026-12-10):** the store lists the full words; the launcher label and the app itself stay LSD-23. See the name risk below.)
 
 **Short description** (80 characters max)
 
@@ -219,4 +219,4 @@ Options, for you to choose:
 2. **List it as `Liminal Sonic Dimension - 23`** on Play and keep LSD-23 as the launcher label (`launcherName` in `android/twa-manifest.json`) and in the app.
 3. Rename for the store entirely.
 
-I haven't changed anything. This is a product decision, so it's yours.
+**Owner decision (2026-12-10): option 2.** The Play listing is `Liminal Sonic Dimension - 23`; `launcherName` and the app stay LSD-23.

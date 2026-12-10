@@ -690,3 +690,13 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 
 ### Owner decision: MPL-2.0 approved (2026-12-10)
 - lightningcss (Vite's build-time CSS tool) and axe-core (test-only) approved. Neither ships in `dist/`. axe-core added as a dev dependency with `tests/e2e/axe.spec.ts` (serious/critical violations fail; color-contrast off per the faint-text decision). `docs/LICENCES.md` updated.
+
+### Owner decisions (2026-12-10)
+- **Saucer's altered patch:** keep the shared behaviour (every voice on that patch changes). Conflict found by the Systems specialist: 21's `patchOverride` row said private scratch slots; 21 corrected to match 12, 13 and the code.
+- **Surveyor markers:** build marker dragging per 12 (Input specialist).
+- **Play Store name:** list as "Liminal Sonic Dimension - 23"; launcher label and app stay LSD-23 (`docs/PLAY-STORE.md`).
+- **Source maps:** keep shipping them.
+- **Operator's Guide:** link it from the SERVICE MENU, offline (App & Storage specialist). Third-party notice: file only, no link.
+- **Rule 11:** audit keyboard/mouse-only results and add touch equivalents (Input specialist).
+- **Shake to Reseat and the autosave rollback UI:** build for v1.0 (App & Storage specialist).
+- **Merge `build/s6` into `main`** after the full suites and crawl pass.
