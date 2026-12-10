@@ -463,6 +463,9 @@ export class SocketHost {
       case Op.busTone:
         this.bus.setTone(d[a], d[a + 1]);
         return;
+      case Op.bangHold:
+        this.bus.holdAutoGain(d[a]);
+        return;
       case Op.stress:
         this.stress = d[a] === 1;
         this.chip.setStress(this.stress);

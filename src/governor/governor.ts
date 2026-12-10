@@ -116,6 +116,28 @@ export const TUNING = {
   bangHitStrength: 1,
   /** noSuddenEvents: the Bang becomes a swell at this strength. */
   bangSwellStrength: 0.45,
+  /** The Bang's full-spectrum hit: decay multiplier (a boom, not a click), and its claim priority (it never waits for units). */
+  bangHitDecay: 3,
+  bangHitPriority: 0.95,
+  /** The bus's voice-count gain may not fall for this long after the Bang (Op.bangHold). */
+  bangHoldS: 0.6,
+  /**
+   * The Crunch (22, 04 "rising buzz, as operators strip away"): everything but the buzz ducks by
+   * crunchDuckDb (the kick by crunchKickDuckDb) over crunchDuckS, so the Bang lands into space and comes
+   * back at full level on its own sample. The buzz is a sustained voice on crunchBuzzRole (the chip's
+   * own recipe for that role: data, not code) rising crunchBuzzOctPerS octaves a second from the key
+   * root (octave crunchBuzzOctave), up to crunchBuzzMaxOct, louder and harsher as it climbs.
+   */
+  crunchDuckDb: -12,
+  crunchKickDuckDb: -6,
+  crunchDuckS: 1.5,
+  crunchBuzzRole: 6, // Role.Lead
+  crunchBuzzOctave: 2,
+  crunchBuzzOctPerS: 0.75,
+  crunchBuzzMaxOct: 3,
+  crunchBuzzLevel0: 0.15,
+  crunchBuzzLevel1: 0.55,
+  crunchBuzzRiseS: 2.5,
   /** UI blip: about −24 dB. */
   uiBlipGain: dbToGain(-24),
   uiBlipOctave: 5,
@@ -165,6 +187,15 @@ export const TUNING = {
 export const SPARK_GROUP_ID = 0x7ffffff0;
 /** Voice id of the Bang's full-spectrum hit (one-shot, released by the chip). */
 export const BANG_HIT_ID = 0x7ffffff1;
+/** The Bang's full-spectrum layers: [voice offset k, role, pan], on voice ids BANG_LAYER_ID − k (one-shots, released after a bar). */
+export const BANG_LAYER_ID = 0x7fffffe8;
+const BANG_LAYERS: ReadonlyArray<readonly [number, Role, number]> = [
+  [0, Role.Clang, 0],
+  [1, Role.Snare, -0.35],
+  [2, Role.Hat, 0.35],
+];
+/** Voice id of the Crunch buzz (sustained while crunching, released at the Bang or a Panic). */
+export const CRUNCH_BUZZ_ID = 0x7ffffff3;
 /** UI blips use chip-internal ids at and below this (no player units; see src/audio/ids.ts). */
 export { UI_BLIP_ID } from '../audio/ids';
 /** Sound events this much older than the last tick are stale and dropped, never played late. */
@@ -335,6 +366,10 @@ export class Governor {
   private sentTone = BUS_TONE_OPEN_HZ;
   private holdState = 0;
   private sentCrunch = NaN;
+  /** Crunch gesture: start time (−1 none) and the buzz's last sent pitch and level. */
+  private crunchAt = -1;
+  private buzzHz = 0;
+  private buzzLevel = 0;
   /** noReverbTails: the reflections byte we zeroed, to restore when the Taboo lifts (−1 none). */
   private savedReflections = -1;
   // Voids (≤ 3): positions for ducking, refreshed each tick.
@@ -479,6 +514,10 @@ export class Governor {
         return this.onSplit(e);
       case Evt.bang:
         return this.onBang(e);
+      case Evt.crunchStart:
+        return this.onCrunchStart(e);
+      case Evt.panicSweep:
+        return this.endCrunch(e.time);
       default:
         return;
     }
@@ -490,6 +529,7 @@ export class Governor {
     this.lastTick = time;
     this.syncTransport();
     this.syncCrunch(time);
+    this.crunchBuzz(time);
     this.syncReflections();
     this.scanVoids();
     this.updateThresholdNumbers();
@@ -1714,11 +1754,13 @@ export class Governor {
    */
   private onBang(e: WorldEvent): void {
     const t = e.time;
+    this.endCrunch(t);
     const soft = this.tabooOn(Taboo.noSuddenEvents);
     const att = soft ? 1 : 0;
     const a = this.anchorId >= 0 ? this.world.get(this.anchorId) : undefined;
     const kickS = soft ? TUNING.bangSwellStrength : 1;
     const kickId = a ? a.id : BANG_HIT_ID;
+    if (!soft) this.req.system(t, Op.bangHold, -1, TUNING.bangHoldS);
     if (!soft) {
       for (let i = 0; i < this.list.length; i++) {
         const v = this.list[i];
@@ -1730,10 +1772,17 @@ export class Governor {
     }
     this.req.strike(t, kickId, Role.Kick, recipeHz(this.mem, Role.Kick, a ? a.y : 0), kickS, 0, false, 1, att);
     const hitS = soft ? TUNING.bangSwellStrength : TUNING.bangHitStrength;
-    // Full-spectrum: clang (inharmonic body) + hat (noise top) on one chip voice and its sub-voice.
-    const hitId = kickId === BANG_HIT_ID ? BANG_HIT_ID - 1 : BANG_HIT_ID;
-    this.req.strike(t, hitId, Role.Clang, recipeHz(this.mem, Role.Clang, 0), hitS, 0, false, soft ? 2 : 1.5, att);
-    this.req.strike(t, hitId, Role.Hat, recipeHz(this.mem, Role.Hat, 0), hitS, 0, false, soft ? 2 : 1.5, att);
+    // Full-spectrum: clang (inharmonic body) + hat (noise top) on one chip voice and its sub-voice,
+    // claimed first so it never depends on free units, and released after a bar.
+    const tr = this.world.transport;
+    // Each layer on its own claimed voice (a sub-voice may get no unit and play thin): clang body,
+    // snare crack and hat top, panned a little apart so the hit is wide.
+    for (const [k, role, pan] of BANG_LAYERS) {
+      const id = BANG_LAYER_ID - k;
+      this.req.claim(t, id, Tier.Full, TUNING.bangHitPriority, role, false, false);
+      this.req.strike(t, id, role, recipeHz(this.mem, role, 0), hitS, pan, false, soft ? 2 : TUNING.bangHitDecay, att);
+      this.req.release(t + tr.samplesPerBar, id);
+    }
     this.fx.flash(t, kickId, Role.Kick, kickS, 0, 0);
   }
 
@@ -1760,6 +1809,45 @@ export class Governor {
         this.resumedAt = e.time;
       }
     }
+  }
+
+  /** Crunch start: duck the mix toward the Bang and start the rising buzz. */
+  private onCrunchStart(e: WorldEvent): void {
+    const t = e.time;
+    this.crunchAt = t;
+    const buzz = TUNING.crunchBuzzRole as Role;
+    this.req.system(t, Op.duck, -1, -1, TUNING.crunchDuckDb, TUNING.crunchDuckS);
+    this.req.system(t, Op.duck, -1, Role.Kick, TUNING.crunchKickDuckDb, TUNING.crunchDuckS);
+    this.req.system(t, Op.duck, -1, buzz, 0, 0.005);
+    this.req.claim(t, CRUNCH_BUZZ_ID, Tier.Medium, TUNING.bangHitPriority, buzz, false, false);
+    this.buzzHz = 0;
+    this.crunchBuzz(t);
+  }
+
+  /** The buzz climbs while crunching (sent when it has moved enough to hear). */
+  private crunchBuzz(t: number): void {
+    if (this.crunchAt < 0 || t < this.crunchAt) return;
+    const s = (t - this.crunchAt) / this.world.transport.sampleRate;
+    const oct = Math.min(TUNING.crunchBuzzMaxOct, s * TUNING.crunchBuzzOctPerS);
+    const hz = keyRootHz(this.mem, TUNING.crunchBuzzOctave) * Math.pow(2, oct);
+    const k = Math.min(1, s / TUNING.crunchBuzzRiseS);
+    const level = TUNING.crunchBuzzLevel0 + (TUNING.crunchBuzzLevel1 - TUNING.crunchBuzzLevel0) * k;
+    if (this.buzzHz > 0 && Math.abs(hz - this.buzzHz) < TUNING.sustainPitchEps * hz && Math.abs(level - this.buzzLevel) < TUNING.sustainLevelEps) return;
+    const first = this.buzzHz === 0;
+    this.buzzHz = hz;
+    this.buzzLevel = level;
+    this.req.sustain(t, CRUNCH_BUZZ_ID, hz, level, 0.3 + 0.7 * k, 0, first ? 0 : 0.05);
+    if (first) this.req.strike(t, CRUNCH_BUZZ_ID, TUNING.crunchBuzzRole as Role, hz, level, 0, false, 1, 1);
+  }
+
+  /** The Crunch is over (the Bang or a Panic): the buzz stops and the mix is back at full level on this sample. */
+  private endCrunch(t: number): void {
+    if (this.crunchAt < 0) return;
+    this.crunchAt = -1;
+    this.buzzHz = 0;
+    this.req.release(t, CRUNCH_BUZZ_ID);
+    this.req.system(t, Op.duck, -1, -1, 0, 0.005);
+    this.req.system(t, Op.duck, -1, Role.Kick, 0, 0.005);
   }
 
   /** The Crunch macro reaches the chip's output stage (Op.setCrunch) whenever its byte changes. */

@@ -138,6 +138,7 @@ export const Op = {
   setKit: 36, // socket (0/1), kit index 0..2
   dejaVu: 37, // bar length in samples (≤ 0 = one bar), level — replay the last bar of sound for one bar
   busTone: 38, // master low-pass cutoff Hz (≥ 20000 = open), glide seconds (Slow Epoch filter drift)
+  bangHold: 39, // seconds: the Auto-Engineer's voice-count gain may rise but not fall for this long (the Bang lands at full size); the limiter still follows
 } as const;
 export type OpCode = (typeof Op)[keyof typeof Op];
 
