@@ -6,6 +6,7 @@
   import PixelText from '../font/PixelText.svelte';
   import { wake } from '../state.svelte';
   import { hex } from '../physics';
+  import { keyGoesToElement } from '../../input/focus';
 
   interface Props {
     icon: number;
@@ -58,6 +59,8 @@
   }
   function key(e: KeyboardEvent): void {
     if (e.key !== 'Enter' && e.key !== ' ') return;
+    // Space on a key the mouse (not Tab) focused goes to the world: Big Crunch (input/focus.ts).
+    if (e.key === ' ' && !down && !keyGoesToElement(e.currentTarget, 'Space')) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.type === 'keydown' && !e.repeat && !down) begin();
