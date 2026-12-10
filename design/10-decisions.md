@@ -107,6 +107,7 @@
 | D57 | **Cathode keeps a Scope mode, and rule 1 is upheld.** SCOPE is Off, Overlay or Scope. In Scope the sound's trace leads at full strength and the world stays faintly drawn behind it (0.2 of its brightness; fingers at full). No byte, damaged or not, can hide the world. | Owner |
 | D58 | **Navigable space is approved for v1.1** ([26](26-navigable-space.md)): a 3 × 3 wrapping field, a camera moved in Map mode, off-screen sound fading with distance plus edge glints, rotation later. The N0 lab runs alongside v1.0 release prep. | Owner |
 | D59 | **Real physics by default** (owner): a PARK law, **off by default**, so matter moves under gravity, attracts, orbits and collides from the start; Mass–Mass **annihilation** above 2.5 su/s; the Bang is a real blast with a Crunch buzz; throws leave at the finger's speed. Parking ("space is time") stays one tap away. | Owner |
+| D60 | **Stream energies** ([27](27-stream-energies.md)): Plasma (default), Fire, Lightning, Acid change a Stream's movement, its interactions with everything it touches, its sound and its look. Chosen with an ENERGY key (V on desktop) or the Inspector. | Owner |
 
 ## Accepted risks
 
