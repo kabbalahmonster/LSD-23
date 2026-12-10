@@ -25,8 +25,12 @@ export const T = {
   /** DAC pages per Void (22: 6) and pages per swallow. */
   rimPages: 6,
   rimPagesPerSwallow: 2,
-  /** Viscosity 1 → velocity damping rate in 1/s. */
-  viscosityK: 3,
+  /**
+   * Viscosity 1 → velocity damping rate in 1/s. Was 3: at House's 0.35 a throw lost 65 % of its speed
+   * each second and stopped within a couple of seconds. 0.6 (owner, 2026-12-10: "it should continue in
+   * motion"): at 0.35 a throw keeps over 80 % per second; Ambient's 0.9 still settles.
+   */
+  viscosityK: 0.6,
   /** Sparks. */
   sparkRadius: 0.006,
   sparkAudiblePerFlick: 3, // (22)
@@ -41,6 +45,22 @@ export const T = {
   splitSpeed: 1.5,
   splitMinR: 0.05,
   splitA: 0.7,
+  /**
+   * Annihilation (owner, 2026-12-10): a Mass–Mass impact at relative speed ≥ annihilateSpeed su/s
+   * (× annihilateLocked at Locked, × annihilateFeral at Feral) destroys the smaller Mass; both die when
+   * the bigger is within annihilateBothRatio of the smaller's mass and the speed is ≥ annihilateBothMul ×
+   * the threshold. The wreck throws up to annihilateSparks audible Sparks at annihilateSparkSpeed × the
+   * impact speed (only into free population room).
+   */
+  annihilateSpeed: 2.5,
+  annihilateLocked: 1.3,
+  annihilateFeral: 0.7,
+  annihilateBothRatio: 1.5,
+  annihilateBothMul: 1.4,
+  annihilateSparks: 3,
+  annihilateSparkSpeed: 0.35,
+  /** Reflect walls give back at least this much speed (Elasticity still sets Mass–Mass restitution). */
+  edgeRestitution: 0.85,
   /** Pulses (22). */
   reflectGain: 0.6,
   pulseMaxBars: 4,
@@ -67,9 +87,23 @@ export const T = {
   crunchA1: 1.2,
   crunchDamp: 1.5,
   /** Fixed matter: position = home × (1 − mix), mix → crunchMixMax with time constant crunchMixTau. */
-  crunchMixMax: 0.85,
-  crunchMixTau: 1.5,
-  bangSpeed: 1.2,
+  crunchMixMax: 0.95,
+  crunchMixTau: 1.2,
+  /**
+   * The Bang (owner, 2026-12-10: "collision and explosion"). Free matter is thrown outward at
+   * bangSpeed × (0.5 + Crunch macro) su/s, then a drag of bangDrag 1/s runs for the bar, so it bursts
+   * about speed / drag su and settles. Fixed matter (parked, Pulsars, Strings, Voids) springs from where
+   * it was back home over the bar: e(k) = exp(−ζk)·cos(ωk), ω = π / (2 × bangHomeAt), ζ = bangZeta0 −
+   * bangZetaCrunch × Crunch, faded to exactly home over the bar's last quarter, so it overshoots
+   * outward past home and rings back.
+   */
+  bangSpeed: 4,
+  bangDrag: 2,
+  bangHomeAt: 0.2,
+  bangZeta0: 3,
+  bangZetaCrunch: 1.5,
+  /** While crunching, contacts closing slower than this (su/s) are resolved silently (a resting pile doesn't buzz). */
+  crunchContactMin: 0.08,
   /** Beat steering (22). */
   steerLookahead: 0.12,
   steerWindow: 0.04,

@@ -12,7 +12,7 @@ import { toInits, type Channels } from '../app/channels';
 import type { MemoryInit } from '../memory/working-memory';
 import { CK, CKF, CLOCK_F64 } from '../core/protocol';
 import { PcmRing } from '../core/channels';
-import { RecordSink, REC_RING_FRAMES, REC_WANT, REC_ON, REC_CHUNK_FRAMES } from './recorder';
+import { RecordSink, REC_RING_FRAMES, REC_WANT, REC_ON, REC_CHUNK_FRAMES, isRecBlock } from './recorder';
 
 export class AudioFault extends Error {
   readonly code: number;
@@ -186,7 +186,13 @@ export async function createAudioEngine(channels: Channels, mem: MemoryInit, opt
     finish(ring.dropped());
   };
 
+  /** Fallback transport: a filled 16-bit block. Copied, and the original transferred straight back to the pool. */
+  const recBlock = (buf: Int16Array, frames: number) => {
+    if (accepting && !sink.capped && sink.push(buf.slice(0, frames * 2), frames)) capped();
+    if (buf.length === REC_CHUNK_FRAMES * 2) node.port.postMessage(buf.buffer, [buf.buffer]);
+  };
   node.port.onmessage = (e: MessageEvent) => {
+    if (isRecBlock(e.data)) return recBlock(new Int16Array(e.data), REC_CHUNK_FRAMES);
     const m = e.data as { t: string; [k: string]: unknown };
     switch (m.t) {
       case 'report': {
@@ -199,14 +205,9 @@ export async function createAudioEngine(channels: Channels, mem: MemoryInit, opt
         clock.store(CK.frame, (m.frame as number) | 0);
         clock.store(CK.quanta, (m.quanta as number) | 0);
         return;
-      case 'rec': {
-        // Fallback transport: a filled 16-bit block. Copied (the original goes straight back to the pool).
-        const buf = m.buf as Int16Array;
-        const frames = m.frames as number;
-        if (accepting && !sink.capped && sink.push(buf.slice(0, frames * 2), frames)) capped();
-        if (buf.length === REC_CHUNK_FRAMES * 2) node.port.postMessage({ t: 'recBuf', buf }, [buf.buffer]);
+      case 'rec': // the partial last block, with the stop
+        recBlock(m.buf as Int16Array, m.frames as number);
         return;
-      }
       case 'recDone':
         accepting = false;
         finish((m.dropped as number) | 0);

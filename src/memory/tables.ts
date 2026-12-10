@@ -21,6 +21,7 @@ export const L = {
   windStrength: LAWS_BASE + 10, // 0..0.4 su/s², default 0.1
   windAngle: LAWS_BASE + 11, // 0..2π, default 0 (to the right)
   restitutionFloor: LAWS_BASE + 12, // 0..0.5 — minimum restitution
+  park: LAWS_BASE + 13, // bit 0: 1 PARK on (slow Masses park), 0 off (every Mass is free); default PARK_DEFAULT
   // Macros
   leash: LAWS_BASE + 0x10,
   crunch: LAWS_BASE + 0x11,
@@ -30,6 +31,9 @@ export const L = {
 } as const;
 
 const TIME_VALUES = [0.5, 1, 2] as const;
+
+/** PARK law default for the Clean Image and every Style (owner, 2026-12-10: off, so things move from the start). */
+export const PARK_DEFAULT = false;
 
 export interface LawsView {
   gravity: Gravity;
@@ -45,6 +49,8 @@ export interface LawsView {
   windStrength: number;
   windAngle: number;
   restitutionFloor: number;
+  /** PARK law: slow-released Masses park (true), or nothing parks (false). */
+  park: boolean;
 }
 
 export interface MacrosView {
@@ -70,6 +76,7 @@ export function readLaws(mem: Uint8Array, out: LawsView): LawsView {
   out.windStrength = decRange(mem[L.windStrength], 0, 0.4);
   out.windAngle = decRange(mem[L.windAngle], 0, Math.PI * 2);
   out.restitutionFloor = decRange(mem[L.restitutionFloor], 0, 0.5);
+  out.park = (mem[L.park] & 1) === 1;
   return out;
 }
 
@@ -96,6 +103,7 @@ export const newLaws = (): LawsView => ({
   windStrength: 0.1,
   windAngle: 0,
   restitutionFloor: 0,
+  park: PARK_DEFAULT,
 });
 export const newMacros = (): MacrosView => ({ leash: 0.33, crunch: 0.3, heat: 0.5, threshold: 0, strangeness: 0 });
 
@@ -114,6 +122,7 @@ export function encodeLaws(l: Partial<LawsView>, write: (addr: number, byte: num
   if (l.windStrength !== undefined) write(L.windStrength, encRange(l.windStrength, 0, 0.4));
   if (l.windAngle !== undefined) write(L.windAngle, encRange(l.windAngle, 0, Math.PI * 2));
   if (l.restitutionFloor !== undefined) write(L.restitutionFloor, encRange(l.restitutionFloor, 0, 0.5));
+  if (l.park !== undefined) write(L.park, l.park ? 1 : 0);
 }
 
 export function encodeMacros(m: Partial<MacrosView>, write: (addr: number, byte: number) => void): void {

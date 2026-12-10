@@ -9,6 +9,7 @@
  *   npm run crawl -- --slots 19,6,23           # some Styles (by Dimension slot); other rows are kept
  *   npm run crawl -- --bars 8 --stages 3       # shorter; one Corruption stage
  *   npm run crawl -- --stages none --no-png    # skip the Corruption reruns / the contact sheets
+ *   npm run crawl -- --park off                # the standard performance with PARK off (the shipped default)
  *   npm run crawl -- --report                  # no rendering: rebuild the outputs from the rows on disk
  *   npm run crawl -- --daughterboard           # only the Daughterboard samples (24), a table on the console
  *
@@ -27,7 +28,8 @@
  * more. At Feral there's no Keeper, and a lost kick is only counted (the F in the Kick column; S = shaken).
  */
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { auditDaughterboard, daughterboardSamples, runCombo, runCorrupted, standardScript, crowdedScript, loudnessInSpec, CEILING, type HarnessResult, type CorruptionRow } from './harness';
+import { auditDaughterboard, daughterboardSamples, runCombo, runCorrupted, standardScript, crowdedScript } from './harness';
+import { check } from './verdict';
 import { SOUND_CHIP_KEYS } from '../../src/core/types';
 import { SOUND_CHIPS } from '../../src/chips/sound';
 import { IMPLEMENTED_MAX_STAGE } from '../../src/memory/corruption';
@@ -39,6 +41,7 @@ const arg = (k: string): string | undefined => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 const bars = Number(arg('--bars') ?? 23);
+const park = arg('--park') === 'off' ? 0 : 1;
 const corruptBars = Number(arg('--corrupt-bars') ?? 8);
 const slots = (arg('--slots') ?? '').split(',').filter(Boolean).map(Number);
 const slotList = slots.length ? slots : Array.from({ length: 23 }, (_, i) => i + 1);
@@ -51,9 +54,9 @@ const stages =
 const png = !args.includes('--no-png');
 const resume = args.includes('--resume');
 const reportOnly = args.includes('--report');
-const OUT = 'tools/crawler/out';
+const OUT = park ? 'tools/crawler/out' : 'tools/crawler/out-park-off';
 const ROWS = `${OUT}/rows`;
-const settings = `bars ${bars}, Corruption stages ${stages.join(' ') || 'none'} (${corruptBars} bars)`;
+const settings = `bars ${bars}, PARK ${park ? 'on' : 'off'}, Corruption stages ${stages.join(' ') || 'none'} (${corruptBars} bars)`;
 
 interface Row {
   slot: number;
@@ -74,38 +77,6 @@ interface Row {
   fails: string[];
 }
 const rowName = (chip: number, slot: number) => `${String(chip)}-${String(slot).padStart(2, '0')}`;
-
-function valid(x: HarnessResult, f: string[], tag = ''): void {
-  if (x.exceptions.length) f.push(tag + 'exception');
-  if (x.nonFinite) f.push(tag + 'non-finite');
-  if (x.peak > CEILING + 1e-6) f.push(tag + 'ceiling');
-  if (x.conservationFailures) f.push(tag + 'conservation');
-}
-
-function check(r: HarnessResult, crowd: HarnessResult, corr: CorruptionRow[]): string[] {
-  const f: string[] = [];
-  for (const x of [r, crowd]) {
-    valid(x, f);
-    if (x.sustainViolations) f.push('sustain-order');
-    if (x.lostVoices) f.push('lost-voice');
-    if (x.unitsAtEnd || x.governorVoicesAtEnd) f.push('leak');
-  }
-  if (r.lufs < -50) f.push('silent');
-  if (!loudnessInSpec(r.lufs)) f.push('loudness');
-  if (r.patternHasKick && !r.keeper.ok) f.push('kick-missing');
-  if (r.loudnessRange < 1) f.push('wall');
-  if (crowd.maxPressure < 4) f.push('no-crush');
-  // 24: below Feral the Keeper's kick is still present when crowded, and every one under Crush is heard.
-  if (crowd.patternHasKick && (crowd.keeperKicksHeard === 0 || crowd.crushKicks === 0 || crowd.crushKicksHeard < crowd.crushKicks)) f.push('keeper-lost');
-  for (const c of corr) {
-    const tag = `c${c.stage}:`;
-    valid(c.result, f, tag);
-    if (c.damageAfterReseat !== 0) f.push(tag + 'not-clean');
-    if (c.damageAtEnd !== 0) f.push(tag + 'dirty-after');
-    if (c.tailLufs < -50) f.push(tag + 'silent-after');
-  }
-  return [...new Set(f)];
-}
 
 function atomicWrite(path: string, data: string | Uint8Array): void {
   const tmp = `${path}.${process.pid}.tmp`;
@@ -220,7 +191,7 @@ for (const chip of chips) {
         // Not done yet.
       }
     }
-    const r = runCombo(slot, chip, standardScript(bars), bars, { log: true });
+    const r = runCombo(slot, chip, standardScript(bars, park), bars, { log: true });
     const c = runCombo(slot, chip, crowdedScript(0.33, Math.min(12, bars)), Math.min(12, bars), { log: true });
     const corr = stages.map((st) => runCorrupted(slot, chip, st, corruptBars, 3, { log: false }));
     const lostF = r.kicks - r.keeperKicks - (r.kicksHeard - r.keeperKicksHeard);

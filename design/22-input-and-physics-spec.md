@@ -26,7 +26,7 @@
 | 4b | **Moving:** still down after 250 ms, or slower | **Drag:** Stream sounds and continues until lift. Ghosts record gestures only once they resolve. |
 | 5a | **Charging:** radius grows from 0.02 su to 0.14 su over 1.5 seconds, while held | Mass stays under the finger, following any drift |
 | 5b | **Charging:** lifted at under 300 px/s | Mass is **parked** there (see [Parking](#parking)) |
-| 5c | **Charging:** lifted at 300 px/s or more | **Throw:** Mass is launched at release velocity × 0.002 su per px, and is free |
+| 5c | **Charging:** lifted at 300 px/s or more | **Throw:** Mass is launched at release velocity × max(0.002, 1 / short side in px) su per px (the finger's own speed on a phone), and is free |
 
 ### Two or more fingers
 
@@ -57,6 +57,8 @@ Any gesture that arrives during Crunch is ignored until it ends.
 **Pulsar dial:** a press landing in the band from a Pulsar's hit edge to 40 px beyond it is a Dial if it then moves mostly around the Pulsar. Each 45° steps through its rate list ([23](23-music-and-audio-spec.md)). A tap there is an ordinary Pulse, and moving mostly straight is an ordinary Stream.
 
 **Strings:** grabbing within 20% of either end moves that end. Otherwise, the whole String moves.
+
+**Surveyor markers** ([12](12-visitors.md)) are grabbable: a press within a marker's drawn radius plus the hit pad (capped at half the distance to the nearest other marker) picks it up at once. Dropped within 0.055 su of its ring, it moves to the nearest step and stays; dropped off the ring, it's removed and that step is kept clear. Objects win ties (Session 6).
 
 An object being moved is **physically held**: gravity and collisions don't move it until it's released. It keeps sounding.
 
@@ -106,12 +108,14 @@ No more than one pattern in any 50 ms window. Haptics are always a bonus, and no
 
 ### Parking
 
+**PARK law** (owner, 2026-12-10): Off by default. Off: nothing parks; every Mass is free. On: the rules below.
+
 **This is what makes "space is time" hold up.** Without it, gravity would drag every placed object away from its beat.
 
 - **A parked object stays put.** It's anchored to its nearest Pulsar at a fixed distance. It ignores Laws gravity, Void pull and kick shove. Other matter can still strike it.
 - **What parks:** a Mass released under 300 px/s, and any moved object released at the same speed. Strings, Voids and Pulsars are always parked.
-- **Ring capture:** on release, a parked object within the capture band of a Beat Ring moves to it on a spring. Band width follows the Leash: Locked 0.06 su, Groove 0.03, Drift 0.01. **Shift** disables it on desktop.
-- **Feral:** nothing parks. All Masses are free.
+- **Ring capture:** on release, a parked object within the capture band of a Beat Ring moves to it on a spring. Band width follows the Leash: Locked 0.06 su, Groove 0.03, Drift 0.01. **Shift** disables it on desktop; the Inspector **SNAP** toggle does it by touch (rule 11, Session 6).
+- **Feral:** nothing parks, whatever PARK says. All Masses are free.
 - **Getting knocked loose:** a collision with normalised impulse of 0.6 or more frees a parked Mass. Until then, it counts as having infinite mass.
 - **Its Pulsar moves:** anchored objects move with it, rigidly.
 - **Its Pulsar is deleted:** each re-anchors to its nearest Pulsar, at its new distance.
@@ -165,6 +169,7 @@ Each flick creates **up to 3 audible Sparks** in the Audible World, plus decorat
 |---|---|
 | **Fuse** | Both are Masses with relative speed under **0.1 su/s**. Disabled during Crunch. New radius is `√(r1² + r2²)`. Units combine up to the chip's Full tier, and any surplus flies home as visible motes. |
 | **Split** | A Mass of radius over 0.05 su is hit with relative speed over **1.5 su/s**. Makes 2 fragments at 70% and 30% of the mass. Each fragment then claims its units as new matter, with Thin as the floor. Physics never reads unit state. |
+| **Annihilate** | Mass with Mass at relative speed ≥ **2.5 su/s** (×1.3 Locked, ×0.7 Feral). The smaller dies (both if the bigger is within 1.5× its mass and speed ≥ 1.4 × threshold). The survivor recoils. Up to 3 audible Sparks at 0.35 × impact speed, only into free room. Sound: full-impulse hit plus a noise crack. Off during the Crunch and the Bang's bar. A parked Mass can be the victim (owner request, 2026-12-10). |
 | **Couple** | Any other collision between sounding objects. Depth comes from normalised impulse. |
 
 ### Orbit tuning (Leash Drift or tighter)
@@ -216,7 +221,8 @@ Temperature falls exponentially. Half-life depends on the kind and on Heat:
 | **Gravity** | None, Down, Well, Wind, Tilt | Down: −0.5 su/s² × Style multiplier. Well: toward centre, `a = s × d / 0.5`, where `s` is the Style's strength and `d` is the distance from centre. Wind: constant sideways 0.1 su/s². Tilt: from device orientation, in Phase 4. |
 | **Edges** | Reflect, Wrap, Absorb | Applies to free matter and Pulses |
 | **Reflections** | 0 to 8 | Pulse bounces permitted |
-| **Viscosity** | 0 to 1 | Velocity damping; also sets portamento |
+| **Viscosity** | 0 to 1 | Velocity damping, 0.6/s at 1; also sets portamento |
+| **Park** | Off (default), On | See Parking. Reflect edges return at least 0.85 of the speed. |
 | **Elasticity** | 0 to 1 | Collision restitution; also sets decay time |
 | **Time** | Half, Normal, Double | See below |
 | **Interference** | Off, On | See above |
@@ -227,9 +233,9 @@ Temperature falls exponentially. Half-life depends on the kind and on Heat:
 
 ### Big Crunch and the Bang
 
-1. **Crunch start:** each object's position is recorded as its home, and everything is pulled toward the centre with a force growing over time, including parked objects. Units are progressively stripped, and pitch rises through the Crunch buzz recipe. Fuse and Split are off.
+1. **Crunch start:** each object's position is recorded as its home, and everything is pulled toward the centre with a force growing over time, including parked objects, which fall freely and collide (their parking is kept). Fixed objects are pulled 95% of the way in. Contacts closing under 0.08 su/s make no sound. Everything but the buzz ducks −12 dB (kick −6 dB) over 1.5 s, while the Crunch buzz (a Lead-role voice) rises from the key root at 0.75 octaves per second, up to 3 octaves, louder and harsher. Units are progressively stripped. Fuse, Split and annihilation are off.
 2. **Release:** matter keeps falling until **the next downbeat**. Minimum duration is one beat.
-3. **Bang:** on that downbeat, free matter is thrown outward, and parked objects return home over one bar. Every unit fires at once for one tick. Plays a kick, plus a full-spectrum hit. Full flash budget, subject to Safe Light.
+3. **Bang:** on that downbeat, free matter is thrown outward at 4 × (0.5 + Crunch) su/s, with 2/s drag for the bar. Fixed matter springs from where it is to home, e(k) = e^(−ζk)·cos(ωk), crossing home at 0.2 bar, ζ = 3 − 1.5 × Crunch, exactly home at the end of the bar. Every unit fires at once for one tick. Plays a kick plus a full-spectrum hit (clang, snare and hat, each on its own claimed voice). The mix returns to full level on this sample, and the Auto-Engineer's voice-count gain may not fall for 0.6 s. Full flash budget, subject to Safe Light. (Owner request, 2026-12-10: it must read as an explosion.)
 4. Pulses and Sparks don't return.
 
 **Fallback:** a press-and-hold Crunch button in the Action Row, since system gestures may take three-finger touches on some phones.

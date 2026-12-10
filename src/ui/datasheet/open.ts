@@ -13,6 +13,17 @@ let loading = 0;
 
 export const datasheetOpen = (): boolean => current !== null;
 
+/**
+ * The sheet is the topmost layer, so Escape closes it first wherever focus is (in a panel behind it, on the world).
+ * Capture phase on window: it runs before the panels' and UIRoot's Escape handlers, which never see this key.
+ */
+function escape(e: KeyboardEvent): void {
+  if (e.key !== 'Escape' || !current) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  closeDatasheet();
+}
+
 /** Open the browser at one chip's sheet. `from` gets focus back when it closes. */
 export async function openDatasheet(kind: ChipKind, id: number, from?: HTMLElement | null): Promise<void> {
   const ticket = ++loading;
@@ -24,6 +35,7 @@ export async function openDatasheet(kind: ChipKind, id: number, from?: HTMLEleme
   host.className = 'lsd-datasheet-host';
   // Inside the UI layer, so the player's glyph size and contrast settings reach it.
   (document.querySelector('.ui') ?? document.body).appendChild(host);
+  window.addEventListener('keydown', escape, true);
   current = { comp: mount(Datasheet, { target: host, props: { kind, id, onclose: () => closeDatasheet() } }), host };
 }
 
@@ -32,6 +44,7 @@ export function closeDatasheet(refocus = true): void {
   if (!current) return;
   const { comp, host } = current;
   current = null;
+  window.removeEventListener('keydown', escape, true);
   void unmount(comp);
   host.remove();
   if (refocus && opener?.isConnected) opener.focus({ preventScroll: true });

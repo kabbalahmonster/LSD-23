@@ -77,4 +77,4 @@ Once the site is live, follow [ANDROID-TWA.md](ANDROID-TWA.md): put your host in
 
 ## Before a public release
 
-The release checklist in [design/09](../design/09-roadmap-and-experiments.md) still applies: run an independent flash analyser such as PEAT on worst-case scenes, check budgets on the baseline phone, review licences, and check the Operator's Guide against the release build.
+The release checklist in [design/09](../design/09-roadmap-and-experiments.md) still applies: run an independent flash analyser such as PEAT on worst-case scenes, check budgets on the baseline phone, review licences ([LICENCES.md](LICENCES.md)), and check the Operator's Guide against the release build. Play Store steps, listing text and the privacy policy draft are in [PLAY-STORE.md](PLAY-STORE.md) and [PRIVACY.md](PRIVACY.md).

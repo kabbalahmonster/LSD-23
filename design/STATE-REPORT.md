@@ -1,15 +1,14 @@
-# State Report (2026-12-10, Phase 4b built, pending the owner's checkpoints)
+# State Report (2026-12-10, Session 6: release readiness, pending the owner's checkpoints)
 
 A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md) and [BUILD-LOG](BUILD-LOG.md) hold the detail.
 
 ## Where we are
 
-- **Phases 0–4 are built.** Every chip, Visitor, Corruption stage and Cross-Bus pairing in the design exists. What's left for v1.0 is the release checklist, phone tuning and the owner's verdicts.
-- **Chips:** sound Halcyon, Sparrow, Tin Whisker, Mnemosyne, Marrow, Psalm, Dust (21 kits); video Nebula, Prism, Cathode, Glyph (+ Canvas 2D), Copper, Horizon, Silt. All in stock (`session5Chips`).
-- **Session 5 added:** the five video chips; the Swarm, Mimic, Gardener, Hive, Oracle, Parasite and Fnord, and Attract Mode; Corruption 4 (Mutiny) and 5 (Fake Crash); MIDI, gamepad, tilt; lore channels, Socket 24, the Service Manual with Appendix Z; chip datasheets (D54); Cathode's adjustments (D55, D57); Silt as the calm option (D56); the Tin Whisker + Copper Cross-Bus; Swap and drag between sockets; panel scrolling over sliders; the returning-visit heartbeat.
-- **Session 5 fixed:** a silent Keeper kick on four chips; Visitors outliving a Panic; released voices looping forever in damaged code; the Keeper's kick under a damaged decay byte; Mutiny's POKE reaching the Keeper below Drift; the loudness rider stuck low after a burst; **Safe Light letting flashes through** (89/113 GPU strobe runs → 0); recording posting from the audio thread.
-- **Tests at merge:** unit 1,497 + 2 skipped on the full run, then 629 on every area changed after it, all passing (timing tests can trip under load and pass alone); browser 72 passed and 34 skipped by design on the full run, then 38 on the changed areas; **crawl 161/161**. Main script 259 KB gzipped (budget 1 MB); datasheets load lazily (11 KB).
-- **Not yet measured:** the owner's phone (frame rate per video chip, especially Copper and Horizon; start-up with every chip built twice), a strong GPU, and an independent flash analyser.
+- **Phases 0–4 are built, and Session 6 did the agent-side release checklist.** What's left for v1.0 is the owner's: checkpoint verdicts, PEAT, phone budgets, deployment, sign-off.
+- **Session 6 added (owner-directed):** real physics by default (D59: PARK law off by default, mutual gravity, annihilation, throws at finger speed, the Bang as a blast with a Crunch buzz); Shake (Reseat or Panic); ROLLBACK; the Operator's Guide in the SERVICE MENU, offline; draggable Surveyor markers; Inspector SIZE and SNAP (rule 11); a VIDEO readout; the N0 navigable-space lab (D58, v1.1).
+- **Session 6 fixed:** the soft, zoomed desktop picture (resolution floor 0.75 canvas px per CSS px); Space stolen by mouse-focused buttons; reduced motion before the first touch ignored; Stress and Big Crunch firing on a swipe; datasheet Escape; the narrow Bay row; the Hive with no Pulsar; fallback recording clones; Safe Light called from chip code in the 2D path (rule 10); Shake never re-arming on fast shakes.
+- **Audits and paperwork:** `docs/TEST-PLAN-AUDIT.md` (42/56 rows covered, from 30), `docs/ACCESSIBILITY-AUDIT.md` (axe scan added, owner approved MPL-2.0), `docs/LICENCES.md`, `docs/PEAT-RUN.md` (32 worst-case clips, 0 over on our analyser), `docs/PLAY-STORE.md`, `docs/PRIVACY.md`, `docs/CHECKPOINTS-SESSION-6.md`, `docs/CHECKPOINT-N0.md`.
+- **Tests at merge:** unit 1,681 passed + 2 skipped (full run); svelte-check 0 errors; browser 108 passed, 62 skipped by design (full run, 18.8 min); crawl 161/161 (standard with Corruption stages 1–5, after a verdict fix: a living Visitor that arrives after the Panic's quiet window is not a leak); PARK off 106/107 before the run was killed by memory pressure (the one fail, 19 Glitch/IDM halcyon "leak", is the pre-fix verdict), rest to finish with `--park off --resume`.
 
 ## Owner's standing instructions
 
@@ -17,51 +16,46 @@ A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md
 - **Git:** small commits on a session branch, merged into `main` when asked. Never push.
 - **Priorities:** UX and aesthetics first. Smooth on low-spec, glorious on high-spec. Fast, with parallel agents.
 - **Rule 1 is upheld** (D57): no mode may hide the world.
+- **Owner decisions this session:** D58 (navigable space, v1.1), D59 (real physics by default), faint text stays (High contrast covers it), MPL-2.0 approved (lightningcss, axe-core), store name "Liminal Sonic Dimension - 23", source maps ship, shake assignable, doc 21 matches the shared Saucer alteration.
 
 ## Checkpoints: all PENDING with the owner
 
-| Checkpoints | Instructions |
-|---|---|
-| H1, H2, H3, H4, H5, H9, H10, H11 | [docs/CHECKPOINTS-SESSION-1.md](../docs/CHECKPOINTS-SESSION-1.md) |
-| H12, H13, plus an H2 re-try after the latency fix | [docs/CHECKPOINTS-SESSION-2.md](../docs/CHECKPOINTS-SESSION-2.md) |
-| H6, H7, H8, H13, H15, the Phase 3 gate | [docs/CHECKPOINTS-SESSION-3.md](../docs/CHECKPOINTS-SESSION-3.md) |
-| H15 for each sound chip, the Bay, phone performance | [docs/CHECKPOINTS-SESSION-4.md](../docs/CHECKPOINTS-SESSION-4.md) |
-| H15 for each video chip, Visitors, Attract Mode, Corruption 4–5, controllers, the Session 5 additions | [docs/CHECKPOINTS-SESSION-5.md](../docs/CHECKPOINTS-SESSION-5.md) |
-| H14 (each Style), H16 (pass the phone) | Phase 4 gate; not yet packed |
-
-The owner reports it is "looking/sounding really good so far" (2026-12-10). That is not a checkpoint verdict.
+One index of every open checkpoint is in [docs/CHECKPOINTS-SESSION-6.md](../docs/CHECKPOINTS-SESSION-6.md) (H1–H16, the Phase 4 gate). New since that pack:
+- **H3 re-run** (60-second test): PARK now defaults to off, which changes the first minute.
+- **Feel:** the Bang, collisions and annihilation, throws and walls (all numbers in `src/world/tuning.ts`); Shake thresholds (note shows `Shake N of 13`); Stress and Big Crunch's 100 ms commit; Surveyor marker size on a phone; the 7-item Inspector ring on narrow phones.
+- **Desktop picture** after the resolution floor (VIDEO line in the SERVICE MENU).
+- **N0 lab** ([docs/CHECKPOINT-N0.md](../docs/CHECKPOINT-N0.md)): decides N1 for v1.1.
 
 ## Waiting on the owner
 
-1. **Checkpoint verdicts**, especially H15 cuts: any cut chip changes the datasheets, Consoles and the guide.
-2. **Public HTTPS deployment** for the Android test build and Play Store closed testing: steps in [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md), then [docs/ANDROID-TWA.md](../docs/ANDROID-TWA.md). Publishing is the owner's call.
-3. **Possible keyboard-only results (rule 11).** Shift for no-snap and wheel for size. Deferred until checkpoint feedback.
-4. **Shake to Reseat and the autosave rollback UI.** Unbuilt, possibly not required.
+1. **Checkpoint verdicts**, especially H15 cuts and H3 with PARK off.
+2. **PEAT or Harding FPA** on the clips (`docs/PEAT-RUN.md`; clips must be regenerated with `node tools/peat/record.mjs`, the scratchpad copy is temporary).
+3. **Public HTTPS deployment**, then Play Store ([docs/PLAY-STORE.md](../docs/PLAY-STORE.md)): developer account, 14-day closed test with 12+ testers, privacy policy details.
+4. **Horizon brightness:** keep, or lower `HORIZON_AMBIENT` (e.g. 0.6).
+5. **Ladder on phones:** keep 50% at quality 3 (20 §5), or 0.75 until level 4.
 
 ## Open issues
 
-1. **PEAT (or equal) on worst-case scenes** before release (24). The output guard passes the JS reference analyser everywhere; that isn't independent.
-2. **Performance figures are stale** and SwiftShader-only. Copper (up to ~10 ms CPU a frame under load) and Horizon are the phone risks.
-3. **Horizon reads bright** in the video crawl (~50–70% of pixels lit in a busy scene vs ~38% for Nebula). Unjudged.
-4. **The "only a click" report** couldn't be reproduced; the fix assumes a Pulsar-less autosave. If it recurs with a Pulsar on screen, get the device and URL.
-5. **Smaller gaps:**
-   - Altered patch bytes affect every voice using that patch.
-   - Surveyor markers can only be moved by dropping the Surveyor.
-   - A Hive with no Pulsar has no centre in the snapshot, so no chip can draw its cells then.
-   - The datasheet: with focus outside it, Escape closes the panel instead; four buttons in the Bay row may need wrapping on narrow phones.
-   - Press-and-hold keys (Stress, Big Crunch) still fire when a swipe starts on them.
-   - Fallback recording still structured-clones about every 85 ms (not isolated only).
+1. **Nothing has been checked on the owner's phone or a strong GPU** this session. Phone-side quality fixes (pacer backlog, probe frames, missed-frame threshold) are code-reasoned only.
+2. **Annihilation has no dedicated shock ring** on the video chips; it uses each chip's biggest collision burst plus Sparks.
+3. **Dust's Bang** is only about level with a downbeat after the limiter (grain level-follower).
+4. **The crawl's reference performance pins PARK on**; `npm run crawl -- --park off` covers the shipped default (results above).
+5. **`--bars 8` crawls fail "leak"** at short lengths (pre-existing; 23 bars pass).
+6. **The "only a click" report** couldn't be reproduced (Session 5).
+7. **Smaller gaps:** fallback recording still allocates a small view per returned block; the SNAP toggle blip ignores its state; the N0 lab's glints are drawn after Safe Light (lab only).
 
 ## Operator's Guide
 
-[docs/OPERATORS-GUIDE.md](../docs/OPERATORS-GUIDE.md) is at REV 23 (of 5), fact-checked against the code twice this session; not yet walked on a device. The coverage table in [25](25-operators-guide-guide.md) has rows for everything Session 5 added. It isn't linked from the app yet; that's the owner's call.
+[docs/OPERATORS-GUIDE.md](../docs/OPERATORS-GUIDE.md) is at REV 23 (of 6), checked against the code and updated with every Session 6 change; linked from the SERVICE MENU and precached. Not yet walked on a device.
 
 ## Next steps
 
-1. **Owner:** checkpoint pack 5, then H15 keep/tune/cut per chip.
-2. **Release checklist** ([09](09-roadmap-and-experiments.md)): full test plan, budgets on the baseline device, PEAT, accessibility check, licence review, the guide against the release build, owner sign-off.
-3. **Phone performance tuning** once the owner's frame rates are in.
-4. **Play Store preparation** after a public deployment.
+0. **Merge Stream energies (D60, [27](27-stream-energies.md))** from branch `worktree-agent-a3011fdc77cd1fac7` (E1 + E2 built, area tests pass; the report's guide text and 21/22/23 edits are in the build log's next entry to apply). Run the full suites, the crawl and the video crawl; Cartridge format is 2. Then the owner's E3 checkpoint. Finish the PARK-off crawl (`--park off --stages none --resume`).
+1. **Owner:** checkpoints (start with H3 and the feel items), then H15 cuts; the N0 lab verdict.
+2. **Tune** from the owner's feel reports (Bang, impacts, shake, throws).
+3. **Annihilation shock ring** per video chip; Dust's Bang level.
+4. **Release:** PEAT, phone budgets, deployment, Play Store, sign-off.
+5. **v1.1:** N1 of [26](26-navigable-space.md) if the N0 checkpoint passes.
 
 ## Gotchas
 
@@ -74,3 +68,6 @@ The owner reports it is "looking/sounding really good so far" (2026-12-10). That
 - **`git add -A` in the main checkout** would add `.claude/worktrees/`; it's excluded in `.git/info/exclude`.
 - **Test across the real path.** Use the real Governor → ring → host path for anything crossing threads.
 - **Safe Light tests judge from frame 0.** Never slice off the first second.
+- **Vite labs are dev-server only;** the N0 lab has its own `experiments/N-camera/vite.config.ts` for builds and its unit tests (`npx vitest run --config experiments/N-camera/vite.config.ts`).
+- **Browser tests against one worktree:** build into a scratch folder, serve it with a copy of `tools/serve-dist.mjs` on a free port, run with `LSD_BASE=https://localhost:<port>`. The full suite needs a dev server on 5223 (Playwright reuses it).
+- **World and crawler tests pin PARK on** where they test parking; anything new about motion should test PARK off too.

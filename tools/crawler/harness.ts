@@ -18,7 +18,7 @@ import { OfflineRenderer, loudnessLufs, scan } from '../../src/audio/offline';
 import { RingRequestWriter } from '../../src/core/writers';
 import { Evt, Intent, Op, RH } from '../../src/core/protocol';
 import type { FlashWriter, RequestWriter } from '../../src/core/sim-contract';
-import { Kind, Macro, Role, ROLE_COUNT, SoundChipId, Tier } from '../../src/core/types';
+import { Kind, Law, Macro, Role, ROLE_COUNT, SoundChipId, Tier } from '../../src/core/types';
 import { SimCore } from '../../src/world/sim-core';
 import { Governor } from '../../src/governor/governor';
 import { ROM_INSTALLERS } from '../../src/app/rom';
@@ -115,10 +115,14 @@ export class ScriptBuilder {
 }
 
 /** The standard performance: every kind of matter and every gesture, ending in a Panic (23 bars in 4/4). */
-export function standardScript(bars = 23): Script {
+export function standardScript(bars = 23, park = 1): Script {
   const b = new ScriptBuilder();
   const end = bars * 4;
   b.tap(0, 0.1, 0.05);
+  // The reference performance was written for parking ("space is time"): it pins PARK on, so the crawl
+  // baseline and every panel test that compares against it stay meaningful. PARK off (the shipped
+  // default) is covered by the world, impact and Bang tests, and by `npm run crawl -- --park off`.
+  b.intent(0, Intent.setLaw, [Law.Park, park]);
   b.pulsar(0.5, 0, 0);
   b.tap(1.5, -0.4, 0.2);
   b.tap(2.5, 0.4, -0.1);
@@ -165,6 +169,8 @@ export function crowdedScript(leash = 0.33, bars = 12): Script {
   b.tap(0, 0, 0);
   b.pulsar(0.25, 0, 0);
   b.leash(0.5, leash);
+  // PARK on: a stress scene needs every Mass held in place (with PARK off they'd fall together and fuse).
+  b.intent(0.5, Intent.setLaw, [Law.Park, 1]);
   // 23 Full Masses on a grid that never touches (so none fuse), skipping the anchor at the centre.
   let placed = 0;
   for (let row = 0; row < 4 && placed < 23; row++) {
@@ -415,6 +421,8 @@ export interface HarnessResult {
   unitsAtEnd: number;
   chipVoicesAtEnd: number;
   governorVoicesAtEnd: number;
+  /** Governor voices at the end whose object is still alive (e.g. a Visitor that arrived after the Panic's quiet window): not a leak. */
+  ownedVoicesAtEnd: number;
   dropped: number;
   late: number;
   events: Map<number, number>;
@@ -675,7 +683,12 @@ export class Harness {
     }
     const chip = host.chip;
     let gv = 0;
-    gov.forEachVoice(() => gv++);
+    let ownedVoices = 0;
+    gov.forEachVoice((id) => {
+      gv++;
+      const b = this.core.world.get(id);
+      if (b && !b.gone) ownedVoices++;
+    });
     const dim = dimensionBySlot(gov.dimension);
     const mem = renderer.wm.mem;
     let patternHasKick = false;
@@ -711,6 +724,7 @@ export class Harness {
       unitsAtEnd: auditable(chip) ? chip.unitsInUse() + (host.chipB && auditable(host.chipB) ? host.chipB.unitsInUse() : 0) : -1,
       chipVoicesAtEnd: auditable(chip) ? chip.voiceCount() + (host.chipB && auditable(host.chipB) ? host.chipB.voiceCount() : 0) : -1,
       governorVoicesAtEnd: gv,
+      ownedVoicesAtEnd: ownedVoices,
       dropped: tee.ring.dropped,
       late: tee.late,
       events: this.fx.counts,

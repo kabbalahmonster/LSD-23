@@ -18,6 +18,7 @@ import { Recognizer, TouchVis, Phase, type GestureSink } from './recognizer';
 import { KeyController, type HoverInfo } from './keys';
 import { hitTestSnapshot, type Hit } from './hittest';
 import { IntentWriter } from './intents';
+import { keyGoesToElement, releaseUiFocus, focusTracker } from './focus';
 import { createHaptics, type Haptics } from './haptics';
 import { GamepadInput } from './gamepad';
 import { MidiInput } from './midi';
@@ -205,6 +206,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
 
   const onDown = (e: PointerEvent): void => {
     e.preventDefault();
+    releaseUiFocus();
     const { x, y } = local(e);
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -274,18 +276,12 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
 
   // ── keys ──
   const keyTarget: Window | HTMLElement = opts.keyTarget ?? window;
-  const isEditable = (t: EventTarget | null, code: string): boolean => {
-    const el = t as HTMLElement | null;
-    if (!el || !el.tagName) return false;
-    const tag = el.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable) return true;
-    // Space/Enter on a focused UI control should press that control.
-    if ((code === 'Space' || code === 'Enter') && (tag === 'BUTTON' || el.getAttribute('role') === 'slider' || el.getAttribute('role') === 'button')) return true;
-    return false;
-  };
+  const isEditable = keyGoesToElement;
   const onKeyDown = (ev: Event): void => {
     const e = ev as KeyboardEvent;
     if (isEditable(e.target, e.code)) return;
+    // A UI control already acted on this Space/Enter (an Inspector arrow): the world doesn't get it too.
+    if (e.defaultPrevented && (e.code === 'Space' || e.code === 'Enter')) return;
     if (e.code === 'Escape') return;
     const handled = keys.keyDown(e.code, e.timeStamp, e.repeat, { ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey });
     if (handled) {
@@ -301,6 +297,8 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
   };
   const onKeyUp = (ev: Event): void => {
     const e = ev as KeyboardEvent;
+    // A key the focused control owns (Tab, then Space on a button): let its keyup click it.
+    if (!keys.isHeld(e.code) && isEditable(e.target, e.code)) return;
     if (keys.keyUp(e.code, e.timeStamp)) e.preventDefault();
     writeTouchState();
   };
@@ -336,6 +334,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
   canvas.addEventListener('touchmove', prevent, passiveFalse);
   canvas.addEventListener('gesturestart', prevent, passiveFalse);
   canvas.addEventListener('wheel', onWheel, passiveFalse);
+  const untrackFocus = focusTracker.install(window);
   keyTarget.addEventListener('keydown', onKeyDown);
   keyTarget.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
@@ -420,6 +419,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
       canvas.removeEventListener('touchmove', prevent);
       canvas.removeEventListener('gesturestart', prevent);
       canvas.removeEventListener('wheel', onWheel);
+      untrackFocus();
       keyTarget.removeEventListener('keydown', onKeyDown);
       keyTarget.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);

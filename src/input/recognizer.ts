@@ -38,6 +38,8 @@ export const Phase = {
   Ignored: 10,
   ArmedString: 11,
   ArmedVoid: 12,
+  /** Holding a Surveyor marker (12 "Drag its markers"): picked up at press, dropped at lift. */
+  Marker: 13,
 } as const;
 export type Phase = (typeof Phase)[keyof typeof Phase];
 
@@ -102,6 +104,7 @@ export class Ptr {
     this.r = 0;
     this.sentR = 0;
     this.hit.id = -1;
+    this.hit.marker = -1;
   }
 
   addSample(x: number, y: number, t: number): void {
@@ -221,6 +224,15 @@ export class Recognizer {
     return false;
   }
 
+  /**
+   * Throw scale, su per px/s: never less than G.throwSuPerPx, and on a small screen the finger's own
+   * speed in screen units (1 / short side), so matter leaves the finger as fast as the finger moved
+   * (owner, 2026-12-10: thrown matter should clearly keep travelling on a phone).
+   */
+  private get throwK(): number {
+    return Math.max(G.throwSuPerPx, 1 / this.short);
+  }
+
   sx(px: number): number {
     return (px - this.width / 2) / this.short;
   }
@@ -323,7 +335,13 @@ export class Recognizer {
 
     if (this.hitTest && this.hitTest(x, y, tmpHit)) {
       copyHit(tmpHit, p.hit);
-      if (tmpHit.dial) {
+      if (tmpHit.marker >= 0) {
+        // Picked up at once (rule 2): the Surveyor shows it held from the next sim step.
+        p.phase = Phase.Marker;
+        p.offX = tmpHit.refX - x;
+        p.offY = tmpHit.refY - y;
+        this.emit(Intent.visitorControl, p.handle, tmpHit.id, 2, tmpHit.marker);
+      } else if (tmpHit.dial) {
         p.hasDial = true;
         p.phase = Phase.Pending;
       } else {
@@ -449,8 +467,8 @@ export class Recognizer {
           sx,
           sy,
           p.r,
-          thrown ? vel.vx * G.throwSuPerPx : 0,
-          thrown ? -vel.vy * G.throwSuPerPx : 0,
+          thrown ? vel.vx * this.throwK : 0,
+          thrown ? -vel.vy * this.throwK : 0,
           noSnap,
         );
         break;
@@ -466,7 +484,7 @@ export class Recognizer {
         const rx = x + p.offX;
         const ry = y + p.offY;
         if (vel.speed >= G.deletePxPerS && this.headingOffscreen(x, y, vel.vx, vel.vy)) {
-          this.emit(Intent.deleteObject, p.handle, p.hit.id, vel.vx * G.throwSuPerPx, -vel.vy * G.throwSuPerPx);
+          this.emit(Intent.deleteObject, p.handle, p.hit.id, vel.vx * this.throwK, -vel.vy * this.throwK);
         } else {
           const thrown = vel.speed >= G.throwPxPerS;
           this.emit(
@@ -475,13 +493,17 @@ export class Recognizer {
             p.hit.id,
             this.sx(rx),
             this.sy(ry),
-            thrown ? vel.vx * G.throwSuPerPx : 0,
-            thrown ? -vel.vy * G.throwSuPerPx : 0,
+            thrown ? vel.vx * this.throwK : 0,
+            thrown ? -vel.vy * this.throwK : 0,
             noSnap,
           );
         }
         break;
       }
+      case Phase.Marker:
+        // Dropped where the marker is under the finger: on its ring it moves there, off it it's removed.
+        this.emit(Intent.visitorControl, p.handle, p.hit.id, 3, p.hit.marker, this.sx(x + p.offX), this.sy(y + p.offY));
+        break;
       case Phase.ArmedString: {
         if (!this.armedA) this.armedA = { x: sx, y: sy };
         else {
@@ -521,6 +543,9 @@ export class Recognizer {
         break;
       case Phase.ArmedVoid:
         this.emit(Intent.endVoid, p.handle, this.sx(p.x), this.sy(p.y), p.r);
+        break;
+      case Phase.Marker:
+        this.emit(Intent.visitorControl, p.handle, p.hit.id, 4, p.hit.marker);
         break;
       case Phase.Two:
       case Phase.Three:
@@ -676,8 +701,8 @@ export class Recognizer {
     // Collapse the provisional Stream into a spray at three points along its path.
     let total = 0;
     for (let i = 1; i < p.pathN; i++) total += dist(p.path[i * 2 - 2], p.path[i * 2 - 1], p.path[i * 2], p.path[i * 2 + 1]);
-    const vx = vel.vx * G.throwSuPerPx;
-    const vy = -vel.vy * G.throwSuPerPx;
+    const vx = vel.vx * this.throwK;
+    const vy = -vel.vy * this.throwK;
     if (p.pathN < 2 || total <= 0) {
       this.emit(Intent.createSparks, p.handle, this.sx(p.x), this.sy(p.y), vx, vy, 4);
       return;
@@ -781,6 +806,7 @@ export class Recognizer {
       case Phase.ObjPending:
       case Phase.ObjMove:
       case Phase.Inspecting:
+      case Phase.Marker:
         return TouchVis.object;
       case Phase.Dial:
         return TouchVis.dial;

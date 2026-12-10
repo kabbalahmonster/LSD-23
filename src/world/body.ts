@@ -58,6 +58,11 @@ export interface Body extends Matter {
   /** Crunch: positions of fixed objects are lerp(home, centre, crunchMix). */
   homeX2: number;
   homeY2: number;
+  /** Bang: where fixed objects were when it landed; they spring from here back home over the bar. */
+  bangX: number;
+  bangY: number;
+  bangX2: number;
+  bangY2: number;
 
   // ── Stream internals ──
   pvel: Float32Array | null;
@@ -172,6 +177,7 @@ export function resetBody(b: Body, id: number, kind: Kind): Body {
   b.steerUntil = -1;
   b.steerScale = 1;
   b.homeX2 = b.homeY2 = 0;
+  b.bangX = b.bangY = b.bangX2 = b.bangY2 = 0;
   b.releaseTime = -1;
   b.lastPluck = -1;
   b.vibPhase = 0;

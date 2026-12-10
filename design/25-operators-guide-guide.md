@@ -129,8 +129,8 @@ Keep these consistent. Add to this list when you add to them.
 | #0115 | Threshold says cross with no B | Closed: the panel and the slider say to choose a B. |
 | #0138 | Blank row | The Visitor table's blank row. **Stays open forever.** |
 | #0161 | Sound B and Arcade Cathedral | Closed: Sound B is real, and slot 02 plays Halcyon and Sparrow. |
-| #0184 | Rollback slot has no handle | `stashAutosaveForRollback` has no UI |
-| #0207 | Shake to Reseat | Unbuilt, though [13](13-corruption.md) describes it |
+| #0184 | Rollback slot has no handle | Closed (Session 6): `swapRollback`, ROLLBACK in `SettingsSheet.svelte` |
+| #0207 | Shake to Reseat | Closed (Session 6): `src/app/shake.ts`, opt-in in the SERVICE MENU |
 | #0230 | Ghost capture says nothing | Closed: `CAPTURE_EMPTY`, `CAPTURE_FULL` in `bay.ts`. |
 | #0253 | Tempo slider range | Closed: slider 40 to 190. |
 | #0276 | PATCH names on Sparrow | Closed: `patchNamesOf`, `chipForObject` in `chip-controls.ts`. |

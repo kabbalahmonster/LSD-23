@@ -17,7 +17,7 @@ import type { VideoChip, VideoChipContext, VideoChipDescriptor, VideoFrame, Vide
 import { FrameSignals } from '../signals';
 import { CopperList, COPPER_LINES, COPPER_WRITES, LIST_STRIDE } from './list';
 import { COPPER_BASE, COPPER_BYTES, newCopperProgram, readCopperProgram } from './program';
-import { COPPER_LIST_FS, COPPER_TRAIL_FS, COPPER_PRESENT_FS } from './shaders';
+import { COPPER_LIST_FS, COPPER_TRAIL_FS, COPPER_PRESENT_FS, glowTaps } from './shaders';
 
 export const COPPER_DESCRIPTOR: VideoChipDescriptor = {
   id: VideoChipId.Copper,
@@ -43,6 +43,43 @@ export const COPPER_DESCRIPTOR: VideoChipDescriptor = {
   gpu: 'low',
 };
 
+/** List rebuilds by quality level: every frame on 0–2, every 2nd frame on 3, every 3rd on 4. */
+export function listEveryFor(level: number): number {
+  return level >= 4 ? 3 : level === 3 ? 2 : 1;
+}
+
+/**
+ * When to rebuild the Copper List. The build is Copper's whole CPU cost, so on weak devices (quality
+ * 3, 4) it runs at 30 or 20 Hz while the GPU passes still run every frame. Any touch, fired event or
+ * first-touch ring rebuilds at once (rule 2: the finger is never late), and a skipped frame's time
+ * isn't lost: the next build sees the time since the last one. Allocation-free.
+ */
+export class ListPacer {
+  every = 1;
+  private age = 0;
+  private dt = 0;
+  private readonly held = {} as VideoFrame;
+  /** The frame to build from (`f`, or a copy carrying the time since the last build), or null to keep the last list. */
+  next(f: VideoFrame, mustBuild = false): VideoFrame | null {
+    this.dt += Math.max(0, f.dt);
+    this.age++;
+    const urgent = mustBuild || f.touches.count > 0 || f.fired.count > 0 || f.firstTouch.active;
+    if (!urgent && this.age < this.every) return null;
+    let lf = f;
+    if (this.dt !== f.dt) {
+      lf = Object.assign(this.held, f);
+      lf.dt = Math.min(0.1, this.dt);
+    }
+    this.age = 0;
+    this.dt = 0;
+    return lf;
+  }
+  force(): void {
+    this.age = 1e9;
+    this.dt = 0;
+  }
+}
+
 export class CopperChip implements VideoChip {
   readonly descriptor = COPPER_DESCRIPTOR;
   readonly bootSeconds = 0.9;
@@ -62,9 +99,12 @@ export class CopperChip implements VideoChip {
   private texLines = 0;
   private trailOn = true;
   private glowTaps = 6;
+  private readonly taps = new Float32Array(24);
   private glow = 0.35;
   private scan = 0.6;
   private trailClean = true;
+  readonly pacer = new ListPacer();
+  private listStale = false;
 
   init(ctx: VideoChipContext, quality: QualityProfile): void {
     const gl = ctx.gl;
@@ -96,9 +136,14 @@ export class CopperChip implements VideoChip {
   setQuality(q: QualityProfile): void {
     const l = q.level;
     this.glowTaps = l === 0 ? 12 : l === 1 ? 6 : 0;
+    glowTaps(this.glowTaps, this.taps);
     this.glow = l === 0 ? 0.42 : 0.32;
     this.trailOn = l <= 2;
     this.scan = l >= 4 ? 0 : 0.6;
+    // The list build is Copper's whole CPU cost (a few ms a frame on a phone). On the two lowest
+    // levels it runs at 30 or 20 Hz; the trail and the present pass still run every frame, and any
+    // touch or event rebuilds at once (rule 2: the finger is never late).
+    this.pacer.every = listEveryFor(l);
     if (!this.trailOn) this.trailClean = true;
   }
 
@@ -108,9 +153,13 @@ export class CopperChip implements VideoChip {
 
   render(f: VideoFrame, target: VideoTarget): void {
     if (!this.ready) return;
-    readCopperProgram(f.memory, this.program);
-    this.signals.update(f);
-    this.list.build(f, this.program, this.signals);
+    const lf = this.pacer.next(f, this.list.lines === 0);
+    if (lf) {
+      readCopperProgram(f.memory, this.program);
+      this.signals.update(lf);
+      this.list.build(lf, this.program, this.signals);
+      this.listStale = false;
+    } else this.listStale = true;
     const el = f.hasWorld ? f.snap[SH.elasticity] : 0.5;
     const tau = 0.035 + 0.12 * el * el + 0.03 * this.signals.echoes;
     const keep = Math.exp((-Math.max(0, f.dt) * this.signals.holdDecay) / tau);
@@ -120,11 +169,14 @@ export class CopperChip implements VideoChip {
   renderBoot(f: VideoFrame, target: VideoTarget, u: number): void {
     if (!this.ready) return;
     this.list.bootPattern(f.screen.worldW, f.screen.worldH, f.palette, u);
+    this.listStale = false;
+    this.pacer.force(); // the first real frame builds the list
     this.trailClean = true;
     this.draw(f, target, 0, 0, true);
   }
 
   private upload(): void {
+    if (this.listStale && this.texLines === this.list.lines) return; // the list hasn't changed
     const gl = this.gl;
     const L = this.list.lines;
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
@@ -171,8 +223,9 @@ export class CopperChip implements VideoChip {
     gl.viewport(0, 0, target.width, target.height);
     const short = Math.min(target.width, target.height);
     const pxPer = short / COPPER_LINES;
-    this.pPresent!.use()
-      .tex('uImg', 0, src)
+    const pp = this.pPresent!.use();
+    gl.uniform2fv(pp.u('uTaps'), this.taps);
+    pp.tex('uImg', 0, src)
       .f2('uRes', target.width, target.height)
       .f2('uGrid', W, L)
       .f1('uPx', pxPer)

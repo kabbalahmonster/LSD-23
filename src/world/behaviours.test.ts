@@ -55,7 +55,9 @@ describe('beat steering and orbit tuning', () => {
     H.run(SR * 60);
     expect(s.orbitParent).toBe(big.id);
     expect(early).toBeGreaterThan(0);
-    expect(Math.abs(Math.log(s.orbitPeriod / bar))).toBeLessThan(Math.abs(Math.log(early / bar)));
+    // Pulled toward the nearest of 1, 2, 4 or 8 bars (compared logarithmically), not always toward 1.
+    const target = [1, 2, 4, 8].map((n) => n * bar).reduce((a, b) => (Math.abs(Math.log(early / b)) < Math.abs(Math.log(early / a)) ? b : a));
+    expect(Math.abs(Math.log(s.orbitPeriod / target))).toBeLessThan(Math.abs(Math.log(early / target)));
   });
 });
 

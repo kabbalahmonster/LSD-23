@@ -64,7 +64,7 @@ export const ui = $state({
   sampleRate: 48000,
 
   macros: [0.33, 0.35, 0.5, 0, 0] as number[],
-  laws: { gravity: 0, gravityStrength: 1, edges: 0, reflections: 2, viscosity: 0.1, elasticity: 0.6, timeMul: 1, interference: 0 },
+  laws: { gravity: 0, gravityStrength: 1, edges: 0, reflections: 2, viscosity: 0.1, elasticity: 0.6, timeMul: 1, interference: 0, park: 0 },
   time: { bpm: 120, swing: 50, key: 0, scale: 0, beatsPerBar: 4, beat: 0, tideRoot: 0 },
   /** Capture: 0 idle, 1 armed, 2 recording (SH.capture). */
   capture: 0,
@@ -135,6 +135,12 @@ export const ui = $state({
   midiStatus: 'off' as 'off' | 'waiting' | 'live' | 'absent' | 'denied',
   /** Tilt sensor (src/input/tilt.ts): off, waiting, live, absent (no sensor), denied. */
   tiltStatus: 'off' as 'off' | 'waiting' | 'live' | 'absent' | 'denied',
+  /** Shake to Reseat sensor (src/app/shake.ts): off, waiting, live, absent (no sensor), denied. */
+  shakeStatus: 'off' as 'off' | 'waiting' | 'live' | 'absent' | 'denied',
+  /** Strongest motion reading of the last second (m/s²), shown in the Shake to Reseat note. */
+  shakePeak: 0,
+  /** The rollback slot (ticket #0184): the universe a shared link replaced, if one is kept. */
+  rollback: null as { title: string; catalogue: string } | null,
 });
 
 /** Functions the bridge installs (kept out of $state). */
@@ -162,6 +168,8 @@ export const actions = {
   patchKind: (_kind: number, _slot: number): void => {},
   chipAvailable: (_kind: 'sound' | 'video', _id: number): boolean => _id === 0,
   showFault: (_kind: FaultKind, _detail?: string): void => {},
+  /** Swap the rollback slot back in (wired by main). */
+  rollback: (): void => {},
 };
 
 /** Is this panel open (single corner panel, or docked on the Workbench)? */

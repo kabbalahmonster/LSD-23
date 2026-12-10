@@ -103,6 +103,22 @@ Prism, Cathode, Copper, Horizon, Silt; the full Visitor cast and Attract Mode; C
 
 **Session 5 result (2026-12-10):** Phase 4b built and merged into `main` at the owner's request, run as parallel specialist agents on `build/s5`. Every chip, Visitor, Corruption stage and Cross-Bus pairing now exists, plus the datasheets, the Service Manual and the lore channels. The crawl found and fixed real bugs: Visitors outliving a Panic, endless releases in damaged code, Keeper kicks lost to damage, a stuck loudness rider, and Safe Light letting flashes through. Unit and browser suites pass; crawl 161/161. The checkpoint pack is in `docs/CHECKPOINTS-SESSION-5.md`. **Remaining for v1.0:** the release checklist (PEAT, budgets on the owner's phone, accessibility, licences, the guide against the release build), phone performance tuning, Play Store preparation (needs a public deployment), and the owner's H14, H15 and H16.
 
+### Session 6: Release readiness (release checklist)
+
+Run as five parallel specialists on worktrees, integrated on `build/s6` (2026-12-10).
+- [x] **QA:** audit every row of [24](24-test-plan.md) against a test (`docs/TEST-PLAN-AUDIT.md`); fill the gaps, safety tests first
+- [x] **Video performance:** cut Copper's and Horizon's frame cost; refresh perf figures; measure Horizon brightness (no look change); PEAT capture kit (`tools/peat/`, `docs/PEAT-RUN.md`)
+- [x] **Interface & accessibility:** audit 06/07 commitments (`docs/ACCESSIBILITY-AUDIT.md`); press-and-hold keys vs swipe; datasheet Escape; Bay row on narrow phones
+- [x] **Systems:** Hive centre without a Pulsar; transferable buffers for fallback recording; findings on shared patch bytes and Surveyor markers
+- [x] **Release docs:** licence review (`docs/LICENCES.md`); H14/H16 pack and pending-checkpoint index (`docs/CHECKPOINTS-SESSION-6.md`); Operator's Guide against the code; Play Store and privacy drafts (prepare only)
+- [x] **Lead:** integrate, full unit/browser suites, full crawl, log, state report
+- [x] **N0 lab** (D58, [26](26-navigable-space.md)): `experiments/N-camera/`, after the Session 6 merge; owner checkpoint on the feel
+- [x] **Owner-directed additions:** Surveyor drag, SIZE/SNAP, Shake (Reseat or Panic), ROLLBACK, guide in the app, desktop resolution floor, Space focus, the Bang, annihilation, PARK law off by default (D59)
+
+**Session 6 result (2026-12-10):** agent-side release checklist done; see the state report. Unit 1,681 passed, browser 108 passed (62 skipped by design), crawl 161/161 (standard with Corruption stages 1–5, after a verdict fix: a living Visitor that arrives after the Panic's quiet window is not a leak); PARK off 106/107 before the run was killed by memory pressure (the one fail, 19 Glitch/IDM halcyon "leak", is the pre-fix verdict), rest to finish with `--park off --resume`. Checkpoints PENDING.
+
+- **Owner-only:** checkpoint verdicts, PEAT run, phone budgets, public deployment, Play Store, sign-off
+
 ## Quality bar (every session)
 
 - **The 12 rules** in the Agent Guide are never broken.

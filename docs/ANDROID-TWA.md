@@ -24,7 +24,7 @@ adb install app-release-signed.apk
 
 **Keep `android.keystore` safe and out of git.** Bubblewrap also generates an Android project in `android/`; don't commit that without deciding to.
 
-Get the signing fingerprint with `keytool -list -v -keystore android.keystore -alias lsd23` (the `SHA256:` line). Put it in `public/.well-known/assetlinks.json`, which doesn't exist yet, and redeploy, so Chrome hides the URL bar:
+Get the signing fingerprint with `keytool -list -v -keystore android.keystore -alias lsd23` (the `SHA256:` line). Put it in `public/.well-known/assetlinks.json`, which doesn't exist yet, and redeploy, so Chrome hides the URL bar. **For the Play Store build, add Play's app signing key fingerprint as a second entry in the list** (Play Console shows it after the first upload; see [PLAY-STORE.md](PLAY-STORE.md)):
 
 ```json
 [{ "relation": ["delegate_permission/common.handle_all_urls"],

@@ -2,17 +2,14 @@
  * Glyph in Canvas 2D: the no-WebGL2 renderer (20 §3 "Fall back to a Canvas 2D version of Glyph").
  *
  * The rasteriser fills a cell grid; this paints it, 8 × 8 pixels per cell from the character ROM, into a
- * tiny RGBA buffer (a 16:9 screen is 41 × 23 cells = 328 × 184 px). Safe Light then runs on that buffer
- * in JavaScript, per pixel, BEFORE anything is shown (24: "Canvas 2D fallback: applies the same logic
- * in JavaScript"), and the protected buffer is scaled up without smoothing. A soft glow (the same
- * buffer, scaled with smoothing) is added on top and fades out whenever Safe Light is limiting, so the
- * limit holds for what is actually on screen.
+ * tiny RGBA buffer (a 16:9 screen is 41 × 23 cells = 328 × 184 px), then draws it, scaled up without
+ * smoothing, plus a soft glow (the same buffer, scaled with smoothing), into the context the render core
+ * hands it. That is the chip's whole output: Safe Light is applied afterwards by the render core
+ * (render/safelight-2d.ts), on everything drawn here, glow included, and nothing is drawn after it
+ * (rule 10: no chip code reaches Safe Light).
  *
- * Cheap by construction: a few thousand cells and ~60 k pixels per frame, no getImageData readback.
+ * Cheap by construction: a few thousand cells and ~60 k pixels per frame.
  */
-import { SafeLightCpu } from '../../../safety/safelight-cpu';
-import { cellsFromFrame } from '../../../safety/flash-analyser';
-import { SL_CELLS } from '../../../safety/safelight-math';
 import type { QualityProfile } from '../../../render/quality';
 import type { VideoFrame, VideoChipStats } from '../types';
 import { Kind } from '../../../core/types';
@@ -35,8 +32,9 @@ const GHOST_GAIN = 0.55;
 
 
 /**
- * The DOM-free half: rasterise, paint the cells into an RGBA buffer, run Safe Light on it. Testable in
- * Node, and reusable by the GPU Glyph (which can upload `out` or paint the same cells in a shader).
+ * The DOM-free half: rasterise and paint the cells into an RGBA buffer (`cur`). Testable in Node, and
+ * reusable by the GPU Glyph (which can upload `cur` or paint the same cells in a shader). No Safe Light
+ * here: the render core applies it to the chip's finished output (rule 10).
  */
 export class GlyphPixels {
   /** Raster + live ROM + Crush/glitch/words (shared with the GPU chip). */
@@ -44,19 +42,13 @@ export class GlyphPixels {
   get raster(): GlyphRaster {
     return this.gc.raster;
   }
-  /** Chip image (what the rasteriser drew) and the protected output (what is shown), RGBA bytes. */
+  /** The chip image (what the rasteriser drew), RGBA bytes. */
   cur = new Uint8ClampedArray(4);
-  out = new Uint8ClampedArray(4);
   bw = 0;
   bh = 0;
-  readonly safe = new SafeLightCpu();
-  private lum = new Float32Array(SL_CELLS);
-  private red = new Float32Array(SL_CELLS);
-  /** Glow the presenter adds on top (fraction of the image), so the analysis can include it. */
+  /** Glow the presenter adds on top (fraction of the image). */
   glowK = 0.28;
-  glowNow = 0;
-  private lastStep = -1;
-  /** Déjà vu: the bar before, as a second set of cells laid over the live picture before Safe Light. */
+  /** Déjà vu: the bar before, as a second set of cells laid over the live picture. */
   private ghostCells: GlyphCells | null = null;
   private ghostBuf = new Uint8ClampedArray(4);
   private ghostFrame: VideoFrame | null = null;
@@ -71,27 +63,15 @@ export class GlyphPixels {
     this.ghostK = k;
   }
 
-  setSettings(s: { safeLight: boolean; reducedMotion: boolean }): void {
-    this.safe.setSettings({ enabled: s.safeLight, reducedMotion: s.reducedMotion });
-  }
-
   setQuality(q: QualityProfile): void {
     this.raster.particleScale = this.particleScale = q.particles > 0 ? 1 : 0.35;
     if (this.ghostCells) this.ghostCells.raster.particleScale = this.particleScale;
     this.glowK = q.level >= 4 ? 0 : q.level >= 3 ? 0.18 : 0.28;
   }
 
-  /** Glow strength for this frame: off while Safe Light is limiting, so the limit holds on screen. */
+  /** Glow strength (none with reduced motion). Safe Light, after the chip, limits it with everything else. */
   glowFor(reducedMotion: boolean): number {
-    this.glowNow = reducedMotion ? 0 : this.glowK * (1 - Math.min(1, this.safe.engage * 4));
-    return this.glowNow;
-  }
-
-  /** Diagnostic: Safe Light cells of the chip image (in) and of what is shown (out, glow included). */
-  debugCells(inLum: Float32Array, inRed: Float32Array, outLum: Float32Array, outRed: Float32Array): void {
-    inLum.set(this.lum);
-    inRed.set(this.red);
-    this.cells(this.out, outLum, outRed, 1 + this.glowNow);
+    return reducedMotion ? 0 : this.glowK;
   }
 
   private ensureBuffer(): boolean {
@@ -101,46 +81,21 @@ export class GlyphPixels {
     this.bw = bw;
     this.bh = bh;
     this.cur = new Uint8ClampedArray(bw * bh * 4);
-    this.out = new Uint8ClampedArray(bw * bh * 4);
-    for (let i = 3; i < this.out.length; i += 4) {
-      this.out[i] = 255;
-      this.cur[i] = 255;
-    }
+    for (let i = 3; i < this.cur.length; i += 4) this.cur[i] = 255;
     return true;
   }
 
   /**
-   * 32 × 18 Safe Light cells (mean linear luminance and redness) of an RGBA buffer, × `gain`: the reference
-   * analyser's own sampler (Session 5), so these diagnostics and Safe Light measure exactly the same thing.
-   * (The old every-other-pixel sampler aliased the 8 × 8 glyphs and read about a quarter brighter.)
-   */
-  cells(buf: Uint8ClampedArray, lum: Float32Array, red: Float32Array, gain: number): void {
-    cellsFromFrame({ width: this.bw, height: this.bh, data: buf }, lum, red);
-    for (let k = 0; k < SL_CELLS; k++) {
-      lum[k] = Math.min(1, lum[k] * gain);
-      red[k] = Math.min(1, red[k] * gain);
-    }
-  }
-
-  /**
    * One frame. Returns false when the picture is held (high Crunch steps at the chip's tick rate),
-   * true when `out` holds a new protected image. `resized` is set when the buffer changed size.
+   * true when `cur` holds a new image. `resized` is set when the buffer changed size.
    */
   frame(f: VideoFrame): boolean {
     // High Crunch: cells update at the chip's tick rate, then half of it (07 Motion row).
     if (!this.gc.update(f)) return false;
-    const fr = this.gc.lastFrame ?? f;
     this.resized = this.ensureBuffer();
     this.paint(this.gc, this.cur);
     this.addGhost();
     if (this.crash && this.crash.update(f.snap, f.hasWorld, f.sample, f.sampleRate, f.reducedMotion, this.raster.cols, this.raster.rows, f.memory, f.palette, f.touches)) this.crash.paintRGBA(this.cur, this.bw, this.bh);
-    // Safe Light: analyse the chip image (with the glow it will carry), guard and blend, then watch what is shown.
-    this.cells(this.cur, this.lum, this.red, 1 + this.glowK); // diagnostics (debugCells)
-    const rm = f.reducedMotion;
-    this.safe.protect(this.out, this.cur, this.out, this.bw, this.bh, fr.dt, {
-      inGain: 1 + this.glowK,
-      outGain: (e) => 1 + (rm ? 0 : this.glowK * (1 - Math.min(1, e * 4))),
-    });
     return true;
   }
   resized = false;
@@ -278,18 +233,14 @@ export class GlyphPixels {
 }
 
 
-/** Glyph on a Canvas 2D context: present the protected buffer, scaled up without smoothing, plus glow. */
+/** Glyph on a Canvas 2D context: the cell buffer scaled up without smoothing, plus glow, into the context the core gives it. */
 export class Glyph2D {
   readonly px = new GlyphPixels();
-  private out: Ctx2D;
   private small: OffscreenCanvas | HTMLCanvasElement;
   private sc: Ctx2D;
   private img: ImageData | null = null;
-  private w = 1;
-  private h = 1;
 
-  constructor(ctx: Ctx2D) {
-    this.out = ctx;
+  constructor() {
     this.small = makeCanvas(1, 1);
     this.sc = this.small.getContext('2d') as Ctx2D;
   }
@@ -297,33 +248,23 @@ export class Glyph2D {
   get raster(): GlyphRaster {
     return this.px.raster;
   }
-  setSettings(s: { safeLight: boolean; reducedMotion: boolean }): void {
-    this.px.setSettings(s);
-  }
   setQuality(q: QualityProfile): void {
     this.px.setQuality(q);
-  }
-  resize(w: number, h: number): void {
-    this.w = Math.max(1, w);
-    this.h = Math.max(1, h);
   }
   stats(): VideoChipStats {
     return { unitsUsed: 23, sharing: this.px.raster.clashes, cols: this.px.raster.cols, rows: this.px.raster.rows };
   }
-  safeLightState(): [number, number] {
-    return [this.px.safe.analyser.fraction, this.px.safe.engage];
-  }
-  debugCells(inLum: Float32Array, inRed: Float32Array, outLum: Float32Array, outRed: Float32Array): void {
-    this.px.debugCells(inLum, inRed, outLum, outRed);
-  }
 
-  /** Déjà vu: the bar before, added under Safe Light. */
+  /** Déjà vu: the bar before, added to the chip image. */
   setGhost(f: VideoFrame | null, k: number): void {
     this.px.setGhost(f, k);
   }
 
-  render(f: VideoFrame): void {
-    if (this.w !== f.screen.pxW || this.h !== f.screen.pxH) this.resize(f.screen.pxW, f.screen.pxH);
+  /**
+   * Draw this frame into `o` (w × h pixels, the screen's shape): the cells, scaled up without smoothing,
+   * and the glow. Returns false before the first image exists. The render core protects it afterwards.
+   */
+  render(f: VideoFrame, o: Ctx2D, w: number, h: number): boolean {
     const P = this.px;
     const fresh = P.frame(f);
     if (fresh) {
@@ -332,23 +273,22 @@ export class Glyph2D {
         this.small.height = P.bh;
         this.img = this.sc.createImageData(P.bw, P.bh);
       }
-      this.img.data.set(P.out);
+      this.img.data.set(P.cur);
       this.sc.putImageData(this.img, 0, 0);
     }
-    if (!this.img) return;
-    const o = this.out;
-    const cellPx = Math.min(this.w, this.h) / 23;
+    if (!this.img) return false;
+    const cellPx = Math.min(w, h) / 23;
     const dw = P.raster.cols * cellPx;
     const dh = P.raster.rows * cellPx;
-    const dx = (this.w - dw) / 2;
-    const dy = (this.h - dh) / 2;
+    const dx = (w - dw) / 2;
+    const dy = (h - dh) / 2;
     o.globalCompositeOperation = 'source-over';
     o.globalAlpha = 1;
     o.fillStyle = '#000';
-    o.fillRect(0, 0, this.w, this.h);
+    o.fillRect(0, 0, w, h);
     o.imageSmoothingEnabled = false;
     o.drawImage(this.small as CanvasImageSource, dx, dy, dw, dh);
-    // Glow: the same protected image, softly magnified. Off while Safe Light is limiting.
+    // Glow: the same image, softly magnified (Safe Light follows, on all of it).
     const glow = P.glowFor(f.reducedMotion);
     if (glow > 0.01) {
       o.imageSmoothingEnabled = true;
@@ -358,5 +298,6 @@ export class Glyph2D {
       o.globalAlpha = 1;
       o.globalCompositeOperation = 'source-over';
     }
+    return true;
   }
 }

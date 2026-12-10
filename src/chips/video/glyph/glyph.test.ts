@@ -6,10 +6,10 @@ import { VoiceMap } from '../../../render/events';
 import { profileFor } from '../../../render/quality';
 import { newPalette } from '../palette';
 import { FlashAnalyser } from '../../../safety/flash-analyser';
-import { SL_CELLS } from '../../../safety/safelight-math';
 import type { VideoFrame } from '../types';
 import { GlyphRaster, GLYPH_CELLS, CH, GP } from './raster';
 import { GlyphPixels } from './canvas2d';
+import { SafeLight2D } from '../../../render/safelight-2d';
 
 const SR = 48000;
 
@@ -261,19 +261,27 @@ describe('Glyph pixels + JS Safe Light', () => {
     const rig = new Rig(opts, t0);
     setup?.(rig);
     const px = new GlyphPixels();
-    px.setSettings({ safeLight: extra.safeLight ?? true, reducedMotion: extra.reducedMotion ?? false });
+    // The render host's Safe Light (render/safelight-2d.ts), after the chip, as in the app.
+    const sl = new SafeLight2D();
+    sl.setSettings({ safeLight: extra.safeLight ?? true, reducedMotion: extra.reducedMotion ?? false });
+    sl.debug = true;
     const aIn = new FlashAnalyser();
     const aOut = new FlashAnalyser();
-    const il = new Float32Array(SL_CELLS), ir = new Float32Array(SL_CELLS), ol = new Float32Array(SL_CELLS), or = new Float32Array(SL_CELLS);
     let flaggedIn = 0;
     let flaggedOut = 0;
+    let shown = new Uint8ClampedArray(0);
     for (let k = 0; k < frames; k++) {
       const f = rig.next(extra);
-      if (!px.frame(f)) continue;
-      px.glowFor(f.reducedMotion);
-      px.debugCells(il, ir, ol, or);
-      if (aIn.pushCells(il, ir, f.dt) > aIn.areaLimit) flaggedIn++;
-      if (aOut.pushCells(ol, or, f.dt) > aOut.areaLimit) flaggedOut++;
+      const fresh = px.frame(f);
+      if (px.bw === 0) continue;
+      // The chip's output: the cells plus the glow, stood in for by its full gain (the brightest it can add).
+      if (shown.length !== px.cur.length) shown = new Uint8ClampedArray(px.cur.length);
+      const g = 1 + px.glowFor(f.reducedMotion);
+      if (fresh || k === 0) for (let i = 0; i < shown.length; i++) shown[i] = (i & 3) === 3 ? 255 : px.cur[i] * g;
+      const buf = shown.slice();
+      sl.protect(buf, px.bw, px.bh, f.dt);
+      if (aIn.pushCells(sl.inLum, sl.inRed, f.dt) > aIn.areaLimit) flaggedIn++;
+      if (aOut.pushCells(sl.outLum, sl.outRed, f.dt) > aOut.areaLimit) flaggedOut++;
     }
     return { flaggedIn, flaggedOut, px };
   }
@@ -283,7 +291,7 @@ describe('Glyph pixels + JS Safe Light', () => {
     expect(px.bw).toBe(41 * 8);
     expect(px.bh).toBe(23 * 8);
     let lit = 0;
-    for (let i = 0; i < px.out.length; i += 4) if (px.out[i] + px.out[i + 1] + px.out[i + 2] > 60) lit++;
+    for (let i = 0; i < px.cur.length; i += 4) if (px.cur[i] + px.cur[i + 1] + px.cur[i + 2] > 60) lit++;
     expect(lit).toBeGreaterThan(200);
   });
 

@@ -16,7 +16,7 @@ Every object in the Audible World has these fields:
 | `spin` | Radians per second |
 | `units` | Which of the 23 it holds, mirrored from the Chip Report. The chip owns the truth. |
 | `flags` | Immortal, pitch-locked, muted, parked, temporary (planted by a Visitor), corrupted |
-| `patchOverride` | Optional: one of 8 scratch patch slots in Working Memory, used by abducted matter until healed |
+| `patchOverride` | Optional: an Inspector patch slot (0–7) set by the player. The Saucer moves an abductee to a shared slot (7 DRUM/Tom, 5 METAL/Clang or 3 WARM/Pad) and alters that slot's patch bytes in Working Memory, so every voice using that patch changes too until healed ([12](12-visitors.md), [13](13-corruption.md); owner, 2026-12-10) |
 | `owner` | Player, Ghost or Visitor id |
 | `birthBeat` | Musical time created |
 

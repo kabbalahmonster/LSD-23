@@ -86,6 +86,8 @@ export class MasterBus {
   /** Effective voice count, set by the host from the Chip Report each tick. */
   voiceLoad = 1;
   private autoGain = 1;
+  /** Quanta left in a Bang hold (holdAutoGain). */
+  private agHold = 0;
   private readonly sideHp = new Float32Array(4);
   private readonly hpC120: number;
   private readonly slotHp = new Float32Array(ROLE_COUNT * 4);
@@ -184,6 +186,12 @@ export class MasterBus {
       this.duckT[r] = g;
       this.duckK[r] = k;
     }
+  }
+
+  /** Hold the automatic gain from falling for `seconds` (the Bang: Op.bangHold). */
+  holdAutoGain(seconds: number): void {
+    const s = Number.isFinite(seconds) ? Math.max(0, Math.min(2, seconds)) : 0;
+    this.agHold = Math.ceil((s * this.sr) / QUANTUM);
   }
 
   /** Mix low-pass: cutoff in Hz (≥ 20 kHz = open), gliding over `timeS`. */
@@ -330,7 +338,13 @@ export class MasterBus {
 
     // ── Stage 3b: automatic gain at 1/√(voice count), mono below 120 Hz ──
     const vl = this.voiceLoad > 1 ? this.voiceLoad : 1;
-    this.autoGain += (1 / Math.sqrt(vl) - this.autoGain) * 0.12;
+    let agT = 1 / Math.sqrt(vl);
+    // The Bang (Op.bangHold): every voice fires at once; don't let the voice count shrink it.
+    if (this.agHold > 0) {
+      this.agHold--;
+      if (agT < this.autoGain) agT = this.autoGain;
+    }
+    this.autoGain += (agT - this.autoGain) * 0.12;
     const ag = this.autoGain;
     const c = this.hpC120;
     const sp = this.sideHp;

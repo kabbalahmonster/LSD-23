@@ -93,7 +93,10 @@ export const Intent = {
   ghostControl: 54, // ghost id 1..23, op (0 mute, 1 unmute, 2 delete, 3 level=value)
   /** Chip panel edit, a legitimate Working Memory write: address (a sound chip's own tables only), byte. */
   chipEdit: 55,
-  /** Inspector on a Visitor: body id, op (0 toggle pin, 1 new seed). A pinned Visitor shows Flag.Immortal and doesn't leave by itself. */
+  /**
+   * Inspector on a Visitor: body id, op (0 toggle pin, 1 new seed). A pinned Visitor shows Flag.Immortal and doesn't leave by itself.
+   * Surveyor markers (player only): op 2 grab (step), op 3 drop (step, x, y su), op 4 cancel (step). Session 6, additive.
+   */
   visitorControl: 56,
 } as const;
 export type IntentCode = (typeof Intent)[keyof typeof Intent];
@@ -138,6 +141,7 @@ export const Op = {
   setKit: 36, // socket (0/1), kit index 0..2
   dejaVu: 37, // bar length in samples (≤ 0 = one bar), level — replay the last bar of sound for one bar
   busTone: 38, // master low-pass cutoff Hz (≥ 20000 = open), glide seconds (Slow Epoch filter drift)
+  bangHold: 39, // seconds: the Auto-Engineer's voice-count gain may rise but not fall for this long (the Bang lands at full size); the limiter still follows
 } as const;
 export type OpCode = (typeof Op)[keyof typeof Op];
 
@@ -301,6 +305,8 @@ export const SH = {
   attract: 61,
   /** Oracle changes that UNDO can still put back (0 = none). */
   oracleUndo: 62,
+  /** PARK law: 1 on, 0 off. */
+  park: 63,
 } as const;
 
 /** Per-object record (16 × f64), common part. */
@@ -336,6 +342,7 @@ export const OF = {
  *  String: e0 x2, e1 y2, e2 tension, e3 vibration amplitude, e4 vibration phase, e5 units held
  *  Void:   e0 core radius, e1 pull radius, e2 rim fill 0..1, e3 last swallow time
  *  Visitor: e0 visitor type, e1 mood, e2 state, e3 target id
+ *           (Surveyor: e4 16-step mask, e5 bits 0..15 player-placed markers, bits 16..20 held marker step + 1, 0 none)
  */
 export const OE = {
   pulse: { strength: 10, source: 11, ringKind: 12, birth: 13, reflectionsLeft: 14 },

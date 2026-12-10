@@ -37,6 +37,8 @@ class TestSink implements GestureSink {
 
 const W = 400;
 const H = 800;
+/** Throw scale on this 400 px-wide phone: the finger's own speed, 1 / 400 su per px (owner, 2026-12-10). */
+const THROW_K = Math.max(G.throwSuPerPx, 1 / Math.min(W, H));
 let sink: TestSink;
 let rec: Recognizer;
 let hitFn: ((x: number, y: number, out: Hit) => boolean) | undefined;
@@ -140,7 +142,7 @@ describe('flick vs drag (250 ms, 800 px/s, velocity over 80 ms)', () => {
     const n = sink.names();
     expect(n.every((x) => x === 'createSparks')).toBe(true);
     expect(n.length).toBe(3);
-    expect(sink.of(Intent.createSparks)[0].args[2]).toBeCloseTo(800 * G.throwSuPerPx, 6);
+    expect(sink.of(Intent.createSparks)[0].args[2]).toBeCloseTo(800 * THROW_K, 6);
   });
   it('799 px/s → Drag (Stream), not Flick', () => {
     rec.down(1, 100, 400, 0);
@@ -196,7 +198,7 @@ describe('charging, park and throw (300 px/s)', () => {
     expect(r.args[3]).toBe(0);
     expect(r.args[4]).toBe(0);
   });
-  it('lift at 299 px/s parks; 300 px/s throws at velocity × 0.002', () => {
+  it('lift at 299 px/s parks; 300 px/s throws at the finger\'s speed (max(0.002, 1 / short side) su per px)', () => {
     rec.down(1, 200, 400, 0);
     rec.tick(500);
     const e = line(1, 200, 400, 2.99, 0, 10, 8, 500); // 299 px/s (slow enough to stay Charging)
@@ -209,7 +211,7 @@ describe('charging, park and throw (300 px/s)', () => {
     rec.up(2, f.x, f.y, f.t);
     const t = sink.of(Intent.releaseMass)[1];
     expect(t.args[3]).toBeCloseTo(0, 9);
-    expect(t.args[4]).toBeCloseTo(300 * 0.002, 9); // screen up = +y su
+    expect(t.args[4]).toBeCloseTo(300 * THROW_K, 9); // screen up = +y su
   });
   it('Shift sets the no-snap flag', () => {
     rec.noSnap = true;

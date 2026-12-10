@@ -129,7 +129,7 @@ The renderer tracks average frame time over 2 seconds.
 | **3** | Over 18 ms again | Render at 50%; bloom simplified |
 | **4** | Over 18 ms again | Lowest fluid grid; decorative particles off |
 
-Wait 10 seconds between changes, except on very slow frames: a window averaging over 50 ms steps down one level every 2 seconds, and one over 150 ms goes straight to level 4, so a very slow GPU can't hold up touch. Step back up after 60 seconds at under 12 ms. Audio is never reduced to help graphics. **Quality scaling must never change sound or physics.**
+Wait 10 seconds between changes, except on very slow frames: a window averaging over 50 ms steps down one level every 2 seconds, and one over 150 ms goes straight to level 4, so a very slow GPU can't hold up touch. Step back up after 60 seconds at under 12 ms. **Resolution floor (Session 6):** the render scale never goes below 0.75 canvas pixels per CSS pixel (`MIN_CSS_DENSITY`), so a 1× desktop is never drawn at half resolution; phones at 2–3× still take the 50% step. A frame interval counts as missed only over 25 ms. Audio is never reduced to help graphics. **Quality scaling must never change sound or physics.**
 
 ## 6. Technology
 

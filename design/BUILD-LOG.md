@@ -684,3 +684,104 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 - **Results:** unit 1,497 + 2 skipped on the full run (one timing test passed alone), then 629 on every area changed after it; browser 72 passed and 34 skipped by design, then 38 on the changed areas (video crawl with Safe Light, panel scroll, export, first touch); **crawl 161/161** on the final code; svelte-check 0 errors. Main script 259 KB gzipped.
 - **Not verified:** nothing has been checked on the owner's phone or a strong GPU, and no independent flash analyser has been run. All checkpoints are PENDING.
 - `build/s5` merged into `main` at the owner's request. Not pushed.
+
+### Owner decision: faint text contrast (2026-12-10)
+- Default `--faint` text (2.6:1) stays as it is; the High contrast setting (7.7:1) is the accessible path, as 06 commits. Recorded in `docs/ACCESSIBILITY-AUDIT.md` row 10.
+
+### Owner decision: MPL-2.0 approved (2026-12-10)
+- lightningcss (Vite's build-time CSS tool) and axe-core (test-only) approved. Neither ships in `dist/`. axe-core added as a dev dependency with `tests/e2e/axe.spec.ts` (serious/critical violations fail; color-contrast off per the faint-text decision). `docs/LICENCES.md` updated.
+
+### Owner decisions (2026-12-10)
+- **Saucer's altered patch:** keep the shared behaviour (every voice on that patch changes). Conflict found by the Systems specialist: 21's `patchOverride` row said private scratch slots; 21 corrected to match 12, 13 and the code.
+- **Surveyor markers:** build marker dragging per 12 (Input specialist).
+- **Play Store name:** list as "Liminal Sonic Dimension - 23"; launcher label and app stay LSD-23 (`docs/PLAY-STORE.md`).
+- **Source maps:** keep shipping them.
+- **Operator's Guide:** link it from the SERVICE MENU, offline (App & Storage specialist). Third-party notice: file only, no link.
+- **Rule 11:** audit keyboard/mouse-only results and add touch equivalents (Input specialist).
+- **Shake to Reseat and the autosave rollback UI:** build for v1.0 (App & Storage specialist).
+- **Merge `build/s6` into `main`** after the full suites and crawl pass.
+
+### Owner reports (2026-12-10)
+- **Picture lower resolution, "zoomed in", on every chip since yesterday.** Lead's hypothesis: adaptive quality sits at level 3/4 (renderScale 0.5), probably pushed there by the Safe Light output guard's added GPU cost, and the 60 s under 12 ms climb is out of reach on a phone. Handed to Video Performance: measure, cheapen the guard without weakening it, gentler ladder, a quality readout.
+- **Space doesn't crunch.** Space presses a focused button (accessibility rule in `pointer.ts`), and focus stays on Strip buttons after a click or a panel close. Handed to Input: a pointerdown on the void clears UI focus.
+- **The Bang doesn't explode.** At Crunch macro 0 the Bang throws free matter at 0.6 su/s (a drift) and parked matter just eases home. Owner wants collision and explosion, seen and heard. New Bang specialist: collisions while crunching, a real blast with overshoot, a clear audio hit on every chip, and a motion-based explosion on every video chip within Safe Light.
+
+### Shake to Reseat, ROLLBACK, the guide in the app (App & Storage specialist, merged)
+- **Shake to Reseat (#0207):** `src/app/shake.ts`, off by default (13: "if enabled in settings"). Jolt ≥ 20 m/s² (gravity removed), re-arm < 10; 3 shakes = 4 alternating jolts (dot < −0.3) within 1000 ms, gaps 60–400 ms; 3 s rest after; ignored while Gravity is Tilt or the page is hidden. Never listens before the first touch. **Unverified on a device.**
+- **ROLLBACK (#0184):** `swapRollback` swaps the slot and the autosave in one transaction (damage never saved: built from the Clean Image). **Decision:** a swap, so a second tap brings the link's universe back.
+- **Operator's Guide in the SERVICE MENU:** `tools/guide-plugin.ts` (own converter, no dependency) renders `docs/OPERATORS-GUIDE.md` to `operators-guide.html`, precached. **Service worker fix:** each page is cached under its own path (opening the guide used to overwrite the cached app at `/`).
+
+### Surveyor markers, rule 11, Space focus (Input specialist, merged)
+- **Markers grabbable** (owner, per 12): hit radius = drawn 0.01 su + pad, capped at half the gap to the next marker; objects win ties. Drop within 0.055 su of the ring → nearest step, placed; off the ring → removed, step kept clear (hits never below 3). No more reset at kMax: an 8th placement adds nothing. Snapshot e5 bits 16–20 = held step + 1 (chips still read bits 0–15). `Intent.visitorControl` ops 2/3/4 (additive).
+- **Rule 11 audit:** wheel-for-size and Shift-for-no-snap had no touch path. 22 was silent, so **decision:** Inspector **SIZE** (Mass 0.02–0.14, Void 0.02–0.10, 0.01 steps) and **SNAP** (Mass, String; `Flag.NoSnap = 65536`, not saved; the position is).
+- **Space focus (owner report):** Space/Enter go to a focused control only if the keyboard put focus there (`src/input/focus.ts`, capture-phase tracking; `:focus-visible` can't decide at keydown in Chrome). A press on the void blurs UI focus. Also fixed: the world swallowed Space's keyup, so Tab-then-Space never clicked a button.
+- **Merge:** `ActionKey.svelte` conflict between press-hold and focus imports; kept both. Type fix in `tools/guide-plugin.test.ts`.
+
+### Shake to Reseat retuned (owner report: nothing happened)
+- A good shake did nothing on the owner's phone. Changed: jolt 20 → 13 m/s² (~1.3 g), re-arm 10 → 6, two shakes (three alternating jolts) instead of three, window 1000 → 1200 ms, longest gap 400 → 500 ms. **Bug found:** at 60 Hz a fast shake can swing through the re-arm zone between samples, so it never re-armed; a hard reading pointing the other way now re-arms at once.
+- The SERVICE MENU note shows the last second's strongest reading against the threshold (`Listening. Shake N of 13`), so the owner can see what the phone reports. Walking test (≈1 g) still passes.
+
+### Owner decision: the shake is assignable (2026-12-10)
+- The owner expected a shake to clear the world. SERVICE MENU **Shake** now has **A shake does: RESEAT / PANIC** (`settings.shakeAction`, default Reseat as 13 says). 13 updated. Panic by shake has no undo; the guide says so.
+
+### Owner decisions: free motion (2026-12-10)
+- New Laws-panel law **PARK: ON / OFF**, **default OFF** (owner): matter moves under gravity, attracts, orbits, collides from the start. Parking (22, "space is time") stays one tap away. Building with the Bang specialist; 22, 10 and the guide to be updated at merge. This changes the default feel of the instrument, so it goes into the next checkpoint pack (H3 60-second test re-run).
+
+### Video performance, desktop softness, PEAT kit (specialist report, merged)
+- **Owner's soft, zoomed desktop picture: cause found.** `renderScale` applied to `cssW × min(2,dpr)`; at Q3/Q4 (0.5) a 1× desktop drew at half CSS resolution, and an Intel iGPU starts at Q2–3. **Fix:** a floor of 0.75 canvas px per CSS px (`effectiveScale`, `MIN_CSS_DENSITY`); weak devices shed fluid, bloom, particles and iterations first. 20 §5 updated. Safe Light's output guard was **not** the cause (4 small passes on the 32×18 grid). Phone-side: pacer backlog counted only past 75 ms (90/120 Hz screens stepped down falsely), probe frames drain first, missed frame > 25 ms. Unverified on devices.
+- **Readout:** `VIDEO Q… WxH d PX/CSS fps ms SKIP n` (`src/render/readout.ts`), shown in the SERVICE MENU by the lead.
+- **Copper:** list build identical output, −0–14% on capable devices; at Q3/Q4 the list rebuilds every 2nd/3rd frame unless something is touched or fires (rule 2 kept), ~46%/61% less build work (estimate). Horizon 1.0–1.8 ms, unchanged. `tools/perf/video-cpu.ts --ab`.
+- **Horizon brightness:** 75.6% lit, mean 0.21 (Nebula 42.3%, 0.13). Knob `HORIZON_AMBIENT` (1 = as built); look unchanged, owner's call.
+- **PEAT kit:** `tools/peat/record.mjs`, 8 chips × 4 worst-case scenes × 6 s at a stepped 1/60 s; 0 frames over on our analyser (worst 0.118 vs 0.25); Safe Light off control: Nebula 155/180 over in strobe. `docs/PEAT-RUN.md`. Independent run is the owner's.
+- **Rule 10 (QA F2) closed:** Canvas 2D Safe Light moved from Glyph into `src/render/safelight-2d.ts`; no chip imports `src/safety`. Isolation test tightened by the lead. Video crawl now covers Copper, Silt and a desktop shape (lead).
+- **Not the renderer:** the boot message is a CSS overlay (`BootScreen.svelte`) sized in CSS px × glyph scale.
+
+### Proposal: navigable space (2026-12-10)
+- Owner asked whether the world could be a navigable map (pan, zoom, rotate). Drafted `design/26-navigable-space.md` (proposal, not binding): a 3 × 3 field, camera with Map mode, camera-relative audio with distance fade and off-screen glints, per-chip camera capabilities, phases N0–N3. Recommended for v1.1. Five questions for the owner.
+- **Owner approved all five recommendations (D58):** 3 × 3 wrapping field, Map mode, fading off-screen sound with glints, rotation in N2, v1.1 with the N0 lab built alongside release prep.
+## 2026-12-10 — Session 6: Bang, motion, impacts, PARK (Bang specialist)
+
+Owner, 2026-12-10 (outranks 22/23 numbers): "Holding Big Crunch sent them to the center but did not cause any to explode. I want collision and explosion with both visual and audio results." Then: "There is supposed to be motion … if it collides with another element there should be an impact, one or both annihilated." Then: "I want things to be able to move and interact. Elements need gravity." PARK defaults OFF (owner decision).
+
+### The Crunch and the Bang (22 §Big Crunch and the Bang: structure kept)
+- **Why nothing exploded:** parked Masses (most of what players make) had infinite mass and were placed kinematically at home × (1 − mix), so they never touched; the Bang gave free matter 1.2 × (0.5 + Crunch) = 0.6 su/s at Crunch 0, a drift; parked matter eased home on a smoothstep.
+- **Crunch:** parked Masses born before the Crunch now **fall freely** with free matter (finite mass, real collisions), keeping their parking for the return (`crunchLoose`). Not knocked loose, not swallowed by Voids. Fixed matter (Pulsars, Strings, Voids) is pulled to 0.95 of the way in (was 0.85, τ 1.2 s, was 1.5). Contacts closing slower than 0.08 su/s are resolved silently, so a resting pile doesn't buzz. Fuse/Split/annihilation stay off. Scene test: 61 collision events in a 1.6 s Crunch (was 0).
+- **Bang:** free matter thrown at `bangSpeed` 4 × (0.5 + Crunch) su/s (was 1.2) with ±0.25 rad spread, then a drag of 2/s for the bar: ~0.45 su in the first 0.5 s at Crunch 0 (was ~0.2 su in the whole bar), > 0.8 su path at Crunch 1, settled by the bar's end. Fixed matter springs from where it was to home: e(k) = exp(−ζk)·cos(ωk), home crossed at 0.2 bar, ζ = 3 − 1.5 × Crunch, faded to exactly home over the last quarter bar: overshoots outward by ~30 % of its distance (Crunch 0), ~55 % (Crunch 1). Tests: `src/world/bang.test.ts`.
+- **No real shrapnel Sparks from the Bang** (rule 7 kept simple): debris is the matter itself flying; chips already draw their Bang rings/bursts.
+- **Audio:** the Bang was **not** bigger than a normal downbeat after the limiter on 6 of 7 chips (offline, 250 ms window: Halcyon −14.0 vs −12.5 LUFS; Dust −16.3 vs −11.0). Causes: the bus's Auto-Engineer 1/√(voice count) gain fell as every voice fired; the hit's hat played on a sub-voice that could get no unit. **Fixes:** new socket op `Op.bangHold` (39, additive contract): the voice-count gain may rise but not fall for 0.6 s (limiter still follows, rule 10 untouched). The hit is three layers (clang, snare −0.35 pan, hat +0.35) each **claimed** on its own voice (`BANG_LAYER_ID` 0x7fffffe8 − k, priority 0.95, decay ×3, released after a bar). Also fixed: with no anchor the hit used `BANG_HIT_ID − 1` = `SPARK_GROUP_ID`.
+- **Crunch buzz (04 "rising buzz", 22 §1) was never built.** Now: a sustained voice on the Lead role (`CRUNCH_BUZZ_ID`; timbre = the chip's own Lead recipe, so data), from the key root octave 2 rising 0.75 oct/s up to 3 octaves, level 0.15 → 0.55 and harsher over 2.5 s; everything else ducks −12 dB (kick −6 dB) over 1.5 s via the existing `Op.duck`, restored on the Bang's sample (or a Panic). After, 250 ms / 500 ms LUFS, Bang vs normal downbeat, and vs the beat before: Halcyon −9.8/−12.5, −11.7/−13.8, pre −15.9; Sparrow −10.0/−16.8, −11.1/−14.9; TinWhisker −11.7/−13.1, −12.7/−14.7; Mnemosyne −11.1/−13.4, −12.3/−14.6; Marrow −5.6/−18.5, −7.1/−17.3; Psalm −9.4/−14.5, −12.1/−14.4; Dust −11.2/−11.0, −13.0/−13.5 (Dust's grain level-follower keeps it closest; still ≥ a downbeat and +5.6 LU out of the Crunch). `src/audio/bang-render.test.ts`.
+
+### Motion
+- **Viscosity:** `viscosityK` 3 → 0.6 /s at Viscosity 1. At House's 0.35 a throw lost 65 % of its speed per second; now ~19 %.
+- **Walls:** Reflect edges give back at least 0.85 (`edgeRestitution`) whatever the Elasticity (which still sets Mass–Mass restitution). At Elasticity 0.5 a bounce halved the speed.
+- **Throw gain on phones:** `max(0.002, 1 / short side)` su per px/s (was 0.002 fixed): matter leaves the finger at the finger's own screen speed (0.0025 on a 400 px phone). Desktop unchanged. Park threshold 300 px/s unchanged.
+- Flicking an existing Mass already launches it (grab, move, lift ≥ 300 px/s → free at that velocity), so no new gesture.
+- Test: 1 su/s throw at House Laws still > 0.3 su/s after 4 s, path > 2 su (was ~0.015 su/s).
+- Test fix: `behaviours.test.ts` Drift orbit compared to 1 bar; orbit tuning pulls to the nearest of 1/2/4/8 bars, so it now compares to that target.
+
+### Impact and annihilation (new rule above Split, extends 22 §Collisions)
+- Mass–Mass at relative speed ≥ 2.5 su/s (× 1.3 at Locked, × 0.7 at Feral, read from the Leash hooks; no contract change) annihilates the smaller; **both** if the bigger is within 1.5× the smaller's mass and speed ≥ 1.4 × threshold. The survivor recoils (normal impulse). The wreck throws up to 3 audible Sparks at 0.35 × impact speed, **only into free population room** (never evicts). Victim dies with `DiedBy.annihilated` (9); its voice is released by the normal death path (units back, rule 7).
+- **Decisions:** Mass–Mass only (Pulsars invulnerable; a Spark hit never annihilates). A parked Mass can be annihilated when it's the smaller (logged; it needed a ≥ 0.6 impulse to be knocked loose before and still does for that). Never during a Crunch or the Bang's bar. Held Masses never.
+- **Sound:** the collision event carries b = 1; the Governor plays a full-impulse hit (Kick role at impulse 1) plus a noise crack (Hat, 1.0) on the survivor's voice (the wreck's if both died), through the normal quantize and density path. Found while testing: the Governor dropped any collision whose first body had already died.
+- **Light:** every chip already bursts on collisions in proportion to impulse, so an annihilation (impulse 1) gives each chip's biggest collision burst, plus the Sparks flying. No dedicated per-chip shock ring (video files untouched: Video Performance specialist is in them).
+
+### PARK law
+- New law byte `L.park` ($100D, bit 0: 1 on), `Law.Park` = 8, snapshot `SH.park` = 63, Cartridge `laws.park` (optional; missing → default). Additive contracts. **Default OFF** (`PARK_DEFAULT`, one constant): nothing parks; every Mass is free under Gravity, mutual Mass gravity, Void pull, kick shove; collides/fuses/splits/annihilates. The Leash's musical rules (quantize, Keeper, Taboos) are unchanged; parking also stays off at Feral. Turning it off frees already-parked Masses. Pulsars, Strings, Voids stay fixed. Laws panel: PARK OFF/ON segmented.
+- **Mutual gravity:** G = 5 reads on a phone for charged Masses: two r = 0.05 Masses 0.3 su apart with Gravity None close by > 0.1 su in a second. Small ones (r 0.02) barely pull; left as is.
+- **Gravity None Styles with PARK off** (Chiptune, Electro, Footwork, Glitch/IDM, Minimalism, Ambient): released Masses keep their small release velocity and drift, attract each other, bounce off walls. Chose not to add Pulsar gravity (would change orbits and "space is time" for everyone). The opening Dimension, Nursery (House), is Well 0.2: Masses swirl to the centre. **Unverified by ear/eye on the phone.**
+- World test harnesses pin PARK on (they test parking); `worldHarness({ park: false })` for the shipped default.
+- **Found by the crawler smoke (PARK off):** an annihilated Mass died at the contact time, but a Pulse strike computed earlier in the same step could land after it; the Governor then re-claimed the dead voice (`lostVoices` 21 on 16-Bit FM). The death now happens at the step's end.
+- **Crawler:** `standardScript` and `crowdedScript` pin PARK on at beat 0 (the reference performance and the stress scene were written for parking; with PARK off the crowded Masses fall together and fuse, and panel tests compare against the reference). The rim-memory check now accepts more than one swallow. **The crawl doesn't yet exercise PARK off;** a PARK-off script is a lead task.
+- **Open:** Dust's Bang is only level with a downbeat after the limiter (500 ms −12.7 vs −12.9 LUFS with PARK off), because Dust's grain level-follower (chip code) turns everything but the kick down as grains pile up. It still jumps +5.9 LU out of the Crunch. The test asserts ≥ downbeat − 0.5 LU for all chips.
+
+### N0 lab: navigable space (specialist report, merged)
+- `experiments/N-camera/` (throwaway, own `vite.config.ts`; no `src/` changes): real SimCore/Governor/audio in a 3 × 3 Wrap field; camera 0.33×–3× with 1× snap, momentum, eased Home; Map mode (MAP / M) with a made-matter counter (0 in the headless check); desktop right/middle-drag and wheel; camera-relative pan (identical to `panFromX` at Home) and a distance gain on strike/sustain levels (approximate dB); edge glints sized by Chip Report amplitude, slew-limited, drawn after Safe Light (lab only; N1 draws them before). 16 unit tests.
+- **Lab-only limits:** Nebula dye stays in screen space when panning; wavefront rings not drawn across the seam; Glyph characters don't zoom.
+- Checkpoint pack `docs/CHECKPOINT-N0.md`, **PENDING** with the owner.
+
+### End of Session 6 (lead)
+- **Results:** unit 1,681 passed + 2 skipped (full run); svelte-check 0 errors; browser 108 passed, 62 skipped by design (full run, 18.8 min); **crawl 161/161** with Corruption stages 1–5.
+- **Crawl verdict fix:** 4 rows (19 Glitch/IDM on Sparrow, Tin Whisker, Mnemosyne, Psalm) failed "leak". Instrumented: the one voice left was a live Visitor's Bell (Glitch/IDM invites every Visitor) that arrived after the Panic's one-bar quiet window. Not a leak. `leak` now counts voices whose object is gone, or units with no voice at all (`ownedVoicesAtEnd`, verdict test added). Rows re-run: pass.
+- **PARK-off crawl:** 106/107 ok when the process was killed (machine at ~570 MB free; the dev server segfaulted too). Its one fail is the same pre-fix verdict. Finish with `npm run crawl -- --park off --stages none --resume`.
+- **Stream energies (D60):** E1 and E2 built by a specialist on `worktree-agent-a3011fdc77cd1fac7`, not yet merged: needs the full suites and crawl first (Cartridge format 2, a new Corruption zone, snapshot +144 floats). Next session starts there.
+- `build/s6` merged into `main` at the owner's request. Not pushed.

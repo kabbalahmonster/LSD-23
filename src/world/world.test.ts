@@ -193,6 +193,18 @@ describe('parking', () => {
     });
   }
 
+  it('rule 11: Flag.NoSnap (the Inspector SNAP toggle off) parks a Mass exactly where it is, as Shift does', () => {
+    const H = worldHarness({ leash: 0 });
+    const p = H.world.createPulsar(0, 0, -1, 0)!;
+    const m = H.world.createMass(0.36, 0.05, 0.05, 0, 0, true)!;
+    m.flags |= Flag.NoSnap;
+    H.world.park(m, false);
+    H.run(SR);
+    const d = Math.hypot(m.x - p.x, m.y - p.y);
+    expect(d).toBeCloseTo(Math.hypot(0.36, 0.05), 6);
+    expect(Math.abs(d - 0.375)).toBeGreaterThan(0.01);
+  });
+
   it('Feral: nothing parks', () => {
     const H = worldHarness({ leash: 1 });
     H.laws({ gravity: Gravity.Down, gravityStrength: 2 });

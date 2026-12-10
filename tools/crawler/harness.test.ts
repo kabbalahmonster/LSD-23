@@ -69,18 +69,18 @@ describe('full stack: standard performance (Nursery, Halcyon)', () => {
     expect(at.length).toBeGreaterThan(5);
   });
   it('rim memory: the swallow captures its own pages, which then leak back on grid points through the Void', () => {
+    // With PARK off (the default) matter moves, so more than one thing may fall in: each leak belongs to a capture.
     const cap = r.log.filter((e) => e[0] === Op.captureVoid);
-    expect(cap.length).toBe(1);
-    const [, ts, voidId, , page, count] = cap[0];
-    expect(count).toBe(2);
+    expect(cap.length).toBeGreaterThanOrEqual(1);
+    for (const c of cap) expect(c[5]).toBe(2);
+    const [, , voidId, , page, count] = cap[0];
     const leaks = r.log.filter((e) => e[0] === Op.playDac);
     expect(leaks.length).toBeGreaterThan(0);
     const tr = r.core.transport;
     for (const l of leaks) {
       expect(l[2]).toBe(voidId);
-      expect(l[1]).toBeGreaterThan(ts);
-      expect(l[1]).toBeLessThanOrEqual(ts + 2 * tr.samplesPerBar + 1);
-      expect([page, page + 1]).toContain(l[3]);
+      const own = cap.filter((c) => c[2] === l[2] && l[1] > c[1] && l[1] <= c[1] + 2 * tr.samplesPerBar + 1 && (l[3] === c[4] || l[3] === c[4] + 1));
+      expect(own.length).toBeGreaterThan(0);
       expect(Math.abs(tr.nextGrid(l[1] - 1) - l[1])).toBeLessThan(2); // on a grid point
     }
     // The captured pages hold sound (8-bit, centred on 128).

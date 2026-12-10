@@ -4,7 +4,7 @@ import { SH, SNAP_SIZE, SNAP_HEADER, OBJ_STRIDE, OF, EVT_SLOT, EF, Evt } from '.
 import { VideoChipId } from '../core/types';
 import { MEM_SIZE, STYLE_A, STYLE_B } from '../memory/map';
 import { ChipPlan, STYLE_VIDEO_OFFSET, pairChips } from './chip-plan';
-import { GpuPacer, PACER_WATCHDOG_S, maxInFlight } from './pacer';
+import { GpuPacer, PACER_WATCHDOG_S, PACER_BACKLOG_S, maxInFlight } from './pacer';
 import { AdaptiveQuality } from './quality';
 import { DejaVuRing } from './dejavu';
 import { FakeScene } from './fake-scene';
@@ -186,6 +186,19 @@ describe('GPU back-pressure (rule 2: a slow GPU must not starve input)', () => {
     expect(gl.live.length).toBeLessThanOrEqual(3);
   });
 
+  it('never skips on a healthy 90 or 120 Hz phone whose fences read three ticks late (Session 6: the soft, zoomed look)', () => {
+    for (const hz of [90, 120]) {
+      const gl = new FakeFences();
+      const p = new GpuPacer();
+      let t = 0;
+      for (let i = 0; i < hz * 10; i++, t += 1 / hz) {
+        if (gl.live.length > 3) gl.live[0].done = true; // status comes back 3 ticks late
+        expect(p.behind(gl, t)).toBe(false);
+        p.mark(gl, t);
+      }
+    }
+  });
+
   it('holds submissions when the GPU drains slower than rAF, so the queue stays bounded', () => {
     const gl = new FakeFences();
     const p = new GpuPacer();
@@ -204,7 +217,7 @@ describe('GPU back-pressure (rule 2: a slow GPU must not starve input)', () => {
       }
       worst = Math.max(worst, gl.live.length);
     }
-    expect(worst).toBeLessThanOrEqual(3);
+    expect(worst).toBeLessThanOrEqual(Math.ceil(PACER_BACKLOG_S * 60) + 1); // at most ~75 ms of frames queued, before the first fence reads back
     expect(drawn).toBeLessThan(30 / FRAME_S + 5); // never more frames than the GPU can finish
     expect(drawn).toBeGreaterThan(20); // and the picture keeps moving, with some rest
     expect(p.fenceMs).toBeGreaterThan(150);
@@ -216,7 +229,7 @@ describe('GPU back-pressure (rule 2: a slow GPU must not starve input)', () => {
     const p = new GpuPacer();
     let t = 0;
     for (let i = 0; i < 3; i++, t += 1 / 60) p.mark(gl, t);
-    expect(p.behind(gl, t)).toBe(true);
+    expect(p.behind(gl, t + 0.1)).toBe(true);
     expect(p.behind(gl, PACER_WATCHDOG_S + 1)).toBe(false);
     expect(p.disabled).toBe(true);
     expect(gl.live.length).toBe(0);

@@ -24,6 +24,10 @@ export interface Settings {
   visited: boolean;
   /** MIDI in (11): off by default; turning it on asks the browser for MIDI access. */
   midi: boolean;
+  /** Shake to Reseat (13, ticket #0207): off by default; three firm shakes within a second Reseat. */
+  shakeReseat: boolean;
+  /** What a shake does (owner, 2026-12-10): 0 Reseat (13's default), 1 Panic. */
+  shakeAction: number;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
@@ -38,6 +42,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   workbench: true,
   visited: false,
   midi: false,
+  shakeReseat: false,
+  shakeAction: 0,
 });
 
 export { SettingId } from '../core/types';
@@ -76,6 +82,8 @@ export function sanitize(raw: unknown): Settings {
     workbench: bool(r.workbench, d.workbench),
     visited: bool(r.visited, d.visited),
     midi: bool(r.midi, d.midi),
+    shakeReseat: bool(r.shakeReseat, d.shakeReseat),
+    shakeAction: r.shakeAction === 1 ? 1 : 0,
   };
 }
 

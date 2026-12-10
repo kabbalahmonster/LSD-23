@@ -6,6 +6,8 @@
   import PixelText from '../font/PixelText.svelte';
   import { wake } from '../state.svelte';
   import { hex } from '../physics';
+  import { PressHold, holdTouch, scrollableAround } from './press-hold';
+  import { keyGoesToElement } from '../../input/focus';
 
   interface Props {
     icon: number;
@@ -25,9 +27,29 @@
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pid = -1;
 
+  // Press-and-hold keys (Big Crunch): a swipe starting here scrolls the Deck instead of pressing (press-hold.ts).
+  const press = new PressHold({
+    down: () => {
+      wake();
+      down = true;
+    },
+    commit: () => onpress?.(),
+    release: () => {
+      down = false;
+      onrelease?.();
+    },
+    drop: () => (down = false),
+  });
+
   function start(e: PointerEvent): void {
     e.preventDefault();
     e.stopPropagation();
+    if (onpress) {
+      if (down) return;
+      if (e.pointerType !== 'touch') (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      press.down(e, scrollableAround(e.currentTarget as Element));
+      return;
+    }
     wake();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     pid = e.pointerId;
@@ -53,11 +75,18 @@
     holding = false;
   }
   function stop(e: PointerEvent): void {
+    if (onpress && press.active) {
+      if (e.type === 'pointerup') press.up(e);
+      else press.cancel(e);
+      return;
+    }
     if (e.pointerId !== pid) return;
     end(e.type === 'pointerup');
   }
   function key(e: KeyboardEvent): void {
     if (e.key !== 'Enter' && e.key !== ' ') return;
+    // Space on a key the mouse (not Tab) focused goes to the world: Big Crunch (input/focus.ts).
+    if (e.key === ' ' && !down && !keyGoesToElement(e.currentTarget, 'Space')) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.type === 'keydown' && !e.repeat && !down) begin();
@@ -76,8 +105,10 @@
   aria-label={label}
   aria-pressed={active}
   onpointerdown={start}
+  onpointermove={(e) => press.move(e)}
   onpointerup={stop}
   onpointercancel={stop}
+  use:holdTouch={press}
   onkeydown={key}
   onkeyup={key}
   oncontextmenu={(e) => e.preventDefault()}
@@ -89,9 +120,9 @@
 </button>
 
 <style>
-  /* Press-and-hold keys (Big Crunch) own the touch from the first instant: a scroll mustn't fire them. */
+  /* Press-and-hold keys (Big Crunch): a swipe that starts here still scrolls; press-hold.ts keeps it from pressing. */
   .key.momentary {
-    touch-action: none;
+    touch-action: pan-x pan-y;
   }
   .key {
     all: unset;

@@ -9,6 +9,7 @@ import { Intent } from '../core/protocol';
 import { Kind, LIMITS } from '../core/types';
 import { isChipEditable, isChipKey, isVideoEditable, MAX_CHIP_EDITS, type BenchEdit } from '../memory/chip-edits';
 import { MAX_VIDEO_EDITS } from '../chips/video/controls';
+import { PARK_DEFAULT } from '../memory/tables';
 
 export const CARTRIDGE_FORMAT = 1;
 export const APP_VERSION = '0.1.0';
@@ -97,7 +98,7 @@ export interface Cartridge {
   chips: { sound: CartridgeChip[]; video: CartridgeChip; split: number };
   dimension: { slot: number; overrides: Record<string, number> };
   macros: { leash: number; crunch: number; heat: number; threshold: number; strangeness: number };
-  laws: { gravity: number; gravityStrength: number; edges: number; reflections: number; viscosity: number; elasticity: number; time: number; interference: number };
+  laws: { gravity: number; gravityStrength: number; edges: number; reflections: number; viscosity: number; elasticity: number; time: number; interference: number; park?: number };
   levels: number[]; // 10 role levels
   mutes: number[]; // 10 role mutes (0/1)
   key: { root: number; scale: number };
@@ -279,6 +280,7 @@ export function validateCartridge(raw: unknown): Cartridge {
       elasticity: num(l.elasticity, 0, 1, 0.5),
       time: num(l.time, 0.5, 2, 1),
       interference: int(l.interference, 0, 1, 0),
+      park: int(l.park, 0, 1, PARK_DEFAULT ? 1 : 0),
     },
     levels: Array.from({ length: 10 }, (_, i) => num(levels[i], 0, 1, 1)),
     mutes: Array.from({ length: 10 }, (_, i) => (bool(mutes[i]) ? 1 : 0)),

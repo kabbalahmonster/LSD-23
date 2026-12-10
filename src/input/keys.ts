@@ -276,6 +276,11 @@ export class KeyController {
     return true;
   }
 
+  /** Is this key held down as one of ours (pressed while the world had it)? */
+  isHeld(code: string): boolean {
+    return this.held.has(code);
+  }
+
   /** Release everything (window blur). */
   releaseAll(t: number): void {
     for (const code of [...this.held.keys()]) this.keyUp(code, t);

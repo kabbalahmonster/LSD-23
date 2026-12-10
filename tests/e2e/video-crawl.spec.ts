@@ -26,10 +26,13 @@ const CHIPS = [
   { key: 'prism', q: 'chip=prism' },
   { key: 'cathode', q: 'chip=cathode' },
   { key: 'horizon', q: 'chip=horizon' },
+  { key: 'copper', q: 'chip=copper' },
+  { key: 'silt', q: 'chip=silt' },
 ];
 const SHAPES = [
   { key: 'portrait-phone', width: 390, height: 844 },
   { key: 'landscape-phone', width: 844, height: 390 },
+  { key: 'desktop', width: 1280, height: 800 },
   { key: 'ultrawide', width: 1680, height: 720 },
 ];
 /** The same scripted scene for every chip: bar 4 of the lab scene, Dimension 5, Crunch 0.3. */

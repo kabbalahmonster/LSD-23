@@ -8,6 +8,7 @@
   import { hex } from '../physics';
   import { wake, actions } from '../state.svelte';
   import { panAt } from '../blip';
+  import { PressHold, holdTouch, scrollableAround } from './press-hold';
 
   interface Props {
     label: string;
@@ -63,6 +64,19 @@
     }
     holding = false;
   }
+  // Momentary controls (Stress): a swipe starting here scrolls the panel instead of pressing (press-hold.ts).
+  const press = new PressHold({
+    down: () => {
+      wake();
+      down = true;
+    },
+    commit: () => onpress?.(),
+    release: () => {
+      down = false;
+      onrelease?.();
+    },
+    drop: () => (down = false),
+  });
   function blip(pos: number): void {
     if (silent || !el) return;
     const r = el.getBoundingClientRect();
@@ -72,11 +86,22 @@
     if (e.button > 0) return;
     e.preventDefault();
     e.stopPropagation();
+    if (onpress) {
+      if (disabled || down) return;
+      if (e.pointerType !== 'touch') (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      press.down(e, scrollableAround(e.currentTarget as Element));
+      return;
+    }
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     pid = e.pointerId;
     begin();
   }
   function stop(e: PointerEvent): void {
+    if (onpress && press.active) {
+      if (e.type === 'pointerup') press.up(e);
+      else press.cancel(e);
+      return;
+    }
     if (e.pointerId !== pid) return;
     end(e.type === 'pointerup');
   }
@@ -105,8 +130,10 @@
   aria-pressed={active}
   aria-disabled={disabled}
   onpointerdown={start}
+  onpointermove={(e) => press.move(e)}
   onpointerup={stop}
   onpointercancel={stop}
+  use:holdTouch={press}
   onkeydown={key}
   onkeyup={key}
   oncontextmenu={(e) => e.preventDefault()}
@@ -117,9 +144,9 @@
 </button>
 
 <style>
-  /* Press-and-hold controls (Stress) own the touch from the first instant: a scroll mustn't fire them. */
+  /* Press-and-hold controls (Stress): a swipe that starts here still scrolls; press-hold.ts keeps it from pressing. */
   .pad.momentary {
-    touch-action: none;
+    touch-action: pan-x pan-y;
   }
   .pad {
     all: unset;

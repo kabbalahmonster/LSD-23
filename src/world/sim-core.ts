@@ -20,7 +20,7 @@ import type { RequestWriter, FlashWriter, WorldEvent } from '../core/sim-contrac
 import type { SpscRing, TripleBuffer } from '../core/channels';
 import type { WorkingMemory } from '../memory/working-memory';
 import { soundRevision, videoRevision } from '../storage/chip-versions';
-import { encodeLaws, encodeMacros, readLaws, readMacros, newLaws, newMacros, L as LA, type LawsView, type MacrosView } from '../memory/tables';
+import { encodeLaws, encodeMacros, readLaws, readMacros, newLaws, newMacros, PARK_DEFAULT, L as LA, type LawsView, type MacrosView } from '../memory/tables';
 import { HDR, PALETTE_BASE, PALETTE_BYTES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES, STYLE_A } from '../memory/map';
 import { G, GOV_BASE, GOV_END, STYLE_RECORD_BYTES, decBpm, decSwing, decKey, decScale } from '../governor/tables';
 import { applyLoadPlan, noPins, planDimensionLoad } from '../governor/load';
@@ -373,7 +373,11 @@ export class SimCore {
       const startsIt = (code === Intent.contact && num(2) > 0) || (this.isMatter(code) && code !== Intent.cancelGesture) || code === Intent.createPulsar;
       if (!startsIt) {
         if (code === Intent.setMacro || code === Intent.setLaw) this.controlIntent(code, rec, off, time);
-        else this.governor.handleIntent(code, rec, off, time);
+        else {
+          // Settings the World keeps (reduced motion, tilt) apply before the first touch too; the Governor takes its own (volume).
+          if (code === Intent.setSetting) this.world.applyIntent(code, rec, off, time);
+          this.governor.handleIntent(code, rec, off, time);
+        }
         return;
       }
       this.start(time, clamp(num(0), -this.world.w, this.world.w), clamp(num(1), -this.world.h, this.world.h));
@@ -513,6 +517,9 @@ export class SimCore {
         case Law.Interference:
           l.interference = v > 0;
           break;
+        case Law.Park:
+          l.park = v > 0;
+          break;
       }
       encodeLaws(l, this.writeLegit);
       if (demoAddr >= 0 && mem[demoAddr] !== before && this.started && (rec[off + IF.source] | 0) === Source.Player) {
@@ -601,6 +608,7 @@ export class SimCore {
           elasticity: clamp(l.elasticity, 0, 1),
           timeMul: l.time,
           interference: l.interference > 0,
+          park: (l.park ?? (PARK_DEFAULT ? 1 : 0)) > 0,
         },
         this.writeLegit,
       );
@@ -651,6 +659,7 @@ export class SimCore {
         elasticity: r3(laws.elasticity),
         time: laws.timeMul,
         interference: laws.interference ? 1 : 0,
+        park: laws.park ? 1 : 0,
       },
       levels: Array.from(this.roleLevels),
       mutes: Array.from(this.roleMutes),
@@ -920,6 +929,7 @@ export class SimCore {
     h[SH.viscosity] = L.viscosity;
     h[SH.elasticity] = L.elasticity;
     h[SH.interference] = L.interference ? 1 : 0;
+    h[SH.park] = L.park ? 1 : 0;
     h[SH.ghostCount] = this.ghosts.count;
     h[SH.capture] = this.ghosts.state;
     h[SH.captureBars] = this.ghosts.bars;

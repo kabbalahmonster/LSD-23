@@ -52,7 +52,7 @@ export const VState = {
   Answering: 13,
   /** Gardener: growing (e3 = newest String, e4 = Strings grown, e5 = Strings planned). */
   Growing: 14,
-  /** Hive: cells on three Beat Rings (e3 = centre Pulsar, e4 = cells, 48 bits: ring r step s = bit 16r + s, e5 = sweep step). */
+  /** Hive: cells on three Beat Rings (e3 = centre Pulsar, or its own id when there's none: it then sits on its spot, e4 = cells, 48 bits: ring r step s = bit 16r + s, e5 = sweep step). */
   Colonising: 15,
   /** Oracle: waiting for the reading (e4 = bars to the next one). */
   Waiting: 16,
@@ -182,6 +182,10 @@ export const VT = {
   markerSu: 0.085,
   /** A Surveyor dropped this near its Pulsar places a marker. */
   markerGrabSu: 0.17,
+  /** A dragged marker dropped within this of the ring snaps to its nearest step there; farther out (or in) removes it. */
+  markerBandSu: 0.055,
+  /** A marker's touch target: this visible radius plus the hit pad (22), never reaching the next marker. */
+  markerVisSu: 0.01,
   hopS: 0.06,
   /** Keep its Pulsar this far from other Pulsars. */
   plantClear: 0.15,

@@ -791,7 +791,8 @@ export class PrismPPU {
   /**
    * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells; ring r step s = bit 16r + s):
    * a 2 × 2 mint block per live cell on the ring layer (like the Surveyor's markers, so they take no sprite slots),
-   * brighter as the once-a-bar sweep crosses it (when it ticks). No cells, or no Pulsar in the snapshot: nothing.
+   * brighter as the once-a-bar sweep crosses it (when it ticks). No live cells: nothing. No Pulsar: e3 is the
+   * Hive's own id (it is its own centre and sits still), so the cells ring the body.
    */
   private hiveCells(s: Float64Array, o: number, amp: number, spacing: number): void {
     const ci = this.world.idIndex.get(s[o + OE.visitor.target]);

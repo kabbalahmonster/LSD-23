@@ -2,8 +2,8 @@
 
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
-DOC NO.     LSD-OG-0023               REV   23 (of 4)
-MATCHES     build 0.1.0, d8afffa     (Phase 4, part way)
+DOC NO.     LSD-OG-0023               REV   23 (of 6)
+MATCHES     build 0.1.0, d6de645     (Phase 4, built)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
 DISTRIBUTION  Licensee. Also the kitchen noticeboard.
@@ -152,13 +152,13 @@ Every Pulsar fires a striking ring on the downbeat. **The ring takes one bar to 
 
 ### Parking
 
-A placed object would fall out of its beat if gravity had a say, so we park things.
+**Parking is a Law, and it starts OFF:** everything you make moves. Masses fall, swirl, pull on each other, bounce off the edges and crash. **Turn PARK ON in the Laws panel** to make "space is time" strict: a placed object would fall out of its beat if gravity had a say, so with PARK on we park things.
 
 - **Let go gently** (under 300 px/s) and a Mass **parks**: it stays at its distance from the nearest Pulsar, ignoring gravity, Void pull and kick shove. If you move that Pulsar, its objects come with it.
 - Strings, Voids and Pulsars are always parked.
-- **Near a Beat Ring, a parked object springs onto it.** The capture band follows the Leash: wide on Locked, narrow on Drift. **Hold Shift** on a keyboard to skip the snap.
+- **Near a Beat Ring, a parked object springs onto it.** The capture band follows the Leash: wide on Locked, narrow on Drift. **To skip the snap: hold Shift** on a keyboard, or **turn SNAP off** in a Mass's or String's Inspector, and it parks exactly where you let go.
 - **A hard hit knocks a parked Mass loose,** and then it's free.
-- **At the very top of the Leash, nothing parks.** All Masses are free.
+- **At the very top of the Leash, nothing parks, whatever PARK says.** All Masses are free.
 
 ### The Pulsar
 
@@ -191,7 +191,7 @@ Every touch gets an instant click and a glow before the machine knows what you m
 | **Flick** | Moved 12 px or more, lifted within 250 ms at 800 px/s or more | Sparks along the path |
 | **Drag** | Moved 12 px or more, and slower or longer than a flick | Stream, until you lift |
 | **Hold** | Still after 180 ms | Mass appears, growing to full size over 1.5 s |
-| **Release a Mass** | Under 300 px/s: parks. 300 px/s or more: thrown. | Parked or free |
+| **Release a Mass** | 300 px/s or more: thrown, at your finger's speed. Slower: parks if PARK is on, otherwise drifts off at that speed. | Free or parked |
 | **Two fingers** | Second finger within 120 ms of the first | At lift: String between your last positions |
 | **Pinch** | Two fingers, gap shrinks 30% or more (starting at least 24 px apart) | Void at the midpoint, growing as you pinch |
 | **Three fingers** | All down within 150 ms, held 300 ms | Big Crunch. Lift any finger to release. |
@@ -213,10 +213,12 @@ Only **Masses, Pulsars, Strings, Voids and Visitors** can be grabbed. Sparks, Pu
 
 A still press that lifts between 180 ms and 500 ms does nothing, on purpose. **To stretch a String: grab within 20% of either end** to move that end. Grab the middle to move the whole thing.
 
-### Collisions: fusing and splitting
+### Collisions: fusing, splitting, annihilating
 
 - **Fuse: let two Masses meet slowly** (under 0.1 su/s relative speed). They become one bigger Mass, up to a limit somewhat past the size you can charge.
 - **Split: hit a Mass hard** (over 1.5 su/s, and it needs a radius over 0.05 su). It breaks into two pieces at 70% and 30% of the mass.
+- **Annihilate: hit a Mass very hard** (over 2.5 su/s relative speed; a bit harder on Locked, easier on Feral). The smaller one is destroyed in a crack of noise and a spray of Sparks, and the other recoils. If they're about the same size and it's even faster, both go. Parked Masses aren't safe.
+- Thrown things keep going: the edges are lively, and Viscosity only slowly takes the speed off.
 
 Here "su" is the world's unit of length. The short side of your screen is always 1 su. I think that's lovely.
 
@@ -232,8 +234,8 @@ Masses have gravity, so **throw a small Mass past a bigger one** and it may go r
 
 ### Big Crunch and Bang
 
-- **To start: hold three fingers down, or hold the Big Crunch key in the Action Row, or hold Space.** Everything, parked things too, falls toward the centre. New touches are ignored until it's over.
-- **To release: lift a finger, or let go of the key.** Matter keeps falling until **the next downbeat** (at least a beat after you began), and then the Bang: free matter flies out and parked objects go home over one bar.
+- **To start: hold three fingers down, or hold the Big Crunch key in the Action Row, or hold Space.** Everything, parked things too, falls toward the centre and crashes together. The music ducks under a rising buzz. New touches are ignored until it's over.
+- **To release: lift a finger, or let go of the key.** Matter keeps falling until **the next downbeat** (at least a beat after you began), and then the Bang: every voice fires at once with a kick and a full-spectrum crash, free matter is blasted outward and coasts to a stop, and parked objects fly out past home and spring back, home again by the end of the bar. **The higher the Crunch macro, the bigger the blast.**
 
 Sparks and Pulses don't come back. Some phones claim three-finger gestures for themselves, which is why the Big Crunch key exists.
 
@@ -354,6 +356,8 @@ Nothing here is required. No object needs configuring.
 | **RATE** | Pulsar | Its rate, as listed in Section 4 |
 | **TRIM** | Pulsar | Nudges the rate by up to ±1%, in 0.1% steps. **Put two Pulsars slightly apart and they drift in and out of phase.** |
 | **TENSION** | String | 0 to 100, in 5s. Tightens the pitch. |
+| **SIZE** | Mass, Void | Its radius, in small steps. A Mass goes from 2 to 14, or down from whatever it fused to. A Void goes from 2 to 10. Bigger is lower. |
+| **SNAP** | Mass, String | On: it springs onto a nearby Beat Ring when you let go. Off: it stays exactly where you put it. |
 | **PATCH** | All but Void, Visitors and the anchor | Its timbre: OWN, then eight names from the chip voicing it (Section 9). With two chips, routing decides which chip that is (Section 7). The anchor hasn't got one: its kick, snare and hat are the Kit's, each its own sound. **To change how the anchor sounds, change the Kit** (Chip panel). |
 | **LOCK** | All but Void and Visitors | Pitch lock: it ignores its height |
 | **MUTE** | All but Void and Visitors | Silences it. On the anchor, it passes the job to the next oldest Pulsar. |
@@ -364,7 +368,7 @@ Nothing here is required. No object needs configuring.
 | **DISMISS** | Visitor | Sends it away. Any others of its type go too. |
 | **UNDO** | The Oracle | Puts back the last thing it changed (Section 10) |
 
-**Value items (RATE, TRIM, TENSION, PATCH):** tap the item to select it, then use the **arrow keys beside the readout** (hold to repeat), tap the item again to step up, or use the mouse wheel.
+**Value items (RATE, TRIM, TENSION, SIZE, PATCH):** tap the item to select it, then use the **arrow keys beside the readout** (hold to repeat), tap the item again to step up, or use the mouse wheel.
 
 *Site Rule 6: Every sound is also a light. Report any sound that isn't also a light to Facilities.*
 
@@ -376,7 +380,7 @@ Nothing here is required. No object needs configuring.
 
 ## 7. The Panels
 
-**To scroll a panel, swipe up or down anywhere in it, even on a slider.** A slider only moves when you drag it sideways, or tap it. A swipe that starts on a button scrolls too, and doesn't press it. The exceptions are **Stress** and **Big Crunch**: they react the moment you touch them.
+**To scroll a panel, swipe up or down anywhere in it, even on a slider.** A slider only moves when you drag it sideways, or tap it. A swipe that starts on a button scrolls too, and doesn't press it. **Stress** and **Big Crunch** light the instant you touch them. If the panel or Deck can scroll, a swipe that starts on one scrolls instead of pressing; hold still for a moment and it engages.
 
 ### Time (top left)
 
@@ -421,7 +425,7 @@ Brace yourself. This is my favourite one.
 **So put your bass and melody chip in A, and your hits and glitter chip in B.** The wrong way round? **Press Swap.** Keep 16 + 7 for a big A with a small B on top, or push the split towards the chip you're asking the most of.
 
 - **Pin** keeps that socket's chip when you change Dimension, so you can **play every Dimension on Sparrow** if you like. An empty Sound B has nothing to pin.
-- **DATASHEET** opens the spec sheet for the chip shown, over the world, without stopping anything (Section 9 says what's on one). **Press CLOSE or Escape** to put it away.
+- **DATASHEET** opens the spec sheet for the chip shown, over the world, without stopping anything (Section 9 says what's on one). **Press CLOSE or Escape** to put it away. Escape closes the datasheet first, wherever the focus is; press it again to close the panel behind. On a narrow phone, PIN, SWAP, EJECT and DATASHEET sit on their own row under the chip's name.
 - **CONSOLE** shows the machine's name if Sound A and VIDEO make one. A named Console has its own boot chime and boot screen. There are eight, and all eight can be seated: **MODEL 23** (HAL, NEB), **SIXTEEN** (HAL, PRI), **POCKET** (SPA, SIL), **TERMINAL** (TIN, GLY), **CABINET** (MAR, CAT), **DEMO MACHINE** (MNE, COP), **DELUXE** (PSA, HOR) and **OBSERVATORY** (DST, NEB). A chip in Sound B adds WITH A DAUGHTERBOARD. Everything else reads NO NAME ON THE CASE.
 - **UNITS, LOAD and PRESSURE** are live readings: how many of the 23 are held, how hard the audio is working, and the Pressure stage.
 - **Kit** chooses a drum and voice set, landing on the beat. Section 9 has each chip's three. It's one choice: each seated chip plays the same position from its own three. The row shows the names of the selected sound socket's chip, and with two chips it says whose they are, as in KIT: SPARROW. **Tap SOUND B to see B's names.** With VIDEO selected, it shows Sound A's.
@@ -463,6 +467,7 @@ I've read this several times. I've put it on the fridge.
 | **Reflections** | 0 to 8 | How many times a Pulse may bounce. Each bounce is a quieter, later echo. |
 | **Viscosity** | Thin to Thick | Slows moving things, and glides pitches |
 | **Elasticity** | Dead to Bouncy | Bounce, and how long things ring |
+| **Park** | Off, On | Off (where it ships): nothing parks, everything moves under the Laws. On: Masses let go gently stay on their beat (Section 4). |
 | **Time** | Half, Normal, Double | Scales physics and wave speed. **The tempo doesn't change,** so Beat Rings move closer or further apart. |
 | **Interference** | Off, On | Where rings from two Pulsars at the same rate overlap, there are loud spots and silent spots. **Position becomes a gate.** |
 
@@ -518,12 +523,18 @@ There isn't a panel. It's in the Action Row, and it deserves its own heading bec
 | **One-Finger Mode** | Off | Adds String and Void keys |
 | **Workbench** | On | Wide screens: panels stay open |
 | **MIDI in** | Off | Notes and knobs from a MIDI controller (Section 12). Turning it on asks the browser. The note reads Listening, No device yet, Access refused or Not in this browser. |
+| **Shake** | Off | Two firm shakes, back and forth, within a second. **A shake does: Reseat** (where it ships) **or Panic**, on the next downbeat. Panic has no undo, so choose it knowing a hard bump will clear the world. Some phones ask first whether the unit may read the motion sensor. The note reads Listening (with how hard your last shake was against what it needs, so SHAKE 15 OF 13 counts), Waiting for the sensor, Motion refused or Not on this device. Shakes don't count while Gravity is Tilt. |
+| **ROLLBACK** | | Appears only when a share link has replaced your session (Section 11). Swaps your old universe back in. |
 | **INSTALL THIS UNIT** | | Appears when your browser offers it. WORKS OFFLINE. |
+| **VIDEO line** | | Near the bottom, a line like `VIDEO Q1 720X405 0.75PX/CSS 60FPS 9MS SKIP 0`: the picture's quality level (0 is the richest), the size it draws at, how sharp that is against your screen, and the frame rate. For when something looks soft or chugs. |
+| **OPERATOR'S GUIDE** | | Above the Service Manual, marked LSD-OG-0023. Opens this document in its own tab. Works offline. |
 | **SERVICE MANUAL** | | At the very bottom, marked LSD-23-SM REV.C. Downloads the Service Manual, a separate document. Not this one. |
 
 Settings stay on this device and aren't in Cartridges, so nobody can send you their Safe Light. Or anything else.
 
 The **Service Manual** is for service personnel, which isn't me, apparently. It's a file, so it opens wherever your device opens files, and it works offline. Its safety section says the same things as Section 3, plainly. The rest of it is in a different voice from mine, and I've been asked not to summarise it.
+
+**The Operator's Guide** is in there too now, just above it. It's this. You're reading it. If you opened it from the SERVICE MENU, the unit is still playing in the other tab, which is more than I can say for most documentation.
 
 ### Bare view (B)
 
@@ -1015,9 +1026,10 @@ The boot screen afterwards starts `WARM START ... NOTHING HAPPENED`. **[17]**
 
 - **Healing is automatic and constant.** Clean bytes get copied back all the time, so all damage fades unless something's still causing it. Bad Sector and Deep Field heal slowly on purpose.
 - **To clear it all: press Reseat** in the Action Row, or **R**. It lands on the next downbeat with a clunk and a boot screen: `CHIP RESEATED ... CONTACTS CLEAN`.
+- **Or shake it:** turn on **Shake** in the SERVICE MENU (A shake does: Reseat), then give the phone two firm shakes, back and forth, within a second. Not while Gravity is Tilt, because then you're shaking the snow globe, and that's allowed.
 - **Saved work is always clean.** Cartridges store the recipe, never the damage.
 
-Corruption **can't reach** the limiter, volume, Safe Light, touch response, Reseat, your settings or your saved Cartridges. That's by design and I've checked. The design docs say you can also shake the phone to Reseat. I shook the phone. It's backordered (ticket #0207).
+Corruption **can't reach** the limiter, volume, Safe Light, touch response, Reseat, your settings or your saved Cartridges. That's by design and I've checked. Shaking works now, if you switch it on (ticket #0207).
 
 > **Note taped inside the Reseat key, signed FT5:** *Bad bits. Stuck values. I've seen worse on a good unit. Reseat it, then have a sandwich.*
 
@@ -1057,7 +1069,7 @@ From stage 2 up, at most once in 46 bars, the last bar plays again, with its lig
 | Visitor | What it does | Sound | Working with it |
 |---|---|---|---|
 | **The Saucer** | Hovers, then darts at right angles. Scans a Mass with its beam for a bar, abducts it, holds it for 1 to 4 bars, then puts it back somewhere else with an altered patch. That wears off after 8 bars. Other voices using the same patch change too. | A gliding theremin. The beam is a rising sweep. | **Grab the Mass while it's being carried:** it's yours again, unaltered. **Reseat** ends an alteration early. It likes big Masses left alone for 8 bars, so touch them or don't. |
-| **The Surveyor** | Plants a temporary Pulsar firing a spaced-out rhythm of 3 to 7 hits in 16 steps, with markers lighting around it. It rechooses every 4 bars, and stays 8 to 16. | Clean ticks and tuned pings that interlock with your beat. | **Drag the Surveyor and drop it on its marker ring.** That step becomes fixed, and its rhythm works around it. Deleting its Pulsar sends it home. Your Pulsars outrank its one. |
+| **The Surveyor** | Plants a temporary Pulsar firing a spaced-out rhythm of 3 to 7 hits in 16 steps, with markers lighting around it. It rechooses every 4 bars, and stays 8 to 16. | Clean ticks and tuned pings that interlock with your beat. | **Drag its markers.** Drop one somewhere else on its ring and it moves there and stays. Tap one to fix it where it is. **Drag one off the ring** and it's gone, and the Surveyor leaves that step alone. Up to 7 can be fixed; dropping the Surveyor itself on its ring fixes a step too. Deleting its Pulsar sends it home. Your Pulsars outrank its one. |
 | **The Swarm** | A flock of 23 to 64 motes that fly together, steer round Masses and split round Voids. Up to 8 of them are real Sparks, and the rest are just the flock. Stays 6 to 16 bars. | A cloud of hats, thicker the bigger and busier the flock. Its Sparks tick on whatever they hit. | **Put a finger down and move it:** the flock follows, and keeps following for a second and a half after you lift. **Lead it across a String** to pluck it. **Throw matter into it** and the flock grows, up to 64. |
 | **The Mimic** | Listens to your taps and to anything you strike directly. Your Pulsars' rings don't count. After a bar of silence from you, it plays your last phrase back: as many notes as the phrase had (up to 8, within 2 bars), starting where it started, in an order it worked out from everything you've played lately. Every answer is a bit more wrong than the last: 5% of the notes at first, then 5% more each time, up to 30%. Stays 8 to 16 bars, and one more for each answer. | Your own heights and your own patch, slightly off. | **Play at least two notes, then stop for a bar.** Keep playing and it learns more. Ignore it for 16 bars and it loses interest. Anything you played more than 32 bars ago is forgotten. |
 | **The Gardener** | Lands and grows a branching plant out of Strings, one String a bar, at most 8, each new one growing from the end of an older one. It stays up to 32 bars, and its Strings go with it. | Plucks its Strings every bar, up and back down in eighths. More branches, busier pattern. Your rings and Sparks pluck them too. | **Delete one of its Strings** (hold it, then DELETE, twice) and everything that grew from it goes too. **Delete the first one** and the Gardener leaves. **Throw a Mass or Sparks into it** and it grows another String straight away. |
@@ -1078,7 +1090,7 @@ The first Saucer has a special contract. **After five minutes of total play, one
 
 On Prism the flock is small mint sprites taking turns with everything else, and the cells are blocks on the rings. Cathode draws the flock as short strokes and the cells as ticks across the rings. On Copper they're single-line ticks and short spans, and they get whatever writes are left over. Silt shows the flock as single pixels and the cells as dithered blocks, when the refresh gets round to them.
 
-If the Hive can't find a Pulsar of yours, you'll only see it hopping round the empty spot where its rings would be.
+If the Hive can't find a Pulsar of yours, it makes its own centre: it sits still with its three rings of cells round itself, ticking as the sweep passes. Drag it and drop it, and its rings go with it.
 
 Each light in the VISITOR CAST list reads NOT YET SEEN until that Visitor first turns up. **Once you've met one, it stays lit on this device,** and you can keep it out from then on. Cartridges don't carry it.
 
@@ -1135,11 +1147,11 @@ A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masse
 
 **[19]** *it's on time. — F.*
 
-### Share links: same network, for now
+### Share links: as far as the address goes
 
-The link holds the whole universe, and opening it loads it. **The link only works where that address does.** When the unit is running from a computer on your local network, a link says **SAME NETWORK ONLY**, because that's how far it'll go. If you opened the unit as `localhost`, the link moves to the computer's network address when the server can name one, and says the same. If it can't, the link would only reach that one machine, so it tells you and shows you the link rather than send it off to fail. **Open the unit by its network address, or send the file.**
+The link holds the whole universe, and opening it loads it. **The link only works where that address does.** When the unit is on a public address, the link works anywhere and the message says nothing extra. When the unit is running from a computer on your local network, a link says **SAME NETWORK ONLY**, because that's how far it'll go. If you opened the unit as `localhost`, the link moves to the computer's network address when the server can name one, and says the same. If it can't, the link would only reach that one machine, so it tells you and shows you the link rather than send it off to fail. **Open the unit by its network address, or send the file.**
 
-Opening a link replaces your session, and the old autosave goes into a rollback slot. There's currently no handle on the slot (ticket #0184). **Save anything you love first.**
+Opening a link replaces your session, and the old autosave goes into a rollback slot. **To get it back: open the SERVICE MENU and tap ROLLBACK.** The unit reboots into your old universe, and the one from the link goes into the slot instead, so you can swap back the same way. There's only one slot. **Save anything you love first.**
 
 ### Messages you might see
 
@@ -1152,7 +1164,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **NO CARTRIDGE IN THE SLOT** | Nothing to save yet | **Touch the void first** |
 | **SAVED AS** and a catalogue number | It's on the shelf | Nothing |
 | **FILE SAVED**, **WAV SAVED** | Check your downloads | Nothing |
-| **INSERTED** and a title | That Cartridge is going in | **Touch the screen to start** |
+| **INSERTED** and a catalogue number | That Cartridge is going in | **Touch the screen to start** |
 | **LINK COPIED** or **LINK SENT** | It worked. May add SAME NETWORK ONLY. | Paste it |
 | **TOO BIG FOR A LINK. FILE SAVED.** | Saved as a file instead | **Send the file** |
 | **TOO BIG TO SHIP** | Too big even for that | **Remove a Ghost** |
@@ -1167,6 +1179,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **ALL 23 GHOSTS TAKEN. DELETE ONE FIRST.** | The Ghost list is full | **Delete a Ghost** in the Time panel |
 | **NOTHING TO CROSS TO. CHOOSE A B** | Threshold has no B | **Tap the B end, then a slot** |
 | **IN THE OTHER SOCKET** | That chip's already in the other sound socket | **Choose another chip,** or **press Swap** to change the two over |
+| **ROLLBACK REFUSED. THE SLOT IS AS IT WAS.** | Browser storage said no to the swap | Nothing changed. **Save to the shelf or to file**, then try again |
 | **SOUND A: DUST R1 NOT FITTED. USING HALCYON R1** (X-Ray, NOTE row; names vary) | A Cartridge asked for a chip or revision this build hasn't got | Nothing. It played on what's here. |
 | **OPERATOR 24 ... NO RESPONSE** | Last line of every boot screen. See #0552. | Nothing. It doesn't affect anything I can measure. |
 
@@ -1179,6 +1192,8 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 ## 12. Desktop Keys
 
 **The mouse says where. The keyboard says what.** Keys are physical positions, so they stay put on other keyboard layouts. Nothing needs Ctrl, Alt or function keys. Keys are ignored while you're typing in a box.
+
+**Space goes to the world** unless you Tabbed onto a button. Clicking a button or closing a panel with the mouse doesn't steal it. If a Tab-focused button has Space, **touch or click the void** to give it back.
 
 | Key | Action |
 |---|---|
@@ -1275,7 +1290,7 @@ I'm a bit less funny here too, because these matter and they ought to be easy to
 - **Reduced motion: SERVICE MENU.** It follows your system setting by default, or set it to On or Off. It calms screen and control movement and fast flicker, and it tightens Safe Light.
 - **Glyph size** (1x, 1.5x, 2x) and **High contrast:** SERVICE MENU.
 - **Keyboard and screen readers.** Panels can be tabbed through, and controls have text names. The Strip has hidden buttons that appear on keyboard focus: **Macro Deck**, and a **Mute** for each kind in use. Safety warnings use plain readable type, not pixel font.
-- **Everything musical is reachable by one finger or one mouse.** A few things are quicker with keys: Shift for no snap, and the wheel for size.
+- **Everything musical is reachable by one finger or one mouse.** Keys are only quicker: Shift does what SNAP off does, and the wheel does what SIZE does.
 - **Haptics** are a bonus. Nothing depends on them.
 - **The calm option, for low stimulation: Chip panel, tap VIDEO, then tap SIL** (Silt). Four shades, no glow, and a picture that changes slowly. It's also built down to a price, so it's the one to pick if your device runs hot. It can't rewrite more than 23 rows a tick, so a change that covers the whole screen rolls down it as a band over several ticks, rather than arriving at once. That happens before Safe Light, which still runs after it, as on every chip. It doesn't replace Safe Light. Its ghosts linger: **lower Elasticity** for shorter ones, and **keep Crunch low.** **Pin the VIDEO socket** so Dimensions don't swap it back.
 
@@ -1306,7 +1321,7 @@ This applies when the unit runs from your own computer. It needs a secure connec
 
 ### It's chugging
 
-The picture adapts by itself: when frames run slow it lowers quality in steps, and it climbs back after a good stretch, which can take a minute or more. **Sound and physics aren't affected by it.** To help:
+The picture adapts by itself: when frames run slow it lowers quality in steps, and it climbs back after a good stretch, which can take a minute or more. **Sound and physics aren't affected by it.** It gives up fluid detail, glow and particles before sharpness: it never draws below three-quarters of your screen's own sharpness. On the lowest two levels Copper's bars may step at 30 or 20 frames a second until you touch something. **The VIDEO line** in the SERVICE MENU says which level it's on. To help:
 
 1. **Seat Glyph or Silt** in the VIDEO socket. They were built to be the cheapest to run. **Pin it** so Dimensions don't swap it back.
 2. **Clear some matter,** especially long Streams and lots of Sparks. **Panic** if you're fed up.
@@ -1340,6 +1355,13 @@ That's the Fake Crash (Section 10). Nothing is broken.
 1. **Is Gravity set to Tilt** in the Laws panel? **Tap Tilt again** if the phone hasn't asked yet.
 2. **Does the panel say TILT: SENSOR REFUSED. DOWN INSTEAD?** You said no. Allow motion access for this page in your browser's site settings, then **tap Tilt again.**
 3. **Does it say TILT: SENSOR NOT FITTED?** This device has no sensor the browser can read. It plays as Down.
+
+### Shaking doesn't Reseat
+
+1. **Is Shake on** in the SERVICE MENU? Read its note. **A shake does** says whether it Reseats or Panics.
+2. **Motion refused?** Allow motion access for this page in your browser's site settings, then switch it off and on again.
+3. **Is Gravity set to Tilt?** Then shakes are the snow globe's, not the Reseat's.
+4. **Shake harder, and back and forth:** twice within a second. Taps on the table don't count, on purpose. The Reseat key and **R** always work.
 
 ### MIDI does nothing
 
@@ -1402,6 +1424,7 @@ Your video chip may be doing what it does.
 | **Operator** | One of the 23 on Halcyon. The budget. |
 | **Operator 24** | I can't define this. See #0552. |
 | **Operator Strip** | The row of pips at the top |
+| **Operator's Guide** | This. Also in the SERVICE MENU. |
 | **Panic** | Clears the world. No undo. |
 | **Parked, free** | Parked stays on its beat, ignoring gravity. Free obeys every Law. |
 | **Patch** | A set of timbre settings |
@@ -1413,11 +1436,13 @@ Your video chip may be doing what it does.
 | **Read head** | Mnemosyne's right to be heard. It has four. |
 | **Refresh band** | The rows Silt has just rewritten. The rest still show the last picture. |
 | **Reseat** | Clears all Corruption on the next downbeat |
+| **Rollback slot** | Where your session goes when a share link replaces it. SERVICE MENU, ROLLBACK. |
 | **Routing** | Which of two sound chips plays which kind of matter |
 | **Safe Light** | The flash limiter. See Section 3. |
 | **Scanline** | One row of Prism's picture. There are 224 along the short side. |
 | **Service Manual** | The other document. SERVICE MENU, at the bottom. |
 | **SERVICE MENU** | The settings. Bottom of the Chip panel. |
+| **Shake** | Two firm shakes: a Reseat, or a Panic if you chose it. SERVICE MENU, off by default. |
 | **Silicon** | Marrow's filter curve: one per browser, on each device |
 | **Split** | How the 23 divide between two sound chips. Each keeps at least 1. |
 | **Sprite** | On Prism, a small stamped picture on top of the layers. 23 to a line. |
@@ -1462,6 +1487,8 @@ After the boxes came, the Queue let me close seven in a single sitting. Here's w
 - **The Kit row** used to show Sound A's names whichever socket you'd picked. It now reads the selected chip, and says whose names they are.
 - **The Dice** used to take Sound B away on a CHIP roll. Now Sound B gets a new chip instead, unless it's pinned, and then it stays.
 - **Swap** moves the two sound chips between sockets in one go. It used to take an Eject and three taps, and I lost my place every time.
+- **#0184.** The rollback slot has a handle. SERVICE MENU, ROLLBACK. It only shows up when there's something in the slot, which is the most considerate thing anything here has ever done.
+- **#0207.** Shake to Reseat came in. Off unless you turn it on, in the SERVICE MENU. Two firm shakes in a second. I tested it on the bus and it didn't go off, which is the point. I tested it in the kitchen and it did, which is also the point.
 
 | Ticket | Subject | Status |
 |---|---|---|
@@ -1472,8 +1499,8 @@ After the boxes came, the Queue let me close seven in a single sitting. Here's w
 | **#0115** | Threshold says cross when there's no B | Closed |
 | **#0138** | Blank row | Open. Leave it. |
 | **#0161** | Sound B and Arcade Cathedral | Closed |
-| **#0184** | Rollback slot has no handle | Open |
-| **#0207** | Shake to Reseat | Backordered |
+| **#0184** | Rollback slot has no handle | Closed: SERVICE MENU, ROLLBACK |
+| **#0207** | Shake to Reseat | Closed: SERVICE MENU, off until you want it |
 | **#0230** | Ghost capture says nothing when it can't | Closed |
 | **#0253** | Tempo slider stops at 60 and 180, and two Dimensions don't | Closed |
 | **#0276** | PATCH names are Halcyon's, and show on Sparrow too | Closed |
@@ -1556,5 +1583,6 @@ It's enough for a kick.
 | 23 (of 3) | 0.1.0, 067f89e | Added the Swarm, Mimic, Gardener, Hive, Oracle and Parasite to the Visitor table, with how each is drawn on Nebula, Glyph and Horizon, and Attract Mode (Section 10). Cast lights now stay lit on the device once a Visitor is met (Sections 7, 10). Oracle UNDO in the Inspector and at the top of the Laws panel (Sections 6, 7). Corruption stages 4 MUTINY and 5 FAKE CRASH, with the Fake Crash's safety behaviour (Sections 3, 10); the Parasite raises the stage. Tilt gravity (Section 7). Gamepad and MIDI in, with a SERVICE MENU setting (Sections 7, 12). Prism, Cathode and Horizon written up (Section 9), marked as built but not yet in the tray, with the Halcyon and Prism Cross-Bus link (Section 7) and the Dimensions that ask for them (Section 8). Service Manual in the SERVICE MENU, address-bearing fault lines and a glossary row (applied earlier this session, recorded here). Running count, troubleshooting and glossary updated. Footnotes in Section 11 renumbered to [18] and [19]. |
 | 23 (of 4) | 0.1.0, d8afffa | All seven video chips now in the tray. Added Copper and Silt (Section 9), and removed every "not in the tray yet" line for Prism, Cathode and Horizon. Hardware Bay stock, all eight Consoles, and the Cross-Bus (what Mnemosyne and Dust find in each video chip's memory; Tin Whisker and Copper backordered) (Section 7). Every Dimension's video chip and Console in the table (Section 8). Swarm and Hive drawing on the four chips that don't show the flock or cells (Section 10). Silt as an accessibility option (Section 14). Troubleshooting for hot phones, Copper streaks and Silt tearing (Section 15). Running count and glossary (Copper List, Raster bars, Refresh band; Tick reworded). Chip datasheets marked backordered. Ticket #0552's boot list now says every video chip. |
 | 23 (of 5) | 0.1.0, build/s5 | Every video chip now draws the Swarm's flock and the Hive's cells (Section 10). Silt presented as the calm, low-stimulation option (Section 14, owner). Cathode's PHOSPHOR and SCOPE controls arrived (LSD-VB23 ADJUSTMENTS, under VIDEO in the Bay; owner): Scope mode written up in Section 9, the VIDEO socket's adjustments in Section 7, and the Cross-Bus line now says how to see Cathode's link. Hardware Bay: Swap, and dragging a sound chip onto the other socket, move the two chips between sockets, each keeping its share and pin (Section 7, messages table in Section 11). The Kit row shows the selected sound socket's names (Section 7). Dice CHIP now gives Sound B a new chip instead of emptying it (Section 7). PATCH removed from the anchor's Inspector ring (Sections 6, 7). Ticket #0322 closed, with a field note in Section 17. Chip datasheets arrived: DATASHEET in the Hardware Bay opens a sheet for any of the fourteen chips, generated from the chip's data, with CLOSE, Escape, < > and [ ] (Sections 7, 9). Tin Whisker and Copper's Cross-Bus link arrived: the wire flips Copper's line colours (Sections 7 and 9), and its backordered line is gone. Safe Light now holds what's about to flash, cell by cell, from the first frame (Section 3). Exports report any dropout instead of losing it silently (Audio Export, Section 15). Panels scroll on a vertical swipe, even from a slider (Section 7). |
+| 23 (of 6) | 0.1.0, d6de645 | Fixes to the guide alone, from the release check against the code. The control block now matches the changelog (it still said 23 of 4, at d8afffa). INSERTED shows a catalogue number, not a title (messages table, Section 11). Share links: a link from a public address works anywhere and adds nothing to LINK COPIED or LINK SENT; the subsection is retitled (Section 11). Keys, gamepad, MIDI, gesture thresholds, Panic, Hold, Capture and save limits re-read against the code and unchanged. The Hive draws its cells even with no Pulsar on screen, round itself (Section 10). A swipe that starts on Stress or Big Crunch scrolls a scrollable panel instead of pressing (Section 7). Escape closes a datasheet before its panel; the Bay's buttons wrap on narrow phones (Section 7). Operator's Guide in the SERVICE MENU, above the Service Manual, works offline (Section 7). Shake, opt-in, doing Reseat or Panic as you choose (Sections 7, 10, troubleshooting). ROLLBACK swaps back the session a share link replaced (Sections 7, 11). Tickets #0184 and #0207 closed (Section 17). Glossary updated. Surveyor markers draggable (Section 10); Inspector SIZE and SNAP (Sections 5, 6); Space no longer taken by mouse-clicked buttons (Section 12). Shake can do Reseat or Panic (Section 7). The picture never drops below three-quarters of the screen's sharpness, so desktops aren't soft any more; VIDEO line in the SERVICE MENU; Copper steps on the lowest levels (Sections 7, 15). PARK law, off by default: everything moves (Sections 4, 6). Throws leave at the finger's speed and keep going; annihilation (Section 4). The Big Crunch crashes things together under a rising buzz, and the Bang blasts them out (Section 4). |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*

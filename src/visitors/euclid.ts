@@ -31,10 +31,12 @@ export function firstStep(m: number): number {
 /**
  * The Surveyor works around the player's markers: they stay as onsets, and the rest of its k
  * onsets are E(k − p, 16) at the rotation that collides least with them (ties: lowest rotation
- * at or after `prefer`).
+ * at or after `prefer`). Steps in `avoid` (markers the player dragged away) are kept clear where
+ * a rotation allows it: pinned collisions count first, then avoided ones.
  */
-export function aroundMarkers(k: number, pinned: number, prefer: number): number {
+export function aroundMarkers(k: number, pinned: number, prefer: number, avoid = 0): number {
   pinned &= FULL;
+  avoid &= FULL & ~pinned;
   const p = popcount(pinned);
   const rest = Math.max(0, k - p);
   if (rest === 0) return pinned || euclid(k);
@@ -43,11 +45,24 @@ export function aroundMarkers(k: number, pinned: number, prefer: number): number
   let bestHit = Infinity;
   for (let i = 0; i < STEPS; i++) {
     const r = (prefer + i) % STEPS;
-    const hit = popcount(rotate(base, r) & pinned);
+    const m = rotate(base, r);
+    const hit = popcount(m & pinned) * 32 + popcount(m & avoid);
     if (hit < bestHit) {
       bestHit = hit;
       best = r;
     }
   }
   return (pinned | rotate(base, best)) & FULL;
+}
+
+/** Angle of Surveyor marker `step` around its Pulsar (step 0 at the top, clockwise). */
+export function markerAngle(step: number): number {
+  return Math.PI / 2 - (step / STEPS) * Math.PI * 2;
+}
+
+/** Step nearest to the angle from (cx, cy) to (x, y) (y up). */
+export function stepAt(cx: number, cy: number, x: number, y: number): number {
+  const a = Math.atan2(y - cy, x - cx);
+  const u = (Math.PI / 2 - a) / (Math.PI * 2);
+  return ((Math.round(u * STEPS) % STEPS) + STEPS) % STEPS;
 }
