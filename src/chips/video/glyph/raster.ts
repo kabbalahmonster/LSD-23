@@ -23,13 +23,14 @@
  *   Pulsar  a fixed starburst core with = and ‖ arms that breathe on the beat; Pulses leave it
  *   String  a straight run of line characters between '+' pins; '~' while it vibrates
  *   Void    true-black cells ringed by shade blocks; filled rim memory shows as solid blocks
- *   Visitor a mint diamond that jitters
+ *   Visitor a mint diamond that jitters. The Swarm's silent boids are drifting punctuation (' ` , .) round it; the
+ *           Hive's live cells are shade blocks on three Beat Rings, densest where the sweep is
  */
 import { VState, Visitor } from '../../../visitors/types';
 import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE } from '../../../core/protocol';
 import { Kind, Flag, Role } from '../../../core/types';
 import type { VideoFrame } from '../types';
-import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED } from '../shared';
+import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 
 export const GLYPH_CELLS = 23;
 export const GLYPH_PX = 8;
@@ -85,6 +86,17 @@ export const CH = {
   shade75: 0x1c,
   block: 0x1d,
 } as const;
+
+/**
+ * Punctuation never takes the Visitor attribute blink (the shader mirrors this list): dozens of the Swarm's tiny
+ * marks turning into solid inverse cells at once would be a flash, not an attribute.
+ */
+export function blinkExempt(code: number): boolean {
+  return code === CH.dot || code === CH.comma || code === CH.quote || code === CH.tick;
+}
+
+/** The Swarm's silent boids: light punctuation. */
+const SWARM_MOTES = [CH.quote, CH.tick, CH.comma, CH.dot];
 
 /** Mass density ramps, centre → edge. Low notes are drawn in shade blocks, higher ones in ASCII (pitch → character). */
 const MASS_ASCII = [CH.at, CH.pct, CH.hash, CH.star, CH.plus, CH.eq, CH.dash, CH.colon, CH.dot];
@@ -833,6 +845,9 @@ export class GlyphRaster {
             this.put(this.colOf(s[po + OF.x] + Math.cos(ma) * this.cell * 3), this.rowOf(s[po + OF.y] + Math.sin(ma) * this.cell * 3), placed ? CH.x : cur === st ? CH.O : CH.o, GP.kind + Kind.Visitor, cur === st ? I * 1.2 : I * 0.55);
           }
         }
+        const vt = s[o + OE.visitor.type];
+        if (vt === Visitor.Swarm) this.swarmMotes(f, s, o, x, y, I, amp, motion);
+        else if (vt === Visitor.Hive) this.hiveCells(s, o, I, amp, spacing);
         // The Saucer's beam while it scans (audible as the rising sweep, rule 1): / : \\ cells widening from the Saucer down
         // to its target, and a row of = climbing back up as the sweep rises (e4 = 0..1).
         const bp = s[o + OE.visitor.type] === Visitor.Saucer && s[o + OE.visitor.state] === VState.Scanning ? this.idIndex.get(s[o + OE.visitor.target]) : undefined;
@@ -863,6 +878,54 @@ export class GlyphRaster {
       }
       default:
         break;
+    }
+  }
+
+  private readonly vp = { x: 0, y: 0 };
+
+  /**
+   * The Swarm's silent boids (e4 flock size; e5 of them are real Sparks, drawn as '*'): punctuation drifting round
+   * the diamond, brighter while its hat cloud plays (rule 1: caused by a sound). Decoration, so it never clashes,
+   * and it thins with the particle budget like the rest of Glyph's punctuation.
+   */
+  private swarmMotes(f: VideoFrame, s: Float64Array, o: number, x: number, y: number, I: number, amp: number, motion: number): void {
+    const flock = Math.max(0, Math.min(64, s[o + OF.e4] | 0));
+    const silent = Math.floor(Math.max(0, flock - Math.max(0, s[o + OF.e5] | 0)) * this.particleScale);
+    if (silent <= 0) return;
+    const hue = GP.kind + Kind.Visitor;
+    const Im = Math.min(1, I * 0.32 + amp * 0.6);
+    const t = f.wall * Math.max(0.1, motion) * (f.reducedMotion ? 0.4 : 1);
+    const p = this.vp;
+    for (let i = 0; i < silent; i++) {
+      swarmMote(i, flock, x, y, t, p);
+      this.put(this.colOf(p.x), this.rowOf(p.y), SWARM_MOTES[i & 3], hue, Im, false);
+    }
+  }
+
+  /**
+   * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells; ring r step s = bit 16r + s):
+   * a shade block per live cell, the densest shade as the once-a-bar sweep crosses it (when it ticks). Shades, not
+   * solid blocks, so the Visitor blink inverts them instead of blanking them. They're the sound's
+   * own pattern, so they clash like matter. No Pulsar in the snapshot (e3 = -1): only the diamond, hopping cell to cell.
+   */
+  private hiveCells(s: Float64Array, o: number, I: number, amp: number, spacing: number): void {
+    const ci = this.idIndex.get(s[o + OE.visitor.target]);
+    const cells = s[o + OF.e4];
+    if (ci === undefined || !(cells > 0)) return;
+    const co = SNAP_HEADER + ci * OBJ_STRIDE;
+    const cx = s[co + OF.x];
+    const cy = s[co + OF.y];
+    const bars = s[SH.beat] / (s[SH.beatsPerBar] || 4);
+    const cur = Math.floor((bars - Math.floor(bars)) * 16) % 16;
+    const hue = GP.kind + Kind.Visitor;
+    const p = this.vp;
+    for (let ring = 0; ring < 3; ring++) {
+      for (let st = 0; st < 16; st++) {
+        if (!hiveLive(cells, ring, st)) continue;
+        hiveCellPos(cx, cy, spacing, ring, st, p);
+        const on = st === cur;
+        this.put(this.colOf(p.x), this.rowOf(p.y), on ? CH.shade75 : ring === 0 ? CH.shade50 : CH.shade25, hue, on ? Math.min(1.3, I * 1.1 + amp * 0.4) : I * (0.6 - ring * 0.08));
+      }
     }
   }
 

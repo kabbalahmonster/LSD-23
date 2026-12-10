@@ -43,6 +43,8 @@ import { loadSettings, saveSettings, effectiveReducedMotion, SettingId, type Set
 import UIRoot from './UIRoot.svelte';
 import { createBlipper } from './blip';
 import { readTarget, Field, type InspectTarget } from './inspector';
+import { loadSeen, saveSeen, meet } from './visitor-seen';
+import { oracleUndoCount } from './visitor-slots';
 
 export interface UIDeps {
   channels: Channels;
@@ -113,6 +115,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
   deps.input?.setOptions({ haptics: settings.haptics, oneFinger: settings.oneFinger, captureBars: () => ui.captureBars, midi: settings.midi });
   deps.input?.midi?.subscribe((st) => (ui.midiStatus = st));
   tilt.subscribe((st) => (ui.tiltStatus = st));
+  ui.visitorSeen = deps.storage === undefined ? loadSeen() : loadSeen(deps.storage);
 
   const send = (code: number, ...payload: number[]): void => void writer.send(code, writer.nextHandle(), ...payload);
 
@@ -443,6 +446,8 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       edge(SH.visitorEnabledMask, snap, (v) => Number.isFinite(v) && (ui.visitorMask = v | 0));
       edge(SH.stress, snap, (v) => (ui.stress = v > 0));
       edge(SH.corruptionStage, snap, (v) => (ui.corruption = Number.isFinite(v) ? v | 0 : 0));
+      const undo = oracleUndoCount(snap);
+      if (ui.oracleUndo !== undo) ui.oracleUndo = undo;
       if (snap[SH.ghostMask] !== prev[SH.ghostMask] || snap[SH.ghostMuteMask] !== prev[SH.ghostMuteMask]) {
         prev[SH.ghostMask] = snap[SH.ghostMask];
         prev[SH.ghostMuteMask] = snap[SH.ghostMuteMask];
@@ -585,7 +590,12 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
         }
         case Evt.visitorArrive: {
           const type = d[off + EF.a] | 0;
-          if (type >= 0 && type < 9) ui.visitorSeen |= 1 << type;
+          const seen = meet(ui.visitorSeen, type); // first met: its cast light comes on, and stays on (never Fnord)
+          if (seen !== ui.visitorSeen) {
+            ui.visitorSeen = seen;
+            if (deps.storage === undefined) saveSeen(seen);
+            else saveSeen(seen, deps.storage);
+          }
           break;
         }
         case Evt.corruptionStage:

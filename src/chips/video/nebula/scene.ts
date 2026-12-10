@@ -12,7 +12,7 @@ import { Kind, Flag, Role } from '../../../core/types';
 import { ringSpacing } from '../../../core/units';
 import type { VideoFrame } from '../types';
 import { SHAPE } from './shaders';
-import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, snapSpacing, holdLook, PANIC_SPEED } from '../shared';
+import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 
 export const INJECTORS = 23;
 export const INST_FLOATS = 16;
@@ -1067,6 +1067,9 @@ export class NebulaScene {
             this.quad(SHAPE.seg, cx + nx * w, cy + ny * w, 0.012, r, g, b, bright * 1.4, cx - nx * w, cy - ny * w, 0.003, 0.5);
           }
         }
+        const vt = s[o + OE.visitor.type];
+        if (vt === Visitor.Swarm) this.swarmMotes(s, o, x, y, r, g, b, amp, bright, f.reducedMotion);
+        else if (vt === Visitor.Hive) this.hiveCells(s, o, r, g, b, amp, bright);
         if (pours) {
           const k = dt * 0.4;
           this.splat(this.dye, x + jx, y + jy, 0.016, r * k, g * k, b * k);
@@ -1078,6 +1081,61 @@ export class NebulaScene {
         break;
     }
     void cssPx;
+  }
+
+  private readonly vp = { x: 0, y: 0 };
+
+  /**
+   * The Swarm's silent boids (e4 flock size, e5 of them audible Sparks drawn as Sparks): pinpoints of mint
+   * churning round the body. They glow up with its hat cloud (the body's own voice), so the light follows
+   * a sound (rule 1). They don't pour into the fluid: only the audible ones do.
+   */
+  private swarmMotes(s: Float64Array, o: number, x: number, y: number, r: number, g: number, b: number, amp: number, bright: number, rm: boolean): void {
+    const flock = Math.max(0, Math.min(64, s[o + OF.e4] | 0));
+    const silent = Math.max(0, flock - Math.max(0, s[o + OF.e5] | 0));
+    if (silent <= 0) return;
+    const I = Math.min(1.2, bright * 0.35 + amp * 0.9);
+    const t = this.clock * (rm ? 0.4 : 1);
+    const p = this.vp;
+    for (let i = 0; i < silent; i++) {
+      swarmMote(i, flock, x, y, t, p);
+      const tw = 0.65 + 0.35 * Math.sin(t * 9 + i * 2.1);
+      this.quad(SHAPE.dot, p.x, p.y, 0.008, r, g, b, I * tw, 0.0014, 0.25);
+    }
+  }
+
+  /**
+   * The Hive's cells on the first three Beat Rings of its Pulsar (e3; e4 = 48-bit cells, e5 = sweep step):
+   * a dot per live cell, flaring as the once-a-bar sweep crosses it (that's when it ticks), and the sweep
+   * itself as a faint spoke. No Pulsar in the snapshot (e3 = −1): just the body, which hops cell to cell.
+   */
+  private hiveCells(s: Float64Array, o: number, r: number, g: number, b: number, amp: number, bright: number): void {
+    const ci = this.idIndex.get(s[o + OE.visitor.target]);
+    if (ci === undefined) return;
+    const co = SNAP_HEADER + ci * OBJ_STRIDE;
+    const cx = s[co + OF.x];
+    const cy = s[co + OF.y];
+    const cells = s[o + OF.e4];
+    if (!(cells > 0)) return; // every ring dead: silent, so nothing to see
+    const sp = snapSpacing(s);
+    const bars = s[SH.beat] / (s[SH.beatsPerBar] || 4);
+    const u = (bars - Math.floor(bars)) * 16;
+    const now = Math.floor(u) % 16;
+    const p = this.vp;
+    for (let ring = 0; ring < 3; ring++) {
+      for (let st = 0; st < 16; st++) {
+        if (!hiveLive(cells, ring, st)) continue;
+        hiveCellPos(cx, cy, sp, ring, st, p);
+        const lit = st === now ? 1 - (u - st) : 0;
+        const R = 0.0042 + lit * 0.003;
+        this.quad(SHAPE.dot, p.x, p.y, R * 4, r, g, b, bright * (0.55 - ring * 0.08) + lit * (0.6 + amp), R, 0.4 + lit * 0.6);
+      }
+    }
+    // The sweep: a thin spoke from the centre out past the third ring.
+    const a = Math.PI / 2 - (u / 16) * Math.PI * 2;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    this.quad(SHAPE.seg, cx + ca * sp * 0.6, cy + sa * sp * 0.6, 0.006, r, g, b, bright * 0.22 + amp * 0.3, cx + ca * sp * 3.3, cy + sa * sp * 3.3, 0.0012, 0.5);
   }
 
   /** Pitch → ripple wavelength: low notes make long, slow rings. */

@@ -15,7 +15,7 @@ import { SL_COLS, SL_ROWS, SL_CELLS } from '../../../safety/safelight-math';
 import type { QualityProfile } from '../../../render/quality';
 import type { VideoFrame, VideoChipStats } from '../types';
 import { Kind } from '../../../core/types';
-import { GlyphRaster, GLYPH_PX, GP, CH, inkLevel } from './raster';
+import { GlyphRaster, GLYPH_PX, GP, CH, inkLevel, blinkExempt } from './raster';
 import { GlyphCells } from './cells';
 import type { FakeCrashLayer } from '../../../render/fake-crash';
 
@@ -219,7 +219,7 @@ export class GlyphPixels {
         // Paper: the second colour of the cell (clash, glow, the Bang's flood), else the faint tint.
         let pI = R.paperI[i];
         let pr: number, pg: number, pb: number;
-        if (ih === blinkHue && lv > 0) {
+        if (ih === blinkHue && lv > 0 && !blinkExempt(code)) {
           // The slow attribute blink (Visitors): inverse video, ink and paper trade places.
           pr = ir * 0.6;
           pg = ig * 0.6;

@@ -43,6 +43,7 @@ import { TextCache } from './text';
 import { MemMap, MAP_SIDE } from './memmap';
 import { Boundary } from './boundary';
 import { XRAY_LORE_ROWS } from '../../data/lore';
+import { attractOn } from '../visitor-slots';
 
 const CLEAN_MS = 2000;
 
@@ -54,7 +55,7 @@ export interface XRayDeps {
   memory: () => Uint8Array | null;
   /** Patch slot of an object (−1 = its own timbre), if known. The snapshot doesn't carry it. */
   patchOf?: (id: number) => number;
-  /** True while Attract Mode runs (the 24th pip stays dark). Default: idle ≥ 90 s with a Visitor about. */
+  /** True while Attract Mode runs (the 24th pip stays dark). Default: the snapshot's Attract slot (SNAP_ATTRACT, 61). */
   attract?: () => boolean;
   /** Reduced motion (default: the OS setting). */
   reducedMotion?: () => boolean;
@@ -101,7 +102,6 @@ const REGION_TAG: Record<string, string> = {
 
 const FLASH_MS = 1100;
 const FLASH_MAX = 24;
-const IDLE_ATTRACT_MS = 90_000;
 const PIP_POLL_MS = 400;
 const hex2 = (n: number): string => (n & 0xff).toString(16).toUpperCase().padStart(2, '0');
 const hex4 = (n: number): string => (n & 0xffff).toString(16).toUpperCase().padStart(4, '0');
@@ -191,15 +191,12 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
 
   // ── Fingers (the 24th pip) ──
   const fingers = new Set<number>();
-  let lastTouch = performance.now();
   const tt = deps.touchTarget ?? globalThis;
   const onDown = (e: Event): void => {
     fingers.add((e as PointerEvent).pointerId);
-    lastTouch = performance.now();
   };
   const onUp = (e: Event): void => {
     fingers.delete((e as PointerEvent).pointerId);
-    lastTouch = performance.now();
   };
   const onBlur = (): void => fingers.clear();
   const opts: AddEventListenerOptions = { capture: true, passive: true };
@@ -784,7 +781,7 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
     tap.each((d, off) => onEvent(d, off, snap, now));
     ghostGlow = Math.max(0, ghostGlow - dt / 0.6);
     boundary.step(dt, rm ? 2 : 14);
-    const attract = deps.attract?.() ?? (fingers.size === 0 && now - lastTouch > IDLE_ATTRACT_MS && (snap[SH.visitorCount] | 0) > 0);
+    const attract = deps.attract?.() ?? attractOn(snap);
     const pipTarget = attract ? 0 : fingers.size > 0 ? 1 : ghostGlow > 0.02 ? 0.38 * ghostGlow : 0;
     pip24 += (pipTarget - pip24) * Math.min(1, dt / (pipTarget > pip24 ? 0.05 : 0.25));
 

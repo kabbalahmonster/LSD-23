@@ -21,7 +21,7 @@ import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_PO
 import { Kind, Flag, Role } from '../../../core/types';
 import { HDR } from '../../../memory/map';
 import type { VideoFrame } from '../types';
-import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED } from '../shared';
+import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { HorizonCamera, FOCAL, T_OBJ_MAX, T_FLOOR_MAX } from './camera';
 import { FACETS, MESH, MESH_COUNT, MESH_FLOATS, REST_BODY, readHorizonRom } from './mesh';
 
@@ -303,6 +303,8 @@ export class HorizonScene {
   private idIndex = new Map<number, number>();
   private V = new Float64Array(12);
   private P = new Float64Array(3);
+  /** Scratch point for the Visitor helpers (swarmMote, hiveCellPos). */
+  private readonly mp = { x: 0, y: 0 };
   private Q = new Float64Array(3);
   private M = new Float64Array(9);
   private energy = 0;
@@ -1423,6 +1425,11 @@ export class HorizonScene {
       this.surveyor(f, st, o, vx, vy, t, size, r, g, b, bright, emis, jit, dt);
       return;
     }
+    if (type === Visitor.Swarm) {
+      this.swarm(f, st, o, vx, vy, t, size, r, g, b, bright, emis, jit, dt);
+      return;
+    }
+    if (type === Visitor.Hive) this.hiveTiles(f, o, r, g, b, bright);
     const scanning = mesh === MESH.saucer && state === VState.Scanning;
     const bp = scanning ? this.idIndex.get(s[o + OE.visitor.target]) : undefined;
     st.morph += ((bp !== undefined ? 1 : 0) - st.morph) * Math.min(1, dt * 8);
@@ -1540,6 +1547,102 @@ export class HorizonScene {
       this.facet(this.glow, st, 7 + k, 3, cx, cy, cz, R3, Loose.Orbit, 1.4, r, g, b, bright * (0.9 + lit), emis * 0.5, jit, 0.5, false);
     }
     this.lightUnder(x, y, t, size, r, g, b, 0.15 + emis);
+  }
+
+  /**
+   * The Swarm: an octahedral core (8) and its fifteen loose polygons, which fly as the silent boids (e4 flock size, e5 of
+   * them audible Sparks drawn as Sparks). Fifteen is all it has, so a big flock is drawn crudely, one polygon standing
+   * for several boids: this chip's 23. Polygons with no boid to stand for circle the core as any Visitor's cloud does.
+   * They glow up with its hat cloud (its own voice), so the light follows a sound (rule 1).
+   */
+  private swarm(f: VideoFrame, st: ObjState, o: number, x: number, y: number, t: number, size: number, r: number, g: number, b: number, bright: number, emis: number, jit: number, dt: number): void {
+    const s = f.snap;
+    const CORE = REST_BODY[MESH.visitor];
+    const LOOSE = FACETS - CORE;
+    const flock = Math.max(0, Math.min(64, s[o + OF.e4] | 0));
+    const silent = Math.max(0, flock - Math.max(0, s[o + OF.e5] | 0));
+    const shown = Math.min(LOOSE, silent);
+    this.settle(st, Kind.Visitor, CORE, dt, CORE);
+    for (let k = 0; k < LOOSE; k++) {
+      const f2 = CORE + k;
+      st.detach[f2] += ((k < shown ? 0 : 1) - st.detach[f2]) * Math.min(1, dt * 5);
+    }
+    this.body(st, MESH.visitor, x, y, t, size, r, g, b, bright, emis, jit, Loose.Orbit, 1.6, 1, CORE);
+    const vo = f.voices.get(st.id);
+    const rep = f.report;
+    const amp = vo >= 0 && rep ? Math.min(1, rep[vo + VF.amp]) : 0;
+    const cam = this.cam;
+    const P = this.P;
+    cam.point(x, y, t, P);
+    const cx = P[0], cy = P[1], cz = P[2];
+    const R3 = size * t;
+    const V = this.V;
+    const tm = this.clock * (this.reduced ? 0.4 : 1);
+    const I = Math.min(1.3, bright * 0.4 + amp * 0.9);
+    const m = this.mp;
+    for (let k = 0; k < LOOSE; k++) {
+      // Spread the polygons over the whole flock: with more boids than polygons, each stands for a few.
+      const i = shown > 0 && silent > LOOSE ? Math.floor((k * silent) / LOOSE) : k;
+      swarmMote(i, flock, x, y, tm, m);
+      const ts = cam.objectT(m.y, 0.004);
+      const h = 0.0055;
+      const a = tm * (2 + (k % 3)) + k * 2.1;
+      cam.point(m.x + Math.cos(a) * h, m.y + Math.sin(a) * h, ts, V, 0);
+      cam.point(m.x + Math.cos(a + 2.2) * h * 0.7, m.y + Math.sin(a + 2.2) * h * 0.7, ts, V, 3);
+      cam.point(m.x + Math.cos(a + 4.1) * h * 0.7, m.y + Math.sin(a + 4.1) * h * 0.7, ts, V, 6);
+      this.facet(this.glow, st, CORE + k, 3, cx, cy, cz, R3, Loose.Orbit, 1.6, r, g, b, k < shown ? I : bright, emis * 0.5, jit, 0.5, false);
+    }
+    this.lightUnder(x, y, t, size, r, g, b, 0.15 + emis);
+  }
+
+  /**
+   * The Hive's cells (e3 its Pulsar, e4 the 48-bit cells, ring r step s = bit 16r + s): it colonises the floor. Each live
+   * cell is a lit tile on the floor under its place on the first three Beat Rings, and the tile stands up as the
+   * once-a-bar sweep crosses it (that's when it ticks). Floor marks, not the Hive's polygons (its 23 stay its body).
+   * No Pulsar in the snapshot (e3 = -1): only the body, hopping cell to cell.
+   */
+  private hiveTiles(f: VideoFrame, o: number, r: number, g: number, b: number, bright: number): void {
+    const s = f.snap;
+    const ci = this.idIndex.get(s[o + OE.visitor.target]);
+    const cells = s[o + OF.e4];
+    if (ci === undefined || !(cells > 0)) return;
+    const co = SNAP_HEADER + ci * OBJ_STRIDE;
+    const cx = s[co + OF.x];
+    const cy = s[co + OF.y];
+    const sp = this.g.spacing;
+    const bars = s[SH.beat] / (s[SH.beatsPerBar] || 4);
+    const u = (bars - Math.floor(bars)) * 16;
+    const cur = Math.floor(u) % 16;
+    const vo = f.voices.get(s[o + OF.id]);
+    const rep = f.report;
+    const amp = vo >= 0 && rep ? Math.min(1, rep[vo + VF.amp]) : 0;
+    const V = this.V;
+    const m = this.mp;
+    const hw = 0.0075;
+    const k = this.reduced ? 0.4 : 1;
+    for (let ring = 0; ring < 3; ring++) {
+      for (let st = 0; st < 16; st++) {
+        if (!hiveLive(cells, ring, st)) continue;
+        if (this.glow.full(2)) return;
+        hiveCellPos(cx, cy, sp, ring, st, m);
+        const lit = st === cur ? 1 - (u - st) : 0;
+        const hgt = lit * 0.012 * k;
+        // A diamond tile: near and far corners on the floor, the side corners raised while it ticks.
+        this.crestPoint(m.x, m.y - hw, 0, V, 0);
+        this.crestPoint(m.x + hw, m.y, hgt, V, 3);
+        this.crestPoint(m.x, m.y + hw, 0, V, 6);
+        this.crestPoint(m.x - hw, m.y, hgt, V, 9);
+        const I = bright * (0.5 - ring * 0.08) + lit * (0.7 + amp);
+        const R = r * I, G = g * I, B = b * I;
+        this.glow.vert(V[0], V[1], V[2], R, G, B, 0.6);
+        this.glow.vert(V[3], V[4], V[5], R, G, B, 0.6);
+        this.glow.vert(V[6], V[7], V[8], R, G, B, 0.6);
+        this.glow.vert(V[0], V[1], V[2], R, G, B, 0.6);
+        this.glow.vert(V[6], V[7], V[8], R, G, B, 0.6);
+        this.glow.vert(V[9], V[10], V[11], R, G, B, 0.6);
+        this.decoTris += 2;
+      }
+    }
   }
 
   // ───────────────────────── decoration ─────────────────────────
