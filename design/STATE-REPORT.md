@@ -44,8 +44,7 @@ A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md
 5. **Smaller gaps:**
    - Altered patch bytes affect every voice using that patch.
    - Surveyor markers can only be moved by dropping the Surveyor.
-   - An Inspector PATCH on the anchor Pulsar does nothing (guide ticket #0322).
-   - The Kit row always shows Sound A's kit names; Dice CHIP empties Sound B unless pinned; moving a chip between sockets takes several steps.
+   - ~~Inspector PATCH on the anchor~~, ~~Kit row shows Sound A only~~, ~~Dice CHIP empties Sound B~~, ~~moving a chip between sockets takes several steps~~: fixed in Session 5.
 
 ## Operator's Guide
 
