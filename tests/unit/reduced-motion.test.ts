@@ -49,6 +49,16 @@ describe('reduced motion softens field shoves (24 §Safe Light specification)', 
     expect(soft / full).toBeLessThan(0.65);
   });
 
+  it('a reduced-motion change made before the first touch reaches the World (it used to be dropped)', () => {
+    const c = new SimCore({ sampleRate: RATE, wm: WorkingMemory.create(ROM_INSTALLERS, false), governor: (g) => new Governor(g), w: 16 / 9, h: 1, firstVisit: false });
+    c.intent(Intent.setSetting, -1, [SettingId.reducedMotion, 1]);
+    c.runUntil(RATE * 0.05);
+    expect(c.world.reducedMotion).toBe(true);
+    c.intent(Intent.setSetting, -1, [SettingId.reducedMotion, 0]);
+    c.runUntil(RATE * 0.1);
+    expect(c.world.reducedMotion).toBe(false);
+  });
+
   it("the player's setting reaches the World through Intent.setSetting once the world is running", () => {
     expect(shoveSpeed(true, true)).toBeCloseTo(shoveSpeed(true, false), 3);
     expect(shoveSpeed(false, true)).toBeCloseTo(shoveSpeed(false, false), 3);
