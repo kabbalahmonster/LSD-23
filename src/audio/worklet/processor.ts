@@ -15,14 +15,15 @@
  * Recording (post-limiter, pre-volume, src/audio/recorder.ts): with shared memory, every quantum goes into the
  * preallocated PcmRing passed as `processorOptions.record`, which the main thread drains; start/stop is a handshake
  * in the ring, so the audio thread never posts while recording (rule 4). Without shared memory, a pool of
- * preallocated 16-bit buffers is filled and transferred ({ t: 'rec', buf, frames }) and returned ({ t: 'recBuf' });
- * the message object and transfer list are reused, but the clone inside postMessage still allocates (fallback only).
+ * preallocated 16-bit buffers is filled and each full one transferred as a bare ArrayBuffer (no message object to
+ * clone; the transfer list is reused), and returned the same way; the partial last block goes with the stop as
+ * { t: 'rec', buf, frames }, outside the render call.
  * Dropped frames are counted, never hidden: { t: 'recDone', dropped }.
  *
  * Load timer: `performance.now()` when the scope exposes it, else `Date.now()` (see socket-host).
  */
 import { SpscRing, TripleBuffer, SharedBlock, PcmRing, type PcmRingInit } from '../../core/channels';
-import { RecordTap } from '../recorder';
+import { RecordTap, recPoster } from '../recorder';
 import type { ChannelInits } from '../../app/channels';
 import type { MemoryInit } from '../../memory/working-memory';
 import { SocketHost, type HostChannels } from '../socket-host';
@@ -57,9 +58,6 @@ class LsdSocketProcessor extends AudioWorkletProcessor {
   private readonly spareR = new Float32Array(128);
   private postCountdown = FALLBACK_POST_QUANTA;
   private readonly rec: RecordTap;
-  /** Fallback: reused message and transfer list (postMessage still clones them). */
-  private readonly recMsg: { t: 'rec'; buf: Int16Array | null; frames: number } = { t: 'rec', buf: null, frames: 0 };
-  private readonly recXfer: ArrayBuffer[] = [new ArrayBuffer(0)];
 
   constructor(options: { processorOptions: ProcessorOptions }) {
     super(options);
@@ -92,19 +90,17 @@ class LsdSocketProcessor extends AudioWorkletProcessor {
       volume: po.volume ?? 0.7,
     });
     const ring = po.record && po.record.shared ? PcmRing.from(po.record) : null;
-    this.rec = new RecordTap(ring, ring ? null : (buf, frames) => {
-      this.recMsg.buf = buf;
-      this.recMsg.frames = frames;
-      this.recXfer[0] = buf.buffer as ArrayBuffer;
-      this.port.postMessage(this.recMsg, this.recXfer);
-      this.recMsg.buf = null;
-    });
+    this.rec = new RecordTap(ring, ring ? null : recPoster(this.port));
     this.host.tap = (l, r, n) => this.rec.tap(l, r, n);
     this.port.onmessage = (e: MessageEvent) => this.onMessage(e.data);
     this.ch.clock.store(CK.running, 1);
   }
 
-  private onMessage(m: { t: string; [k: string]: unknown }): void {
+  private onMessage(m: { t: string; [k: string]: unknown } | ArrayBuffer): void {
+    if (m instanceof ArrayBuffer) {
+      this.rec.giveBack(m); // a recording block back from the main thread (fallback)
+      return;
+    }
     switch (m.t) {
       case 'notes':
         this.ch.notes.ingest(m.d as Float64Array);

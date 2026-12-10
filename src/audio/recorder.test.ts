@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { PcmRing } from '../core/channels';
 import { OfflineRenderer } from './offline';
 import { Role, Tier } from '../core/types';
-import { RecordSink, RecordTap, REC_CHUNK_FRAMES, REC_ON, REC_POOL, REC_WANT } from './recorder';
+import { RecordSink, RecordTap, REC_CHUNK_FRAMES, REC_ON, REC_POOL, REC_WANT, isRecBlock, recPoster } from './recorder';
 
 const SR = 48000;
 
@@ -195,6 +195,65 @@ describe('Recording without shared memory (the postMessage fallback)', () => {
     }
     recording = false;
     expect(tap.stop()).toBe(0);
+    const frames = await wavFrames(sink.finish());
+    expect(frames.length).toBe(expected.length);
+    for (let i = 0; i < frames.length; i++) if (frames[i] !== expected[i]) throw new Error(`sample ${i}`);
+  });
+
+  it('across a real MessagePort: full blocks travel as bare transferred buffers, come back, and nothing is cloned', async () => {
+    const o = playing();
+    const { port1: worklet, port2: main } = new MessageChannel();
+    const sink = new RecordSink(SR);
+    const expected: number[] = [];
+    let recording = false;
+    let bare = 0;
+    let wrapped = 0;
+    let done: () => void = () => {};
+    const finished = new Promise<void>((res) => (done = res));
+    // The main thread, as src/audio/host.ts does it: copy, then transfer the original back.
+    main.onmessage = (e: MessageEvent) => {
+      let buf: Int16Array;
+      let frames: number;
+      if (isRecBlock(e.data)) {
+        bare++;
+        buf = new Int16Array(e.data);
+        frames = REC_CHUNK_FRAMES;
+      } else if (e.data?.t === 'rec') {
+        wrapped++;
+        buf = e.data.buf;
+        frames = e.data.frames;
+      } else return done();
+      sink.push(buf.slice(0, frames * 2), frames);
+      main.postMessage(buf.buffer, [buf.buffer]);
+    };
+    const sent: Int16Array[] = [];
+    const post = recPoster(worklet);
+    const tap = new RecordTap(null, (b, f) => {
+      sent.push(b);
+      post(b, f);
+    });
+    worklet.onmessage = (e: MessageEvent) => tap.giveBack(e.data);
+    o.host.tap = (l, r, n) => {
+      tap.tap(l, r, n);
+      if (recording) for (let i = 0; i < n; i++) expected.push(toI16(l[i]), toI16(r[i]));
+    };
+    tap.start();
+    recording = true;
+    for (let k = 0; k < 60; k++) {
+      o.render(0.1);
+      await new Promise((res) => setTimeout(res, 2)); // let the buffers go round
+    }
+    recording = false;
+    expect(tap.stop()).toBe(0);
+    worklet.postMessage({ t: 'recDone' });
+    await finished;
+    worklet.close();
+    expect(bare).toBe(Math.floor(expected.length / 2 / REC_CHUNK_FRAMES));
+    expect(wrapped).toBe(1); // the partial last block, with the stop
+    // Transferred, not cloned: every buffer the worklet posted is detached on its side.
+    for (const b of sent) expect(b.buffer.byteLength).toBe(0);
+    // 6 s through a pool of 12 × 0.34 s: it can only have lasted because the buffers came back.
+    expect(bare).toBeGreaterThan(REC_POOL);
     const frames = await wavFrames(sink.finish());
     expect(frames.length).toBe(expected.length);
     for (let i = 0; i < frames.length; i++) if (frames[i] !== expected[i]) throw new Error(`sample ${i}`);
