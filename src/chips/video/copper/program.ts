@@ -20,6 +20,7 @@
  *   +$060  8    write priority per Kind (who keeps their writes on a crowded line)
  *   +$068  8    bar colour register per Kind: a colour index 0..31 of the live palette (palette.ts)
  *   +$070  16   plasma ramp: 16 colour indices of the live palette
+ *   +$080  1    wire mask: XOR a line's lit writes take while Tin Whisker's wire is high there (Cross-Bus, wire.ts)
  *   +$100  512  line wait: signed line slip per line slot (line & 511); 0 = run your own line
  *   +$300  512  line colour mask: XOR applied to that line's lit background writes; 0 = clean
  * Every byte value decodes to something valid, so the decoder is safe for all 256 values.
@@ -38,6 +39,7 @@ export const CP = {
   prio: 0x060,
   barColour: 0x068,
   plasmaRamp: 0x070,
+  wireMask: 0x080,
   wait: 0x100,
   mask: 0x300,
 } as const;
@@ -95,6 +97,8 @@ export interface CopperProgram {
   barColour: Uint8Array;
   /** 16 palette colour indices 0..31. */
   plasmaRamp: Uint8Array;
+  /** Tin Whisker + Copper: the colour mask (same bit layout as `mask`) a line takes while the wire is high. */
+  wireMask: number;
   /** 512 signed line slips. */
   wait: Int8Array;
   /** 512 colour masks. */
@@ -127,6 +131,13 @@ const DEFAULT_PROFILE = [30, 70, 120, 170, 215, 245, 255, 250, 235, 205, 165, 12
 /** Write priority per Kind: Pulse, Spark, Mass, Stream, Pulsar, String, Void (unused), Visitor. */
 const DEFAULT_PRIO = [150, 110, 190, 170, 230, 175, 255, 220];
 
+/**
+ * The wire's colour flip: the top bit of blue (the mask's low two bits are blue's top two). Blue carries the least of
+ * a colour's luminance, so a line the wire crosses changes hue far more than brightness, which keeps a wire that
+ * changes every frame from reading as a strobe. Damage here picks other bits, and Safe Light still follows.
+ */
+export const CLEAN_WIRE_MASK = 0x02;
+
 /** Build the clean program bytes (1,280). */
 export function cleanCopperProgram(): Uint8Array {
   const b = new Uint8Array(COPPER_BYTES);
@@ -139,6 +150,7 @@ export function cleanCopperProgram(): Uint8Array {
   for (let k = 0; k < 8; k++) b[CP.prio + k] = DEFAULT_PRIO[k];
   for (let k = 0; k < 8; k++) b[CP.barColour + k] = PAL.kinds + k;
   for (let i = 0; i < 16; i++) b[CP.plasmaRamp + i] = PAL.ramp + i;
+  b[CP.wireMask] = CLEAN_WIRE_MASK;
   // Line wait and colour mask: all zero (every line runs its own list, in its own colours).
   return b;
 }
@@ -169,6 +181,7 @@ export function newCopperProgram(): CopperProgram {
     prio: new Float32Array(8),
     barColour: new Uint8Array(8),
     plasmaRamp: new Uint8Array(16),
+    wireMask: CLEAN_WIRE_MASK,
     wait: new Int8Array(CP_LINE_SLOTS),
     mask: new Uint8Array(CP_LINE_SLOTS),
     fromMemory: false,
@@ -224,6 +237,7 @@ function decode(m: Uint8Array, o: number, p: CopperProgram): void {
   for (let k = 0; k < 8; k++) p.prio[k] = 0.3 + (m[o + CP.prio + k] / 255) * 0.7;
   for (let k = 0; k < 8; k++) p.barColour[k] = m[o + CP.barColour + k] & 31;
   for (let i = 0; i < 16; i++) p.plasmaRamp[i] = m[o + CP.plasmaRamp + i] & 31;
+  p.wireMask = m[o + CP.wireMask];
   for (let i = 0; i < CP_LINE_SLOTS; i++) {
     const b = m[o + CP.wait + i];
     p.wait[i] = b > 127 ? b - 256 : b;

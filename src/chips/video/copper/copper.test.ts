@@ -1,14 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { SH, OE, RH, Evt } from '../../../core/protocol';
-import { Kind, Flag, VideoChipId } from '../../../core/types';
-import { MEM_SIZE, HDR } from '../../../memory/map';
+import { Kind, Flag, VideoChipId, SoundChipId } from '../../../core/types';
+import { MEM_SIZE, HDR, R, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from '../../../memory/map';
+import { crossBusFor, CROSS_TEXT_BASE, CROSS_TEXT_BYTES, CROSS_WIRE_BASE, CROSS_WIRE_BYTES, CROSS_WIRE_DATA, CROSS_WIRE_MAGIC, VIDEO_MEMORY } from '../../../data/cross-bus';
 import { FlashAnalyser } from '../../../safety/flash-analyser';
 import { installPalettes } from '../palette';
 import { FrameSignals } from '../signals';
 import { createVideoChip, hasVideoChip } from '../registry';
 import type { VideoFrame } from '../types';
 import { CopperList, COPPER_WRITES, LIST_STRIDE } from './list';
-import { COPPER_BASE, CP, installCopperProgram, newCopperProgram, readCopperProgram, cleanCopperProgram } from './program';
+import { COPPER_BASE, CP, CLEAN_WIRE_MASK, installCopperProgram, newCopperProgram, readCopperProgram, cleanCopperProgram } from './program';
+import { WIRE_STALE } from './wire';
 import { Rig, World } from './testkit';
 
 /** Build the list for a frame (program from the frame's memory). */
@@ -480,5 +482,235 @@ describe('Copper: the machine', () => {
     const c = new Copper().frame(w.step());
     expect(c.at(0.2, -0.2)).toBeGreaterThan(200);
     expect(c.at(0.2, -0.3)).toBe(0);
+  });
+});
+
+describe('Copper: Tin Whisker + Copper, the one-bit line flips raster colours (Cross-Bus)', () => {
+  /** A ring as Tin Whisker writes it: magic, head, and `pattern(byteIndex)` in every data byte. */
+  const ring = (mem: Uint8Array, head: number, pattern: (i: number) => number) => {
+    mem[CROSS_WIRE_BASE] = CROSS_WIRE_MAGIC;
+    mem[CROSS_WIRE_BASE + 1] = head;
+    for (let i = CROSS_WIRE_DATA; i < CROSS_WIRE_BYTES; i++) mem[CROSS_WIRE_BASE + i] = pattern(i) & 255;
+  };
+  /** A world with one loud voice (bars on most lines) and Tin Whisker or another chip in socket A. */
+  const scene = (chip: number) => {
+    const w = new World();
+    w.objs.push({ id: 1, kind: Kind.Mass, x: -0.6, y: 0, r: 0.01 });
+    w.vox.push({ id: 1, amp: 0.9, pitch: 110 });
+    w.report[RH.chipA] = chip;
+    w.report[RH.chipB] = -1;
+    return w;
+  };
+  /** Run frames with the head moving each frame (a live wire). Returns the last frame's helper. */
+  const run = (chip: number, pattern: (i: number) => number, frames = 4, extra: Partial<VideoFrame> = {}) => {
+    const mem = new Uint8Array(MEM_SIZE);
+    const w = scene(chip);
+    const c = new Copper();
+    for (let k = 0; k < frames; k++) {
+      ring(mem, CROSS_WIRE_DATA + ((k * 29) % (CROSS_WIRE_BYTES - CROSS_WIRE_DATA)), pattern);
+      c.frame(w.step({ memory: mem, ...extra }));
+    }
+    return { c, mem, w };
+  };
+  const lcg = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 24) & 255;
+
+  it('is a row in the Cross-Bus table: a write range in scratch, clear of every other range', () => {
+    const l = crossBusFor(SoundChipId.TinWhisker, VideoChipId.Copper)!;
+    expect(l.kind).toBe('write');
+    expect([l.start, l.end]).toEqual([CROSS_WIRE_BASE, CROSS_WIRE_BASE + CROSS_WIRE_BYTES]);
+    expect(l.start).toBeGreaterThanOrEqual(R.scratch.start);
+    expect(l.end).toBeLessThanOrEqual(R.scratch.end);
+    expect(R.scratch.heals).toBe(false);
+    expect(l.end <= CROSS_TEXT_BASE || l.start >= CROSS_TEXT_BASE + CROSS_TEXT_BYTES).toBe(true);
+    expect(l.start).toBeGreaterThanOrEqual(SCRATCH_SHARED_DELTA + SCRATCH_SHARED_DELTA_BYTES);
+    // Not inside any video chip's table (those heal; the wire is live data).
+    for (const r of Object.values(VIDEO_MEMORY)) expect(l.end <= r![0] || l.start >= r![1]).toBe(true);
+    // Only Tin Whisker writes it.
+    for (const id of Object.values(SoundChipId)) if (id !== SoundChipId.TinWhisker) expect(crossBusFor(id, VideoChipId.Copper)?.kind ?? 'none').not.toBe('write');
+  });
+
+  it('Tin Whisker seated and the wire high on every line: lit writes change colour, black stays black, the 23 are the same writes', () => {
+    const off = run(SoundChipId.TinWhisker, () => 0).c;
+    const on = run(SoundChipId.TinWhisker, () => 0xff).c;
+    expect(off.list.wire.on).toBe(true);
+    expect(off.list.wire.high).toBe(0);
+    expect(on.list.wire.on).toBe(true);
+    expect(on.list.wire.high).toBe(on.list.lines);
+    let lit = 0;
+    let changed = 0;
+    for (let i = 0; i < off.px.length; i += 4) {
+      const a = off.px[i] + off.px[i + 1] + off.px[i + 2];
+      if (a === 0) {
+        expect(on.px[i] + on.px[i + 1] + on.px[i + 2]).toBe(0);
+        continue;
+      }
+      lit++;
+      if (on.px[i + 2] !== off.px[i + 2]) changed++;
+      expect(on.px[i]).toBe(off.px[i]); // the clean mask flips blue only
+      expect(on.px[i + 1]).toBe(off.px[i + 1]);
+    }
+    expect(lit).toBeGreaterThan(500);
+    expect(changed).toBe(lit);
+    for (let l = 0; l < on.list.lines; l++) expect(on.list.used[l]).toBeLessThanOrEqual(COPPER_WRITES);
+  });
+
+  it('stripes follow the bits: alternate bytes high and low give bands of lines', () => {
+    const { c } = run(SoundChipId.TinWhisker, (i) => (i & 1 ? 0xff : 0));
+    const b = c.list.wire.bits;
+    let edges = 0;
+    for (let l = 1; l < c.list.lines; l++) if (b[l] !== b[l - 1]) edges++;
+    expect(c.list.wire.high).toBeGreaterThan(c.list.lines * 0.4);
+    expect(c.list.wire.high).toBeLessThan(c.list.lines * 0.6);
+    expect(edges).toBeGreaterThan(c.list.lines / 8 - 3);
+  });
+
+  it('only when that pair is seated: another chip, no report, or a ring left by a chip long gone shows nothing', () => {
+    for (const chip of [SoundChipId.Sparrow, SoundChipId.Mnemosyne, SoundChipId.Dust, SoundChipId.Psalm, -1]) {
+      const { c } = run(chip, () => 0xff);
+      expect(c.list.wire.on, `chip ${chip}`).toBe(false);
+    }
+    // Socket B counts too (Daughterboard).
+    const mem = new Uint8Array(MEM_SIZE);
+    const w = scene(SoundChipId.Sparrow);
+    w.report[RH.chipB] = SoundChipId.TinWhisker;
+    const c = new Copper();
+    for (let k = 0; k < 3; k++) {
+      ring(mem, CROSS_WIRE_DATA + k, () => 0xff);
+      c.frame(w.step({ memory: mem }));
+    }
+    expect(c.list.wire.on).toBe(true);
+    // No report (before audio), or no memory (fallback before the Sim posts it).
+    const w2 = scene(SoundChipId.TinWhisker);
+    w2.audio = false;
+    const c2 = new Copper();
+    ring(mem, 9, () => 0xff);
+    c2.frame(w2.step({ memory: mem }));
+    ring(mem, 10, () => 0xff);
+    c2.frame(w2.step({ memory: mem }));
+    expect(c2.list.wire.on).toBe(false);
+    c2.frame(scene(SoundChipId.TinWhisker).step({ memory: null }));
+    expect(c2.list.wire.on).toBe(false);
+    // A still head: the first look is old news, and a head that stops goes dark within WIRE_STALE.
+    const w3 = scene(SoundChipId.TinWhisker);
+    const c3 = new Copper();
+    ring(mem, 40, () => 0xff);
+    for (let k = 0; k < 10; k++) c3.frame(w3.step({ memory: mem }));
+    expect(c3.list.wire.on).toBe(false);
+    mem[CROSS_WIRE_BASE + 1] = 41;
+    c3.frame(w3.step({ memory: mem }));
+    expect(c3.list.wire.on).toBe(true);
+    for (let k = 0; k < Math.ceil(WIRE_STALE * 60) + 1; k++) c3.frame(w3.step({ memory: mem }));
+    expect(c3.list.wire.on).toBe(false);
+    // Closed (magic cleared) shows nothing even while the head moves.
+    mem[CROSS_WIRE_BASE] = 0;
+    for (let k = 0; k < 3; k++) {
+      mem[CROSS_WIRE_BASE + 1] = 50 + k;
+      c3.frame(w3.step({ memory: mem }));
+    }
+    expect(c3.list.wire.on).toBe(false);
+  });
+
+  it('rule 5, one way: building the list writes nothing to Working Memory', () => {
+    const mem = new Uint8Array(MEM_SIZE);
+    installCopperProgram(mem);
+    const rnd = lcg(7);
+    const w = scene(SoundChipId.TinWhisker);
+    const c = new Copper();
+    for (let k = 0; k < 20; k++) {
+      ring(mem, CROSS_WIRE_DATA + k, rnd);
+      const before = mem.slice();
+      c.frame(w.step({ memory: mem }));
+      expect(mem).toEqual(before);
+    }
+    expect(c.list.wire.on).toBe(true);
+  });
+
+  it('safe for any bytes: garbage in the ring, its head and the wire mask never break the list', () => {
+    const rnd = lcg(99);
+    const mem = new Uint8Array(MEM_SIZE);
+    installCopperProgram(mem);
+    const w = scene(SoundChipId.TinWhisker);
+    const c = new Copper();
+    let shown = 0;
+    for (let k = 0; k < 300; k++) {
+      for (let i = 1; i < CROSS_WIRE_BYTES; i++) mem[CROSS_WIRE_BASE + i] = rnd();
+      mem[CROSS_WIRE_BASE + 1] = k & 255; // every head value, in range or not
+      mem[CROSS_WIRE_BASE] = k % 7 ? CROSS_WIRE_MAGIC : rnd();
+      mem[COPPER_BASE + CP.wireMask] = rnd();
+      c.frame(w.step({ memory: mem }));
+      if (c.list.wire.on) shown++;
+      let bad = 0;
+      for (let l = 0; l < c.list.lines; l++) if (c.list.used[l] > COPPER_WRITES || c.list.pos[l * LIST_STRIDE + COPPER_WRITES] !== c.list.used[l]) bad++;
+      expect(bad).toBe(0);
+      expect(c.list.wire.high).toBeLessThanOrEqual(c.list.lines);
+    }
+    expect(shown).toBeGreaterThan(100);
+  }, 60_000);
+
+  it('the wire mask is a register in the program: clean, it decodes to the blue flip; damage there counts like the rest', () => {
+    expect(cleanCopperProgram()[CP.wireMask]).toBe(CLEAN_WIRE_MASK);
+    const p = newCopperProgram();
+    expect(p.wireMask).toBe(CLEAN_WIRE_MASK);
+    const mem = new Uint8Array(MEM_SIZE);
+    installCopperProgram(mem);
+    mem[COPPER_BASE + CP.wireMask] = 0xe0;
+    readCopperProgram(mem, p);
+    expect(p.wireMask).toBe(0xe0);
+    expect(p.damage).toBe(1);
+  });
+
+  it('no allocation per frame: the wire keeps its buffer and the table lookup is remembered', () => {
+    const mem = new Uint8Array(MEM_SIZE);
+    const w = scene(SoundChipId.TinWhisker);
+    const c = new Copper();
+    ring(mem, 5, () => 0xaa);
+    c.frame(w.step({ memory: mem }));
+    const bits = c.list.wire.bits;
+    const links = (c.list.wire as unknown as { links: unknown[] }).links;
+    const link = links[0];
+    expect(link).not.toBeNull();
+    for (let k = 0; k < 30; k++) {
+      ring(mem, CROSS_WIRE_DATA + k, () => 0xaa);
+      c.frame(w.step({ memory: mem }));
+    }
+    expect(c.list.wire.bits).toBe(bits);
+    expect((c.list.wire as unknown as { links: unknown[] }).links[0]).toBe(link);
+  });
+
+  it('a wire that changes every frame stays inside the flash limits (measured before Safe Light acts)', () => {
+    const rnd = lcg(5);
+    const mem = new Uint8Array(MEM_SIZE);
+    installCopperProgram(mem);
+    const w = scene(SoundChipId.TinWhisker);
+    w.vox.push({ id: 2, amp: 0.9, pitch: 440 }, { id: 3, amp: 0.9, pitch: 880 });
+    const c = new Copper();
+    const a = new FlashAnalyser();
+    let flagged = 0;
+    for (let k = 0; k < 180; k++) {
+      // Worst case: every line flips on alternate frames.
+      ring(mem, CROSS_WIRE_DATA + (k % 200), k & 1 ? () => 0xff : () => 0);
+      const f = w.step({ memory: mem });
+      c.frame(f);
+      if (a.pushFrame({ width: c.list.width, height: c.list.lines, data: c.px }, f.dt) > a.areaLimit) flagged++;
+    }
+    expect(c.list.wire.on).toBe(true);
+    expect(flagged).toBe(0);
+    void rnd;
+  });
+
+  it('reduced motion: the stripes are re-read about ten times a second, not every frame', () => {
+    const mem = new Uint8Array(MEM_SIZE);
+    const w = scene(SoundChipId.TinWhisker);
+    const c = new Copper();
+    let changes = 0;
+    let last = -1;
+    for (let k = 0; k < 60; k++) {
+      ring(mem, CROSS_WIRE_DATA + k, () => (k & 1 ? 0xff : 0));
+      c.frame(w.step({ memory: mem, reducedMotion: true }));
+      if (c.list.wire.high !== last) changes++;
+      last = c.list.wire.high;
+    }
+    expect(changes).toBeGreaterThan(4);
+    expect(changes).toBeLessThan(16);
   });
 });
