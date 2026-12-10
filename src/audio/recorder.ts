@@ -8,8 +8,10 @@
  * Stop is complete when ON reads 0, so the last frames before it are never lost.
  *
  * Without shared memory: the worklet fills a pool of preallocated 16-bit buffers and transfers each full one to the
- * main thread, which sends it back. The message object and transfer list are reused, but `postMessage` still
- * structured-clones the message (an allocation inside the browser): the unavoidable cost of fallback mode.
+ * main thread, which copies it and transfers it back. A full block is posted as the bare ArrayBuffer (no wrapper
+ * object to clone, only the transfer; its length says it's full) about three times a second (16 k frames); only the
+ * partial last block, posted by the stop message outside the render call, goes as { t: 'rec', buf, frames }. The
+ * transfer list is reused; what's left inside postMessage is the browser's own small bookkeeping (fallback only).
  *
  * Either way frames are never reordered, and never dropped silently: a full ring (main thread stalled for
  * ~10 s) or an empty pool (fallback) drops whole blocks and counts their frames; the count comes back with the WAV.
@@ -19,14 +21,31 @@ import { wavHeader, wavPartsFromInt16 } from './wav';
 
 /** Ring size: 2^19 frames ≈ 10.9 s at 48 kHz (2 MB), longer than any background-tab timer throttle. */
 export const REC_RING_FRAMES = 1 << 19;
-/** Fallback block size and pool. */
-export const REC_CHUNK_FRAMES = 4096;
+/** Fallback block size and pool: 16 k frames ≈ 0.34 s at 48 kHz per post, and ≈ 4 s of slack (768 KB) in the pool. */
+export const REC_CHUNK_FRAMES = 16384;
 export const REC_POOL = 12;
+/** Fallback: is this message from the worklet a full recording block (a bare, transferred ArrayBuffer)? */
+export function isRecBlock(m: unknown): m is ArrayBuffer {
+  return m instanceof ArrayBuffer && m.byteLength === REC_CHUNK_FRAMES * 4;
+}
 /** AUX words of the ring. */
 export const REC_WANT = 0;
 export const REC_ON = 1;
 /** The 23-minute cap. */
 export const REC_CAP_S = 23 * 60;
+
+/**
+ * Fallback: the worklet's poster for RecordTap. A full block goes as the bare buffer (transferred, nothing to clone);
+ * the partial last one (from `stop`, outside the render call) as { t: 'rec', buf, frames }. The transfer list is reused.
+ */
+export function recPoster(port: { postMessage(m: unknown, transfer: Transferable[]): void }): (buf: Int16Array, frames: number) => void {
+  const xfer: ArrayBuffer[] = [new ArrayBuffer(0)];
+  return (buf, frames) => {
+    xfer[0] = buf.buffer as ArrayBuffer;
+    if (frames === REC_CHUNK_FRAMES) port.postMessage(xfer[0], xfer);
+    else port.postMessage({ t: 'rec', buf, frames }, xfer);
+  };
+}
 
 /** Audio-thread side. Construct before running; `tap` is called with every rendered block. */
 export class RecordTap {
@@ -41,7 +60,7 @@ export class RecordTap {
 
   constructor(
     readonly ring: PcmRing | null,
-    /** Fallback: hand a filled buffer to the main thread (transferring it). */
+    /** Fallback: hand a filled buffer to the main thread (transferring it). `frames` < REC_CHUNK_FRAMES only from `stop`. */
     private readonly post: ((buf: Int16Array, frames: number) => void) | null = null,
   ) {
     if (!ring) for (let i = 0; i < REC_POOL; i++) this.pool.push(new Int16Array(REC_CHUNK_FRAMES * 2));
@@ -95,9 +114,10 @@ export class RecordTap {
     this.pos = 0;
     return this.dropped;
   }
-  /** A buffer the main thread sent back. */
-  giveBack(b: Int16Array): void {
-    if (b && b.length === REC_CHUNK_FRAMES * 2 && this.pool.length < REC_POOL) this.pool.push(b);
+  /** A buffer the main thread sent back (an Int16Array, or its bare ArrayBuffer). */
+  giveBack(b: Int16Array | ArrayBuffer): void {
+    const v = b instanceof ArrayBuffer ? (b.byteLength === REC_CHUNK_FRAMES * 4 ? new Int16Array(b) : null) : b;
+    if (v && v.length === REC_CHUNK_FRAMES * 2 && this.pool.length < REC_POOL) this.pool.push(v);
   }
 }
 

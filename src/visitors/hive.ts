@@ -8,6 +8,10 @@
  *
  * Sound: on each step with a live cell it strikes its own body (its Medium hat claim) from that
  * cell, the inner ring loudest. Tap a cell to add or kill it; raise Heat to speed it up.
+ *
+ * No Pulsar on screen: it is its own centre. It sits on its spot (where it landed, or where it was
+ * last dropped) with the rings round itself, and the snapshot's e3 is its own id, so every video
+ * chip draws the cells round its body with no special case.
  */
 import { Kind } from '../core/types';
 import { ringSpacing } from '../core/units';
@@ -47,7 +51,7 @@ export function unpackCells(v: number, out: number[] = [0, 0, 0]): number[] {
 
 export class Hive extends VisitorBase {
   readonly cells = [0, 0, 0];
-  /** The Pulsar it colonises (−1: its own spot). */
+  /** The Pulsar it colonises (−1: its own spot; the snapshot then carries its own id). */
   centre = -1;
   cx = 0;
   cy = 0;
@@ -182,13 +186,15 @@ export class Hive extends VisitorBase {
         }
       }
       const dur = Math.max(0.02, ((at - t) / tr.sampleRate) * 0.8);
-      if (inner >= 0) {
-        if (!s.calm) this.strikeSelf(at, Math.min(0.85, RING_GAIN[inner] + 0.1 * (live - 1)) * (0.75 + 0.25 * this.mood));
-        this.cellPos(inner, next, this.tmp);
-      } else this.cellPos(1, next, this.tmp);
-      this.moveTo(this.tmp.x, this.tmp.y, dur);
+      if (inner >= 0 && !s.calm) this.strikeSelf(at, Math.min(0.85, RING_GAIN[inner] + 0.1 * (live - 1)) * (0.75 + 0.25 * this.mood));
+      if (this.centre < 0) {
+        // Its own centre: stay on the spot so the rings drawn round the body are where the cells are.
+        this.tmp.x = this.spotX;
+        this.tmp.y = this.spotY;
+      } else this.cellPos(inner >= 0 ? inner : 1, next, this.tmp);
+      if (this.tmp.x !== this.bx || this.tmp.y !== this.by) this.moveTo(this.tmp.x, this.tmp.y, dur);
     }
-    this.body.vtarget = this.centre;
+    this.body.vtarget = this.centre >= 0 ? this.centre : this.body.id;
     this.body.vaux = packCells(this.cells);
     this.body.vaux2 = step;
   }
@@ -208,6 +214,13 @@ export class Hive extends VisitorBase {
       }
     }
     return false;
+  }
+
+  /** Dropped with no Pulsar about: its spot (its centre) is where it was put down. */
+  protected override onDropped(time: number): void {
+    super.onDropped(time);
+    this.spotX = this.bx;
+    this.spotY = this.by;
   }
 
   protected override onFed(): void {

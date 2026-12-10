@@ -52,7 +52,7 @@ export const VState = {
   Answering: 13,
   /** Gardener: growing (e3 = newest String, e4 = Strings grown, e5 = Strings planned). */
   Growing: 14,
-  /** Hive: cells on three Beat Rings (e3 = centre Pulsar, e4 = cells, 48 bits: ring r step s = bit 16r + s, e5 = sweep step). */
+  /** Hive: cells on three Beat Rings (e3 = centre Pulsar, or its own id when there's none: it then sits on its spot, e4 = cells, 48 bits: ring r step s = bit 16r + s, e5 = sweep step). */
   Colonising: 15,
   /** Oracle: waiting for the reading (e4 = bars to the next one). */
   Waiting: 16,
