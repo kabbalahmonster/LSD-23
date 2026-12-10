@@ -153,6 +153,8 @@ export const TUNING = {
   visitorPriority: 0.25,
   /** Collision strike strength scale. */
   collisionStrength: 1,
+  /** Annihilation: strength of the noise crack laid over the full-impulse collision hit. */
+  annihilateCrack: 1,
   /** Slow Epoch filter drift (Op.busTone): the master low-pass's cutoff at mid-arc, from open (see BUS_TONE_OPEN_HZ). */
   slowToneLowHz: 2500,
   /** Flight Plan: numbers glide from the old Dimension to the new one over this many bars after the load. */
@@ -1583,6 +1585,7 @@ export class Governor {
   }
 
   private onCollision(e: WorldEvent): void {
+    if (e.b === 1) return this.onAnnihilate(e);
     const a = this.world.get(e.id);
     const b = e.other >= 0 ? this.world.get(e.other) : undefined;
     if (!a) return;
@@ -1609,6 +1612,22 @@ export class Governor {
       if (this.voices.has(vid)) st = this.play(e.time, vid, role, e.x, e.y, s, 0, -1, big, big.owner, big.kind, big.id);
     }
     if (b && this.voices.has(this.voiceIdFor(a)) && this.voices.has(this.voiceIdFor(b))) this.req.couple(st, this.voiceIdFor(a), this.voiceIdFor(b), imp, TUNING.coupleS);
+  }
+
+  /**
+   * Annihilation (World collision with b = 1): the smaller Mass (or both) has already died, but its voice
+   * lives until its death event, which comes after. A full-impulse hit plus a noise crack on the
+   * survivor's voice if it has one, else on the wreck's: the normal quantize and density path.
+   */
+  private onAnnihilate(e: WorldEvent): void {
+    const alive = [e.id, e.other].filter((id) => id >= 0 && this.voices.has(id) && ((this.world.get(id)?.flags ?? Flag.Dying) & Flag.Dying) === 0);
+    const voiced = alive.length ? alive : [e.id, e.other].filter((id) => id >= 0 && this.voices.has(id));
+    const vid = voiced[0];
+    if (vid === undefined) return;
+    const m = this.world.get(vid);
+    const owner = m ? m.owner : 0;
+    const st = this.play(e.time, vid, collisionRole(1), e.x, e.y, TUNING.collisionStrength, 0, -1, m, owner, Kind.Mass, vid);
+    this.play(st, vid, Role.Hat, e.x, e.y, TUNING.annihilateCrack, ON_TIME, -1, m, owner, Kind.Mass, vid);
   }
 
   private onEdge(e: WorldEvent): void {

@@ -25,7 +25,7 @@ function scene(crunch: number) {
   const free: Body[] = [];
   for (const [x, y] of [[0.1, 0.4], [-0.1, -0.4]] as const) {
     const m = w.createMass(x, y, 0.03, 0, 0, false)!;
-    w.free(m, 0, 0);
+    m.flags |= Flag.Free;
     free.push(m);
   }
   w.createSparks(0, 0.1, 0.3, 0, 3, 0);

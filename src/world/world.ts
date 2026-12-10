@@ -12,7 +12,7 @@
  * Event conventions (WorldEvent.a / .b where the contract leaves them open):
  *  - strike:      a = echo (0/1), b = 1 if a direct touch (strikeObject), 2 if a String crossing.
  *  - pulsarFire:  a = ring kind (0 plain, 1 K, 2 S, 3 X), b = step 0..15; strength = 1 striking, 0 sound-and-light only.
- *  - collision:   a = kind of B; strength = normalised impulse.
+ *  - collision:   a = kind of B; strength = normalised impulse; b = 1 when it annihilated (1 if either died).
  *  - edgeHit:     a = edge (0 L, 1 R, 2 B, 3 T).
  *  - fuse:        id = result, other = absorbed.  split: id = original, other = new fragment.
  *  - swallow:     id = swallowed, other = Void; a = first DAC page, b = page count for this capture.
@@ -47,7 +47,7 @@ const PulsarRate = RateNS;
 const Evt = EvtNS;
 const T = TUNING;
 
-export const DiedBy = { cooled: 0, fused: 1, swallowed: 2, deleted: 3, evicted: 4, absorbed: 5, cancelled: 6, panic: 7, pulseEnd: 8 } as const;
+export const DiedBy = { cooled: 0, fused: 1, swallowed: 2, deleted: 3, evicted: 4, absorbed: 5, cancelled: 6, panic: 7, pulseEnd: 8, annihilated: 9 } as const;
 export const HoldState = { Running: 0, Hold: 1, Stopped: 2 } as const;
 export const CrunchPhase = { None: 0, Crunching: 1, Released: 2, Bang: 3 } as const;
 const crunchingNow = (p: number): boolean => p === CrunchPhase.Crunching || p === CrunchPhase.Released;
@@ -2151,10 +2151,25 @@ export class World implements WorldAccess {
         this.fuse(a, b);
         return;
       }
+      // Annihilation (owner, 2026-12-10): a Mass–Mass impact this fast destroys the smaller (both, if
+      // they're close in size and it's faster still). The survivor recoils; the wreck becomes Sparks.
+      const thr = noFuseSplit || b.kind !== Kind.Mass || (a.flags | b.flags) & Flag.Held ? Infinity : this.annihilateSpeed();
+      const annihilate = relSpeed >= thr;
       a.vx -= J * invA * nx;
       a.vy -= J * invA * ny;
       b.vx += J * invB * nx;
       b.vy += J * invB * ny;
+      if (annihilate) {
+        const back = (overlap / Math.max(1e-6, -vn)) / Math.max(1e-6, this.laws.timeMul);
+        const tc = clamp(this.t1 - back * this.transport.sampleRate, this.t0, this.t1);
+        const small = a.mass <= b.mass ? a : b;
+        const other = small === a ? b : a;
+        const both = other.mass <= small.mass * T.annihilateBothRatio && relSpeed >= thr * T.annihilateBothMul;
+        this.events.push(Evt.collision, tc, a.id, b.id, a.x + nx * a.radius, a.y + ny * a.radius, 1, a.kind, b.kind, 1);
+        this.annihilate(small, relSpeed, tc);
+        if (both) this.annihilate(other, relSpeed, tc);
+        return;
+      }
       // Spin from the tangential component (visual / vibrato).
       const vt = -rvx * ny + rvy * nx;
       if (a.kind === Kind.Mass && invA > 0) a.spin = clamp(a.spin + vt * 2, -20, 20);
@@ -2180,6 +2195,43 @@ export class World implements WorldAccess {
       b.x += nx * overlap * (invB / sum);
       b.y += ny * overlap * (invB / sum);
     }
+  }
+
+  /** Annihilation threshold (su/s relative speed): higher at Locked, lowest at Feral (owner, 2026-12-10). */
+  private annihilateSpeed(): number {
+    const k = !this.hooks.parkingEnabled() ? T.annihilateFeral : this.hooks.captureBand() >= 0.06 - 1e-9 ? T.annihilateLocked : 1;
+    return T.annihilateSpeed * k;
+  }
+
+  /**
+   * Destroy a Mass in an impact: it dies at once (its units return to the pool through the Governor's
+   * release) and throws up to annihilateSparks audible Sparks, only into free population room (nothing
+   * else is evicted), radiating at a fraction of the impact speed.
+   */
+  private annihilate(m: Body, relSpeed: number, time: number): void {
+    if (m.gone) return;
+    let audible = 0;
+    for (const b of this.bodies) if (!b.gone && b.kind === Kind.Spark && b.flags & Flag.Audible) audible++;
+    const n = Math.max(0, Math.min(T.annihilateSparks, this.limitOf(Kind.Spark) - audible));
+    const a0 = this.rng.range(0, TWO_PI);
+    for (let i = 0; i < n; i++) {
+      const sp = this.alloc(Kind.Spark, time, m.owner);
+      const ang = a0 + (TWO_PI * i) / n + this.rng.range(-0.3, 0.3);
+      const v = relSpeed * T.annihilateSparkSpeed * (1 + this.rng.range(-T.sparkSpeedJitter, T.sparkSpeedJitter));
+      sp.x = m.x + Math.cos(ang) * m.radius;
+      sp.y = m.y + Math.sin(ang) * m.radius;
+      sp.vx = m.vx * 0.3 + Math.cos(ang) * v;
+      sp.vy = m.vy * 0.3 + Math.sin(ang) * v;
+      sp.px = sp.x;
+      sp.py = sp.y;
+      sp.radius = T.sparkRadius;
+      sp.mass = sp.radius * sp.radius;
+      sp.flags |= Flag.Audible | Flag.Free | (m.flags & (Flag.Temporary | Flag.GhostMade));
+      sp.halfLife = T.hlSpark;
+      sp.temperature = Math.max(sp.temperature, m.temperature);
+      this.born(sp, time);
+    }
+    this.kill(m, time, DiedBy.annihilated, T.fadeS);
   }
 
   private fuse(a: Body, b: Body): void {
@@ -2300,7 +2352,8 @@ export class World implements WorldAccess {
     const mode = this.laws.edges;
     const hw = this.w / 2;
     const hh = this.h / 2;
-    const e = Math.max(this.laws.elasticity, this.laws.restitutionFloor);
+    // Walls are lively (owner, 2026-12-10: thrown matter keeps moving): at least edgeRestitution, whatever the Elasticity.
+    const e = Math.max(this.laws.elasticity, this.laws.restitutionFloor, T.edgeRestitution);
     for (const b of this.bodies) {
       if (b.gone) continue;
       if (b.kind === Kind.Stream) {
