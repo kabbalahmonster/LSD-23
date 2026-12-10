@@ -615,3 +615,7 @@ H12 Silent and Blindfold, H13 Ten-Minute, and an H2 re-try after the latency fix
 
 ### Swarm and Hive on the last four chips (specialist report, merged)
 - Prism: mote sprites take turns with matter (fingers and Void cores claim first); cells are 2×2 ring blocks using no sprite slots. Cathode: short strokes along each boid's path, costing beam. Copper: one-line ticks and two-line spans at decoration priority, only from writes left after everything audible. Silt: single pixels and 3×3 dithered blocks through the 23-row refresh. 9 new tests in `visitor-draw.test.ts`. Guide Section 10 updated (rev 5 of REV 23).
+
+### Owner decisions (2026-12-10)
+- **D55:** Cathode's phosphor and scope registers get a Chip panel control. Built by a specialist (below, when merged).
+- **D56:** Silt is the calm, low-stimulation option in guide Section 14. Worded without a battery claim, since power hasn't been measured.

@@ -102,6 +102,8 @@
 | D52 | **The design has an Operator's Guide, updated with every change a player can notice.** It's a full, accurate manual in the voice of an excited intern, kept separate from the hidden Service Manual ([25](25-operators-guide-guide.md)). It takes nothing away from the first minute: no text before first touch, and it's never required. Limits approved by the owner: no imitation or naming of its influences, the 24th-operator secret is kept, safety is written plainly, only built things are documented, and the joke never hides the instruction. | Owner |
 | D53 | **Embed easter eggs where the opportunity presents itself** ([18](18-lore.md)). Never required, never explained. `OPERATOR 24 ... NO RESPONSE` stays on the boot screen. | Owner |
 | D54 | **Each chip gets a datasheet, viewable through a browser inside the app,** with the look of a technical spec sheet. Low priority, near the end of Phase 4, after H15 settles which chips stay. Prefer generating sheets from each chip's descriptor, so they can't drift. | Owner |
+| D55 | **Cathode's phosphor colour and scope mode get a touch control in the Chip panel** (rule 11), like a sound chip's controls. Auto phosphor stays the default. | Owner |
+| D56 | **Silt is presented as the calm, low-stimulation option** in the Operator's Guide's Accessibility section. Safe Light still runs after it; it never replaces it. No measured battery claim until it's measured. | Owner |
 
 ## Accepted risks
 

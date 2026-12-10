@@ -205,7 +205,7 @@ Every chip gets the same report from the sound chip. Each one has to answer the 
 
 **Best for:** Chiptune, Punk, Boom Bap.
 
-**A hidden strength:** Silt softens flashes by design and should use very little power, and its high-contrast look may hold up well in sunlight. **It's the natural low-stimulation and battery-saver option,** and it should be offered as one once tested. Safe Light still applies, since a full redraw could still roll across the screen about 10 times a second.
+**A hidden strength:** Silt softens flashes by design and should use very little power, and its high-contrast look may hold up well in sunlight. **It's the natural low-stimulation and battery-saver option,** and it's offered as one in the Operator's Guide (D56). Safe Light still applies, since a full redraw could still roll across the screen about 10 times a second.
 
 ---
 
