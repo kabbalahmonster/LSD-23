@@ -86,7 +86,7 @@ describe.skipIf(!OUT)('contact sheet (LSD_SHOTS)', () => {
 
   it('Cathode (CPU reference tube)', { timeout: 600_000 }, () => {
     mkdirSync(OUT, { recursive: true });
-    const more = [...scenes, { key: 'scope', opts: {}, t: 6.2, scope: 2 }, { key: 'overlay-duo', opts: {}, t: 6.2, scope: 1, phosphor: 4 }, { key: 'amber', opts: {}, t: 6.2, phosphor: 2 }];
+    const more = [...scenes, { key: 'overlay-duo', opts: {}, t: 6.2, scope: 1, phosphor: 4 }, { key: 'amber', opts: {}, t: 6.2, phosphor: 2 }];
     for (const sc of more as Array<(typeof scenes)[number] & { scope?: number; phosphor?: number }>) {
       const w = sc.w ?? 16 / 9;
       const h = sc.h ?? 1;

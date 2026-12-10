@@ -346,7 +346,8 @@ export class CathodeBeam {
     this.fixedN = this.np;
     const scopeMode = this.rom.scope;
 
-    if (scopeMode !== 2) {
+    // The world is always drawn (rule 1, D57); the scope trace only ever overlays it.
+    {
       // Beat Rings: dotted, the ring of the beat about to land a little brighter.
       const ringA = f.hasWorld ? s[SH.ringAlpha] : 0;
       const spacing = snapSpacing(s);
@@ -396,7 +397,7 @@ export class CathodeBeam {
       }
       this.particles(motion);
     }
-    if (scopeMode > 0) this.scope(f, scopeMode === 1 ? 0.55 : 1);
+    if (scopeMode > 0) this.scope(f, 0.55);
     this.applyBudget(f, motion);
   }
 

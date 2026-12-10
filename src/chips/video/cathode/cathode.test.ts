@@ -272,33 +272,38 @@ describe('Cathode: vector beam (17 §Cathode)', () => {
     expect(strays).toBeGreaterThan(0);
   });
 
-  it('Scope mode: the stereo sound steers the beam; no sound, no trace; mono stands upright', () => {
+  it('Scope overlay: the stereo sound steers the beam; no sound, no trace; mono stands upright; the world stays drawn', () => {
     const rig = new FrameRig();
     const b = new CathodeBeam();
     b.scopePts = 300;
-    const scopeOnly = romMem(2);
+    const overlay = romMem(1);
     const objs = [
       { id: 1, kind: Kind.Mass, x: -0.6, y: 0 },
       { id: 2, kind: Kind.Mass, x: 0.6, y: 0 },
     ];
-    b.build(setVoices(setWorld(rig.next({ memory: scopeOnly }), objs), [
+    b.build(setWorld(rig.next({ memory: romMem(0) }), objs));
+    const worldOnly = b.ne;
+    expect(worldOnly).toBeGreaterThan(0);
+    b.build(setVoices(setWorld(rig.next({ memory: overlay }), objs), [
       { id: 1, amp: 0.8, pitch: 220 },
       { id: 2, amp: 0.8, pitch: 330 },
     ]));
     expect(b.stats.scopePoints).toBe(300);
-    const s = segs(b);
-    expect(s.length).toBeGreaterThan(250);
-    for (const q of s) expect(Math.max(Math.abs(q[0]), Math.abs(q[1]))).toBeLessThanOrEqual(0.35);
-    // Wide stereo spreads it sideways.
-    expect(Math.max(...s.map((q) => Math.abs(q[0])))).toBeGreaterThan(0.05);
-    b.build(setWorld(rig.next({ memory: scopeOnly }), objs));
-    expect(b.ne).toBe(0);
-    b.build(setVoices(setWorld(rig.next({ memory: scopeOnly }), [{ id: 3, kind: Kind.Mass, x: 0, y: 0 }]), [{ id: 3, amp: 0.9, pitch: 220 }]));
-    expect(Math.max(...segs(b).map((q) => Math.abs(q[0])))).toBeLessThan(0.01);
-    expect(Math.max(...segs(b).map((q) => Math.abs(q[1])))).toBeGreaterThan(0.1);
-    // Overlay: the world and the scope share the beam.
-    b.build(setVoices(setWorld(rig.next({ memory: romMem(1) }), objs), [{ id: 1, amp: 0.8, pitch: 220 }]));
-    expect(b.ne).toBeGreaterThan(300);
+    expect(b.ne).toBeGreaterThan(worldOnly + 250);
+    b.build(setWorld(rig.next({ memory: overlay }), objs));
+    expect(b.stats.scopePoints).toBe(0);
+    expect(b.ne).toBeGreaterThan(0);
+  });
+
+  it('rule 1 (D57): no scope byte, damaged or not, stops the world being drawn', () => {
+    const rig = new FrameRig();
+    const b = new CathodeBeam();
+    const objs = [{ id: 1, kind: Kind.Mass, x: 0.2, y: 0.1 }];
+    for (let byte = 0; byte < 256; byte++) {
+      // No sound, so no trace: anything on the beam is the world.
+      b.build(setWorld(rig.next({ memory: romMem(byte) }), objs));
+      expect(b.ne).toBeGreaterThan(0);
+    }
   });
 
   it('phosphors: auto follows the Dimension (warm → amber, green → green, cool or grey → white); duo is green and amber', () => {

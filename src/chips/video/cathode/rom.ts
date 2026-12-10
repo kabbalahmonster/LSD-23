@@ -5,7 +5,8 @@
  * Layout (video region, owned by Video), $8800–$8FFF:
  *   +$00  'C', version
  *   +$02  phosphor   enum 5: auto (from the Dimension), green, amber, white, duo (two-colour overlay)
- *   +$03  scope      enum 3: off, overlay (the sound draws itself behind the world), scope only
+ *   +$03  scope      enum 2: off, overlay (the sound draws itself behind the world). There is no scope-only mode:
+ *                    the world is always drawn (rule 1; owner, D57), so no byte, damaged or not, can hide it.
  *   +$04  focus      0.7..1.6 × the beam's width
  *   +$10  shape table: 64 × 2-byte offsets (little-endian, from $8800, masked to the 2 KB block)
  *   +$90  shape data: (x, y) byte pairs
@@ -27,7 +28,7 @@ const PEN_UP = 0x80;
 const END = 0xc0;
 
 export const PHOSPHOR = ['auto', 'green', 'amber', 'white', 'duo'] as const;
-export const SCOPE = ['off', 'overlay', 'scope'] as const;
+export const SCOPE = ['off', 'overlay'] as const;
 
 /** Shape numbers. Font glyphs start at FONT. */
 export const SH_ = { star: 0, saucer: 1, cross: 2, diamond: 3, pin: 4, chevron: 5 } as const;
