@@ -20,7 +20,9 @@ import { loadSettings, saveSettings, effectiveReducedMotion } from '../ui/settin
 import type { MemoryInit } from '../memory/working-memory';
 import { CK, SH, Intent } from '../core/protocol';
 import { validateCartridge, decodeShareFragment, catalogueNumber, type Cartridge, type CartridgeObject } from '../storage/cartridge';
-import { saveCartridge, loadCartridge, stashAutosaveForRollback, parkSession, unparkSession, AUTOSAVE_KEY } from '../storage/db';
+import { saveCartridge, loadCartridge, stashAutosaveForRollback, peekRollback, swapRollback, parkSession, unparkSession, AUTOSAVE_KEY } from '../storage/db';
+import { Gravity } from '../core/types';
+import { ShakeSensor } from './shake';
 
 const AUTOSAVE_MS = 23_000;
 const RECENT_MS = 4_000;
@@ -174,12 +176,20 @@ async function boot(): Promise<void> {
     if (wl && !wakeLock) void wl.request('screen').then((l) => (wakeLock = l)).catch(() => undefined);
   };
 
+  // Shake to Reseat (13, #0207): opt-in from the SERVICE MENU, never listening before the first touch. The same
+  // Reseat as the key. Ignored while Gravity is Tilt, where shaking the snow globe is the point.
+  const shake = new ShakeSensor(
+    () => ui?.send(Intent.reseat),
+    () => !ui?.state.started || ui.state.laws.gravity === Gravity.Tilt,
+  );
+
   const input = attachInput(canvas, channels, {
     oneFinger: settings.oneFinger,
     haptics: settings.haptics,
     firstTouch: () => {
       void startAudio();
       requestImmersion();
+      if (ui?.settings.shakeReseat) shake.want(true);
       if (!settings.visited) {
         settings.visited = true;
         saveSettings(settings);
@@ -188,6 +198,7 @@ async function boot(): Promise<void> {
     activation: () => {
       if (wantAudio && engine && engine.context.state !== 'running' && !document.hidden) void engine.resume().catch(() => undefined);
       if (fallback) pumpIntents();
+      shake.activation();
     },
   });
 
@@ -211,11 +222,36 @@ async function boot(): Promise<void> {
       inserting = true; // No autosave may land on top of it on the way out.
       void saveCartridge(AUTOSAVE_KEY, c).then(() => location.reload());
     },
+    // The rollback slot (#0184): the universe a shared link replaced comes back, and the one being left (built from
+    // the Clean Image, so damage is never saved) takes its place in the slot. Then it reboots into it, like a Cartridge.
+    onRollback: () => {
+      if (inserting) return;
+      inserting = true;
+      void (async () => {
+        let current: Cartridge | null = null;
+        try {
+          current = await buildCartridge();
+        } catch {
+          current = null;
+        }
+        if (await swapRollback(current ?? cart)) return location.reload();
+        inserting = false;
+        ui?.notice('ROLLBACK REFUSED. THE SLOT IS AS IT WAS.');
+      })();
+    },
     onSettings: (s, changed) => {
+      if ('shakeReseat' in changed) {
+        if (s.shakeReseat) shake.request(); // inside the toggle's tap, so iOS may ask
+        else shake.want(false);
+      }
       if ('safeLight' in changed || 'reducedMotion' in changed) renderer.setSettings({ safeLight: s.safeLight, reducedMotion: effectiveReducedMotion(s) });
     },
   });
   if (cartError) ui.showFault('cartridge');
+  shake.subscribe((st) => ui && (ui.state.shakeStatus = st));
+  void peekRollback().then((r) => {
+    if (r && ui) ui.state.rollback = { title: r.label.title, catalogue: r.label.catalogue };
+  });
   // What the Sim doesn't take at init: the Chip panel's pick, through the same Intent it sends.
   if (cart && cart.kit >= 0) ui.send(Intent.setKit, cart.kit);
 

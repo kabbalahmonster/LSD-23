@@ -11,6 +11,21 @@
   import { ICON } from './font/charrom';
   import { SERVICE_MANUAL } from '../data/lore';
 
+  /** The Operator's Guide (docs/OPERATORS-GUIDE.md), rendered to HTML at build time (tools/guide-plugin.ts). */
+  const GUIDE = { path: 'operators-guide.html', label: "OPERATOR'S GUIDE", part: 'LSD-OG-0023' } as const;
+
+  const shakeNote = $derived(
+    !ui.settings.shakeReseat
+      ? 'Three firm shakes'
+      : ui.shakeStatus === 'live'
+        ? 'Listening'
+        : ui.shakeStatus === 'absent'
+          ? 'Not on this device'
+          : ui.shakeStatus === 'denied'
+            ? 'Motion refused'
+            : 'Tap the void',
+  );
+
   let confirming = $state(false);
   let keepBtn: HTMLButtonElement | undefined = $state();
   let root: HTMLElement | undefined = $state();
@@ -85,6 +100,15 @@
         on={ui.settings.midi}
         onchange={(v) => actions.setSettings({ midi: v })}
       />
+      <Toggle label="Shake to Reseat" note={shakeNote} on={ui.settings.shakeReseat} onchange={(v) => actions.setSettings({ shakeReseat: v })} />
+      {#if ui.rollback}
+        <!-- The rollback slot (#0184): the universe a shared link replaced. Swapping keeps the one you leave. -->
+        <button type="button" class="install rollback" aria-label="Rollback: swap back the universe the link replaced" onclick={() => actions.rollback()}>
+          <PixelText text={String.fromCharCode(ICON.reseat)} size={1} color="var(--gold)" decorative />
+          <PixelText text="ROLLBACK" size={1} color="var(--ink)" decorative />
+          <PixelText text={ui.rollback.title ? ui.rollback.title.toUpperCase().slice(0, 14) : ui.rollback.catalogue || 'BEFORE THE LINK'} size={1} color="var(--faint)" decorative />
+        </button>
+      {/if}
       {#if ui.installable}
         <button type="button" class="install" onclick={() => actions.install()}>
           <PixelText text={String.fromCharCode(ICON.down)} size={1} color="var(--gold)" decorative />
@@ -93,6 +117,11 @@
         </button>
       {/if}
       <!-- The Service Manual (D29, 18): a real document, quietly at the very bottom. Downloads; never opens over play. -->
+      <!-- The Operator's Guide: for after the first minute, never required. Opens in its own tab; works offline. -->
+      <a class="manual guide" href="{import.meta.env.BASE_URL}{GUIDE.path}" target="_blank" rel="noopener" aria-label="Operator's Guide (opens in a new tab)">
+        <PixelText text={GUIDE.label} size={1} color="var(--faint)" decorative />
+        <PixelText text={GUIDE.part} size={1} color="var(--dim)" decorative />
+      </a>
       <a class="manual" href="{import.meta.env.BASE_URL}{SERVICE_MANUAL.path}" download={SERVICE_MANUAL.fileName} aria-label="Service Manual (download)">
         <PixelText text={SERVICE_MANUAL.label} size={1} color="var(--faint)" decorative />
         <PixelText text={SERVICE_MANUAL.part} size={1} color="var(--dim)" decorative />

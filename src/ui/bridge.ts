@@ -68,6 +68,8 @@ export interface UIDeps {
   onSave?(title: string): Promise<Cartridge | null>;
   /** Insert a (validated) Cartridge from the library, a file or a link into the running world. */
   onLoad?(cart: Cartridge): void;
+  /** Swap the rollback slot (the universe a shared link replaced) back in: SERVICE MENU, ticket #0184. */
+  onRollback?(): void;
   /** The audio engine's recorder, once it exists (WAV export). */
   recorder?(): { startRecording(): void; stopRecording(): Promise<Blob>; readonly recording: boolean; readonly recordingDropped?: number; readonly sampleRate?: number } | null;
   /** The Cartridge this session opened with: panels that mirror the Sim start from it. */
@@ -209,6 +211,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     return labelled({ ...c, label: { title: '', catalogue: catalogueNumber(cartHash(c) & 0x7fffffff) } }, title);
   };
   actions.loadCart = (c) => deps.onLoad?.(c);
+  actions.rollback = () => deps.onRollback?.();
   actions.record = async (on) => {
     const rec = deps.recorder?.() ?? null;
     if (!rec) return false;
