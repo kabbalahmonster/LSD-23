@@ -169,3 +169,20 @@ export const SettingId = {
   /** Device tilt (src/input/tilt.ts): value = gravity x on screen, third field = y, in g (length ≤ 1). Used by Gravity: Tilt. */
   tilt: 8,
 } as const;
+
+/**
+ * Stream energies (27-stream-energies.md, D60). The code a Stream carries in its matter record, its
+ * snapshot record (OE.stream.energy) and the beginStream Intent (p2). Plasma is today's Stream and the
+ * default (rule 12). Additive contract, Session 7: never renumber.
+ */
+export const Energy = { Plasma: 0, Fire: 1, Lightning: 2, Acid: 3 } as const;
+export type Energy = (typeof Energy)[keyof typeof Energy];
+export const ENERGY_COUNT = 4;
+/** Three-letter labels for the ENERGY key (27 §Choosing an energy). */
+export const ENERGY_LABELS = ['PLS', 'FIR', 'BLT', 'ACD'] as const;
+export const ENERGY_NAMES = ['Plasma', 'Fire', 'Lightning', 'Acid'] as const;
+/** Any number → a legal energy code (non-finite or out of range → Plasma). Safe for untrusted input. */
+export function toEnergy(v: unknown): Energy {
+  const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0;
+  return (n >= 0 && n < ENERGY_COUNT ? n : 0) as Energy;
+}

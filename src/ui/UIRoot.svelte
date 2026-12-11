@@ -15,6 +15,7 @@
   import ChipPanel from './panels/ChipPanel.svelte';
   import DimensionsPanel from './panels/DimensionsPanel.svelte';
   import SettingsSheet from './SettingsSheet.svelte';
+  import PauseVeil from './PauseVeil.svelte';
   import FaultScreen from './FaultScreen.svelte';
   import BootScreen from './BootScreen.svelte';
   import FaultStrip from './FaultStrip.svelte';
@@ -66,6 +67,7 @@
   style={styleVars(ui.settings)}
 >
   <BreathingPoint />
+  <PauseVeil />
   {#if ui.started && ui.bare}
     <!-- Bare view: nothing on screen. The Strip's place on the top edge is still where you reach to come back. -->
     <button type="button" class="unbare" aria-label="Leave Bare view" onpointerdown={(e) => e.stopPropagation()} onclick={() => actions.setBare(false)}></button>

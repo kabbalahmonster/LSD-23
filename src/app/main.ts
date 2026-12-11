@@ -19,7 +19,7 @@ import { chipVersionNotes, soundRevision, videoRevision } from '../storage/chip-
 import { loadSettings, saveSettings, effectiveReducedMotion } from '../ui/settings';
 import type { MemoryInit } from '../memory/working-memory';
 import { CK, SH, Intent } from '../core/protocol';
-import { validateCartridge, decodeShareFragment, catalogueNumber, type Cartridge, type CartridgeObject } from '../storage/cartridge';
+import { CARTRIDGE_FORMAT, validateCartridge, decodeShareFragment, catalogueNumber, type Cartridge, type CartridgeObject } from '../storage/cartridge';
 import { saveCartridge, loadCartridge, stashAutosaveForRollback, peekRollback, swapRollback, parkSession, unparkSession, AUTOSAVE_KEY } from '../storage/db';
 import { Gravity } from '../core/types';
 import { ShakeSensor } from './shake';
@@ -159,6 +159,8 @@ async function boot(): Promise<void> {
   };
 
   // ── 5. Audio start on the first touch (and retry on later activations) ──
+  /** Full pause (owner, Session 7): the interruption path (20 §4), held until the player resumes. */
+  let paused = false;
   let wakeLock: { release(): Promise<void> } | null = null;
   const startAudio = async () => {
     wantAudio = true;
@@ -197,7 +199,7 @@ async function boot(): Promise<void> {
       }
     },
     activation: () => {
-      if (wantAudio && engine && engine.context.state !== 'running' && !document.hidden) void engine.resume().catch(() => undefined);
+      if (!paused && wantAudio && engine && engine.context.state !== 'running' && !document.hidden) void engine.resume().catch(() => undefined);
       if (fallback) pumpIntents();
       shake.activation();
     },
@@ -225,6 +227,25 @@ async function boot(): Promise<void> {
     },
     // The rollback slot (#0184): the universe a shared link replaced comes back, and the one being left (built from
     // the Clean Image, so damage is never saved) takes its place in the slot. Then it reboots into it, like a Cartridge.
+    // Full pause: the same suspend as a hidden tab (Sim stops, audio context suspends, so the clock and every
+    // sound stop where they are), but held until the player resumes. Visuals follow the audible clock, so they freeze too.
+    onPause: (on) => {
+      if (on === paused) return;
+      paused = on;
+      input.setOptions({ paused: on });
+      if (on) {
+        sim.postMessage({ type: 'suspend' });
+        void engine?.suspend();
+        void autosave();
+        void wakeLock?.release().catch(() => undefined);
+        wakeLock = null;
+      } else {
+        if (wantAudio) void engine?.resume().then(() => sim.postMessage({ type: 'resume' }));
+        else sim.postMessage({ type: 'resume' });
+        const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock;
+        if (wl && !wakeLock) void wl.request('screen').then((l) => (wakeLock = l)).catch(() => undefined);
+      }
+    },
     onRollback: () => {
       if (inserting) return;
       inserting = true;
@@ -325,10 +346,11 @@ async function boot(): Promise<void> {
     // State comes from the Sim's Clean Image + Governor, so damage is never saved.
     const { matter, shape, state } = await requestMatter();
     return validateCartridge({
-      format: 1,
+      format: CARTRIDGE_FORMAT,
       ...state,
       kit: snap[SH.kit],
       kindPatch: ui?.state.kindPatch,
+      energy: ui?.state.energy ?? 0,
       matter,
       seed: cart?.seed ?? 23,
       shape,
@@ -381,7 +403,7 @@ async function boot(): Promise<void> {
       void autosave();
       void wakeLock?.release().catch(() => undefined);
       wakeLock = null;
-    } else if (wantAudio) {
+    } else if (wantAudio && !paused) {
       void engine?.resume().then(() => sim.postMessage({ type: 'resume' }));
       requestImmersion();
     }

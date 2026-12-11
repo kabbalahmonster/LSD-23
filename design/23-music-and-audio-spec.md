@@ -20,11 +20,13 @@
 | Light Mass collision (under 0.2) | clang | Both voices | For the recipe |
 | Mass hitting an edge | tom | The Mass's voice | For the recipe |
 | Spark's birth, bounce or strike | hat. Impulse bands don't apply to Sparks. | One shared group: Medium, time-shared | While any audible Spark exists |
-| Stream | lead | Full | **Birth to death** |
+| Stream | lead, articulated by its energy ([27](27-stream-energies.md)): see below | Full | **Birth to death** |
 | String | pluck | Medium | **Birth to death** |
 | Void | Low hum | Thin | Birth to death |
 | Visitor | Lead, bell or hat, with its own patch | Per [12](12-visitors.md) | While present |
 | Contact Tick | Fixed click at socket level, not a chip voice | None | |
+
+**Stream energies ([27](27-stream-energies.md), D60, Session 7).** A Stream's energy articulates its lead entirely through data: the energy recipe table in Working Memory at `$1020`–`$109F` (`src/memory/energies.ts`) gives a patch slot per sound chip (−1 keeps the lead's own), added harshness, harshness flicker while moving (crackle), a noisy attack fading over 0.25 s, a pitch bend up with speed, a pitch LFO (rate and depth), a fixed detune, and a sustain-level multiplier. The Governor applies it the same way on every chip; no chip has energy-specific code. An Inspector PATCH still overrides the energy's slot. A contact strikes the **touched object's** voice (as any strike) plus a contact sound on the **Stream's** voice. Lightning plays one staccato strike per snapped segment, on the grid. Fire + Lightning contact raises both Streams' level ×1.5 for a beat.
 
 **Holding units from birth is what makes Pressure real.** A world full of Masses really does run out. Voices claim the richest tier that suits their role, and Pressure thins them when needed.
 
@@ -303,7 +305,7 @@ Keeps the mix working, no matter what's happening in the world.
 
 - **One sub at a time.** Only the loudest bass voice keeps frequencies below 120 Hz.
 - **Mono low end.** Everything under 120 Hz is summed to mono.
-- **Automatic gain.** Total voice gain scales down as more voices play, at the square root of the voice count, except for 0.6 s after the Bang (`Op.bangHold`), when it may rise but not fall.
+- **Automatic gain.** Total voice gain scales down as more voices play, at the square root of the voice count, except for 0.6 s after the Bang (`Op.bangHold`), when it may rise but not fall. The host also passes the hold to the seated chips (optional `SoundChip.bang`), so a chip whose own level control would shrink the hit can let it go: Dust opens its grain level-follower and stops ducking clouds under the kick for that time.
 - **Slotting.** Light per-role filtering keeps roles from masking each other: hats high-passed, pads with a dip in the mid-range when a lead is playing.
 
 ### Speaker voicing

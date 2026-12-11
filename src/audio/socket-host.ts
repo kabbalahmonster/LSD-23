@@ -465,6 +465,9 @@ export class SocketHost {
         return;
       case Op.bangHold:
         this.bus.holdAutoGain(d[a]);
+        // The chips hear about it too: one whose own level control would shrink the hit may let it go (socket `bang`).
+        this.chip.bang?.(d[a]);
+        this.chipB?.bang?.(d[a]);
         return;
       case Op.stress:
         this.stress = d[a] === 1;

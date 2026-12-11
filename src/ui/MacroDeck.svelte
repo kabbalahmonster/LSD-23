@@ -9,9 +9,11 @@
   import { ICON } from './font/charrom';
   import { Spring, onFrame } from './physics';
   import PhysSlider from './controls/PhysSlider.svelte';
+  import { PAUSE_ICON } from './install';
   import ActionKey from './controls/ActionKey.svelte';
   import PixelText from './font/PixelText.svelte';
   import { UNDO_OFFER_MS } from './groove';
+  import { ENERGY_ICONS, ENERGY_HUES, energyLabel, energyName } from './energy';
 
   const MACROS = [
     { id: Macro.Leash, label: 'Leash', lo: 'Locked', hi: 'Feral', hue: HOME_HUES[Kind.Pulse], stops: [
@@ -159,7 +161,7 @@
       {/each}
     </div>
 
-    <div class="row" class:eight={ui.settings.oneFinger && ui.portrait} role="toolbar" aria-label="Action Row">
+    <div class="row" class:eight={ui.portrait} role="toolbar" aria-label="Action Row">
       <ActionKey
         icon={ICON.capture}
         label="Capture"
@@ -168,6 +170,8 @@
         onhold={() => actions.send(Intent.captureBars, ui.captureBars, 1)}
       />
       <ActionKey icon={ICON.hold} label={ui.hold === 2 ? 'Stopped' : 'Hold'} hue={0x3ff2ff} active={ui.hold > 0} ontap={holdTap} />
+      <!-- Full pause (owner, Session 7): world, clock and sound stop together. P on desktop. -->
+      <ActionKey icon={0} art={PAUSE_ICON} label="Pause" spoken="Pause: world and sound" hue={0xd8e4ff} active={ui.paused} ontap={() => actions.pause(true)} />
       <ActionKey
         icon={ICON.dice}
         label="Dice"
@@ -179,6 +183,16 @@
       <ActionKey icon={ICON.crunch} label="Big Crunch" hue={0xff7a2a} onpress={() => actions.crunchHeld(true)} onrelease={() => actions.crunchHeld(false)} />
       <ActionKey icon={ICON.reseat} label="Reseat" hue={0x9dff3a} ontap={() => actions.send(Intent.reseat)} />
       <ActionKey icon={ICON.panic} label="Panic" hue={0xffb22e} ontap={() => actions.send(Intent.panic)} />
+      <!-- Stream energy for new Streams (27): tap cycles Plasma, Fire, Lightning, Acid. V on desktop. -->
+      <ActionKey
+        icon={0}
+        art={ENERGY_ICONS[ui.energy] ?? ENERGY_ICONS[0]}
+        label={energyLabel(ui.energy)}
+        spoken={`Energy: ${energyName(ui.energy)}. Tap for the next`}
+        hue={ENERGY_HUES[ui.energy] ?? ENERGY_HUES[0]}
+        active={ui.energy !== 0}
+        ontap={() => actions.cycleEnergy()}
+      />
       {#if ui.settings.oneFinger}
         <ActionKey icon={ICON.string} label="String" hue={HOME_HUES[Kind.String]} active={ui.oneFingerArm === 1} ontap={() => actions.arm(ui.oneFingerArm === 1 ? 0 : 1)} />
         <ActionKey icon={ICON.void} label="Void" hue={HOME_HUES[Kind.Void]} active={ui.oneFingerArm === 2} ontap={() => actions.arm(ui.oneFingerArm === 2 ? 0 : 2)} />

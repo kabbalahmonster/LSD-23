@@ -25,6 +25,7 @@ import { Kind, Flag } from '../../../core/types';
 import { VState, Visitor } from '../../../visitors/types';
 import type { Palette } from '../palette';
 import type { VideoFrame } from '../types';
+import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { FrameSignals, hash01, SIGNAL_HITS } from '../signals';
 import { CP_LINE_SLOTS, CP_PROFILE, progSine, type CopperProgram } from './program';
@@ -62,7 +63,38 @@ const PRIO_DECOR = 0.12;
 
 const tone = (v: number) => (v <= 0.85 ? v : 0.85 + 0.15 * (1 - Math.exp(-(v - 0.85) / 0.15)));
 
+/** Stream energies (27) in the Dimension's kind colours: Plasma the Stream's, Fire the Mass's ember, Lightning the Pulse's, Acid the String's. */
+const ENERGY_KIND = [Kind.Stream, Kind.Mass, Kind.Pulse, Kind.String];
+
 export class CopperList {
+  /** Stream energies (27): shapes as spans, in su through px / ln (energy-shapes.ts). */
+  private eKind: number = Kind.Stream;
+  private ePrio = 0;
+  private eTag = -4;
+  private readonly eSink: EnergySink = {
+    line: (x0, y0, x1, y1, I, w) => {
+      if (!(I > 0.02)) return;
+      const c = this.kindC;
+      const k = this.eKind * 3;
+      this.seg(this.px(x0), this.ln(y0), this.px(x1), this.ln(y1), Math.max(0.6, w * this.k * 0.5), c[k] * I, c[k + 1] * I, c[k + 2] * I, this.ePrio, this.eTag);
+    },
+    dot: (x, y, r, I) => {
+      if (!(I > 0.02)) return;
+      const c = this.kindC;
+      const k = this.eKind * 3;
+      this.disc(this.px(x), this.ln(y), Math.max(0.7, r * this.k), c[k] * I, c[k + 1] * I, c[k + 2] * I, 0, this.ePrio, this.eTag);
+    },
+    ring: (x, y, r, I) => {
+      if (!(I > 0.02)) return;
+      const c = this.kindC;
+      const k = this.eKind * 3;
+      this.ring(this.px(x), this.ln(y), r * this.k, 1, c[k] * I, c[k + 1] * I, c[k + 2] * I, this.ePrio, this.eTag, false, -1);
+    },
+    tone: (e) => {
+      this.eKind = ENERGY_KIND[e] ?? Kind.Stream;
+    },
+  };
+
   /** Lines and line width (low-res pixels). */
   lines = 0;
   width = 0;
@@ -229,6 +261,10 @@ export class CopperList {
       const spacing = snapSpacing(s);
       this.beatRings(f, spacing);
       for (let i = 0; i < n; i++) this.matter(f, prog, sig, i, spacing, motion);
+      // Stream energies (27): Acid pools and drops, Lightning arcs.
+      this.ePrio = prog.prio[Kind.Stream];
+      this.eTag = -4;
+      drawEnergyFx(s, f.sampleRate, 0.9, f.reducedMotion, this.eSink);
       this.eventsLight(f, sig);
     } else {
       // Before the first touch: one breathing point, and nothing else (silence looks like nothing).
@@ -961,6 +997,9 @@ export class CopperList {
         }
         const hI = Math.min(1.3, I * 1.15);
         this.disc(ax, ay, ht + 1.2, cr * hI, cg * hI, cb * hI, 0, prio, tag + 1);
+        this.ePrio = prio;
+        this.eTag = tag + 2;
+        drawStreamEnergy(s, o, f.time, I, f.reducedMotion, this.eSink); // Fire, Lightning, Acid shapes (27)
         break;
       }
       case Kind.Pulsar: {
@@ -1128,6 +1167,27 @@ export class CopperList {
       const w = 2 + age * 140;
       this.span(l, x - w, x + w, I, I * 0.96, I * 0.9, PRIO_EVENT, 0, -10 - h);
       this.span(l + 1, x - w * 0.6, x + w * 0.6, I * 0.5, I * 0.48, I * 0.45, PRIO_EVENT, 0, -10 - h);
+    }
+    // Annihilation: a band disturbance. The ring is traced line by line, and the lines at its top and bottom
+    // tear sideways across a wider band, so it reads as a shock running through the raster (shape, not colour).
+    // Level ramps and fades (Safe Light); a ring is an outline, never a filled area.
+    for (let si = 0; si < sig.shock.count; si++) {
+      const sk = sig.shock.list[si];
+      const L = sk.level;
+      if (L < 0.02) continue;
+      const cx = this.px(sk.x);
+      const cy = this.ln(sk.y);
+      const R = sk.r * this.k;
+      const tag = -60 - sk.slot * 4;
+      this.ring(cx, cy, R, 2.2, L * 1.1, L * 1.05, L, PRIO_EVENT, tag, false, -1);
+      const w = R * 1.5 + 4;
+      for (let side = 0; side < 2; side++) {
+        const dy = side === 0 ? -R : R;
+        const l = Math.floor(cy + dy);
+        const sh = Math.round((dy < 0 ? 1 : -1) * 6 * L);
+        this.span(l, cx - w + sh, cx + w + sh, L * 0.7, L * 0.68, L * 0.62, PRIO_EVENT, 0, tag - 1);
+        this.span(l + (dy < 0 ? -2 : 2), cx - w * 0.7 - sh, cx + w * 0.7 - sh, L * 0.35, L * 0.34, L * 0.31, PRIO_EVENT, 0, tag - 2);
+      }
     }
     const a = this.accent;
     if (sig.panicAge >= 0 && sig.panicAge < 2) {

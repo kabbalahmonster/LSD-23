@@ -260,7 +260,7 @@ test('.lsd23 file export and import round trip', async ({ page }) => {
   const dl = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save as a .lsd23 file' }).click();
   const file = await (await dl).path();
-  expect(JSON.parse(readFileSync(file, 'utf8')).format).toBe(1);
+  expect(JSON.parse(readFileSync(file, 'utf8')).format).toBe(2); // Cartridge format 2 (Session 7, Stream energies)
 
   const other = await freshDevice(page);
   const p2 = await other.newPage();

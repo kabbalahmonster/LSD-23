@@ -77,12 +77,13 @@
     place-items: center;
     pointer-events: auto;
     cursor: pointer;
-    opacity: 0;
+    /* Owner, Session 7: never quite gone. They dim to a faint mark when idle, so there's always a corner to find. */
+    opacity: 0.2;
     transition: opacity 1.6s ease-in;
     -webkit-tap-highlight-color: transparent;
   }
   .awake .g {
-    opacity: 0.42;
+    opacity: 0.62;
     transition: opacity 0.35s ease-out;
   }
   .contrast.awake .g,

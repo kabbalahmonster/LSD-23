@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import PixelText from '../font/PixelText.svelte';
+  import PixelIcon from '../font/PixelIcon.svelte';
   import { wake } from '../state.svelte';
   import { hex } from '../physics';
   import { PressHold, holdTouch, scrollableAround } from './press-hold';
@@ -12,6 +13,10 @@
   interface Props {
     icon: number;
     label: string;
+    /** Pixel art instead of a ROM icon (27: the ENERGY key's four shapes). */
+    art?: readonly string[];
+    /** Screen-reader name when the visible label is an abbreviation (default: the label). */
+    spoken?: string;
     hue?: number;
     active?: boolean;
     holdMs?: number;
@@ -20,7 +25,7 @@
     onpress?: () => void;
     onrelease?: () => void;
   }
-  let { icon, label, hue = 0x9fd8ff, active = false, holdMs = 500, ontap, onhold, onpress, onrelease }: Props = $props();
+  let { icon, label, art, spoken, hue = 0x9fd8ff, active = false, holdMs = 500, ontap, onhold, onpress, onrelease }: Props = $props();
 
   let down = $state(false);
   let holding = $state(false);
@@ -102,7 +107,7 @@
   class:holding
   class:momentary={!!onpress}
   style="--hue:{hex(hue)}"
-  aria-label={label}
+  aria-label={spoken ?? label}
   aria-pressed={active}
   onpointerdown={start}
   onpointermove={(e) => press.move(e)}
@@ -114,7 +119,11 @@
   oncontextmenu={(e) => e.preventDefault()}
 >
   <span class="face">
-    <PixelText text={String.fromCharCode(icon)} size={2} color={active || down ? hex(hue) : 'var(--ink)'} glow={active || down} decorative />
+    {#if art}
+      <PixelIcon {art} size={2} color={active || down ? hex(hue) : 'var(--ink)'} glow={active || down} />
+    {:else}
+      <PixelText text={String.fromCharCode(icon)} size={2} color={active || down ? hex(hue) : 'var(--ink)'} glow={active || down} decorative />
+    {/if}
   </span>
   <span class="lab"><PixelText text={label.toUpperCase()} size={1} color="var(--dim)" decorative /></span>
 </button>

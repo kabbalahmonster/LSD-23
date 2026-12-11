@@ -7,7 +7,7 @@
 ## At rest: two things on screen
 
 1. **The Operator Strip:** 23 tiny pips plus a Noise and a DAC pip, centred at the top. A dim pip is free, and a held pip glows in the colour of the matter holding it. It's a voice meter, a pressure gauge and a logo at the same time. Tapping a colour group mutes that kind of matter.
-2. **Four corner glyphs:** tiny and dim, one per panel. They fade away after a few seconds with no use, and they appear only after the first ~45 seconds on a first visit.
+2. **Four corner glyphs:** tiny and dim, one per panel. They dim after a few seconds with no use, to a faint mark that never fully disappears (owner, 2026-12-11), and they appear only after the first ~45 seconds on a first visit.
 
 Controls live in the corners and not along the edges because phones reserve the edges for system gestures.
 
@@ -23,7 +23,7 @@ Pull down the Operator Strip to reveal five oversized controls. These can do alm
 | **Threshold** | Dimension A to Dimension B | Morphs laws, kit and palette |
 | **Strangeness** | Alone to Invaded | Visitors and Corruption ([12](12-visitors.md), [13](13-corruption.md)) |
 
-Below them is the **Action Row**: Capture, Hold, Dice, Crunch, Reseat and Panic ([02](02-interactions.md)).
+Below them is the **Action Row**: Capture, Hold, **Pause**, Dice, Crunch, Reseat, Panic and the Stream energy ([02](02-interactions.md), [27](27-stream-energies.md)). **Pause** (owner, 2026-12-11; **P** on desktop) stops the world, the clock and the sound together by the same suspend as a hidden tab ([20](20-system-spec.md) §4), under a light veil that leaves the frozen world visible; a tap resumes exactly where it stopped. Hold's full stop fades the sound over a bar instead. The SERVICE MENU has a **Full screen** switch and an always-present **INSTALL THIS UNIT** row (the browser's prompt where there is one, directions where there isn't).
 
 On a phone in portrait, the Deck can take up to the top three-quarters of the screen, and the void stays playable below it.
 

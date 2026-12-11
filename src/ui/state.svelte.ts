@@ -77,6 +77,13 @@ export const ui = $state({
   inspect: null as (InspectTarget & { px: number; py: number }) | null,
   /** A PWA install prompt is waiting (beforeinstallprompt fired). */
   installable: false,
+  /** Running as an installed app (display-mode standalone / fullscreen, or iOS home screen). */
+  installed: false,
+  /** The page is in fullscreen, and whether this browser can do it at all (iPhone Safari can't). */
+  fullscreen: false,
+  fullscreenAvailable: false,
+  /** Full pause (owner, Session 7): world, clock and sound all stopped until resumed. */
+  paused: false,
   hold: 0,
   crunchPhase: 0,
   dimension: 1,
@@ -100,6 +107,8 @@ export const ui = $state({
   kit: 0,
   /** Patch slot per matter kind (−1 = own), applied by the Chip panel to every object of the kind. */
   kindPatch: [-1, -1, -1, -1, -1, -1, -1, -1] as number[],
+  /** The energy new Streams get (27: ENERGY key, V): 0 Plasma, 1 Fire, 2 Lightning, 3 Acid. Saved in Cartridges. */
+  energy: 0,
   /** Bit 0 sound A, bit 1 sound B, bit 2 video (SH.pinned). */
   pinned: 0,
   stress: false,
@@ -157,6 +166,10 @@ export const actions = {
   setBare: (_on: boolean): void => {},
   /** Show the browser's install prompt (only when ui.installable). */
   install: (): void => {},
+  /** Enter or leave fullscreen (needs a user gesture: call from a click). */
+  fullscreen: (_on: boolean): void => {},
+  /** Full pause: stop the world, the clock and the sound; resume where it left off. */
+  pause: (_on: boolean): void => {},
   /** The Dice: roll a scope (0 all … 4 chip); offers Undo once, briefly. */
   roll: (_scope: number): void => {},
   undoRoll: (): void => {},
@@ -166,6 +179,10 @@ export const actions = {
   /** Audio export. Resolves false when there is no audio engine yet. */
   record: async (_on: boolean): Promise<boolean> => false,
   patchKind: (_kind: number, _slot: number): void => {},
+  /** ENERGY key / V (27): cycle the energy for new Streams, with a blip. */
+  cycleEnergy: (): void => {},
+  /** Set the energy for new Streams (0..3). */
+  setEnergy: (_e: number): void => {},
   chipAvailable: (_kind: 'sound' | 'video', _id: number): boolean => _id === 0,
   showFault: (_kind: FaultKind, _detail?: string): void => {},
   /** Swap the rollback slot back in (wired by main). */

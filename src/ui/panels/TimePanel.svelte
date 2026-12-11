@@ -13,6 +13,7 @@
   import PadButton from '../controls/PadButton.svelte';
   import { ICON } from '../font/charrom';
   import { hex } from '../physics';
+  import { BPM_MIN, BPM_MAX } from '../../governor/tables';
   import { dimensionBySlot } from '../../data/dimensions';
   import { ghostHue, pad2, addStep, editStep, removeStep, nextBars, FlightCtl, FLIGHT_STEPS_MAX, type PlanEdit, type PlanStep } from '../groove';
 
@@ -54,8 +55,9 @@
   }
 
   /** Every Dimension's tempo fits: Ambient is 40, Thrash is 190. */
-  const BPM_LO = 40;
-  const BPM_HI = 190;
+  // Speed of light (owner, Session 7): the whole range the tempo byte holds (governor/tables.ts).
+  const BPM_LO = BPM_MIN;
+  const BPM_HI = BPM_MAX;
   let tempoTimer: ReturnType<typeof setTimeout> | null = null;
 
   function tempo(u: number): void {

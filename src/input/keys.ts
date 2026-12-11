@@ -41,6 +41,12 @@ export interface KeyCallbacks {
   /** Shift held: ignore Beat Ring snap. */
   noSnap?(held: boolean): void;
   hover?(info: HoverInfo | null): void;
+  /** V: cycle the energy for new Streams (27). */
+  energy?(): void;
+  /** P: full pause (world, clock and sound). */
+  pause?(): void;
+  /** While this is true every key but P is swallowed, so nothing queues up to fire on resume. */
+  paused?(): boolean;
 }
 
 /** What the cursor is over (desktop hover preview). */
@@ -80,6 +86,10 @@ export const KEY_MAP = {
   KeyX: 'xray',
   KeyB: 'bare',
   KeyI: 'inspect',
+  /** Stream energy for new Streams: cycles Plasma → Fire → Lightning → Acid (27; the ENERGY key's twin, D33). */
+  KeyV: 'energy',
+  /** Full pause: world, clock and sound (owner, Session 7). The PAUSE key's twin (D33). */
+  KeyP: 'pause',
   Digit1: 'strike',
   Digit2: 'strike',
   Digit3: 'strike',
@@ -156,6 +166,7 @@ export class KeyController {
     if (mods.ctrl || mods.alt || mods.meta) return false;
     const action = (KEY_MAP as Record<string, KeyAction>)[code];
     if (!action) return false;
+    if (this.cb.paused?.() && action !== 'pause') return true;
     if (repeat || this.held.has(code)) return true;
     const x = this.cx;
     const y = this.cy;
@@ -226,6 +237,12 @@ export class KeyController {
       case 'inspect':
         if (this.env.hitTest?.(x, y, hit) && !hit.dial) this.cb.inspect?.(hit.id, hit.kind, x, y);
         else this.cb.inspect?.(-1, -1, x, y);
+        return true;
+      case 'energy':
+        this.cb.energy?.();
+        return true;
+      case 'pause':
+        this.cb.pause?.();
         return true;
       case 'strike':
         this.strikeNth(code === 'Digit0' ? 9 : Number(code.slice(5)) - 1, h);

@@ -17,7 +17,7 @@
  *
  * Deterministic: every choice comes from seeded RNGs (default seed 23).
  */
-import { Evt, IF, INTENT_SLOT, Intent, SH } from '../core/protocol';
+import { Evt, EnergyAct, IF, INTENT_SLOT, Intent, SH } from '../core/protocol';
 import type { WorldEvent } from '../core/sim-contract';
 import { Flag, Kind, LIMITS, Law, Source, SoundChipId } from '../core/types';
 import { STYLE_A } from '../memory/map';
@@ -869,6 +869,10 @@ export class VisitorDirector implements VisitorHost {
       case Evt.strike:
       case Evt.collision:
         for (const v of this.visitors) v.onWorld(e);
+        return;
+      case Evt.energy:
+        // Visitors flee fire (27): they leave early, unless pinned.
+        if (e.a === EnergyAct.flee) for (const v of this.visitors) if (v.body.id === e.id && !v.leaving && !v.stays) v.leave();
         return;
       case Evt.objectBorn: {
         for (const v of this.visitors) v.onWorld(e);

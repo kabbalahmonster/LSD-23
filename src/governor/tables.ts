@@ -8,7 +8,7 @@
  *  $1100  grid          enum 6 → grid divisions per beat [4, 2, 3, 6, 8, 1] (4 = 1/16)
  *  $1101  swing         50 + (b % 21) → 50..70 %
  *  $1102  beatsPerBar   2 + (b % 6) → 2..7
- *  $1103  bpm           30 + b → 30..285
+ *  $1103  bpm           b < 200: 20 + b (20..219, 1 BPM steps, every Style exact); b ≥ 200: 220 + 2(b − 200) (220..330)
  *  $1104  key           b % 12 (pitch class, C = 0)
  *  $1105  scale         b % 9 → index into the scale table below
  *  $1106  tideBars      b % 33 → 0..32 bars per Tide step (0 = no chord changes)
@@ -109,8 +109,17 @@ export const decSwing = (b: number): number => 50 + ((b & 255) % 21);
 export const encSwing = (s: number): number => clampInt(Math.round(s) - 50, 0, 20);
 export const decBeatsPerBar = (b: number): number => 2 + ((b & 255) % 6);
 export const encBeatsPerBar = (n: number): number => clampInt(Math.round(n) - 2, 0, 5);
-export const decBpm = (b: number): number => 30 + (b & 255);
-export const encBpm = (bpm: number): number => clampInt(Math.round(bpm) - 30, 0, 255);
+/** Speed of light (owner, Session 7): 20 to 330 BPM. One-BPM steps up to 219, where every Style lives; two-BPM steps above. */
+export const BPM_MIN = 20;
+export const BPM_MAX = 330;
+export const decBpm = (b: number): number => {
+  const v = b & 255;
+  return v < 200 ? 20 + v : 220 + (v - 200) * 2;
+};
+export const encBpm = (bpm: number): number => {
+  const r = Math.round(bpm);
+  return r <= 219 ? clampInt(r - 20, 0, 199) : clampInt(200 + Math.round((r - 220) / 2), 200, 255);
+};
 export const decKey = (b: number): number => (b & 255) % 12;
 export const decScale = (b: number): number => (b & 255) % SCALE_COUNT;
 export const decTideBars = (b: number): number => (b & 255) % 33;

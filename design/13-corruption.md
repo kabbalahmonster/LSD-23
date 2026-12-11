@@ -37,7 +37,7 @@ This gives genuine self-modification. A Tick Program is just data, so a corrupte
 |---|---|---|---|
 | `$0000–$00FF` | 256 B | System header: fault display values, and the chip's tick divider | Slip |
 | `$0100–$0FFF` | ~4 KB | Active Style's rule table, and Threshold partner's | Rot |
-| `$1000–$1FFF` | 4 KB | Law constants; Governor grid, swing, scale and Tide tables | Rot (Law Leak); Mutiny (Governor Fault) |
+| `$1000–$1FFF` | 4 KB | Law constants; Governor grid, swing, scale and Tide tables; Stream energy recipes at `$1020–$109F` ([27](27-stream-energies.md)) | Rot (Law Leak; energy recipes too, with the Leash at Drift or looser); Mutiny (Governor Fault) |
 | `$2000–$3FFF` | 8 KB | Sound chip patches and parameters. With two chips, each gets half. | Flicker |
 | `$4000–$5FFF` | 8 KB | Tick Programs | Rot |
 | `$6000–$6FFF` | 4 KB | **The Shared Zone:** palettes. A sound chip applies any **difference from the Clean Image** here as a timbre offset, so clean memory has no effect on sound, and legitimate palette changes don't either. | Flicker |

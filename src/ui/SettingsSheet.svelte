@@ -12,6 +12,7 @@
   import { SERVICE_MANUAL } from '../data/lore';
   import { SHAKE } from '../app/shake';
   import { videoReadout } from '../render/readout';
+  import { installInfo } from './install';
 
   /** The Operator's Guide (docs/OPERATORS-GUIDE.md), rendered to HTML at build time (tools/guide-plugin.ts). */
   const GUIDE = { path: 'operators-guide.html', label: "OPERATOR'S GUIDE", part: 'LSD-OG-0023' } as const;
@@ -42,6 +43,16 @@
     const id = setInterval(read, 1000);
     return () => clearInterval(id);
   });
+
+  const install = $derived(
+    installInfo({
+      installed: ui.installed,
+      installable: ui.installable,
+      userAgent: typeof navigator === 'undefined' ? '' : navigator.userAgent,
+      maxTouchPoints: typeof navigator === 'undefined' ? 0 : navigator.maxTouchPoints,
+      dev: import.meta.env.DEV,
+    }),
+  );
 
   let confirming = $state(false);
   let keepBtn: HTMLButtonElement | undefined = $state();
@@ -79,6 +90,13 @@
     </header>
     <div class="body">
       <PhysSlider label="Master volume" lo="0" hi="Max" value={ui.settings.volume} onchange={(v) => actions.setSettings({ volume: v })} />
+      <Toggle
+        label="Full screen"
+        note={ui.fullscreenAvailable ? 'Esc or Back leaves it' : 'Not in this browser'}
+        disabled={!ui.fullscreenAvailable}
+        on={ui.fullscreen}
+        onchange={(v) => actions.fullscreen(v)}
+      />
       <Toggle label="Safe Light" hue={0x9dff3a} note="Limits flashing" on={ui.settings.safeLight} onchange={safeLight} />
       <Segmented
         label="Reduced motion"
@@ -137,13 +155,19 @@
           <PixelText text={ui.rollback.title ? ui.rollback.title.toUpperCase().slice(0, 14) : ui.rollback.catalogue || 'BEFORE THE LINK'} size={1} color="var(--faint)" decorative />
         </button>
       {/if}
-      {#if ui.installable}
-        <button type="button" class="install" onclick={() => actions.install()}>
-          <PixelText text={String.fromCharCode(ICON.down)} size={1} color="var(--gold)" decorative />
-          <PixelText text="INSTALL THIS UNIT" size={1} color="var(--ink)" />
-          <PixelText text="WORKS OFFLINE" size={1} color="var(--faint)" decorative />
-        </button>
-      {/if}
+      <!-- Always here (owner, Session 7): the browser's own prompt where there is one, directions where there isn't. -->
+      <button
+        type="button"
+        class="install"
+        class:idle={!install.canPrompt}
+        aria-disabled={!install.canPrompt}
+        aria-label={`Install this unit. ${install.note.toLowerCase()}`}
+        onclick={() => install.canPrompt && actions.install()}
+      >
+        <PixelText text={String.fromCharCode(ICON.down)} size={1} color={install.canPrompt ? 'var(--gold)' : 'var(--dim)'} decorative />
+        <PixelText text="INSTALL THIS UNIT" size={1} color={install.canPrompt ? 'var(--ink)' : 'var(--dim)'} decorative />
+        <PixelText text={install.note} size={1} color="var(--faint)" decorative />
+      </button>
       <div class="readout"><PixelText text={videoLine} size={1} color="var(--dim)" /></div>
       <!-- The Service Manual (D29, 18): a real document, quietly at the very bottom. Downloads; never opens over play. -->
       <!-- The Operator's Guide: for after the first minute, never required. Opens in its own tab; works offline. -->
@@ -265,6 +289,13 @@
   }
   .install > :global(:last-child) {
     margin-left: auto;
+  }
+  .install {
+    flex-wrap: wrap;
+  }
+  .install.idle {
+    cursor: default;
+    box-shadow: 0 0 0 1px rgba(150, 180, 255, 0.12);
   }
   .install:focus-visible {
     outline: 1px dashed var(--focus);

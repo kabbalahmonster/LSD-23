@@ -27,10 +27,14 @@ Extra fields per kind:
 | **Pulse** | Origin, current radius, strength, reflections remaining, source Pulsar, `strikes` flag |
 | **Spark** | Lifetime remaining, `audible` flag (most Sparks are not) |
 | **Mass** | Anchor Pulsar id, parked distance, home position, orbit state (parent id, measured period) |
-| **Stream** | Up to 64 points, head index, width |
+| **Stream** | Up to 64 points (fewer if its energy says so), head index, width, `energy` (0 Plasma, 1 Fire, 2 Lightning, 3 Acid; [27](27-stream-energies.md), Session 7) |
 | **Pulsar** | Rate (Style pattern, a division or 23 steps), rate trim, phase, `anchor` flag, `muted` flag |
 | **String** | Two endpoints, tension (0 to 1), vibration amplitude |
 | **Void** | Pull radius, core radius, rim memory (DAC page range) |
+
+### Stream energy recipes
+
+The four energies ([27](27-stream-energies.md), D60) are a table in Working Memory at **`$1020`–`$109F`**, inside the law region: one 32-byte record per energy (Plasma, Fire, Lightning, Acid), installed with the law defaults and read only through safe decoders (`src/memory/energies.ts`), so every byte decodes to a legal value. Fields: head movement (follow, inertia, snap, lag) and its spring time, coast after release, trail law factor, trail points (8–64), half-life, hard lifetime in bars, fade in beats, drip interval, act (none, burn, arc, corrode), strength, arc reach, contact reach, kick, buoyancy, and the sound articulation ([23](23-music-and-audio-spec.md)), then a patch slot per sound chip. It's Corruption zone `energies` (stage 3 and up, Leash at Drift or looser), so damage makes a stranger energy and heals back.
 
 ## Intents
 
@@ -41,7 +45,8 @@ Extra fields per kind:
 | `createPulse` | position, strength |
 | `createSparks` | position, velocity, count |
 | `beginMass` / `growMass` / `releaseMass` | position, radius, velocity |
-| `beginStream` / `extendStream` / `endStream` | points |
+| `beginStream` / `extendStream` / `endStream` | points. `beginStream` also carries the energy (third payload number; missing or out of range = Plasma). |
+| `setEnergy` | object id (a Stream), energy. The Inspector's ENERGY item ([27](27-stream-energies.md)). |
 | `createPulsar` | position, division |
 | `createString` | two endpoints |
 | `beginVoid` / `growVoid` / `endVoid` | position, radius |
@@ -77,6 +82,7 @@ Emitted by the Audible World and consumed by the Governor and the renderer. **Ev
 | `crunchStart`, `bang` | none |
 | `objectBorn`, `objectDied` | object |
 | `contact` | Direct touch happened: position |
+| `energy` | What a Stream energy did ([27](27-stream-energies.md)): touched object (−1 for a pool), the Stream, the act (arc, ignite, corrode, pool, heat, burst, dissolve, burn-through, snap, detune, charge, ground, hiss, boil, merge, flee, boost), position, strength. Its sounds come through `strike` events; this one is for the Governor and the picture. |
 
 ## Sound Socket agreement
 
@@ -202,7 +208,7 @@ A Cartridge is the **recipe for a universe**, never its audio or its damage.
 
 | Field | Meaning |
 |---|---|
-| `format` | Format version |
+| `format` | Format version. **2** since Session 7 (Stream energies): a format 1 Cartridge opens with everything on Plasma; a format 2 Cartridge on a format 1 machine is refused ("from a newer machine") so an energy is never silently dropped. |
 | `app` | App version that wrote it |
 | `chips` | Sound (1 or 2) and video chip ids, **with revisions**, and which are pinned |
 | `split` | Daughterboard split, if used |
@@ -214,6 +220,7 @@ A Cartridge is the **recipe for a universe**, never its audio or its damage.
 | `ghosts` | Ghost list |
 | `flightPlan` | If any |
 | `kit`, `threshold`, `kindPatch` | The chip's kit, the Threshold pair, and the Chip panel's patch per matter kind |
+| `energy` | The energy for new Streams (the ENERGY key). Format 2; missing = Plasma. Each `matter` record may also carry an `energy`, but only Streams use it, and Streams aren't persistent, so today it's always 0. |
 | `seed` | Random seed (default 23) |
 | `shape` | Aspect ratio it was made on |
 | `label` | Title text and generated catalogue number |

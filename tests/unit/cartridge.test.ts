@@ -28,7 +28,7 @@ describe('cartridges', () => {
     expect(c.macros.leash).toBe(1);
     expect(c.macros.crunch).toBe(0);
     expect(c.macros.heat).toBe(0.5);
-    expect(c.tempo.bpm).toBe(300);
+    expect(c.tempo.bpm).toBe(330); // the top of the speed-of-light range (governor/tables BPM_MAX)
     expect(c.label.title).toBe('a<b>');
     expect('safeLight' in c).toBe(false);
     expect('settings' in c).toBe(false);

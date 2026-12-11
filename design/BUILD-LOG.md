@@ -785,3 +785,63 @@ Owner, 2026-12-10 (outranks 22/23 numbers): "Holding Big Crunch sent them to the
 - **PARK-off crawl:** 106/107 ok when the process was killed (machine at ~570 MB free; the dev server segfaulted too). Its one fail is the same pre-fix verdict. Finish with `npm run crawl -- --park off --stages none --resume`.
 - **Stream energies (D60):** E1 and E2 built by a specialist on `worktree-agent-a3011fdc77cd1fac7`, not yet merged: needs the full suites and crawl first (Cartridge format 2, a new Corruption zone, snapshot +144 floats). Next session starts there.
 - `build/s6` merged into `main` at the owner's request. Not pushed.
+
+## 2026-12-11, Session 7: Stream energies merged
+
+E1 and E2 of [27](27-stream-energies.md) (D60) merged into build/s7. E3 (tuning) waits for the owner's checkpoint.
+
+### Decisions (specialist's choices, spec silent)
+- **Fire + Fire:** the Stream not under a finger merges into the other (both under fingers: nothing; neither: the younger goes into the older).
+- **Fire drifts up even with Gravity None** (buoyancy 0.15 su/s², independent of the Laws).
+- **Drops** land on the floor, on a Mass, or wherever they are after 0.8 s.
+- **Arcs** stay drawn 0.15 s (at least 3 frames at 20 fps), ramped in and out.
+- **Visitors are nudged out of pools** to the rim. Fire makes a Visitor leave early unless it's pinned.
+- **Fire and Acid destroy at half speed at Locked** (27 open question 2): 3 s to ignite, 1 s to burn through a String, half the corrosion. Applies only at the Locked end of the Leash (capture band ≥ 0.06).
+- **ENERGY key icons are SVG pixel art** in `src/ui/energy.ts`, not ROM icons (the icon ROM is full).
+
+### Doc and code conflicts, resolved to the code
+- **The key's label:** handoff and 27 say "the ENERGY key"; on screen it reads PLS, FIR, BLT or ACD (only its spoken name says Energy). The guide uses the real labels.
+- **"Saved in Cartridges":** only the energy for new Streams is saved. Format 2 has a per-object `energy`, but Streams aren't persistent matter, so it's always 0. Recorded in 21.
+- **Touch:** 22 said Streams are transparent to touch. A let-go Stream's head is now hittable for the Inspector only (loses to anything grabbable; a moving press still draws; a tap strikes it). 22 fixed.
+- **Lightning lifetime:** its half-life stays 4 s, with a hard limit of one bar after release. Cooling table in 22 says both.
+- **"Free at Feral"** means the Leash at or above `parkOffAt` (0.95), the same point where parking stops.
+- Docs updated: Operator's Guide 23 (of 7) (Sections 1, 4, 5, 6, 11, 12, 14, 16, changelog); 25 coverage row and canon; 21, 22, 23, glossary, 27 status.
+- **Doc 13:** its Working Memory map now lists the `energies` Corruption zone (`$1020`–`$109F`, stage 3, Leash at Drift or looser).
+
+## 2026-12-11, Session 7: owner's high-priority interface requests
+
+- **Full screen:** a SERVICE MENU switch (second row, under Master volume) that follows `document.fullscreenElement`, so Esc or Back keep it true. Disabled with "Not in this browser" where the Fullscreen API is missing (iPhone Safari). The first-touch request on phones is unchanged.
+- **Install:** INSTALL THIS UNIT is always shown now (`src/ui/install.ts`, tested). The browser prompt where `beforeinstallprompt` fired; otherwise directions per browser (iOS Share → Add to Home Screen, Android menu, desktop address-bar icon, Safari File → Add to Dock, Firefox desktop can't); "NEEDS THE RELEASE BUILD" on a dev server, which never registers the service worker (why the owner never saw the button); "INSTALLED" when running as an app (display-mode checked at mount, before any fullscreen request, because Chrome reports display-mode fullscreen for a fullscreen tab).
+- **Corner glyphs:** idle opacity 0 → 0.2 and awake 0.42 → 0.62. The 45 s first-visit delay is kept (rule 12). 06 updated. Departs from 07's "the void is pure black at rest" by a faint mark in each corner; owner's instruction.
+- **Pause** (new, owner): Action Row key and **P**. Reuses the interruption path (Sim `suspend`, AudioContext suspend, autosave, wake lock released) and holds it until resume; a hidden-then-shown tab and pointer activations no longer resume audio while paused. A veil (rgba 0,0,0,0.38, D57: the world stays visible) takes taps to resume; every other key is swallowed and the void takes no gestures, so nothing queues to fire on resume. Gamepad and MIDI aren't gated (they're rare and queue harmlessly; revisit if it matters). Portrait Action Row is now always the 4-column grid (8 keys). Tests: `src/input/pause-key.test.ts`, `tests/e2e/pause.spec.ts` (context suspended, Sim sequence frozen, resumes).
+- **Unit suite after the energies merge:** 1,762 passed, 2 failed, 2 skipped. Fixed: per-object `energy` was written on every Cartridge object (now Streams only); the Marrow panel render test timed out at 5 s on this loaded machine and fails the same on build/s6 (now 60 s, like Mnemosyne's).
+
+## 2026-12-11, Session 7: crawl results and a faster crawler
+
+- **Crawl after the energies merge:** 161/161 pass, standard with Corruption stages 1–5, single process, 2,294 s. Browser: every spec passed across separate runs (the full run segfaulted under memory pressure; the video crawl, axe, input-focus, panels and groovebox were re-run alone and pass; the one groovebox "format 1" failure was a stale `serve-dist` from Session 6 serving an old `dist/`).
+- **Profile of one combination:** ~80% is real audio rendering (Halcyon `span`, the bus's `process`), ~12% the harness's own audits and loudness, ~6% process start. No big waste inside the crawler; the bus is a candidate for a later optimisation that would help phones too.
+- **`--jobs N`, default automatic** (`tools/crawler/run.ts`): child crawls with `--shard i/N`, each taking every Nth combination; the parent builds the report and sheets and fails if any combination wasn't crawled. Measured on this i5-4300U (2 cores, 4 threads), 12 combinations: 1 job 181 s, 2 jobs 123 s, 3 jobs 117 s, 4 jobs 122 s. Auto picks logical cores − 1, capped by MemAvailable (~700 MB a job, 1 GB kept). The 12 parallel rows match the single-process baseline exactly (rt aside).
+- **PARK-off run folded in:** each combination also plays the standard performance with PARK off and gets the standard checks tagged `off:` (`checkParkOff` in `verdict.ts`, tested). The crowded and Corruption runs pin PARK on, so the old second crawl re-ran the crowded run for nothing. `--park on` / `--park off` keep a single standard run.
+- **`--quick`:** Corruption stages 3 and 5 only (5 reaches every zone and the Fake Crash; 3 is the first with Tick Programs, Style tables and the Keeper), no contact sheets. For day-to-day checks; release uses the full crawl.
+- **Memory:** `/tmp` is tmpfs here; Session 6's PEAT clips (3.4 GB) and another old scratchpad were deleted with the owner's permission, and the KDE indexer suspended (`balooctl resume` to restore). Available memory went from ~1.4 GB to ~4.9 GB.
+- **Full combined crawl (2 jobs, alongside the owner's testing):** 161/161 pass with PARK on + off and Corruption stages 1–5, 1,687 s. Before: 2,294 s for PARK on alone, plus a separate PARK-off crawl. PARK off, the shipped default, is now crawled clean on every combination (Session 6's run stopped at 106/107).
+
+## 2026-12-11, Session 7: speed of light widened (owner)
+
+- **Tempo range 40–190 → 20–330 BPM** on the Time panel's SPEED OF LIGHT slider. The tempo byte (`$1103`) was `30 + b` (30–285), so it's re-encoded: `b < 200` → `20 + b` (1-BPM steps to 219, so every Style tempo is exact), `b ≥ 200` → `220 + 2(b − 200)` (to 330). `BPM_MIN`/`BPM_MAX` in `src/governor/tables.ts` drive the slider, the Governor's setTempo and the Cartridge validator (was 20–300). ROM Style records go through `encBpm`, so they re-encode by themselves; Cartridges store BPM as a number, so old ones load unchanged. Corruption of the byte now reaches 20–330. Test: every Style tempo round-trips; the scale is monotonic.
+- Rule 6 holds: wavefronts stay 0.5 su per bar, so at 20 BPM (4/4) a bar is 12 s and a ring crawls; at 330 a bar is 0.73 s. Nothing else changes.
+- **Merge note:** the guide's REV row "23 (of 9)" is this change; later rows renumber.
+
+## 2026-12-11, Session 7: annihilation shock ring, Dust's Bang (Video + Audio specialist)
+
+### Annihilation shock ring (State Report open issue 2)
+- **Source:** the World's collision event with `b = 1` (already in the protocol), fired at its audible contact sample. No contract change on the video side. Shared facts in `src/chips/video/shock.ts` (`ShockRings`, `isAnnihilation`): 0.42 s to 0.17 su, reduced motion 0.6 s to 0.08 su, level ramps up over 60 ms then fades squared. Copper and Silt read it through `FrameSignals.shock`.
+- **Per chip (17 §Annihilation):** Nebula fluid shove + double ring; Prism star-sprite crown (counts against the 23 per line); Cathode beam circle with 12 ticks (costs beam); Glyph a ring of `*` with a dotted wake (GPU and Canvas 2D share the rasteriser); Copper band disturbance; Horizon floor shockwave with a trough + 12 shards; Silt smeared dither ring.
+- **Decision:** the ring starts at the contact (as every collision burst does), not at the quantized hit's Deferred Flash: the Flash carries no annihilation mark, and adding one would touch the Governor.
+- **Tests:** `src/chips/video/shock.test.ts` (ring all round an annulus on the 5 CPU pictures, 24/24 sectors vs 0/24 after an ordinary collision of the same strength; Nebula/Horizon by instances and floor sources; reduced motion smaller). FakeScene `annihilateEvery` (beats); new `annihilate` scene in `src/render/safelight-excursion.test.ts` and the PEAT kit (`tools/peat`, one every half beat).
+
+### Dust's Bang (open issue 3)
+- **Additive socket change:** optional `SoundChip.bang?(seconds)`; the host forwards `Op.bangHold` to the seated chip(s). Bus and limiter untouched (rule 10).
+- **Dust:** for the hold (≤ 0.6 s) the level-follower opens to 1.4 (about +3 dB) and the clouds stop ducking under the kick, then the follower eases back over 0.35 s. At 1.0 the Bang was only +1.1 LU over a downbeat (Dust's downbeat is the densest of all chips, near the limiter); 1.4 gives +2.1.
+- **After (offline, limiter on):** Dust 250 ms −8.4 vs −10.5 LUFS, 500 ms −10.8 vs −12.9 (was −11.2/−11.0, −13.0/−13.5). Others unchanged: worst margins TinWhisker +2.0 (250 ms), Sparrow +1.6 (500 ms). `bang-render.test.ts` now asserts ≥ downbeat + 1.5 LU (250 ms) and + 1 LU (500 ms) on every chip (was −1 / −0.5). Halcyon's golden render unchanged (Dust has none).
+

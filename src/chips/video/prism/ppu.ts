@@ -28,11 +28,13 @@ import { Kind, Flag } from '../../../core/types';
 import { HDR } from '../../../memory/map';
 import { CHAR_ROM } from '../../../ui/font/charrom';
 import type { VideoFrame } from '../types';
+import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { WorldRead, hash01, pitchOctaves } from '../world-read';
 import { PT, BALLS, PRISM_TILES, PRISM_ATLAS_BYTES, BAYER, readAtlas, type Pattern } from './patterns';
 import { CRAM, CRAM_SIZE, HUE, buildCram, buildShadeLut } from './cram';
 import { mirrorXor } from './mirror';
+import { ShockRings } from '../shock';
 
 /** Pixels along the short side (17: "About 224 pixels"). */
 export const PRISM_SHORT = 224;
@@ -65,7 +67,29 @@ export interface PrismStats {
   maxDrawn: number;
 }
 
+/** Stream energies (27) on Prism's ring layer: Plasma magenta, Fire ember, Lightning cyan, Acid green. */
+const ENERGY_HUE = [Kind.Stream, Kind.Mass, Kind.Pulse, Kind.String];
+
 export class PrismPPU {
+  /** Stream energies (27): shapes plotted on the ring layer, in su through pxX / pxY (energy-shapes.ts). */
+  private eCode: number = Kind.Stream;
+  private readonly eSink: EnergySink = {
+    line: (x0, y0, x1, y1, I) => this.line(this.pxX(x0), this.pxY(y0), this.pxX(x1), this.pxY(y1), this.eCode, I, I),
+    dot: (x, y, r, I) => {
+      const R = r * this.S;
+      const px = this.pxX(x);
+      const py = this.pxY(y);
+      this.plot(px, py, this.eCode, I);
+      for (let k = 1; k <= Math.min(6, Math.floor(R)); k++) this.circle(px, py, k, this.eCode, I * (1 - (k / (R + 1)) * 0.5));
+    },
+    ring: (x, y, r, I) => this.circle(this.pxX(x), this.pxY(y), r * this.S, this.eCode, I),
+    tone: (e) => {
+      this.eCode = ENERGY_HUE[e] ?? Kind.Stream;
+    },
+  };
+
+  /** Annihilation shock rings (22 §Collisions). */
+  readonly shock = new ShockRings();
   W = 1;
   H = 1;
   /** World position of the picture's left edge and top edge (su). */
@@ -380,6 +404,7 @@ export class PrismPPU {
     this.frameNo++;
     const Wd = this.world;
     Wd.update(f, this.sinkBound);
+    this.shock.update(f.fired, f.wall, f.reducedMotion);
     const s = f.snap;
     const rep = f.report;
     const n = Wd.n;
@@ -481,6 +506,8 @@ export class PrismPPU {
     const tickRate = rep && rep[RH.tickRate] > 0 ? rep[RH.tickRate] : 60;
     const turn = sharingTurn(f.time, f.wall, tickRate, f.safeLight ? 2.5 : 6, shareN);
     for (let i = 0; i < n; i++) this.matter(f, i, spacing, shareN, turn, motion);
+    // Stream energies (27): Acid pools and drops, Lightning arcs.
+    drawEnergyFx(s, f.sampleRate, 0.9, f.reducedMotion, this.eSink);
 
     // The panic sweep: a bright ring racing out at the World's doom speed.
     const pAge = Wd.panicAge;
@@ -499,6 +526,22 @@ export class PrismPPU {
       if (flood > 0.13) for (let i = 0; i < T; i++) if (this.tileE[i] < flood) {
         this.tileE[i] = flood;
         this.tileHue[i] = HUE.accent;
+      }
+    }
+    // Annihilation: a ring of star sprites flung outward round a thin ring-layer line (by shape: a crown of
+    // sprites, which claim slots on their lines like any sprite). Brightness steps up, then down (Safe Light).
+    for (let si = 0; si < this.shock.count; si++) {
+      const sk = this.shock.list[si];
+      const cx = this.pxX(sk.x);
+      const cy = this.pxY(sk.y);
+      const R = sk.r * this.S;
+      this.circle(cx, cy, R, HUE.white, 1.2 * sk.level);
+      const shift = sk.level > 0.6 ? 3 : sk.level > 0.3 ? 2 : sk.level > 0.08 ? 1 : 0;
+      if (sk.level > 0.03) {
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2 + sk.slot * 0.5;
+          this.sprite(k & 1 ? PT.sparkB : PT.sparkA, cx + Math.cos(a) * (R + 3), cy + Math.sin(a) * (R + 3), HUE.white, shift, MODE.normal, 1, -100 - sk.slot * 16 - k, -1);
+        }
       }
     }
     if (f.firstTouch.active) {
@@ -655,6 +698,7 @@ export class PrismPPU {
         }
         if (!off) this.sprite(PT.bead, ax, ay, Kind.Stream, shift, sMode, 1, id, kind, wobA, wobPh, swap);
         this.field(ax, ay, 12, Kind.Stream, amp * 0.4 + flash * 0.5);
+        drawStreamEnergy(s, o, f.time, Iw, f.reducedMotion, this.eSink); // Fire, Lightning, Acid shapes (27)
         break;
       }
       case Kind.Pulsar: {

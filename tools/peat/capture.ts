@@ -8,7 +8,7 @@
  *
  * URL params:
  *   chip=nebula|prism|cathode|glyph|copper|horizon|silt   force2d=1 (the Canvas 2D fallback, Glyph)
- *   scene=strobe|bang|crash|dense    q=0..4 (quality, fixed)    safe=0 (Safe Light off: a control run only)
+ *   scene=strobe|bang|crash|dense|lightning|annihilate    q=0..4 (quality, fixed)    safe=0 (Safe Light off: a control run only)
  *   dim=1..23 (Dimension palette, default 5). The device pixel ratio is the browser's (record.mjs --dpr).
  *
  * Scenes (the worst cases of 24 §Safe Light):
@@ -17,6 +17,8 @@
  *   crash   Corruption stage 5 with the videoGlitch byte high, a Fake Crash from 1.0 s to 4.5 s, and a
  *           ten-finger touch storm (fingers landing, holding and lifting several times a second).
  *   dense   a crowd of 20 at Pressure 4 (Crush, clipping: the RGB split) with Bangs, plus a touch storm.
+ *   lightning  a Lightning storm (27): eight Lightning Streams snapping every 16th, with the World's most arcs
+ *           (3 per grid step) jumping to the Masses, over a crowd.
  */
 import { createChannels, toInits } from '../../src/app/channels';
 import { createRenderer } from '../../src/render/host';
@@ -55,6 +57,9 @@ const sceneOpts = {
   bang: { crowd: 12, autoBang: true, t: 12.0 },
   crash: { crowd: 6, autoBang: false, corruptionStage: 5, t: 6.2 },
   dense: { crowd: 20, pressure: 4, autoBang: true, t: 12.5 },
+  lightning: { lightning: 8, crowd: 8, autoBang: false, t: 0.2 },
+  // Annihilation shock rings at the worst rate we script: one every half beat (about 4 a second), four places in turn.
+  annihilate: { crowd: 8, autoBang: false, annihilateEvery: 0.5, t: 6.2 },
   // Not a worst case: the video crawl's scripted scene (bar 4, no Bang), for brightness comparisons.
   crawl: { autoBang: false, t: 6.2 },
 }[scene] ?? { t: 6.2 };

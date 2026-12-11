@@ -98,12 +98,43 @@ export interface Body extends Matter {
   trappable: boolean;
   /** Units a Parasite has drained from this matter, 0..4 (the Governor re-claims it a tier down). */
   drained: number;
+
+  // ── Stream energies (27, D60) ──
+  energy: number;
+  pitchSemis: number;
+  boostUntil: number;
+  /** Stream: finger target (su) the head moves toward by its energy's movement. */
+  tx: number;
+  ty: number;
+  /** Stream: head velocity of its own (inertia / lag / coast), su/s. */
+  hvx: number;
+  hvy: number;
+  /** Stream: sample time of the last Lightning segment / Acid drip; zigzag side. */
+  eTime: number;
+  eSide: number;
+  /** Stream: birth sample time per trail point (Lightning fades its trail in a beat). */
+  ptime: Float64Array | null;
+  /** Touched by an energy: Fire contact seconds (heat), String burn seconds, burning-until (ignite), acid accumulator. */
+  heatS: number;
+  burnUntil: number;
+  corrodeAcc: number;
+  /** Spark ignited by Fire (once); Pulsar charged by Lightning (bar index); Visitor told to flee. */
+  ignited: boolean;
+  chargedBar: number;
+  extraFireAt: number;
+  /** Bitmask of the Acid pools this body is inside (slowed once on entry). */
+  inPools: number;
+  /** Sample time of the last energy contact sound for this body (one per beat while touching). */
+  eContactAt: number;
+  /** Lightning: the grid step (absolute index) of its last arc. */
+  arcStep: number;
 }
 
 export function newBody(): Body {
   const b = {} as Body;
   b.points = null;
   b.pvel = null;
+  b.ptime = null;
   resetBody(b, 0, Kind.Pulse);
   return b;
 }
@@ -197,11 +228,30 @@ export function resetBody(b: Body, id: number, kind: Kind): Body {
   b.stepMask = 0;
   b.trappable = false;
   b.drained = 0;
+  // Stream energies
+  b.energy = 0;
+  b.pitchSemis = 0;
+  b.boostUntil = -1;
+  b.tx = b.ty = 0;
+  b.hvx = b.hvy = 0;
+  b.eTime = -1;
+  b.eSide = 1;
+  b.heatS = 0;
+  b.burnUntil = -1;
+  b.corrodeAcc = 0;
+  b.ignited = false;
+  b.chargedBar = -1;
+  b.extraFireAt = -1;
+  b.inPools = 0;
+  b.eContactAt = -1e18;
+  b.arcStep = -1;
   if (kind === Kind.Stream) {
     if (!b.points) b.points = new Float32Array(LIMITS.streamPoints * 2);
     if (!b.pvel) b.pvel = new Float32Array(LIMITS.streamPoints * 2);
+    if (!b.ptime) b.ptime = new Float64Array(LIMITS.streamPoints);
     b.points.fill(0);
     b.pvel.fill(0);
+    b.ptime.fill(0);
   }
   return b;
 }

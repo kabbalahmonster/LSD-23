@@ -113,7 +113,7 @@ Keep these consistent. Add to this list when you add to them.
 | **Backordered** | The word for anything unbuilt |
 | **Déjà vu** | Its paragraph is printed twice. Warranty clause 2 lists it twice. Don't fix this. |
 | **Running count** | Section 13 lists things that are 23. Add new ones. Only true ones. |
-| **The boxes** | New chips turn up in unmarked boxes on the kitchen counter, with FT5's tape inside. Nobody delivers here. The intern signs, as Goods In, because F. wrote *sign.* on the box. The intern is still the only one here. The video chips came the same way, three and then two. Every chip is now in. The datasheets (D54) didn't come in a box: the Bay prints them from the chips. |
+| **The boxes** | New chips turn up in unmarked boxes on the kitchen counter, with FT5's tape inside. Nobody delivers here. The intern signs, as Goods In, because F. wrote *sign.* on the box. The intern is still the only one here. The video chips came the same way, three and then two. Every chip is now in. The datasheets (D54) didn't come in a box: the Bay prints them from the chips. The three Stream energies came in one more, FT5's tape reading *handle with tongs*; the intern used the salad servers. |
 | **Operator 24** | Ticket #0552, kept open forever, plus short unexplained mentions: footnotes [14] and [16], the Bay's DAUGHTERBOARD line, the messages table, the glossary. Nobody can account for it. Never connect it to touch, a finger, the screen, the reader or the outside, and never answer it. Don't connect it to the pip's lighting. |
 | **Hidden in the guide (don't fix, don't list for players)** | #0552 is 23 × 24, unstated. Footnote [16]'s 0x18 is 24. The first letters of the seven closed-ticket lines in Section 17 spell LEAVE IT: keep the order, and keep those opening words. |
 | **The ending** | The handover memo to the next intern, in Section 18, followed by the warranty's end. **It stays last.** Nothing goes after it but the changelog. The final line of the memo is "It's enough for a kick." |
@@ -132,7 +132,7 @@ Keep these consistent. Add to this list when you add to them.
 | #0184 | Rollback slot has no handle | Closed (Session 6): `swapRollback`, ROLLBACK in `SettingsSheet.svelte` |
 | #0207 | Shake to Reseat | Closed (Session 6): `src/app/shake.ts`, opt-in in the SERVICE MENU |
 | #0230 | Ghost capture says nothing | Closed: `CAPTURE_EMPTY`, `CAPTURE_FULL` in `bay.ts`. |
-| #0253 | Tempo slider range | Closed: slider 40 to 190. |
+| #0253 | Tempo slider range | Closed: slider 40 to 190; widened to 20 to 330 in Session 7 (owner). |
 | #0276 | PATCH names on Sparrow | Closed: `patchNamesOf`, `chipForObject` in `chip-controls.ts`. |
 | #0299 | Edits on an unseated chip | Closed: `unseated` edits save in the Cartridge. |
 | #0322 | PATCH on the anchor does nothing | Closed: the anchor's ring has no PATCH (`ringItems` in `inspector.ts`), since its drums are the kit's role recipes and the Governor never patches the anchor. PATCH BY KIND still skips it, and the guide says so. Closed in a dated field note in Section 17, after the LEAVE IT lines. |
@@ -243,6 +243,7 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Fuse, split | 5 | `src/world/world.ts`, `src/world/tuning.ts` | f7e7edb |
 | Orbit tuning, beat steering | 5 | `src/world/world.ts`, `src/governor/governor.ts` | f7e7edb |
 | Big Crunch, Bang, Hold | 5 | `src/world/world.ts`, `src/ui/MacroDeck.svelte`, `src/input/keys.ts` | 13cf216 |
+| Annihilation shock ring, per video chip | 5 | `src/chips/video/shock.ts`, each chip's renderer (`nebula/scene.ts`, `prism/ppu.ts`, `cathode/beam.ts`, `glyph/raster.ts`, `copper/list.ts`, `horizon/scene.ts`, `silt/lcd.ts`) | build/s7 |
 | Operator Strip | 6 | `src/ui/OperatorStrip.svelte` | 13cf216 |
 | Corner glyphs, Workbench | 6 | `src/ui/CornerGlyphs.svelte`, `src/ui/Panel.svelte`, `src/ui/groove.ts` | f7e7edb |
 | Macro Deck, macros, Action Row | 6 | `src/ui/MacroDeck.svelte`, `src/ui/controls/ActionKey.svelte`, `src/ui/controls/PhysSlider.svelte` | 13cf216 |
@@ -268,7 +269,7 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Mnemosyne, Void capture routing | 9 | `src/chips/sound/mnemosyne/`, `src/ui/bay.ts`, `src/audio/socket-host.ts` (`dacChip`) | 13cf216 |
 | Marrow, filter curve | 9, 15 | `src/chips/sound/marrow/`, `src/ui/bay.ts` | 13cf216 |
 | Psalm | 9 | `src/chips/sound/psalm/`, `src/ui/bay.ts` | 13cf216 |
-| Dust | 9 | `src/chips/sound/dust/`, `src/ui/bay.ts` | 13cf216 |
+| Dust (incl. the Bang letting go of the level-follower) | 9 | `src/chips/sound/dust/`, `src/ui/bay.ts` | build/s7 |
 | Sound B, SPLIT, routing | 6, 7, 12 | `src/ui/panels/ChipPanel.svelte`, `src/ui/panels/SplitControl.svelte`, `src/ui/chip-controls.ts` (`chipForObject`), `src/audio/bus.ts` (output colour by share) | 13cf216 |
 | Threshold crossing by pips, pinned B, Bay changes mid-crossing (Swap keeps the walk) | 7 | `src/governor/threshold.ts` (`crossingSeats`), `src/governor/governor.ts` (`seatCrossing`, `stepCrossing`, `installChips`) | build/s5 |
 | Consoles (all eight seatable) | 7 | `src/data/consoles.ts`, `src/ui/bay.ts` (`consoleName`, `CONSOLE_BOOT`), `src/ui/panels/ChipPanel.svelte` | d8afffa |
@@ -315,6 +316,8 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Reduced motion, contrast, glyph size | 14 | `src/ui/settings.ts`, `src/safety/safelight-math.ts` | f7e7edb |
 | Phone troubleshooting | 15 | `docs/PHONE-TESTING.md` | f7e7edb |
 | Adaptive quality | 15 | `src/render/quality.ts` | 13cf216 |
+| Stream energies: energy key (PLS, FIR, BLT, ACD) and V, Inspector ENERGY, let-go Stream head held for the Inspector, movement, interactions, pools, arcs, cooling, drawing by shape | 1, 4, 5, 6, 11, 12, 14, 16 | `src/world/energy.ts`, `src/memory/energies.ts`, `src/ui/energy.ts`, `src/ui/inspector.ts`, `src/chips/video/energy-shapes.ts` (also `src/input/hittest.ts`, `src/input/keys.ts`, `src/ui/MacroDeck.svelte`) | build/s7 |
+| Pause (Action Row, P, veil), Full screen switch, INSTALL THIS UNIT always present with directions, corner glyphs never fully fade | 6, 7, 12, 16 | `src/ui/PauseVeil.svelte`, `src/ui/install.ts`, `src/ui/SettingsSheet.svelte`, `src/ui/CornerGlyphs.svelte`, `src/ui/bridge.ts` (`actions.pause`, `actions.fullscreen`), `src/app/main.ts` (`onPause`), `src/input/keys.ts` (P) | build/s7 |
 
 ## Checking accuracy before a release
 

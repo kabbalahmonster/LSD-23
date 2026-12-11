@@ -82,6 +82,8 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
 }
 
 const tmpU = { u: 0 };
+/** A Stream head's score is pushed past every real target's (27): grabbable matter always wins the press. */
+const STREAM_HIT_PENALTY = 1e6;
 
 /**
  * Nearest grabbable object under (xPx, yPx), or failing that a Pulsar dial band.
@@ -107,6 +109,30 @@ export function hitTestSnapshot(snap: Float64Array, xPx: number, yPx: number, cs
   for (let i = 0; i < n; i++) {
     const o = SNAP_HEADER + i * OBJ_STRIDE;
     const kind = snap[o + OF.kind];
+    if (kind === Kind.Stream) {
+      // A Stream's head can be held for the Inspector (27: ENERGY). It loses to anything grabbable, and a press
+      // that moves still draws (recognizer), so it never gets in the way of a new Stream.
+      if ((snap[o + OF.flags] | 0) & (Flag.Dying | Flag.Drawing)) continue;
+      const sx = snap[o + OF.x] * short + hw;
+      const sy = hh - snap[o + OF.y] * short;
+      const d = Math.hypot(xPx - sx, yPx - sy);
+      const visR = Math.max(snap[o + OF.radius], snap[o + OE.stream.width]) * short;
+      const score = STREAM_HIT_PENALTY + Math.max(0, d - visR) + d * 0.001;
+      if (d <= visR + G.hitPadCrowdedPx && score < best) {
+        best = score;
+        out.marker = -1;
+        out.id = snap[o + OF.id];
+        out.kind = kind;
+        out.part = 0;
+        out.refX = sx;
+        out.refY = sy;
+        out.dial = false;
+        out.cx = sx;
+        out.cy = sy;
+        out.radiusPx = visR;
+      }
+      continue;
+    }
     if (!isGrabbable(kind)) continue;
     if ((snap[o + OF.flags] | 0) & Flag.Dying) continue;
     const id = snap[o + OF.id];

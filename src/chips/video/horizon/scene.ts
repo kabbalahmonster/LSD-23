@@ -21,8 +21,10 @@ import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_PO
 import { Kind, Flag, Role } from '../../../core/types';
 import { HDR } from '../../../memory/map';
 import type { VideoFrame } from '../types';
+import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { HorizonCamera, FOCAL, T_OBJ_MAX, T_FLOOR_MAX } from './camera';
+import { ShockRings, isAnnihilation } from '../shock';
 import { FACETS, MESH, MESH_COUNT, MESH_FLOATS, REST_BODY, readHorizonRom } from './mesh';
 
 /** Floats per vertex: x, y, z (view), r, g, b, fog cap, unused. */
@@ -265,7 +267,71 @@ export function lossFor(stage: number, crunch: number, gather: number): number {
   return p + c + Math.round(gather * 10);
 }
 
+/** Stream energies (27) in the Dimension's kind colours: Plasma the Stream's, Fire the Mass's ember, Lightning the Pulse's, Acid the String's. */
+const ENERGY_KIND = [Kind.Stream, Kind.Mass, Kind.Pulse, Kind.String];
+
 export class HorizonScene {
+  /** Stream energies (27): shapes as glowing triangles hovering over the floor, in su (energy-shapes.ts). */
+  private eKinds: ArrayLike<number> = new Float32Array(24).fill(1);
+  private eK = Kind.Stream * 3;
+  private readonly eA = new Float64Array(3);
+  private readonly eB = new Float64Array(3);
+  private readonly eSink: EnergySink = {
+    line: (x0, y0, x1, y1, I, w) => this.eLine(x0, y0, x1, y1, Math.max(0.0015, w), I),
+    dot: (x, y, r, I) => {
+      if (!(I > 0.02)) return;
+      const c = this.eKinds;
+      const k = this.eK;
+      this.diamond(x, y, Math.max(0.003, r), c[k], c[k + 1], c[k + 2], I);
+    },
+    ring: (x, y, r, I) => {
+      if (!(I > 0.02)) return;
+      const N = 16;
+      for (let q = 0; q < N; q++) {
+        const a0 = (q / N) * Math.PI * 2;
+        const a1 = ((q + 1) / N) * Math.PI * 2;
+        this.eLine(x + Math.cos(a0) * r, y + Math.sin(a0) * r, x + Math.cos(a1) * r, y + Math.sin(a1) * r, 0.002, I);
+      }
+    },
+    tone: (e) => {
+      this.eK = (ENERGY_KIND[e] ?? Kind.Stream) * 3;
+    },
+  };
+
+  /** A thin glowing quad between two screen points, lifted to object height. */
+  private eLine(x0: number, y0: number, x1: number, y1: number, w: number, I: number): void {
+    if (!(I > 0.02) || this.glow.full(2)) return;
+    const cam = this.cam;
+    const A = this.eA;
+    const B = this.eB;
+    const t0 = cam.objectT(y0, w);
+    const t1 = cam.objectT(y1, w);
+    cam.point(x0, y0, t0, A);
+    cam.point(x1, y1, t1, B);
+    const dx = B[0] - A[0];
+    const dy = B[1] - A[1];
+    const d = Math.hypot(dx, dy);
+    if (!(d > 1e-7)) return;
+    const nx = (-dy / d) * w * 0.5;
+    const ny = (dx / d) * w * 0.5;
+    const c = this.eKinds;
+    const k = this.eK;
+    const r = c[k] * I;
+    const g = c[k + 1] * I;
+    const b = c[k + 2] * I;
+    const n0 = t0, n1 = t1;
+    const G = this.glow;
+    G.vert(A[0] + nx * n0, A[1] + ny * n0, A[2], r, g, b, 0);
+    G.vert(B[0] + nx * n1, B[1] + ny * n1, B[2], r, g, b, 0);
+    G.vert(B[0] - nx * n1, B[1] - ny * n1, B[2], r, g, b, 0);
+    G.vert(A[0] + nx * n0, A[1] + ny * n0, A[2], r, g, b, 0);
+    G.vert(B[0] - nx * n1, B[1] - ny * n1, B[2], r, g, b, 0);
+    G.vert(A[0] - nx * n0, A[1] - ny * n0, A[2], r, g, b, 0);
+    this.decoTris += 2;
+  }
+
+  /** Annihilation shock rings (22 §Collisions): a shockwave across the floor and a ring of shards. */
+  readonly shock = new ShockRings();
   readonly cam = new HorizonCamera();
   readonly solid = new TriBuffer(9000);
   readonly glow = new TriBuffer(7000);
@@ -511,6 +577,15 @@ export class HorizonScene {
 
     // ── Events whose sound has landed ──
     this.events(f);
+    // ── Annihilation: a floor shockwave. A tall, bright ring heaves out across the floor with a trough behind it
+    //    (by shape: the only wave with a trough), ramped and faded for Safe Light. ──
+    this.shock.update(f.fired, f.wall, f.reducedMotion);
+    for (let si = 0; si < this.shock.count; si++) {
+      const sk = this.shock.list[si];
+      if (sk.level < 0.01) continue;
+      this.sources.push(sk.x, sk.y, sk.r, 0.018 + 0.02 * sk.p, 0.07 * sk.level * motionK, 1.0 * sk.level, SRC.ring, Kind.Mass);
+      if (sk.r > 0.04) this.sources.push(sk.x, sk.y, sk.r * 0.7, 0.02, -0.035 * sk.level * motionK, 0.25 * sk.level, SRC.ring, Kind.Mass);
+    }
 
     // ── Interference and time-sharing ──
     if (n > 0) interferencePartners(s, n, this.partner);
@@ -546,6 +621,9 @@ export class HorizonScene {
       }
     }
 
+    // ── Stream energies (27): Acid pools and drops, Lightning arcs ──
+    this.eKinds = f.palette.kinds;
+    drawEnergyFx(f.snap, f.sampleRate, 0.9, f.reducedMotion, this.eSink);
     // ── Transient ripples ──
     this.drawRipples();
     // ── Decorative debris (thrown by audible events only, rule 1) ──
@@ -627,6 +705,14 @@ export class HorizonScene {
           if (sb) this.throwFacets(sb, count, bx - px, by - py, 0.06 + 0.06 * st2);
           this.burst(x, y, 4 + 10 * st2, 0.5 + 0.4 * st2, kind, 0.7, 0, 0);
           this.ripple(x, y, 0.7, 0.012 * st2, 0.5 * st2, 0.016, kind, 0.7);
+          // Annihilation: shards fly out in an even ring with the floor's shockwave (drawn each frame above).
+          if (isAnnihilation(d, o)) {
+            const v = (this.reduced ? 0.12 : 0.36) / 0.42;
+            for (let k = 0; k < 12; k++) {
+              const a = (k / 12) * Math.PI * 2;
+              this.spawnDebris(x + Math.cos(a) * 0.01, y + Math.sin(a) * 0.01, Math.cos(a) * v, Math.sin(a) * v, 0.45, Kind.Mass, 0.007);
+            }
+          }
           break;
         }
         case Evt.edgeHit: {
@@ -1306,6 +1392,8 @@ export class HorizonScene {
     const t = cam.objectT(hy, width);
     this.lightUnder(hx, hy, t, width * 2, r, g, b, bright * 0.2 + amp * 0.6 + st.flash * 0.8);
     this.pitchRipple(hx, hy, pitch, amp, Kind.Stream, width * 2);
+    this.eKinds = f.palette.kinds;
+    drawStreamEnergy(s, o, f.time, bright, f.reducedMotion, this.eSink); // Fire, Lightning, Acid shapes (27)
   }
 
   /** A ribbon vertex: screen point (sx, sy) offset by (ox, oy) on screen and oz toward the camera, hovering. */

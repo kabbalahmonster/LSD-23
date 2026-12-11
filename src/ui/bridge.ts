@@ -26,7 +26,8 @@ import {
   CKF,
   CLOCK_F64,
 } from '../core/protocol';
-import { HOME_HUES, Kind, Flag } from '../core/types';
+import { HOME_HUES, Kind, Flag, toEnergy } from '../core/types';
+import { nextEnergy, energyBlipPos } from './energy';
 import { worldSize } from '../core/units';
 import type { InputController } from '../input/pointer';
 import { IntentWriter } from '../input/intents';
@@ -70,6 +71,8 @@ export interface UIDeps {
   onLoad?(cart: Cartridge): void;
   /** Swap the rollback slot (the universe a shared link replaced) back in: SERVICE MENU, ticket #0184. */
   onRollback?(): void;
+  /** Full pause on or off: main suspends or resumes the Sim and the audio context. */
+  onPause?(on: boolean): void;
   /** The audio engine's recorder, once it exists (WAV export). */
   recorder?(): { startRecording(): void; stopRecording(): Promise<Blob>; readonly recording: boolean; readonly recordingDropped?: number; readonly sampleRate?: number } | null;
   /** The Cartridge this session opened with: panels that mirror the Sim start from it. */
@@ -242,6 +245,17 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     }
   };
 
+  // The ENERGY key and V (27): the energy for new Streams. The writer stamps it into every beginStream.
+  actions.setEnergy = (e) => {
+    ui.energy = toEnergy(e);
+    writer.streamEnergy = ui.energy;
+  };
+  actions.cycleEnergy = () => {
+    actions.setEnergy(nextEnergy(ui.energy));
+    actions.blip('energy-key', energyBlipPos(ui.energy), 0, { force: true, steps: 8 });
+    wake();
+  };
+
   actions.crunchHeld = (held) => {
     if (deps.input) deps.input.setCrunchHeld(held);
     else send(held ? Intent.beginCrunch : Intent.releaseCrunch);
@@ -267,6 +281,8 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       wake();
     },
     xray: () => setXRay(!ui.xray),
+    energy: () => actions.cycleEnergy(),
+    pause: () => actions.pause(!ui.paused),
     rolled: () => {
       undo.rolled(performance.now());
       ui.undoUntil = performance.now() + UNDO_OFFER_MS;
@@ -305,6 +321,44 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     void e.prompt().catch(() => undefined);
   };
 
+  // Installed already? Checked once at mount, before any fullscreen request (Chrome reports display-mode
+  // fullscreen for a fullscreen tab too). iOS home-screen apps set navigator.standalone.
+  try {
+    const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const mode = matchMedia('(display-mode: standalone), (display-mode: minimal-ui)').matches || (matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement);
+    ui.installed = standalone || mode;
+  } catch {
+    ui.installed = false;
+  }
+  if (typeof addEventListener === 'function') addEventListener('appinstalled', () => (ui.installed = true));
+
+  // Full screen (owner, Session 7): a SERVICE MENU switch that follows the real state (Esc or back leaves it too).
+  const onFullscreen = (): void => {
+    ui.fullscreen = typeof document !== 'undefined' && !!document.fullscreenElement;
+  };
+  if (typeof document !== 'undefined') {
+    ui.fullscreenAvailable = !!document.fullscreenEnabled && typeof document.documentElement?.requestFullscreen === 'function';
+    document.addEventListener('fullscreenchange', onFullscreen);
+    onFullscreen();
+  }
+  actions.fullscreen = (on) => {
+    if (on && !document.fullscreenElement) void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined);
+    else if (!on && document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+  };
+
+  // Full pause (owner, Session 7): world, clock and sound stop together; the frozen world stays visible (D57).
+  actions.pause = (on) => {
+    if (on && !ui.started) return;
+    if (on === ui.paused) return;
+    ui.paused = on;
+    if (on) {
+      ui.deckOpen = false;
+      actions.closeInspector();
+    }
+    deps.onPause?.(on);
+    wake();
+  };
+
   const setXRay = (on: boolean): void => {
     ui.xray = on; // the frame loop reports the change through onXRay
   };
@@ -331,6 +385,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     deps.restored.ghosts.forEach((g, i) => ghostMeta.set(i + 1, { bars: g.lengthBars, born: ++ghostBorn, level: g.level }));
     ui.flight.steps = (deps.restored.flightPlan?.steps ?? []).map(([slot, bars]) => ({ slot, bars }));
     ui.kindPatch = deps.restored.kindPatch.slice();
+    actions.setEnergy(deps.restored.energy ?? 0);
     if (deps.restored.kit >= 0) ui.kit = deps.restored.kit;
     loadPanelEdits(deps.restored.patchEdits, deps.restored.chips.sound, deps.restored.benchEdits);
     loadVideoEdits(deps.restored.videoEdits);
@@ -708,6 +763,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       if (typeof removeEventListener === 'function') {
         removeEventListener('beforeinstallprompt', onInstallable);
         removeEventListener('appinstalled', onInstalled);
+        document.removeEventListener('fullscreenchange', onFullscreen);
       }
       void unmount(app);
     },
