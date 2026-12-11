@@ -39,7 +39,7 @@ One index of every open checkpoint is in [docs/CHECKPOINTS-SESSION-6.md](../docs
 1. **Nothing has been checked on the owner's phone or a strong GPU** this session. Phone-side quality fixes (pacer backlog, probe frames, missed-frame threshold) are code-reasoned only.
 2. **Annihilation has no dedicated shock ring** on the video chips; it uses each chip's biggest collision burst plus Sparks.
 3. **Dust's Bang** is only about level with a downbeat after the limiter (grain level-follower).
-4. **The crawl's reference performance pins PARK on**; `npm run crawl -- --park off` covers the shipped default (results above).
+4. **The crawl's reference performance pins PARK on**; since Session 7 every combination also plays it with PARK off (the shipped default) and gets the same standard checks, in the same crawl.
 5. **`--bars 8` crawls fail "leak"** at short lengths (pre-existing; 23 bars pass).
 6. **The "only a click" report** couldn't be reproduced (Session 5).
 7. **Smaller gaps:** fallback recording still allocates a small view per returned block; the SNAP toggle blip ignores its state; the N0 lab's glints are drawn after Safe Light (lab only).
@@ -62,6 +62,8 @@ One index of every open checkpoint is in [docs/CHECKPOINTS-SESSION-6.md](../docs
 - **Every change a player can see, hear or do updates [the Operator's Guide](../docs/OPERATORS-GUIDE.md)** in the same work ([25](25-operators-guide-guide.md)).
 - **Parallel agents:** give each one owned folders; expect merge contact in `docs/OPERATORS-GUIDE.md` (the REV changelog row), `design/25`, `src/chips/video/registry.ts` and `ChipPanel.svelte`. Keep both sides. Video memory: Glyph $7000, Prism $7800, Cathode $8800, Copper $9000, Horizon $B000, Silt $B800 (`src/app/video-rom-ranges.test.ts` guards overlaps). Cross-Bus rings in scratch: $FD00 wire, $FE00 text.
 - **The crawler takes chip availability from `BUILT_CHIPS`.** Before a fresh crawl, move `tools/crawler/out/rows` aside, or `--resume` skips stale rows.
+- **Crawl speed (Session 7):** `npm run crawl` runs in parallel by default (jobs from cores and free memory; `--jobs N` overrides) and folds the PARK-off standard run into each combination. `npm run crawl -- --quick` (Corruption stages 3 and 5, no contact sheets) is for day-to-day checks; release gates use the full crawl. On this 2-core laptop 3 jobs is ~1.5× (12 combos: 181 s → 117 s); a desktop scales much further.
+- **`/tmp` is RAM (tmpfs) on this machine.** Big outputs (PEAT clips, frame dumps) go under the project (git-ignored), never the scratchpad. Session 6's PEAT clips held 3.4 GB of RAM there until Session 7 deleted them.
 - **Vite 8 allows one dev and one preview process per project.** Browser tests use `tools/serve-dist.mjs` for `dist/`. The owner's dev server (5223) can serve a stale module after a file swap; restart it with `--force`.
 - **On a loaded 4-core machine,** timing tests and SwiftShader screenshots are unreliable. Re-run failed files alone (`--no-file-parallelism`) before believing them.
 - **`pkill -f <pattern>` kills your own shell** if the pattern appears in the command line. Find the PIDs with `pgrep` first.

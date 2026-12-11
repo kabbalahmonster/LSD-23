@@ -4,7 +4,7 @@
  * tools/crawler/harness.test.ts covers the measurements behind them.
  */
 import { describe, it, expect } from 'vitest';
-import { check, SILENT_LUFS, WALL_LU } from './verdict';
+import { check, checkParkOff, SILENT_LUFS, WALL_LU } from './verdict';
 import { CEILING, type HarnessResult, type CorruptionRow } from './harness';
 
 function ok(): HarnessResult {
@@ -89,5 +89,14 @@ describe('Combo Crawler verdict (24)', () => {
   it('a voice whose object is gone is a leak; a living Visitor\'s voice is not', () => {
     expect(run({ unitsAtEnd: 1, governorVoicesAtEnd: 1, ownedVoicesAtEnd: 0 })).toContain('leak');
     expect(run({ unitsAtEnd: 1, governorVoicesAtEnd: 1, ownedVoicesAtEnd: 1 })).not.toContain('leak');
+  });
+  it('PARK off (the shipped default): the standard checks, tagged off:, and nothing from the crowded or Corruption runs', () => {
+    expect(checkParkOff(ok())).toEqual([]);
+    expect(checkParkOff({ ...ok(), lufs: -60 })).toEqual(expect.arrayContaining(['off:silent']));
+    expect(checkParkOff({ ...ok(), loudnessRange: 0.5 })).toEqual(['off:wall']);
+    expect(checkParkOff({ ...ok(), keeper: { ok: false } } as unknown as HarnessResult)).toEqual(['off:kick-missing']);
+    expect(checkParkOff({ ...ok(), exceptions: ['boom'] })).toEqual(['off:exception']);
+    expect(checkParkOff({ ...ok(), governorVoicesAtEnd: 2, ownedVoicesAtEnd: 0 } as unknown as HarnessResult)).toEqual(['off:leak']);
+    expect(checkParkOff({ ...ok(), maxPressure: 1 })).toEqual([]); // crowding isn't its job
   });
 });
