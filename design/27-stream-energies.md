@@ -1,6 +1,6 @@
 # 27: Stream Energies
 
-**Status: approved by the owner (2026-12-10), D60.** Owner's request: "the trailing snakelike element on a swipe [the **Stream**] should have different configurable energy, for instance a fireball, or lightning, or acid. This should affect its movement and its interaction with any element it comes into contact with. It should affect the sound as well." This doc refines that into a spec. Where it changes [22](22-input-and-physics-spec.md) or [23](23-music-and-audio-spec.md), it says so; those docs get the edits when it's built.
+**Status: approved by the owner (2026-12-10), D60. E1 and E2 built and merged on build/s7 (2026-12-11); E3 (tuning) pending the owner's checkpoint.** The edits below are now applied to [21](21-data-model.md), [22](22-input-and-physics-spec.md), [23](23-music-and-audio-spec.md) and the Operator's Guide. Owner's request: "the trailing snakelike element on a swipe [the **Stream**] should have different configurable energy, for instance a fireball, or lightning, or acid. This should affect its movement and its interaction with any element it comes into contact with. It should affect the sound as well." This doc refines that into a spec. Where it changes [22](22-input-and-physics-spec.md) or [23](23-music-and-audio-spec.md), it says so; those docs get the edits when it's built.
 
 ## The idea in one line
 

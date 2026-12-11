@@ -2,8 +2,8 @@
 
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
-DOC NO.     LSD-OG-0023               REV   23 (of 6)
-MATCHES     build 0.1.0, d6de645     (Phase 4, built)
+DOC NO.     LSD-OG-0023               REV   23 (of 7)
+MATCHES     build 0.1.0, build/s7    (Phase 4, built)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
 DISTRIBUTION  Licensee. Also the kitchen noticeboard.
@@ -45,7 +45,7 @@ Introducing the **LSD-23**, the only universe with **TWENTY-THREE OPERATORS STAN
 | **Flick** | Sparks | hiss and scatter, like hats |
 | **Hold** | Mass | grows while you hold. Bass and low drums. |
 | **Hold, then throw** | Flying Mass | collides with things, as drums |
-| **Drag** | Stream | plays a line. Higher on screen is higher in pitch. |
+| **Drag** | Stream | plays a line. Higher on screen is higher in pitch. **Its energy (the key that reads PLS, in the Action Row) makes it fire, lightning or acid.** |
 | **Double-tap** | Pulsar | keeps the beat without you |
 | **Two fingers, press and lift** | String | plucks when things cross it |
 | **Two fingers, pinch in** | Void | swallows things and keeps a bit of their sound |
@@ -121,7 +121,7 @@ There are seven kinds. I wanted to say eight and got a look from the wall planne
 | **Pulse** | **Tap** empty space | **Click**, or **A** | A ring of light that strikes what it crosses | Playing along; setting off anything you've placed |
 | **Spark** | **Flick** | **Flick the mouse**, or **S** | Small, fast, short-lived | Hats and glitter |
 | **Mass** | **Hold** | **Hold the button**, or **hold D** | A heavy body with gravity. It grows while you hold. Bigger is lower. | Bass, low drums, things to orbit |
-| **Stream** | **Drag** | **Drag**, or **hold F** and move | A ribbon of plasma. Height sets pitch. | Melody, long tones |
+| **Stream** | **Drag** | **Drag**, or **hold F** and move | A ribbon of charged matter. Height sets pitch. Its **energy** decides how it moves, what it does to what it touches, and how it sounds (below). | Melody, long tones, mayhem |
 | **Pulsar** | **Double-tap** | **Double-click**, or **G** | A fixed beacon sending out regular Pulses | The beat. Start here. |
 | **String** | **Two fingers, press and lift** | **Right-drag**, or **hold W**, move, release | A line between two points. Length sets pitch. | Plucked notes |
 | **Void** | **Two fingers, pinch in** | **Hold E**, or **pinch on a trackpad** | A black disc with a warped rim. It pulls, swallows and ducks. | Taking things away, which is half of music |
@@ -130,7 +130,41 @@ Each has a limit, because of course it does: **8 Pulsars, 23 Masses, 12 Strings,
 
 ### Everything cools
 
-Matter fades out as it cools, and its operators go back to the pool. At the default Heat, half-lives are 0.5 s for a Spark, 4 s for a Stream after release, 30 s for a Mass, and 60 s for a Void after its last swallow. A String fades after 16 bars with no pluck. **Pulsars never cool.** Each strike warms a Mass, so one that's doing work stays alive. To keep something for good, **set it to IMMORTAL** in the Inspector (Section 6).
+Matter fades out as it cools, and its operators go back to the pool. At the default Heat, half-lives are 0.5 s for a Spark, 4 s for a Stream after release (Fire 1.5 s, Acid 6 s, and Lightning is gone a bar after you let go at the latest), 30 s for a Mass, and 60 s for a Void after its last swallow. A String fades after 16 bars with no pluck. **Pulsars never cool.** Each strike warms a Mass, so one that's doing work stays alive. To keep something for good, **set it to IMMORTAL** in the Inspector (Section 6).
+
+### Stream energies
+
+A Stream is charged with something, and you get to pick what. **Plasma** is the polite one, and it's what you get unless you ask. The other three came in an unmarked box on the kitchen counter, with FT5's tape inside: *handle with tongs.* There are no tongs, so I used the salad servers.
+
+**To choose the energy for new Streams: open the Macro Deck and tap the energy key in the Action Row.** It reads **PLS**, then **FIR**, **BLT**, **ACD**, and back round, with an icon of a different shape for each and a blip. On a keyboard, **press V.** It only changes Streams you draw next.
+
+**To change a Stream that's already there: let go of it, then press and hold its head** for half a second. The Inspector opens with an **ENERGY** item (Section 6). Or **press I** with the cursor over the head. It changes from that moment.
+
+The energy for new Streams is saved in Cartridges and in the autosave. The Streams themselves aren't (Section 11).
+
+| | **Plasma** (PLS) | **Fire** (FIR) | **Lightning** (BLT) | **Acid** (ACD) |
+|---|---|---|---|---|
+| **Moves** | Follows your finger. Its tail drifts with the Laws. | Follows with momentum: overshoots, swings, and **keeps flying after you let go**, slowing over about a second. A short tail (32 points) that **rises**, even with Gravity off. | **Snaps** in straight zigzag jumps, one per grid step, and holds still in between. Its tail doesn't drift and fades within a beat. | **Lags** behind your finger like syrup, about 0.15 s. Its tail sags. Let go and the head falls under Gravity. Every bar, its lowest point **drips**. |
+| **Does to what it touches** | Nothing. It passes through. | **Mass:** heats it. It stops cooling, is pushed along, and rises 1 semitone per 0.5 s of contact, up to 5. **After 1.5 s in the fire it ignites,** burns for a bar, then bursts into Sparks and is gone. **String:** one hard pluck, then it **burns through** in 0.5 s. **Spark:** goes 1.5 times faster and lives twice as long. **Void:** swallows the fire with a hiss. The head shrinks until it's gone. **Visitors** leave early, unless pinned. | On each grid step an **arc** jumps from the head to the nearest thing within **0.15 su**, then on from there, **up to 3 hops.** A Mass or Spark is struck at full strength and kicked away (a parked Mass is knocked loose). A String is plucked. A Visitor is struck. A Pulsar is **charged:** one extra ring on the next beat, once a bar at most. A Void **grounds** it: it keeps the zap in its rim and the chain stops. Another Lightning Stream passes the arc along. **At most 3 arc strikes per grid step,** across all Lightning Streams. At Feral, arcs stop waiting for the grid. | **Mass:** shrinks **0.01 su per beat** of contact, rising in pitch as it goes, and dissolves when it's too small. **String:** TENSION drops **5 per beat**, and it snaps at 0. **Spark:** dissolves. **Void:** grows 0.005 su per beat. **Drips** land on the floor, on a Mass, or wherever they are after 0.8 s, and leave a **pool:** a small circle, **up to 8 at once, each lasting two bars.** Anything that crosses a pool slows to **half speed** and is eaten like the head eats it. Visitors are nudged out of pools. Two Acid Streams' pools merge. |
+| **Sounds** | The lead, as ever | A rough, noisy attack. Bends up as it speeds up. Crackles while it moves. | Buzzy and metallic, short notes, **one per jump, on the grid** | Filtered, wobbling, slightly out of tune |
+| **Lasts after you let go** | Half-life 4 s | Half-life 1.5 s. Burns out. | One bar | Half-life 6 s. Pools, two bars. |
+
+When two Streams meet: **Fire and Acid** boil, and both lose half their tails. **Fire and Lightning** both get louder for a beat. **Fire and Fire** merge: the one not under a finger goes into the other.
+
+Everything an energy does makes sound the usual way: whatever it touches is struck on its own voice, and the Stream adds its own contact sound. The Governor keeps it in time and in key like anything else.
+
+**The limits, plainly:**
+
+- **Pulsars are never damaged.** They're the beat. Lightning can charge one. Fire and Acid do nothing to them.
+- **Energies touch nothing during a Hold** (the world is frozen) **or the Big Crunch** (the Crunch owns the world for those bars). A Mass already burning waits it out.
+- **Panic clears every pool, drip and arc** along with everything else.
+- **At Locked, Fire and Acid destroy at half speed:** 3 s to ignite a Mass, 1 s to burn through a String, and half the corrosion.
+- Energies cost nothing extra. A Stream holds what a Stream holds, and there are still 8 at most.
+- **Every video chip draws the four by shape, not just colour:** Plasma a ribbon, Fire a tapered tail with embers, Lightning a jagged line with branches, Acid a sagging ribbon with drops, and pools as rippling circles. **With Reduced motion on,** there are half the embers, Lightning branches and jitters less, and pools stop rippling.
+- **Lightning and flashing light:** arcs are drawn thin, each stays on screen for 0.15 s and fades in and out rather than blinking, and **Safe Light still runs after everything** (Section 3).
+- At ROT or worse with the Leash at Drift or looser, Corruption can garble an energy into something stranger. It heals like everything else (Section 10).
+
+Legal (me) wants it known that Fire is a product name, and that nothing in the tab is actually on fire. The salad servers are fine.
 
 ### Space is time
 
@@ -200,7 +234,7 @@ Later fingers are separate gestures, so **you can charge a Mass with one finger 
 
 ### On something that already exists
 
-Only **Masses, Pulsars, Strings, Voids and Visitors** can be grabbed. Sparks, Pulses and Streams let your finger pass straight through. Touch areas are the object plus 20 px, shrinking to plus 8 px once more than 12 grabbable things are on screen.
+Only **Masses, Pulsars, Strings, Voids and Visitors** can be grabbed. Sparks and Pulses let your finger pass straight through, and so do Streams, with one exception: **a Stream you've let go of can be held by its head, for its Inspector.** Anything grabbable under your finger wins over it. A tap on the head strikes it, and a press that moves draws a new Stream, the same as on empty space. You can't move or throw one. Touch areas are the object plus 20 px, shrinking to plus 8 px once more than 12 grabbable things are on screen.
 
 | Gesture | Exactly | Result |
 |---|---|---|
@@ -342,6 +376,7 @@ Under the sliders.
 | **Big Crunch** | | Big Crunch, then the Bang when you let go | **Space** |
 | **Reseat** | Clear all Corruption on the next downbeat | | **R** |
 | **Panic** | Clear the world | | **Q** |
+| **PLS**, **FIR**, **BLT** or **ACD** (energy) | The next energy for new Streams: Plasma, Fire, Lightning, Acid (Section 4) | | **V** |
 
 With One-Finger Mode on, **String** and **Void** keys appear here too (Section 14).
 
@@ -357,18 +392,19 @@ Nothing here is required. No object needs configuring.
 | **TRIM** | Pulsar | Nudges the rate by up to ±1%, in 0.1% steps. **Put two Pulsars slightly apart and they drift in and out of phase.** |
 | **TENSION** | String | 0 to 100, in 5s. Tightens the pitch. |
 | **SIZE** | Mass, Void | Its radius, in small steps. A Mass goes from 2 to 14, or down from whatever it fused to. A Void goes from 2 to 10. Bigger is lower. |
+| **ENERGY** | Stream | PLS, FIR, BLT or ACD. That Stream's energy (Section 4), from now. **Let go of the Stream, then hold its head** to get here. |
 | **SNAP** | Mass, String | On: it springs onto a nearby Beat Ring when you let go. Off: it stays exactly where you put it. |
 | **PATCH** | All but Void, Visitors and the anchor | Its timbre: OWN, then eight names from the chip voicing it (Section 9). With two chips, routing decides which chip that is (Section 7). The anchor hasn't got one: its kick, snare and hat are the Kit's, each its own sound. **To change how the anchor sounds, change the Kit** (Chip panel). |
 | **LOCK** | All but Void and Visitors | Pitch lock: it ignores its height |
 | **MUTE** | All but Void and Visitors | Silences it. On the anchor, it passes the job to the next oldest Pulsar. |
 | **IMMORTAL** | All but Pulsars and Visitors | Never cools. Pulsars don't cool anyway, so they don't get one. |
-| **DELETE** | All but Visitors | **Tap twice.** It reads SURE? for about 2.6 s. |
+| **DELETE** | All but Visitors, Streams included | **Tap twice.** It reads SURE? for about 2.6 s. |
 | **PIN** | Visitor | Stays until dismissed, or until Strangeness drops to Alone |
 | **SEED** | Visitor | Rerolls its chance, so it makes different choices |
 | **DISMISS** | Visitor | Sends it away. Any others of its type go too. |
 | **UNDO** | The Oracle | Puts back the last thing it changed (Section 10) |
 
-**Value items (RATE, TRIM, TENSION, SIZE, PATCH):** tap the item to select it, then use the **arrow keys beside the readout** (hold to repeat), tap the item again to step up, or use the mouse wheel.
+**Value items (RATE, TRIM, TENSION, SIZE, ENERGY, PATCH):** tap the item to select it, then use the **arrow keys beside the readout** (hold to repeat), tap the item again to step up, or use the mouse wheel.
 
 *Site Rule 6: Every sound is also a light. Report any sound that isn't also a light to Facilities.*
 
@@ -1126,7 +1162,7 @@ It makes a decent screensaver. Compliance has asked me to stop calling it that, 
 
 ## 11. Saving
 
-A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masses, Strings and Voids, your Ghosts, Laws, macros, key, tempo, chips and split, kit, the Threshold pair, patches by kind, chip edits and a seed. It doesn't hold Sparks, Pulses or Streams (they don't last), Corruption, your settings, or your Marrow's filter curve. Each one gets its own label art, catalogue number and a line of warranty text, which I didn't write, and which I think about a lot.
+A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masses, Strings and Voids, your Ghosts, Laws, macros, key, tempo, chips and split, kit, the Threshold pair, patches by kind, chip edits, the energy for new Streams and a seed. It doesn't hold Sparks, Pulses or Streams (they don't last), Corruption, your settings, or your Marrow's filter curve. Each one gets its own label art, catalogue number and a line of warranty text, which I didn't write, and which I think about a lot.
 
 ### How to save
 
@@ -1216,6 +1252,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **X** | X-Ray |
 | **B** | Bare |
 | **I** | Inspector on what's under the cursor |
+| **V** | Next energy for new Streams: Plasma, Fire, Lightning, Acid |
 | **Esc** | Closes, in order: Inspector, SERVICE MENU, panel, docked panel, Deck |
 
 | Mouse | Action |
@@ -1286,7 +1323,7 @@ I've also been here twenty-three weeks. I don't think that's anything.
 I'm a bit less funny here too, because these matter and they ought to be easy to find.
 
 - **One-Finger Mode: SERVICE MENU, One-Finger Mode.** **String** and **Void** keys appear in the Action Row. **For a String:** tap the key, then touch twice, once for each end. **For a Void:** tap the key, then press and hold. It reaches full size in 1.2 s, and you can move it as it grows. Each key disarms after one use, or tap it again to cancel. For the Big Crunch, hold the **Big Crunch** key, which needs one finger.
-- **Colour is never the only signal.** Each kind of matter has its own shape and motion: Pulse is an expanding ring, Spark a short streak, Mass a round body with orbiting motes, Stream a long flowing line, Pulsar a fixed core with pulses leaving it, String a straight vibrating line, Void a black disc with a warped rim. On the Strip, a muted pip is striped, a pip held by the Keeper has a line under it, Sound B's pips sit past a gap with a rail along them, and Noise is round where the DAC is square.
+- **Colour is never the only signal.** Each kind of matter has its own shape and motion: Pulse is an expanding ring, Spark a short streak, Mass a round body with orbiting motes, Stream a long flowing line (each energy its own shape: Section 4), Pulsar a fixed core with pulses leaving it, String a straight vibrating line, Void a black disc with a warped rim. On the Strip, a muted pip is striped, a pip held by the Keeper has a line under it, Sound B's pips sit past a gap with a rail along them, and Noise is round where the DAC is square.
 - **Reduced motion: SERVICE MENU.** It follows your system setting by default, or set it to On or Off. It calms screen and control movement and fast flicker, and it tightens Safe Light.
 - **Glyph size** (1x, 1.5x, 2x) and **High contrast:** SERVICE MENU.
 - **Keyboard and screen readers.** Panels can be tabbed through, and controls have text names. The Strip has hidden buttons that appear on keyboard focus: **Macro Deck**, and a **Mute** for each kind in use. Safety warnings use plain readable type, not pixel font.
@@ -1387,7 +1424,8 @@ Your video chip may be doing what it does.
 
 | Word | Meaning |
 |---|---|
-| **Action Row** | Capture, Hold, Dice, Big Crunch, Reseat and Panic, in the Macro Deck |
+| **Action Row** | Capture, Hold, Dice, Big Crunch, Reseat, Panic and the energy key, in the Macro Deck |
+| **Arc** | Lightning's jump from a Stream's head to something within 0.15 su. Up to 3 hops. |
 | **Anchor** | The oldest Pulsar. Plays the Style's pattern. Guarded by the Keeper. |
 | **Attract Mode** | What the Visitors do when nobody's touching it |
 | **Beam** | On Cathode, the one point of light that draws everything. 23 screen-lengths a frame. |
@@ -1403,6 +1441,7 @@ Your video chip may be doing what it does.
 | **DAC** | The square pip. A lo-fi sample channel. |
 | **Daughterboard** | What Sound B is. Two chips, one 23. |
 | **Dimension** | One of 23 slots: a Style, palette, kit and chips |
+| **Energy** | What a Stream is charged with: Plasma, Fire, Lightning or Acid. The PLS key, or V. |
 | **Epoch** | Slow change on a 23-bar arc |
 | **Facilities** | A person. I've asked. |
 | **Fake Crash** | Corruption stage 5. Looks broken. Isn't. Reboots on a downbeat. |
@@ -1430,6 +1469,7 @@ Your video chip may be doing what it does.
 | **Patch** | A set of timbre settings |
 | **Phoneme** | One of Psalm's 23 sounds of speech |
 | **Phosphor** | What Cathode's beam lights up. It glows, then fades. |
+| **Pool** | (1) A puddle an Acid Stream drips. It slows and eats what crosses it, for two bars. (2) The 23 operators, taken together. Pressure is how full it is. |
 | **Pressure** | How overloaded the pool is: Abundant, Thin, Share, Crush |
 | **Queue, the** | Our ticketing system. Only issues multiples of 23. I've asked. That was #0529. |
 | **Raster bars** | Copper's bands of colour, one group per sounding voice, at its pitch's height |
@@ -1584,5 +1624,6 @@ It's enough for a kick.
 | 23 (of 4) | 0.1.0, d8afffa | All seven video chips now in the tray. Added Copper and Silt (Section 9), and removed every "not in the tray yet" line for Prism, Cathode and Horizon. Hardware Bay stock, all eight Consoles, and the Cross-Bus (what Mnemosyne and Dust find in each video chip's memory; Tin Whisker and Copper backordered) (Section 7). Every Dimension's video chip and Console in the table (Section 8). Swarm and Hive drawing on the four chips that don't show the flock or cells (Section 10). Silt as an accessibility option (Section 14). Troubleshooting for hot phones, Copper streaks and Silt tearing (Section 15). Running count and glossary (Copper List, Raster bars, Refresh band; Tick reworded). Chip datasheets marked backordered. Ticket #0552's boot list now says every video chip. |
 | 23 (of 5) | 0.1.0, build/s5 | Every video chip now draws the Swarm's flock and the Hive's cells (Section 10). Silt presented as the calm, low-stimulation option (Section 14, owner). Cathode's PHOSPHOR and SCOPE controls arrived (LSD-VB23 ADJUSTMENTS, under VIDEO in the Bay; owner): Scope mode written up in Section 9, the VIDEO socket's adjustments in Section 7, and the Cross-Bus line now says how to see Cathode's link. Hardware Bay: Swap, and dragging a sound chip onto the other socket, move the two chips between sockets, each keeping its share and pin (Section 7, messages table in Section 11). The Kit row shows the selected sound socket's names (Section 7). Dice CHIP now gives Sound B a new chip instead of emptying it (Section 7). PATCH removed from the anchor's Inspector ring (Sections 6, 7). Ticket #0322 closed, with a field note in Section 17. Chip datasheets arrived: DATASHEET in the Hardware Bay opens a sheet for any of the fourteen chips, generated from the chip's data, with CLOSE, Escape, < > and [ ] (Sections 7, 9). Tin Whisker and Copper's Cross-Bus link arrived: the wire flips Copper's line colours (Sections 7 and 9), and its backordered line is gone. Safe Light now holds what's about to flash, cell by cell, from the first frame (Section 3). Exports report any dropout instead of losing it silently (Audio Export, Section 15). Panels scroll on a vertical swipe, even from a slider (Section 7). |
 | 23 (of 6) | 0.1.0, d6de645 | Fixes to the guide alone, from the release check against the code. The control block now matches the changelog (it still said 23 of 4, at d8afffa). INSERTED shows a catalogue number, not a title (messages table, Section 11). Share links: a link from a public address works anywhere and adds nothing to LINK COPIED or LINK SENT; the subsection is retitled (Section 11). Keys, gamepad, MIDI, gesture thresholds, Panic, Hold, Capture and save limits re-read against the code and unchanged. The Hive draws its cells even with no Pulsar on screen, round itself (Section 10). A swipe that starts on Stress or Big Crunch scrolls a scrollable panel instead of pressing (Section 7). Escape closes a datasheet before its panel; the Bay's buttons wrap on narrow phones (Section 7). Operator's Guide in the SERVICE MENU, above the Service Manual, works offline (Section 7). Shake, opt-in, doing Reseat or Panic as you choose (Sections 7, 10, troubleshooting). ROLLBACK swaps back the session a share link replaced (Sections 7, 11). Tickets #0184 and #0207 closed (Section 17). Glossary updated. Surveyor markers draggable (Section 10); Inspector SIZE and SNAP (Sections 5, 6); Space no longer taken by mouse-clicked buttons (Section 12). Shake can do Reseat or Panic (Section 7). The picture never drops below three-quarters of the screen's sharpness, so desktops aren't soft any more; VIDEO line in the SERVICE MENU; Copper steps on the lowest levels (Sections 7, 15). PARK law, off by default: everything moves (Sections 4, 6). Throws leave at the finger's speed and keep going; annihilation (Section 4). The Big Crunch crashes things together under a rising buzz, and the Bang blasts them out (Section 4). |
+| 23 (of 7) | 0.1.0, build/s7 | Stream energies arrived: Plasma, Fire, Lightning and Acid, chosen with the energy key in the Action Row (PLS, FIR, BLT, ACD) or V, and changed on a live Stream by its Inspector ENERGY item. New subsection in Section 4 with what each one does to movement, touch and sound, its numbers, and its limits (Pulsars immune, nothing during Hold or the Crunch, Panic clears pools and arcs, half speed at Locked, Reduced motion, Safe Light). Section 1 Drag row and Section 4 Stream row and cooling updated. A let-go Stream's head can now be held for the Inspector, and DELETE works on Streams (Sections 5, 6). V added (Section 12). Cartridges save the energy for new Streams (Section 11). Colour-independent shapes (Section 14). Glossary: Arc, Energy, Pool; Action Row reworded. |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*

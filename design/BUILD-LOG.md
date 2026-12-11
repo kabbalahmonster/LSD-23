@@ -785,3 +785,25 @@ Owner, 2026-12-10 (outranks 22/23 numbers): "Holding Big Crunch sent them to the
 - **PARK-off crawl:** 106/107 ok when the process was killed (machine at ~570 MB free; the dev server segfaulted too). Its one fail is the same pre-fix verdict. Finish with `npm run crawl -- --park off --stages none --resume`.
 - **Stream energies (D60):** E1 and E2 built by a specialist on `worktree-agent-a3011fdc77cd1fac7`, not yet merged: needs the full suites and crawl first (Cartridge format 2, a new Corruption zone, snapshot +144 floats). Next session starts there.
 - `build/s6` merged into `main` at the owner's request. Not pushed.
+
+## 2026-12-11, Session 7: Stream energies merged
+
+E1 and E2 of [27](27-stream-energies.md) (D60) merged into build/s7. E3 (tuning) waits for the owner's checkpoint.
+
+### Decisions (specialist's choices, spec silent)
+- **Fire + Fire:** the Stream not under a finger merges into the other (both under fingers: nothing; neither: the younger goes into the older).
+- **Fire drifts up even with Gravity None** (buoyancy 0.15 su/s², independent of the Laws).
+- **Drops** land on the floor, on a Mass, or wherever they are after 0.8 s.
+- **Arcs** stay drawn 0.15 s (at least 3 frames at 20 fps), ramped in and out.
+- **Visitors are nudged out of pools** to the rim. Fire makes a Visitor leave early unless it's pinned.
+- **Fire and Acid destroy at half speed at Locked** (27 open question 2): 3 s to ignite, 1 s to burn through a String, half the corrosion. Applies only at the Locked end of the Leash (capture band ≥ 0.06).
+- **ENERGY key icons are SVG pixel art** in `src/ui/energy.ts`, not ROM icons (the icon ROM is full).
+
+### Doc and code conflicts, resolved to the code
+- **The key's label:** handoff and 27 say "the ENERGY key"; on screen it reads PLS, FIR, BLT or ACD (only its spoken name says Energy). The guide uses the real labels.
+- **"Saved in Cartridges":** only the energy for new Streams is saved. Format 2 has a per-object `energy`, but Streams aren't persistent matter, so it's always 0. Recorded in 21.
+- **Touch:** 22 said Streams are transparent to touch. A let-go Stream's head is now hittable for the Inspector only (loses to anything grabbable; a moving press still draws; a tap strikes it). 22 fixed.
+- **Lightning lifetime:** its half-life stays 4 s, with a hard limit of one bar after release. Cooling table in 22 says both.
+- **"Free at Feral"** means the Leash at or above `parkOffAt` (0.95), the same point where parking stops.
+- Docs updated: Operator's Guide 23 (of 7) (Sections 1, 4, 5, 6, 11, 12, 14, 16, changelog); 25 coverage row and canon; 21, 22, 23, glossary, 27 status.
+- **Doc 13:** its Working Memory map now lists the `energies` Corruption zone (`$1020`–`$109F`, stage 3, Leash at Drift or looser).

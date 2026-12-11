@@ -43,7 +43,9 @@ Any gesture that arrives during Crunch is ignored until it ends.
 
 ### Touching existing objects
 
-**Grabbable:** Mass, Pulsar, String, Void and Visitors. Everything else is transparent to touch.
+**Grabbable:** Mass, Pulsar, String, Void and Visitors. Everything else is transparent to touch, except a let-go Stream's head ([27](27-stream-energies.md), Session 7).
+
+**A let-go Stream's head is hittable for the Inspector only.** It loses to anything grabbable (its score is pushed past every real target's, `hittest.ts`), and a Stream still being drawn or dying isn't hit. A still press opens the Inspector after 500 ms, a tap strikes it, and a press that moves 12 px or more draws a new Stream, as on empty space. It's never moved or thrown.
 
 **Hit area:** the object's visible radius plus **20 px**, shrinking to plus 8 px when more than 12 grabbable objects are on screen. A Pulsar's core radius is 0.025 su, and a String's hit area is 20 px from its line. The nearest object wins.
 
@@ -161,7 +163,8 @@ Each flick creates **up to 3 audible Sparks** in the Audible World, plus decorat
 | Mass with Mass, Mass with Spark | Physical collision |
 | Mass with Pulsar | Mass bounces. The Pulsar doesn't move. |
 | Spark or Mass crossing a String | Passes through, and plucks it |
-| All others | Ignore each other |
+| Stream head (non-Plasma), Lightning arcs, Acid pools | See [27](27-stream-energies.md) |
+| All others | Ignore each other (except Stream energies, [27](27-stream-energies.md)) |
 
 **Circle against circle,** with restitution set by Elasticity. For sound, use **normalised impulse** = `clamp(J / 0.03, 0, 1)`, where J is the physical impulse.
 
@@ -182,7 +185,7 @@ Free Masses only, and only when the Leash is Groove or tighter. Each step, predi
 
 ### Streams
 
-The head follows the finger. Up to 64 points are kept, drifting with the Laws. After release, a Stream keeps sounding from its head with fading level, and it lasts as long as cooling allows.
+The head moves by its energy's recipe ([27](27-stream-energies.md), `src/memory/energies.ts`): Plasma follows the finger; Fire follows with inertia (a damped spring, ζ 0.35) and coasts after release, slowing over 1 s; Lightning snaps one zigzag segment per grid step; Acid lags (0.15 s) and falls under the Laws after release. Up to 64 points are kept (Fire 32). Each point drifts with the Laws times the energy's trail factor: Plasma 1, Fire −0.5 (it rises, plus a small buoyancy), Lightning 0, Acid 1.5. After release, a Stream keeps sounding from its head with fading level, and it lasts as long as its energy's cooling allows (see [Cooling](#cooling)).
 
 ### Strings
 
@@ -206,7 +209,7 @@ Temperature falls exponentially. Half-life depends on the kind and on Heat:
 |---|---|---|
 | Spark | 0.5 s | |
 | Pulse | Uses strength instead | |
-| Stream | 4 s after release | |
+| Stream | 4 s after release (Plasma) | By energy ([27](27-stream-energies.md)): Fire 1.5 s, Acid 6 s, Lightning 4 s and at most one bar after release |
 | Mass | 30 s | Each strike adds 0.2 temperature, so working matter stays alive |
 | String | No cooling while plucked within 16 bars | Fades after that |
 | Void | 60 s after last swallow | |

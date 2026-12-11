@@ -113,7 +113,7 @@ Keep these consistent. Add to this list when you add to them.
 | **Backordered** | The word for anything unbuilt |
 | **Déjà vu** | Its paragraph is printed twice. Warranty clause 2 lists it twice. Don't fix this. |
 | **Running count** | Section 13 lists things that are 23. Add new ones. Only true ones. |
-| **The boxes** | New chips turn up in unmarked boxes on the kitchen counter, with FT5's tape inside. Nobody delivers here. The intern signs, as Goods In, because F. wrote *sign.* on the box. The intern is still the only one here. The video chips came the same way, three and then two. Every chip is now in. The datasheets (D54) didn't come in a box: the Bay prints them from the chips. |
+| **The boxes** | New chips turn up in unmarked boxes on the kitchen counter, with FT5's tape inside. Nobody delivers here. The intern signs, as Goods In, because F. wrote *sign.* on the box. The intern is still the only one here. The video chips came the same way, three and then two. Every chip is now in. The datasheets (D54) didn't come in a box: the Bay prints them from the chips. The three Stream energies came in one more, FT5's tape reading *handle with tongs*; the intern used the salad servers. |
 | **Operator 24** | Ticket #0552, kept open forever, plus short unexplained mentions: footnotes [14] and [16], the Bay's DAUGHTERBOARD line, the messages table, the glossary. Nobody can account for it. Never connect it to touch, a finger, the screen, the reader or the outside, and never answer it. Don't connect it to the pip's lighting. |
 | **Hidden in the guide (don't fix, don't list for players)** | #0552 is 23 × 24, unstated. Footnote [16]'s 0x18 is 24. The first letters of the seven closed-ticket lines in Section 17 spell LEAVE IT: keep the order, and keep those opening words. |
 | **The ending** | The handover memo to the next intern, in Section 18, followed by the warranty's end. **It stays last.** Nothing goes after it but the changelog. The final line of the memo is "It's enough for a kick." |
@@ -315,6 +315,7 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Reduced motion, contrast, glyph size | 14 | `src/ui/settings.ts`, `src/safety/safelight-math.ts` | f7e7edb |
 | Phone troubleshooting | 15 | `docs/PHONE-TESTING.md` | f7e7edb |
 | Adaptive quality | 15 | `src/render/quality.ts` | 13cf216 |
+| Stream energies: energy key (PLS, FIR, BLT, ACD) and V, Inspector ENERGY, let-go Stream head held for the Inspector, movement, interactions, pools, arcs, cooling, drawing by shape | 1, 4, 5, 6, 11, 12, 14, 16 | `src/world/energy.ts`, `src/memory/energies.ts`, `src/ui/energy.ts`, `src/ui/inspector.ts`, `src/chips/video/energy-shapes.ts` (also `src/input/hittest.ts`, `src/input/keys.ts`, `src/ui/MacroDeck.svelte`) | build/s7 |
 
 ## Checking accuracy before a release
 

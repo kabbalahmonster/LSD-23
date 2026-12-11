@@ -11,7 +11,7 @@ All the words we made up, plus the few audio terms the rest of the docs assume. 
 | **Pulse** | Expanding ring of light that strikes what it crosses. Made by a tap. |
 | **Spark** | Small, fast, short-lived particle. Made by a flick. |
 | **Mass** | Heavy body with gravity. Bass and low drums. Made by a hold. |
-| **Stream** | Flowing plasma ribbon. Sustained tones. Made by a drag. |
+| **Stream** | Flowing ribbon of charged matter, Plasma by default (see Energy). Sustained tones. Made by a drag. |
 | **Pulsar** | Fixed beacon emitting rhythmic Pulses. Made by a double-tap. |
 | **String** | Line between two points that vibrates when struck. Made with two fingers. |
 | **Void** *(the object)* | Black hole that absorbs matter and ducks sound. Made with a pinch. |
@@ -19,6 +19,9 @@ All the words we made up, plus the few audio terms the rest of the docs assume. 
 | **Beat Rings** | Faint circles around a Pulsar showing where each beat falls |
 | **Big Crunch / Bang** | Pull all matter to the centre, then detonate on the next downbeat |
 | **Dimension** | Preset bundling laws, kit, palette and Leash. 23 slots. |
+| **Energy** | What a Stream is charged with: Plasma (default), Fire, Lightning or Acid. Decides how it moves, what it does to what it touches, and how it sounds. Chosen with the ENERGY key (labelled PLS, FIR, BLT, ACD) or V, or per Stream in the Inspector. See [27](27-stream-energies.md). |
+| **Arc** | Lightning's jump from a Stream's head to the nearest target within 0.15 su, chaining up to 3 hops, on the grid (free at Feral). Not matter. |
+| **Pool** *(Acid)* | A fixed circle (0.03 su) an Acid Stream drips; at most 8, each for two bars. Slows and corrodes what crosses it. Not matter. Not the voice pool (see Pressure). |
 
 ## The sound
 
@@ -83,7 +86,7 @@ All the words we made up, plus the few audio terms the rest of the docs assume. 
 | **Anchor** | The main Pulsar, playing the Style's rhythm. The Keeper protects it. |
 | **Anchor pattern** | A 16-step kick and snare rhythm, defined per Style |
 | **Contact Tick** | The instant, unquantized click that a direct touch makes |
-| **Action Row** | Capture, Hold, Dice, Crunch, Reseat and Panic, in the Macro Deck |
+| **Action Row** | Capture, Hold, Dice, Big Crunch, Reseat, Panic and ENERGY, in the Macro Deck |
 | **Always-On Capture** | The rolling record of recent gestures, for turning into a Ghost after the fact |
 | **Auto-Engineer** | The stage of the master bus that keeps the mix working |
 | **Speaker voicing** | Master bus stage that makes bass audible on phone speakers |

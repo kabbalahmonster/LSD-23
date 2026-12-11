@@ -18,7 +18,7 @@ Tick these off in order. Items marked **(you)** need your account, your identity
 | 2 | **(you)** Deploy the site to a public HTTPS host with the isolation headers | [DEPLOYMENT.md](DEPLOYMENT.md). Check `crossOriginIsolated` is `true`. |
 | 3 | **(you)** Host the privacy policy at a public URL | Draft in [PRIVACY.md](PRIVACY.md). Easiest: publish it as a page on the same host, such as `https://<YOUR-PUBLIC-HOST>/privacy.html`. Fill in the placeholders first. |
 | 4 | **(you)** Create a Google Play developer account | One-off registration fee and identity verification. Choose personal or organisation; an organisation needs a D-U-N-S number. |
-| 5 | **(you)** Note the testing rule for new personal accounts | New personal accounts must run a **closed test with at least 12 testers, opted in for 14 days in a row**, before they can apply for production. Line up 12 people now (H16's testers are a good start). Check the current rule in the Play Console, as it changes. |
+| 5 | **(you)** Note the testing rule for new personal accounts | New personal accounts must run a **closed test with at least 12 testers, opted in for 14 days in a row**, before they can apply for production. Line up 15–20 people now (H16's testers are a good start). Details in [Closed testing](#closed-testing-the-12-testers-rule) below. Check the current rule in the Play Console, as it changes. |
 | 6 | **(you)** Export the 512 px icon and build the Android App Bundle | [ANDROID-TWA.md](ANDROID-TWA.md): `svgexport`, `bubblewrap update`, `bubblewrap build`. Play needs the `.aab`, not the `.apk`. |
 | 7 | **(you)** Keep the upload key safe | `android/android.keystore` and its passwords. Out of git (already ignored). Back it up somewhere offline. Losing it means a key reset request to Google. |
 | 8 | **(you)** Create the app in Play Console | App name, default language English (UK or US), **App**, **Free**. Accept the declarations. |
@@ -32,6 +32,30 @@ Tick these off in order. Items marked **(you)** need your account, your identity
 | 16 | **(you)** Apply for production access, then roll out | Only after the release checklist in [09](../design/09-roadmap-and-experiments.md) is complete: PEAT, budgets, accessibility, the guide walked on a device, licences, and your sign-off. |
 
 **Every update to the site reaches Play users immediately,** because the app is the website in a Trusted Web Activity. A new `.aab` is only needed when the wrapper changes (name, icon, colours, version code, package settings).
+
+---
+
+## Closed testing: the 12-testers rule
+
+Checked 2026-12-11 against Play Console Help ([App testing requirements for new personal developer accounts](https://support.google.com/googleplay/android-developer/answer/14151465)). The rule changes; check it again before you start.
+
+**Who it applies to:** personal developer accounts created after 13 November 2023. Organisation accounts (D-U-N-S number) and older personal accounts are exempt.
+
+**What it requires:**
+- A **closed test** (not internal, not open) with **at least 12 testers opted in continuously for at least 14 days**. A tester who opts out before day 14 doesn't count; opting back in restarts their 14 days.
+- Production and Pre-registration stay disabled until then. Each new app on the account needs its own closed test.
+- Then **apply for production access** on the Play Console Dashboard. The form asks about the closed test (how it went, feedback, what you changed), the app's audience and value, and readiness. Review usually takes **7 days or less**. Google can ask for more testing if testers were too few or **didn't really use the app**.
+- Separately, new personal accounts verify a **physical Android device** (Android 10 or later, not rooted) with the Play Console app, plus a one-off $25 fee and government ID.
+
+**Start the clock early.** Because the app is a Trusted Web Activity, the closed test can begin before v1.0 is signed off: fixes and tuning on the site reach testers without a new upload. Settle `android/twa-manifest.json` (host, name, icon, signing) first, since changing those needs a new `.aab`.
+
+**Making it count:**
+- Recruit **15–20** testers so a dropout doesn't reset the count. Use a **Google Group** as the tester list; each tester needs a Google account and an Android phone.
+- **Warn every tester about flashing light** before they join, as for H16.
+- Ask them to open it **several times over the two weeks** and send a sentence of feedback (Play's private feedback, or to you).
+- Keep a short log of what changed because of their feedback, for the production application.
+
+**Timeline:** account and verification, a few days; deploy, build, upload and recruit, 1–3 days; closed test, 14 days; review, up to ~7 days. **About 3–4 weeks in all.**
 
 ---
 
