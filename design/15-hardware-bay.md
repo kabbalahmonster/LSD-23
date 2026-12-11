@@ -159,7 +159,7 @@ The approved defaults are in the Dimension catalogue in [14](14-style-encycloped
 
 ## Socket 24
 
-The bay has two labelled kinds of socket and seven catalogued chips of each kind. Under X-Ray view, there's a third, unlabelled socket. Nothing fits in it, at least not officially.
+The bay has two labelled kinds of socket and seven catalogued chips of each kind (a second row of seven more, in the drawer below, is specified in [28](28-second-row.md)). Under X-Ray view, there's a third, unlabelled socket. Nothing fits in it, at least not officially.
 
 ## Realism and order of work
 

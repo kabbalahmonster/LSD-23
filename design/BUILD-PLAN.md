@@ -128,6 +128,7 @@ Run as five parallel specialists on worktrees, integrated on `build/s6` (2026-12
 - [ ] Tune from the owner's feel reports (Bang, impacts, Shake, throws, energies E3)
 - [ ] Release checklist (09): PEAT, phone budgets, deployment, Play Store, owner sign-off
 - **Then v1.1:** N1 of [26](26-navigable-space.md) (D58) if the N0 checkpoint passes; N2 rotation and Follow; N3 minimap
+- **Then v1.2:** the second row of chips ([28](28-second-row.md), D61): video memory banks first, then the proving pair (Cantor and Marquee), then one chip at a time to its H15
 
 ## Quality bar (every session)
 

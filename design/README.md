@@ -47,6 +47,7 @@ Around those three sit:
 | 25 | [Operator's Guide rules](25-operators-guide-guide.md) | How to write and maintain the [player's guide](../docs/OPERATORS-GUIDE.md); required with every player-visible change |
 | 26 | [Navigable Space](26-navigable-space.md) | **Approved for v1.1 (D58).** The world as a field you can pan, zoom and rotate; N0 lab first |
 | 27 | [Stream Energies](27-stream-energies.md) | **Approved (D60).** Plasma, Fire, Lightning, Acid: movement, interactions, sound and look |
+| 28 | [The Second Row](28-second-row.md) | **Approved for v1.2 (D61).** Seven more sound chips and seven more video chips, specified in full |
 
 ### Reference: what each thing is
 
