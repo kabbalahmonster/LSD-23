@@ -165,6 +165,8 @@ Every v1 feature, where it's specified and when it's built. If it's not here, it
 | Colour-independent shapes | 2 | [07](07-visual-language.md) |
 | Adaptive quality, thermal handling | 1 | [20](20-system-spec.md) |
 | Interruptions | 1 | [20](20-system-spec.md) |
+| Stream energies (Plasma, Fire, Lightning, Acid) | 4 (Session 7, D60) | [27](27-stream-energies.md) |
+| Pause, Full screen switch, install row | 4 (Session 7, owner) | [06](06-interface.md), [20](20-system-spec.md) §4 |
 | Screen adaptation, reflow | 1, 3 | [11](11-platform-strategy.md), [22](22-input-and-physics-spec.md) |
 | Desktop mapping, Workbench | 2, 3 | [11](11-platform-strategy.md) |
 | Haptics | 2 | [22](22-input-and-physics-spec.md) |

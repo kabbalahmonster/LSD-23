@@ -46,6 +46,9 @@ A tool in `tools/crawler/`. For every Style and sound chip combination (23 × 7 
 | **Conservation** | Units ever exceed 23 |
 | **Under Pressure** | Rerun with a crowded script: still valid, stage 4 reached. If the pattern contains K and the Leash is below Feral, the Keeper's kick is still present. |
 | **Under Corruption** | Rerun at each Corruption stage: still valid, and clean again after a Reseat |
+| **PARK off** | The standard performance again with PARK off (the shipped default, D59): the same standard checks. (The crowded and Corruption runs pin PARK on.) |
+
+The crawl runs in parallel by default (`--jobs`); `--quick` (Corruption stages 3 and 5, no contact sheets) is for day-to-day checks, and release gates use the full crawl.
 
 Output: a table listing each combination's result and loudness, plus a contact sheet of spectrograms. It runs for video chips as well, using scripted scenes and screenshots, in Playwright: every video chip with the same world, on the four screen shapes of the Definition of Done (portrait phone, landscape phone, desktop, ultrawide). The full 1,127 combinations don't need separate audio runs, because video doesn't affect audio.
 

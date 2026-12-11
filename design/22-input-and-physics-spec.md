@@ -245,7 +245,7 @@ Temperature falls exponentially. Half-life depends on the kind and on Heat:
 
 ### Hold
 
-Physics freezes, and sustained voices keep sounding (decays still run). Pulses stop, and Pulsars stop firing. New touches queue visually and fire on release. **Release resumes on the next beat.** A double-press of Hold is a full stop: it fades all sound over one bar, and a touch resumes.
+Physics freezes, and sustained voices keep sounding (decays still run). Pulses stop, and Pulsars stop firing. New touches queue visually and fire on release. **Release resumes on the next beat.** A double-press of Hold is a full stop: it fades all sound over one bar, and a touch resumes. (**Pause**, a separate Action Row key and P, stops the world, the clock and the sound instantly, with the frozen world visible under a veil; see [20](20-system-spec.md) §4.)
 
 ### Panic
 

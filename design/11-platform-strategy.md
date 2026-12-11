@@ -61,6 +61,8 @@ The mouse works just like a finger for tap, flick, hold, throw, drag and double-
 | **X** | X-Ray view |
 | **B** | Bare view |
 | **I** | Inspector on the object under the cursor |
+| **V** | Next energy for new Streams: Plasma, Fire, Lightning, Acid ([27](27-stream-energies.md)) |
+| **P** | Pause: world, clock and sound; P, Enter or a click resumes (owner, Session 7) |
 
 This table is the canonical key map.
 
@@ -135,7 +137,7 @@ Details are in [20](20-system-spec.md) and [22](22-input-and-physics-spec.md).
 
 | Route | What it is | Audio latency | Verdict |
 |---|---|---|---|
-| **Installed PWA** | Install from the browser; no store | Same as browser | **Do first.** Free, and needed for the next route anyway. |
+| **Installed PWA** | Install from the browser; no store. SERVICE MENU, INSTALL THIS UNIT: the browser's prompt where there is one, directions where there isn't. Works offline; updates when opened online | Same as browser | **Do first.** Free, and needed for the next route anyway. |
 | **Trusted Web Activity** (via Bubblewrap) | A thin Play Store package that opens the site in the user's Chrome | Same as browser | **Recommended wrapper.** Very little to maintain, since each web update reaches the app. |
 | **Capacitor / WebView** | The app in the system WebView, with access to native plugins | No inherent gain | **Avoid unless a native plugin becomes essential.** See below. |
 | **Native audio shell** | Rust chip compiled natively, with audio through Oboe | The only route that can actually lower it | **Contingency only.** A sizeable project. |

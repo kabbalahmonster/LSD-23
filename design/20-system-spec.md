@@ -114,6 +114,7 @@ If the first touch arrives before loading finishes, show the ripple immediately,
 | Tab hidden or phone locked | Suspend audio and physics, save the session |
 | Returned to the tab | Resume audio, restart the groove at the next downbeat |
 | Phone call or audio focus lost | Same as tab hidden |
+| **Pause** (Action Row, P; owner, Session 7) | Same suspend as tab hidden, held until the player resumes; returning to the tab doesn't resume it. Resumes exactly where it stopped |
 | Headphones or Bluetooth change | Re-read output latency and update the visual offset |
 | Rotation or resize | World boundaries move and shove matter ([22](22-input-and-physics-spec.md)). Sound never stops. |
 

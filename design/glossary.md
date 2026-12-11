@@ -31,6 +31,7 @@ All the words we made up, plus the few audio terms the rest of the docs assume. 
 | **Operator** | The basic FM building block, an oscillator with an envelope. The universe has 23. |
 | **Mote** | The visible form of an operator, orbiting the object that holds it |
 | **Operator Strip** | The row of 23 pips (plus Noise and DAC) at the top of the screen |
+| **Pause** | Stops the world, the clock and the sound together until a tap (Action Row, P). Not Hold, which keeps sustained voices sounding. |
 | **Pressure** | How overloaded the pool is, in four stages: Abundant, Thin, Share, Crush |
 | **Time-sharing** | One operator rapidly cycling between sounds to fake polyphony |
 | **Tick** | The heartbeat at which a chip's tricks and macros update: 60 Hz on Halcyon, and per chip elsewhere |
