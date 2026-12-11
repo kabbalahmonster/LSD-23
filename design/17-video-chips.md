@@ -223,6 +223,22 @@ Each is a separate WebGL2 pipeline. They all take the same inputs ([21](21-data-
 | **Horizon** | A small 3D pass with a fixed tilt. Vertex positions snap to a coarse grid, and it uses no perspective correction. Fog from depth. | Shards |
 | **Silt** | Render to a small buffer in 4 shades with ordered dither. Each tick, copy only the next 23 rows to the display buffer, blended with the old for ghosting. | Small dither specks |
 
+### Annihilation (D59, [22](22-input-and-physics-spec.md) §Collisions)
+
+A Mass–Mass annihilation reaches the renderer as the World's collision event with `b = 1`, fired when its contact sample becomes audible: the same event whose sound is the full-impulse hit and the noise crack. On top of its biggest collision burst, every chip draws **a shock ring** from the impact, in its own idiom and recognisable by shape:
+
+| Chip | Shock ring |
+|---|---|
+| **Nebula** | A radial shove of the fluid and a glowing double-lined ring with a fringe |
+| **Prism** | A ring of star sprites round a thin ring-layer line (the sprites claim line slots like any sprite) |
+| **Cathode** | A bright beam circle crowned with 12 radial ticks, a fainter echo inside |
+| **Glyph** | A ring of `*` characters (no other ring uses them) with a dotted wake; the Canvas 2D fallback shares the rasteriser |
+| **Copper** | A band disturbance: the ring traced line by line, the lines at its top and bottom torn sideways across a wider band |
+| **Horizon** | A floor shockwave with a trough behind it, and 12 shards thrown in an even ring |
+| **Silt** | A rough, thick dithered ring with a dotted smear inside it |
+
+Shared timing in `src/chips/video/shock.ts`: 0.42 s to 0.17 su (reduced motion 0.6 s to 0.08 su); the level climbs over 60 ms, then fades squared. An outline, never a fill, so Safe Light sees no full-screen flash. The PEAT kit's `annihilate` scene and the Safe Light excursion tests run one every half beat.
+
 ### Rules for all video chips
 
 - **The same position must always mean the same place.** A touch lands where the world says it did, which is why Horizon needs an inverse mapping from touch to floor, and Copper and Horizon show faint touch guides.

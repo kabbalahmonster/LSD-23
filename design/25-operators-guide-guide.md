@@ -243,6 +243,7 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Fuse, split | 5 | `src/world/world.ts`, `src/world/tuning.ts` | f7e7edb |
 | Orbit tuning, beat steering | 5 | `src/world/world.ts`, `src/governor/governor.ts` | f7e7edb |
 | Big Crunch, Bang, Hold | 5 | `src/world/world.ts`, `src/ui/MacroDeck.svelte`, `src/input/keys.ts` | 13cf216 |
+| Annihilation shock ring, per video chip | 5 | `src/chips/video/shock.ts`, each chip's renderer (`nebula/scene.ts`, `prism/ppu.ts`, `cathode/beam.ts`, `glyph/raster.ts`, `copper/list.ts`, `horizon/scene.ts`, `silt/lcd.ts`) | build/s7 |
 | Operator Strip | 6 | `src/ui/OperatorStrip.svelte` | 13cf216 |
 | Corner glyphs, Workbench | 6 | `src/ui/CornerGlyphs.svelte`, `src/ui/Panel.svelte`, `src/ui/groove.ts` | f7e7edb |
 | Macro Deck, macros, Action Row | 6 | `src/ui/MacroDeck.svelte`, `src/ui/controls/ActionKey.svelte`, `src/ui/controls/PhysSlider.svelte` | 13cf216 |
@@ -268,7 +269,7 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Mnemosyne, Void capture routing | 9 | `src/chips/sound/mnemosyne/`, `src/ui/bay.ts`, `src/audio/socket-host.ts` (`dacChip`) | 13cf216 |
 | Marrow, filter curve | 9, 15 | `src/chips/sound/marrow/`, `src/ui/bay.ts` | 13cf216 |
 | Psalm | 9 | `src/chips/sound/psalm/`, `src/ui/bay.ts` | 13cf216 |
-| Dust | 9 | `src/chips/sound/dust/`, `src/ui/bay.ts` | 13cf216 |
+| Dust (incl. the Bang letting go of the level-follower) | 9 | `src/chips/sound/dust/`, `src/ui/bay.ts` | build/s7 |
 | Sound B, SPLIT, routing | 6, 7, 12 | `src/ui/panels/ChipPanel.svelte`, `src/ui/panels/SplitControl.svelte`, `src/ui/chip-controls.ts` (`chipForObject`), `src/audio/bus.ts` (output colour by share) | 13cf216 |
 | Threshold crossing by pips, pinned B, Bay changes mid-crossing (Swap keeps the walk) | 7 | `src/governor/threshold.ts` (`crossingSeats`), `src/governor/governor.ts` (`seatCrossing`, `stepCrossing`, `installChips`) | build/s5 |
 | Consoles (all eight seatable) | 7 | `src/data/consoles.ts`, `src/ui/bay.ts` (`consoleName`, `CONSOLE_BOOT`), `src/ui/panels/ChipPanel.svelte` | d8afffa |

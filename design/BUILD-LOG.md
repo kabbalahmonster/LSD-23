@@ -785,3 +785,17 @@ Owner, 2026-12-10 (outranks 22/23 numbers): "Holding Big Crunch sent them to the
 - **PARK-off crawl:** 106/107 ok when the process was killed (machine at ~570 MB free; the dev server segfaulted too). Its one fail is the same pre-fix verdict. Finish with `npm run crawl -- --park off --stages none --resume`.
 - **Stream energies (D60):** E1 and E2 built by a specialist on `worktree-agent-a3011fdc77cd1fac7`, not yet merged: needs the full suites and crawl first (Cartridge format 2, a new Corruption zone, snapshot +144 floats). Next session starts there.
 - `build/s6` merged into `main` at the owner's request. Not pushed.
+
+## 2026-12-11, Session 7: annihilation shock ring, Dust's Bang (Video + Audio specialist)
+
+### Annihilation shock ring (State Report open issue 2)
+- **Source:** the World's collision event with `b = 1` (already in the protocol), fired at its audible contact sample. No contract change on the video side. Shared facts in `src/chips/video/shock.ts` (`ShockRings`, `isAnnihilation`): 0.42 s to 0.17 su, reduced motion 0.6 s to 0.08 su, level ramps up over 60 ms then fades squared. Copper and Silt read it through `FrameSignals.shock`.
+- **Per chip (17 §Annihilation):** Nebula fluid shove + double ring; Prism star-sprite crown (counts against the 23 per line); Cathode beam circle with 12 ticks (costs beam); Glyph a ring of `*` with a dotted wake (GPU and Canvas 2D share the rasteriser); Copper band disturbance; Horizon floor shockwave with a trough + 12 shards; Silt smeared dither ring.
+- **Decision:** the ring starts at the contact (as every collision burst does), not at the quantized hit's Deferred Flash: the Flash carries no annihilation mark, and adding one would touch the Governor.
+- **Tests:** `src/chips/video/shock.test.ts` (ring all round an annulus on the 5 CPU pictures, 24/24 sectors vs 0/24 after an ordinary collision of the same strength; Nebula/Horizon by instances and floor sources; reduced motion smaller). FakeScene `annihilateEvery` (beats); new `annihilate` scene in `src/render/safelight-excursion.test.ts` and the PEAT kit (`tools/peat`, one every half beat).
+
+### Dust's Bang (open issue 3)
+- **Additive socket change:** optional `SoundChip.bang?(seconds)`; the host forwards `Op.bangHold` to the seated chip(s). Bus and limiter untouched (rule 10).
+- **Dust:** for the hold (≤ 0.6 s) the level-follower opens to 1.4 (about +3 dB) and the clouds stop ducking under the kick, then the follower eases back over 0.35 s. At 1.0 the Bang was only +1.1 LU over a downbeat (Dust's downbeat is the densest of all chips, near the limiter); 1.4 gives +2.1.
+- **After (offline, limiter on):** Dust 250 ms −8.4 vs −10.5 LUFS, 500 ms −10.8 vs −12.9 (was −11.2/−11.0, −13.0/−13.5). Others unchanged: worst margins TinWhisker +2.0 (250 ms), Sparrow +1.6 (500 ms). `bang-render.test.ts` now asserts ≥ downbeat + 1.5 LU (250 ms) and + 1 LU (500 ms) on every chip (was −1 / −0.5). Halcyon's golden render unchanged (Dust has none).
+
