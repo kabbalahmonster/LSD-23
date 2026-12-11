@@ -177,6 +177,21 @@ export function toggleIntent(t: InspectTarget, item: ItemId): IntentCall | null 
   return [Intent.setObjectValue, t.id, on ? Field.flagClear : Field.flagSet, flag];
 }
 
+/** Whether a toggle item shows on. SNAP is on while Flag.NoSnap is clear; PIN is Immortal on a Visitor. */
+export function toggleOn(t: InspectTarget, item: ItemId): boolean {
+  if (item === 'snap') return (t.flags & Flag.NoSnap) === 0;
+  const flag = item === 'pin' ? Flag.Immortal : FLAG_OF[item];
+  return flag !== undefined && (t.flags & flag) !== 0;
+}
+
+/**
+ * Blip position for flipping a toggle item, read before the flip: up a fifth when it turns on, back
+ * down when it turns off (as Toggle.svelte does). Degree +4 or −3 of the blip scale.
+ */
+export function toggleBlipPos(t: InspectTarget, item: ItemId): number {
+  return toggleOn(t, item) ? 0.3 : 0.75;
+}
+
 /** Step a value item by `dir` (±1, or more for page steps). Returns null at an end stop. */
 export function stepIntent(t: InspectTarget, item: ItemId, dir: number): IntentCall | null {
   switch (item) {

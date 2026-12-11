@@ -2,7 +2,7 @@
 
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
-DOC NO.     LSD-OG-0023               REV   23 (of 8)
+DOC NO.     LSD-OG-0023               REV   23 (of 9)
 MATCHES     build 0.1.0, build/s7    (Phase 4, built)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
@@ -394,7 +394,7 @@ Nothing here is required. No object needs configuring.
 | **TENSION** | String | 0 to 100, in 5s. Tightens the pitch. |
 | **SIZE** | Mass, Void | Its radius, in small steps. A Mass goes from 2 to 14, or down from whatever it fused to. A Void goes from 2 to 10. Bigger is lower. |
 | **ENERGY** | Stream | PLS, FIR, BLT or ACD. That Stream's energy (Section 4), from now. **Let go of the Stream, then hold its head** to get here. |
-| **SNAP** | Mass, String | On: it springs onto a nearby Beat Ring when you let go. Off: it stays exactly where you put it. |
+| **SNAP** | Mass, String | On: it springs onto a nearby Beat Ring when you let go. Off: it stays exactly where you put it. Its blip goes up when SNAP comes on and down when it goes off, like every other switch. |
 | **PATCH** | All but Void, Visitors and the anchor | Its timbre: OWN, then eight names from the chip voicing it (Section 9). With two chips, routing decides which chip that is (Section 7). The anchor hasn't got one: its kick, snare and hat are the Kit's, each its own sound. **To change how the anchor sounds, change the Kit** (Chip panel). |
 | **LOCK** | All but Void and Visitors | Pitch lock: it ignores its height |
 | **MUTE** | All but Void and Visitors | Silences it. On the anchor, it passes the job to the next oldest Pulsar. |
@@ -1630,5 +1630,6 @@ It's enough for a kick.
 | 23 (of 6) | 0.1.0, d6de645 | Fixes to the guide alone, from the release check against the code. The control block now matches the changelog (it still said 23 of 4, at d8afffa). INSERTED shows a catalogue number, not a title (messages table, Section 11). Share links: a link from a public address works anywhere and adds nothing to LINK COPIED or LINK SENT; the subsection is retitled (Section 11). Keys, gamepad, MIDI, gesture thresholds, Panic, Hold, Capture and save limits re-read against the code and unchanged. The Hive draws its cells even with no Pulsar on screen, round itself (Section 10). A swipe that starts on Stress or Big Crunch scrolls a scrollable panel instead of pressing (Section 7). Escape closes a datasheet before its panel; the Bay's buttons wrap on narrow phones (Section 7). Operator's Guide in the SERVICE MENU, above the Service Manual, works offline (Section 7). Shake, opt-in, doing Reseat or Panic as you choose (Sections 7, 10, troubleshooting). ROLLBACK swaps back the session a share link replaced (Sections 7, 11). Tickets #0184 and #0207 closed (Section 17). Glossary updated. Surveyor markers draggable (Section 10); Inspector SIZE and SNAP (Sections 5, 6); Space no longer taken by mouse-clicked buttons (Section 12). Shake can do Reseat or Panic (Section 7). The picture never drops below three-quarters of the screen's sharpness, so desktops aren't soft any more; VIDEO line in the SERVICE MENU; Copper steps on the lowest levels (Sections 7, 15). PARK law, off by default: everything moves (Sections 4, 6). Throws leave at the finger's speed and keep going; annihilation (Section 4). The Big Crunch crashes things together under a rising buzz, and the Bang blasts them out (Section 4). |
 | 23 (of 7) | 0.1.0, build/s7 | Stream energies arrived: Plasma, Fire, Lightning and Acid, chosen with the energy key in the Action Row (PLS, FIR, BLT, ACD) or V, and changed on a live Stream by its Inspector ENERGY item. New subsection in Section 4 with what each one does to movement, touch and sound, its numbers, and its limits (Pulsars immune, nothing during Hold or the Crunch, Panic clears pools and arcs, half speed at Locked, Reduced motion, Safe Light). Section 1 Drag row and Section 4 Stream row and cooling updated. A let-go Stream's head can now be held for the Inspector, and DELETE works on Streams (Sections 5, 6). V added (Section 12). Cartridges save the energy for new Streams (Section 11). Colour-independent shapes (Section 14). Glossary: Arc, Energy, Pool; Action Row reworded. |
 | 23 (of 8) | 0.1.0, build/s7 | **Pause** arrived: a key in the Action Row, and **P**. Everything stops, sound included, and a tap carries on (Section 6, Section 12). SERVICE MENU: a **Full screen** switch, and **INSTALL THIS UNIT** is always there now, saying how to install where it can't do it itself (Section 7). The corner glyphs no longer fade out completely (Section 6). |
+| 23 (of 9) | 0.1.0, build/s7 | The Inspector's SNAP blip goes up when SNAP comes on and down when it goes off; it used to play the same note both ways (Section 6). |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*
