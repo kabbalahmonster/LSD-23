@@ -150,9 +150,9 @@ describe('Cartridges: the energy for new Streams (format 2)', () => {
     expect(validateCartridge({ ...base, energy: 'x' }).energy).toBe(0);
     expect(validateCartridge({ ...base, energy: 1.6 }).energy).toBe(2);
   });
-  it('per-object energy is validated (Streams only; the persistent kinds keep 0)', () => {
+  it('per-object energy is validated (Streams only; the persistent kinds carry none)', () => {
     const c = validateCartridge({ ...base, matter: [{ kind: Kind.Mass, nx: 0, ny: 0, radius: 0.05, energy: 3 }] });
-    expect(c.matter[0].energy).toBe(0);
+    expect(c.matter[0].energy).toBeUndefined();
   });
 });
 

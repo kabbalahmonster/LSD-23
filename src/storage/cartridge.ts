@@ -205,7 +205,7 @@ export function validateCartridge(raw: unknown): Cartridge {
       tension: num(o.tension, 0, 1, 0.5),
       flags: int(o.flags, 0, 0xffff, 0),
       patch: int(o.patch, -1, 7, -1),
-      energy: kind === Kind.Stream ? int(o.energy, 0, ENERGY_COUNT - 1, 0) : 0,
+      ...(kind === Kind.Stream ? { energy: int(o.energy, 0, ENERGY_COUNT - 1, 0) } : {}),
     });
   }
   // Anchors must point at a Pulsar inside the list.

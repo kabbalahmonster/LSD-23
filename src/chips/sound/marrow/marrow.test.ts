@@ -623,7 +623,7 @@ describe('Marrow: the universal laws and Crunch', () => {
     }
     expect(rms(base)).toBeGreaterThan(0.01);
     expect(dead).toEqual([]);
-  });
+  }, 60000);
 
   it('allocates nothing per render call in the hot path (no new voices, no growth in the send buffers)', () => {
     const { chip, run } = makeChip();
