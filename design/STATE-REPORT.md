@@ -1,4 +1,4 @@
-# State Report (2026-12-10, Session 6: release readiness, pending the owner's checkpoints)
+# State Report (2026-12-11, Session 7: energies merged, owner's requests, faster crawler, spec 28)
 
 A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md) and [BUILD-LOG](BUILD-LOG.md) hold the detail.
 
@@ -38,8 +38,8 @@ One index of every open checkpoint is in [docs/CHECKPOINTS-SESSION-6.md](../docs
 ## Open issues
 
 1. **Nothing has been checked on the owner's phone or a strong GPU** this session. Phone-side quality fixes (pacer backlog, probe frames, missed-frame threshold) are code-reasoned only.
-2. **Annihilation has no dedicated shock ring** on the video chips; it uses each chip's biggest collision burst plus Sparks.
-3. **Dust's Bang** is only about level with a downbeat after the limiter (grain level-follower).
+2. ~~Annihilation shock ring~~ (closed, Session 7).
+3. ~~Dust's Bang~~ (closed, Session 7: louder than a downbeat by 2+ LU).
 4. **The crawl's reference performance pins PARK on**; since Session 7 every combination also plays it with PARK off (the shipped default) and gets the same standard checks, in the same crawl.
 5. **`--bars 8` crawls fail "leak"** at short lengths (pre-existing; 23 bars pass).
 6. **The "only a click" report** couldn't be reproduced (Session 5).
@@ -51,12 +51,15 @@ One index of every open checkpoint is in [docs/CHECKPOINTS-SESSION-6.md](../docs
 
 ## Next steps
 
-0. **Merge Stream energies (D60, [27](27-stream-energies.md))** from branch `worktree-agent-a3011fdc77cd1fac7` (E1 + E2 built, area tests pass; guide text and 21/22/23 edits to apply are in [HANDOFF-ENERGIES](HANDOFF-ENERGIES.md)). Run the full suites, the crawl and the video crawl; Cartridge format is 2. Then the owner's E3 checkpoint. Finish the PARK-off crawl (`--park off --stages none --resume`).
-1. **Owner:** checkpoints (start with H3 and the feel items), then H15 cuts; the N0 lab verdict.
-2. **Tune** from the owner's feel reports (Bang, impacts, shake, throws).
-3. **Annihilation shock ring** per video chip; Dust's Bang level.
-4. **Release:** PEAT, phone budgets, deployment, Play Store, sign-off.
-5. **v1.1:** N1 of [26](26-navigable-space.md) if the N0 checkpoint passes.
+**Session 7 (2026-12-11, `build/s7`, not merged into main, not pushed) did:** Stream energies merged (E1, E2) and verified (unit, browser, crawl 161/161 with PARK on + off); Pause, Full screen, always-present INSTALL THIS UNIT, brighter corner glyphs; SPEED OF LIGHT 20–330 BPM; annihilation shock ring on every video chip and Dust's Bang (open issues 2 and 3 closed); crawler `--jobs`, PARK-off fold, `--quick`; spec [28](28-second-row.md) and D61 (second row, v1.2); Play closed-testing details in `docs/PLAY-STORE.md`; checkpoint pack `docs/CHECKPOINTS-SESSION-7.md`.
+
+0. **Merge the QA/fixes branch** `worktree-agent-a8a713099c81ef911` (SNAP blip, `--bars 8` leak, fallback recording allocation, N0 glints under Safe Light, video crawl 16:10 shape, Nebula/Horizon browser Bang and Fake Crash scenes, doc 24 wording). It was still running at session end; read its commits, merge, run the affected tests. Note: Session 7's worktree agents branched from `main`, not `build/s7`, so expect conflicts with energies code (keep both sides; resolved this way for the shock ring).
+1. **Regenerate the PEAT clips** (`node tools/peat/record.mjs`, now 6 scenes incl. lightning and annihilate) into `tools/peat/out/` (on disk; **never /tmp, which is RAM here**), and point `docs/PEAT-RUN.md` at them.
+2. **Full suites once more** after the merge: unit (`npx vitest run --maxWorkers=2`), browser (run specs in parts on this machine), `npm run crawl`.
+3. **Owner:** Pack 7 (E3, N0, Session 7 requests), then Pack 6's open checkpoints, H15 cuts, PEAT, phone budgets, deployment, Play closed test (start the account and 12+ testers early: 14 days), sign-off.
+4. **Tune** from the owner's feel reports.
+5. **v1.1:** N1–N3 of [26](26-navigable-space.md) if N0 passes. **v1.2:** the second row ([28](28-second-row.md)).
+6. **Owner's machine:** the KDE file indexer was suspended for test runs; `balooctl resume` restores it.
 
 ## Gotchas
 
