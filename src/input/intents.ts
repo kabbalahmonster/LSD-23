@@ -3,7 +3,7 @@
  * (layout TF). One instance per page: pointer, keys and UI all share it, so the rings keep a
  * single producer (the main thread).
  */
-import { IF, INTENT_SLOT, TF, CK } from '../core/protocol';
+import { IF, INTENT_SLOT, TF, CK, Intent } from '../core/protocol';
 import { Source } from '../core/types';
 import type { SpscRing, SharedBlock } from '../core/channels';
 import { panFromX } from '../core/units';
@@ -11,6 +11,11 @@ import { panFromX } from '../core/units';
 export class IntentWriter {
   /** Records dropped because a ring was full. */
   dropped = 0;
+  /**
+   * The energy new Streams get (27: ENERGY key, V). Every beginStream from this page (touch, keys, gamepad, MIDI)
+   * goes through `write`, which stamps it into p2 unless the sender gave one.
+   */
+  streamEnergy = 0;
   private handle = 0;
 
   constructor(
@@ -50,6 +55,7 @@ export class IntentWriter {
     r[o + IF.source] = Source.Player;
     r[o + IF.handle] = handle;
     const p = o + IF.p0;
+    if (code === Intent.beginStream && c === 0) c = this.streamEnergy;
     r[p] = a;
     r[p + 1] = b;
     r[p + 2] = c;

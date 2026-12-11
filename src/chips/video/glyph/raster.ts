@@ -30,6 +30,7 @@ import { VState, Visitor } from '../../../visitors/types';
 import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE } from '../../../core/protocol';
 import { Kind, Flag, Role } from '../../../core/types';
 import type { VideoFrame } from '../types';
+import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 
 export const GLYPH_CELLS = 23;
@@ -137,7 +138,29 @@ export interface GlyphGlobals {
   blink: number;
 }
 
+/** Stream energies (27) in Glyph's inks: Plasma magenta, Fire ember, Lightning cyan, Acid green. */
+const ENERGY_INK = [GP.kind + Kind.Stream, GP.kind + Kind.Mass, GP.kind + Kind.Pulse, GP.kind + Kind.String];
+const lineCode = (_u: number, dir: number): number => LINE[dir];
+
 export class GlyphRaster {
+  /** Stream energies (27): shapes drawn in characters (energy-shapes.ts). */
+  private eHue: number = GP.kind + Kind.Stream;
+  private readonly eSink: EnergySink = {
+    line: (x0, y0, x1, y1, I) => {
+      if (I >= 0.03) this.line(x0, y0, x1, y1, this.eHue, I, I, lineCode);
+    },
+    dot: (x, y, r, I) => {
+      if (I < 0.03) return;
+      this.put(this.colOf(x), this.rowOf(y), r > this.cell * 0.6 ? CH.O : r > this.cell * 0.25 ? CH.o : CH.dot, this.eHue, I);
+    },
+    ring: (x, y, r, I) => {
+      if (I >= 0.03) this.ring(x, y, r, this.eHue, I, 'dots');
+    },
+    tone: (e) => {
+      this.eHue = ENERGY_INK[e] ?? ENERGY_INK[0];
+    },
+  };
+
   cols = 1;
   rows = 1;
   /** Cell size in su (1/23), and the world position of the grid's top-left corner. */
@@ -481,6 +504,8 @@ export class GlyphRaster {
     const tickRate = rep && rep[RH.tickRate] > 0 ? rep[RH.tickRate] : 60;
     const turn = sharingTurn(f.time, f.wall, tickRate, f.safeLight ? 2.5 : 6, shareN);
     for (let i = 0; i < n; i++) this.matter(f, i, spacing, shareN, turn, hl.motion);
+    // Stream energies (27): Acid pools and drops, Lightning arcs.
+    drawEnergyFx(s, f.sampleRate, 0.9, f.reducedMotion, this.eSink);
 
     // The panic sweep: a bright wipe racing out from the centre; matter fades as it passes.
     const pAge = f.wall - this.panicWall;
@@ -739,6 +764,7 @@ export class GlyphRaster {
         const dy = ay - s[pl + 1];
         const headCode = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? CH.gt : CH.lt) : dy > 0 ? CH.caret : CH.v;
         this.put(this.colOf(ax), this.rowOf(ay), headCode, hue, Math.min(1.3, I * 1.1));
+        drawStreamEnergy(s, o, f.time, I, f.reducedMotion, this.eSink); // Fire, Lightning, Acid shapes (27)
         break;
       }
       case Kind.Pulsar: {

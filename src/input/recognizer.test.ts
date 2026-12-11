@@ -487,3 +487,35 @@ describe('handles', () => {
     expect(sink.of(Intent.createPulse)[0].handle).not.toBe([...hs][0]);
   });
 });
+
+describe('a Stream head (27: hold it for the Inspector ENERGY item)', () => {
+  const STREAM = 42;
+  beforeEach(() => {
+    hitFn = (x, y, out) => {
+      if (Math.hypot(x - 200, y - 400) > 25) return false;
+      out.id = STREAM;
+      out.kind = Kind.Stream;
+      out.part = 0;
+      out.refX = 200;
+      out.refY = 400;
+      out.dial = false;
+      out.cx = 200;
+      out.cy = 400;
+      out.radiusPx = 5;
+      out.marker = -1;
+      return true;
+    };
+  });
+  it('held still: the Inspector opens on it', () => {
+    rec.down(1, 200, 400, 0);
+    rec.tick(500);
+    expect(sink.inspected).toEqual([STREAM]);
+  });
+  it('a press that moves draws a new Stream (never grabs or moves the old one)', () => {
+    rec.down(1, 200, 400, 0);
+    const e = line(1, 200, 400, 3, 0, 20, 20, 0);
+    rec.up(1, e.x, e.y, e.t);
+    expect(sink.of(Intent.moveObject).length).toBe(0);
+    expect(sink.names()).toEqual(['beginStream', 'endStream']);
+  });
+});

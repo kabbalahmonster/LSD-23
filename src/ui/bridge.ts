@@ -26,7 +26,8 @@ import {
   CKF,
   CLOCK_F64,
 } from '../core/protocol';
-import { HOME_HUES, Kind, Flag } from '../core/types';
+import { HOME_HUES, Kind, Flag, toEnergy } from '../core/types';
+import { nextEnergy, energyBlipPos } from './energy';
 import { worldSize } from '../core/units';
 import type { InputController } from '../input/pointer';
 import { IntentWriter } from '../input/intents';
@@ -242,6 +243,17 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     }
   };
 
+  // The ENERGY key and V (27): the energy for new Streams. The writer stamps it into every beginStream.
+  actions.setEnergy = (e) => {
+    ui.energy = toEnergy(e);
+    writer.streamEnergy = ui.energy;
+  };
+  actions.cycleEnergy = () => {
+    actions.setEnergy(nextEnergy(ui.energy));
+    actions.blip('energy-key', energyBlipPos(ui.energy), 0, { force: true, steps: 8 });
+    wake();
+  };
+
   actions.crunchHeld = (held) => {
     if (deps.input) deps.input.setCrunchHeld(held);
     else send(held ? Intent.beginCrunch : Intent.releaseCrunch);
@@ -267,6 +279,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       wake();
     },
     xray: () => setXRay(!ui.xray),
+    energy: () => actions.cycleEnergy(),
     rolled: () => {
       undo.rolled(performance.now());
       ui.undoUntil = performance.now() + UNDO_OFFER_MS;
@@ -331,6 +344,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     deps.restored.ghosts.forEach((g, i) => ghostMeta.set(i + 1, { bars: g.lengthBars, born: ++ghostBorn, level: g.level }));
     ui.flight.steps = (deps.restored.flightPlan?.steps ?? []).map(([slot, bars]) => ({ slot, bars }));
     ui.kindPatch = deps.restored.kindPatch.slice();
+    actions.setEnergy(deps.restored.energy ?? 0);
     if (deps.restored.kit >= 0) ui.kit = deps.restored.kit;
     loadPanelEdits(deps.restored.patchEdits, deps.restored.chips.sound, deps.restored.benchEdits);
     loadVideoEdits(deps.restored.videoEdits);

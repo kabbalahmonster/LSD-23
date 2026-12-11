@@ -19,7 +19,7 @@ import { chipVersionNotes, soundRevision, videoRevision } from '../storage/chip-
 import { loadSettings, saveSettings, effectiveReducedMotion } from '../ui/settings';
 import type { MemoryInit } from '../memory/working-memory';
 import { CK, SH, Intent } from '../core/protocol';
-import { validateCartridge, decodeShareFragment, catalogueNumber, type Cartridge, type CartridgeObject } from '../storage/cartridge';
+import { CARTRIDGE_FORMAT, validateCartridge, decodeShareFragment, catalogueNumber, type Cartridge, type CartridgeObject } from '../storage/cartridge';
 import { saveCartridge, loadCartridge, stashAutosaveForRollback, peekRollback, swapRollback, parkSession, unparkSession, AUTOSAVE_KEY } from '../storage/db';
 import { Gravity } from '../core/types';
 import { ShakeSensor } from './shake';
@@ -325,10 +325,11 @@ async function boot(): Promise<void> {
     // State comes from the Sim's Clean Image + Governor, so damage is never saved.
     const { matter, shape, state } = await requestMatter();
     return validateCartridge({
-      format: 1,
+      format: CARTRIDGE_FORMAT,
       ...state,
       kit: snap[SH.kit],
       kindPatch: ui?.state.kindPatch,
+      energy: ui?.state.energy ?? 0,
       matter,
       seed: cart?.seed ?? 23,
       shape,

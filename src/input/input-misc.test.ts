@@ -41,14 +41,26 @@ describe('hit areas', () => {
     expect(hitTestSnapshot(c, 200 + 28, 400, W, H, out)).toBe(true);
     expect(hitTestSnapshot(c, 200 + 29, 400, W, H, out)).toBe(false);
   });
-  it('Sparks, Pulses and Streams are transparent; dying objects too', () => {
+  it('Sparks and Pulses are transparent; dying objects and Streams being drawn too', () => {
     const s = snapWith([
       { id: 1, kind: Kind.Spark, x: 0, y: 0, radius: 0.05 },
       { id: 2, kind: Kind.Pulse, x: 0, y: 0, radius: 0.05 },
-      { id: 3, kind: Kind.Stream, x: 0, y: 0, radius: 0.05 },
+      { id: 3, kind: Kind.Stream, x: 0, y: 0, radius: 0.05, flags: Flag.Drawing },
       { id: 4, kind: Kind.Mass, x: 0, y: 0, radius: 0.05, flags: Flag.Dying },
     ]);
     expect(hitTestSnapshot(s, 200, 400, W, H, newHit())).toBe(false);
+  });
+  it('a let-go Stream’s head can be held for the Inspector (27: ENERGY), but any grabbable object wins the press', () => {
+    const alone = snapWith([{ id: 3, kind: Kind.Stream, x: 0, y: 0, radius: 0.012 }]);
+    const out = newHit();
+    expect(hitTestSnapshot(alone, 200, 400, W, H, out)).toBe(true);
+    expect(out.id).toBe(3);
+    const both = snapWith([
+      { id: 3, kind: Kind.Stream, x: 0, y: 0, radius: 0.012 },
+      { id: 4, kind: Kind.Mass, x: 0.05, y: 0, radius: 0.02 },
+    ]);
+    expect(hitTestSnapshot(both, 200, 400, W, H, out)).toBe(true);
+    expect(out.id).toBe(4);
   });
   it('nearest object wins', () => {
     const s = snapWith([

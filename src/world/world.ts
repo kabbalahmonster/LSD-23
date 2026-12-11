@@ -35,6 +35,9 @@ import { T as TUNING } from './tuning';
 import type { WorldHooks } from './governor-like';
 import { NullGovernor } from './governor-like';
 import { placeAnchored, newPlacement, farthestCorner, sizeFromShape } from './reflow';
+import { toEnergy } from '../core/types';
+import { EnergyField } from './energy';
+import { Move } from '../memory/energies';
 
 // Module-local aliases: one lookup at load instead of a live-binding read per access in hot loops.
 const Kind = KindNS;
@@ -47,7 +50,7 @@ const PulsarRate = RateNS;
 const Evt = EvtNS;
 const T = TUNING;
 
-export const DiedBy = { cooled: 0, fused: 1, swallowed: 2, deleted: 3, evicted: 4, absorbed: 5, cancelled: 6, panic: 7, pulseEnd: 8, annihilated: 9 } as const;
+export const DiedBy = { cooled: 0, fused: 1, swallowed: 2, deleted: 3, evicted: 4, absorbed: 5, cancelled: 6, panic: 7, pulseEnd: 8, annihilated: 9, burnt: 10, dissolved: 11 } as const;
 export const HoldState = { Running: 0, Hold: 1, Stopped: 2 } as const;
 export const CrunchPhase = { None: 0, Crunching: 1, Released: 2, Bang: 3 } as const;
 const crunchingNow = (p: number): boolean => p === CrunchPhase.Crunching || p === CrunchPhase.Released;
@@ -163,6 +166,10 @@ export class World implements WorldAccess {
 
   private voidSlots = [false, false, false];
   private place = newPlacement();
+  /** Stream energies (27): recipes, pools, drops and arcs. */
+  readonly energy: EnergyField = new EnergyField(this);
+  /** @internal DiedBy codes, for the energy module. */
+  readonly diedBy = DiedBy;
 
   constructor(o: WorldOptions) {
     this.transport = o.transport;
@@ -184,6 +191,7 @@ export class World implements WorldAccess {
     readLaws(this.mem, this.laws);
     readMacros(this.mem, this.macros);
     if (Math.abs(this.laws.lightTrim - 1) < 0.003) this.laws.lightTrim = 1;
+    this.energy.read(this.mem);
   }
 
   /** Re-read Laws and Macros now (after a legitimate write mid-step, e.g. a Cartridge restore). */
@@ -525,13 +533,17 @@ export class World implements WorldAccess {
     return b;
   }
 
-  createStream(x: number, y: number, time: number, owner = 0, eventTime = time): Body | null {
+  createStream(x: number, y: number, time: number, owner = 0, eventTime = time, energy = 0): Body | null {
     if (!this.admit(Kind.Stream, x, y, owner, time)) return null;
     const b = this.alloc(Kind.Stream, time, owner);
     b.flags |= Flag.Drawing;
     b.width = T.streamWidth;
     b.radius = T.streamWidth;
-    b.halfLife = T.hlStream;
+    b.energy = toEnergy(energy);
+    b.halfLife = this.energy.recipe(b).halfLife;
+    b.tx = x;
+    b.ty = y;
+    b.eTime = time;
     this.addStreamPoint(b, x, y, time, true);
     this.born(b, eventTime);
     return b;
@@ -594,13 +606,39 @@ export class World implements WorldAccess {
         return;
       }
     }
+    this.pushPoint(b, x, y, time);
+    this.setHead(b, x, y, time);
+  }
+
+  /** A new trail point at the head; the energy's trail length caps how many are kept (the oldest go). */
+  private pushPoint(b: Body, x: number, y: number, time: number): void {
+    const pts = b.points!;
     b.head = (b.head + 1) % LIMITS.streamPoints;
     pts[b.head * 2] = x;
     pts[b.head * 2 + 1] = y;
     b.pvel![b.head * 2] = 0;
     b.pvel![b.head * 2 + 1] = 0;
-    b.pointCount = Math.min(LIMITS.streamPoints, b.pointCount + 1);
-    this.setHead(b, x, y, time);
+    if (b.ptime) b.ptime[b.head] = time;
+    b.pointCount = Math.min(LIMITS.streamPoints, this.energy.recipe(b).trailPoints, b.pointCount + 1);
+  }
+
+  /**
+   * @internal Energy heads (27): lay a trail point at (x, y) without touching the head's own position or
+   * velocity (the energy moved it). Closer than the minimum step to the last point, it moves that point instead.
+   */
+  layPoint(b: Body, x: number, y: number, time: number): void {
+    const pts = b.points!;
+    if (b.pointCount > 0 && hyp(x - pts[b.head * 2], y - pts[b.head * 2 + 1]) < T.streamMinStep) {
+      pts[b.head * 2] = x;
+      pts[b.head * 2 + 1] = y;
+      return;
+    }
+    this.pushPoint(b, x, y, time);
+  }
+
+  /** @internal Fire meets Acid: the oldest half of a trail boils off (at least the head stays). */
+  halveTrail(b: Body): void {
+    b.pointCount = Math.max(1, Math.ceil(b.pointCount / 2));
   }
 
   private setHead(b: Body, x: number, y: number, time: number): void {
@@ -781,6 +819,7 @@ export class World implements WorldAccess {
     this.queuedCount = 0;
     this.shoveCount = 0;
     this.hbTime = -1;
+    this.energy.clear();
   }
 
   // ───────────────────────────── Heartbeat ─────────────────────────────
@@ -901,7 +940,7 @@ export class World implements WorldAccess {
         return true;
       }
       case Intent.beginStream: {
-        const b = this.createStream(fx(0), fy(1), tp, source, te);
+        const b = this.createStream(fx(0), fy(1), tp, source, te, f(2));
         if (b) this.gestures.set(key, b.id);
         return true;
       }
@@ -909,7 +948,12 @@ export class World implements WorldAccess {
       case Intent.endStream: {
         const b = this.gestureBody(key, Kind.Stream);
         if (b && b.flags & Flag.Drawing) {
-          this.addStreamPoint(b, fx(0), fy(1), tp);
+          // Plasma follows the finger; the other energies chase it with their own movement (27).
+          if (this.energy.recipe(b).move === Move.Follow) this.addStreamPoint(b, fx(0), fy(1), tp);
+          else {
+            b.tx = fx(0);
+            b.ty = fy(1);
+          }
           if (code === Intent.endStream) {
             b.flags &= ~Flag.Drawing;
             b.releaseTime = tp;
@@ -965,7 +1009,7 @@ export class World implements WorldAccess {
       }
       case Intent.deleteObject: {
         const b = this.byId.get(f(0));
-        if (b && !b.gone && GRABBABLE(b.kind)) {
+        if (b && !b.gone && (GRABBABLE(b.kind) || b.kind === Kind.Stream)) {
           b.flags &= ~(Flag.Parked | Flag.Held);
           b.vx = fv(1);
           b.vy = fv(2);
@@ -981,12 +1025,25 @@ export class World implements WorldAccess {
         }
         return true;
       }
+      case Intent.setEnergy: {
+        // Inspector ENERGY on a live Stream (27): its movement, touch and sound change from now.
+        const b = this.byId.get(f(0));
+        if (b && !b.gone && b.kind === Kind.Stream) {
+          b.energy = toEnergy(f(1));
+          b.halfLife = this.energy.recipe(b).halfLife;
+          b.tx = b.x;
+          b.ty = b.y;
+          b.hvx = b.vx;
+          b.hvy = b.vy;
+        }
+        return true;
+      }
     }
     return false;
   }
 
   private isMatterIntent(code: number): boolean {
-    return (code >= Intent.createPulse && code <= Intent.deleteObject) || code === Intent.dialPulsar;
+    return (code >= Intent.createPulse && code <= Intent.deleteObject) || code === Intent.dialPulsar || code === Intent.setEnergy;
   }
 
   private gestureBody(key: number, kind: Kind): Body | undefined {
@@ -1189,6 +1246,8 @@ export class World implements WorldAccess {
     }
     this.panicPulsarTime = time + this.transport.samplesPerBar;
     this.gestures.clear();
+    // Pools, drops and arcs go with everything else (27).
+    this.energy.clear();
     // Clean slate: queued touches are dropped and a Hold or full stop is released.
     this.queuedCount = 0;
     if (this.holdState !== HoldState.Running) this.setHold(HoldState.Running, time);
@@ -1351,6 +1410,7 @@ export class World implements WorldAccess {
     }
     this.crunchTimers(t0, t1);
     this.forces();
+    this.energy.moveHeads(t0, t1, this.dt); // Stream energies (27): heads move by their energy
     if (this.onVisitors) this.onVisitors(t0, t1); // Visitors hook: 22 step 3
     if (this.hooks.orbitTuningEnabled()) this.orbitTuning();
     if (this.hooks.beatSteeringEnabled()) this.beatSteering();
@@ -1358,6 +1418,7 @@ export class World implements WorldAccess {
     this.pulseStep();
     this.collisions();
     this.stringCrossings();
+    this.energy.interact(t0, t1, this.dtReal); // Stream energies (27): what heads, arcs and pools do
     this.edges();
     this.cooling();
   }
@@ -1414,6 +1475,49 @@ export class World implements WorldAccess {
     if (b.flags & Flag.Held) return false;
     if (b.flags & Flag.Parked) return this.crunchLoose(b);
     return b.kind === Kind.Mass || b.kind === Kind.Spark;
+  }
+
+  /** @internal The Laws' acceleration at a point (a shared scratch vector: copy it before the next call). */
+  lawAccelAt(x: number, y: number): { x: number; y: number } {
+    this.lawAccel(x, y, this.acc2);
+    return this.acc2;
+  }
+  private acc2 = { x: 0, y: 0 };
+  /** @internal */
+  isMovableBody(b: Body): boolean {
+    return this.isMovable(b);
+  }
+  /** @internal */
+  freeBody(b: Body, vx: number, vy: number): void {
+    this.free(b, vx, vy);
+  }
+  /** @internal */
+  setMassRadius(b: Body, r: number): void {
+    this.setRadius(b, r);
+  }
+  /** @internal */
+  setVoidSize(b: Body, r: number): void {
+    this.setVoidRadius(b, r);
+  }
+
+  /** @internal Rim memory: claim the next `pages` of a Void's DAC ring for a capture; returns the first page. */
+  rimCaptureStart(v: Body, pages: number, time: number): number {
+    const base = Math.max(0, v.rimSlot) * T.rimPages;
+    const start = base + v.rimCursor;
+    v.rimCursor = (v.rimCursor + pages) % T.rimPages;
+    v.rimPageStart = base;
+    v.rimPageCount = Math.min(T.rimPages, v.rimPageCount + pages);
+    v.lastSwallow = time;
+    v.temperature = 1;
+    return start;
+  }
+
+  /** @internal A body swallowed by a Void now (its sound captured into rim memory), through the normal path. */
+  swallowInto(b: Body, v: Body): void {
+    if (b.gone) return;
+    const start = this.rimCaptureStart(v, T.rimPagesPerSwallow, this.t1);
+    this.events.push(Evt.swallow, this.t1, b.id, v.id, b.x, b.y, b.temperature, b.kind, start, T.rimPagesPerSwallow);
+    this.kill(b, this.t1, DiedBy.swallowed, 0);
   }
 
   private lawAccel(x: number, y: number, out: { x: number; y: number }): void {
@@ -1560,20 +1664,34 @@ export class World implements WorldAccess {
     const dt = this.dt;
     const dk = Math.exp(-T.streamDamp * dt) * damp;
     const drawing = (b.flags & Flag.Drawing) !== 0;
+    // The energy's trail (27): Plasma drifts with the Laws (×1); Fire rises, Lightning holds, Acid sags.
+    const r = this.energy.recipe(b);
+    const ownHead = r.move !== Move.Follow;
+    const law = r.trailLaw;
+    const shoveK = Math.min(1, Math.abs(law));
+    if (r.fadeBeats > 0 && b.ptime) {
+      // The trail fades: points older than fadeBeats beats go (the head stays).
+      const cut = this.t1 - r.fadeBeats * this.transport.samplesPerBeat;
+      while (b.pointCount > 1) {
+        const tail = (b.head - b.pointCount + 1 + LIMITS.streamPoints) % LIMITS.streamPoints;
+        if (b.ptime[tail] >= cut) break;
+        b.pointCount--;
+      }
+    }
     for (let k = 0; k < b.pointCount; k++) {
       const i = (b.head - k + LIMITS.streamPoints) % LIMITS.streamPoints;
-      if (drawing && k === 0) continue; // the head follows the finger
+      if ((drawing || ownHead) && k === 0) continue; // the head follows the finger (or its energy)
       const x = pts[i * 2];
       const y = pts[i * 2 + 1];
       this.lawAccel(x, y, this.acc);
-      let vx = pv[i * 2] + this.acc.x * dt;
-      let vy = pv[i * 2 + 1] + this.acc.y * dt;
-      if (shoves) {
+      let vx = pv[i * 2] + (this.acc.x * law) * dt;
+      let vy = pv[i * 2 + 1] + (this.acc.y * law + r.buoy) * dt;
+      if (shoves && shoveK > 0) {
         for (let s = 0; s < this.shoveCount; s++) {
           if (this.shoveT[s] >= this.t1) continue;
           this.shoveDv(x, y, s, this.acc);
-          vx += this.acc.x;
-          vy += this.acc.y;
+          vx += this.acc.x * shoveK;
+          vy += this.acc.y * shoveK;
         }
       }
       vx *= dk;
@@ -1601,7 +1719,13 @@ export class World implements WorldAccess {
           pts[i * 2] += pv[i * 2] * dt;
           pts[i * 2 + 1] += pv[i * 2 + 1] * dt;
         }
-        if (b.pointCount > 0 && !(b.flags & Flag.Drawing)) {
+        if (this.energy.recipe(b).move !== Move.Follow) {
+          // The energy moves the head itself (EnergyField.moveHeads): its point stays on it.
+          if (b.pointCount > 0) {
+            pts[b.head * 2] = b.x;
+            pts[b.head * 2 + 1] = b.y;
+          }
+        } else if (b.pointCount > 0 && !(b.flags & Flag.Drawing)) {
           b.x = pts[b.head * 2];
           b.y = pts[b.head * 2 + 1];
           b.vx = pv[b.head * 2];
@@ -1970,7 +2094,8 @@ export class World implements WorldAccess {
   }
 
   /** Emit a strike and re-energise (Strings pluck; Masses glow). */
-  private strike(b: Body, other: number, s: number, time: number, echo: number, direct: number, x: number, y: number): void {
+  /** @internal (also the energy module's contacts and arcs). */
+  strike(b: Body, other: number, s: number, time: number, echo: number, direct: number, x: number, y: number): void {
     s = clamp(s, 0, 1);
     this.events.push(Evt.strike, time, b.id, other, x, y, s, b.kind, echo, direct);
     if (b.kind !== Kind.Spark && b.kind !== Kind.Pulsar && b.kind !== Kind.Void) b.temperature = Math.min(1, b.temperature + T.strikeWarm);
@@ -2034,6 +2159,12 @@ export class World implements WorldAccess {
       const p = bs[i];
       if (p.gone || p.kind !== Kind.Pulsar) continue;
       const from = Math.max(t0, p.activeFrom, this.quietUntil, this.staleBefore);
+      if (p.extraFireAt >= 0 && p.extraFireAt < t1) {
+        // Charged by Lightning (27): one extra striking ring on the beat.
+        const at = p.extraFireAt;
+        p.extraFireAt = -1;
+        if (at >= from) this.fire(p, at, 0, Math.floor(tr.beatAt(at) * 4 + 1e-6) & 15, true);
+      }
       if (from >= t1) continue;
       const b0 = tr.beatAt(from);
       const b1 = tr.beatAt(t1);
@@ -2213,7 +2344,8 @@ export class World implements WorldAccess {
    * release) and throws up to annihilateSparks audible Sparks, only into free population room (nothing
    * else is evicted), radiating at a fraction of the impact speed.
    */
-  private annihilate(m: Body, relSpeed: number, time: number): void {
+  /** @internal (also the energy module: ignite bursts, acid dissolving). */
+  annihilate(m: Body, relSpeed: number, time: number): void {
     if (m.gone) return;
     let audible = 0;
     for (const b of this.bodies) if (!b.gone && b.kind === Kind.Spark && b.flags & Flag.Audible) audible++;
@@ -2311,13 +2443,7 @@ export class World implements WorldAccess {
         if (b.gone || !((this.isMovable(b) && !this.crunchLoose(b)) || (b.kind === Kind.Visitor && b.trappable))) continue; // parked Masses aren't swallowed mid-Crunch; Visitors hook: a trapped Visitor's sound is captured
         const d = hyp(b.x - v.x, b.y - v.y);
         if (d > v.coreRadius + b.radius * 0.5) continue;
-        const base = Math.max(0, v.rimSlot) * T.rimPages;
-        const start = base + v.rimCursor;
-        v.rimCursor = (v.rimCursor + T.rimPagesPerSwallow) % T.rimPages;
-        v.rimPageStart = base;
-        v.rimPageCount = Math.min(T.rimPages, v.rimPageCount + T.rimPagesPerSwallow);
-        v.lastSwallow = this.t1;
-        v.temperature = 1;
+        const start = this.rimCaptureStart(v, T.rimPagesPerSwallow, this.t1);
         this.events.push(Evt.swallow, this.t1, b.id, v.id, b.x, b.y, b.temperature, b.kind, start, T.rimPagesPerSwallow);
         this.kill(b, this.t1, DiedBy.swallowed, 0);
       }
@@ -2442,7 +2568,35 @@ export class World implements WorldAccess {
       pts[i * 2] = x;
       pts[i * 2 + 1] = y;
     }
-    if (b.pointCount > 0 && !(b.flags & Flag.Drawing)) {
+    if (this.energy.recipe(b).move !== Move.Follow) {
+      // An energy head that flies on its own (Fire coasting, Acid falling) meets the walls like matter.
+      let x = b.x;
+      let y = b.y;
+      if (mode === Edges.Wrap) {
+        if (x > hw) x -= this.w;
+        else if (x < -hw) x += this.w;
+        if (y > hh) y -= this.h;
+        else if (y < -hh) y += this.h;
+      } else {
+        const e = mode === Edges.Absorb ? 0 : T.edgeRestitution;
+        if (x > hw || x < -hw) {
+          x = clamp(x, -hw, hw);
+          b.hvx = -b.hvx * e;
+        }
+        if (y > hh || y < -hh) {
+          y = clamp(y, -hh, hh);
+          b.hvy = -b.hvy * e;
+        }
+      }
+      b.x = x;
+      b.y = y;
+      b.tx = clamp(b.tx, -hw, hw);
+      b.ty = clamp(b.ty, -hh, hh);
+      if (b.pointCount > 0) {
+        pts[b.head * 2] = x;
+        pts[b.head * 2 + 1] = y;
+      }
+    } else if (b.pointCount > 0 && !(b.flags & Flag.Drawing)) {
       b.x = pts[b.head * 2];
       b.y = pts[b.head * 2 + 1];
     }
@@ -2460,11 +2614,18 @@ export class World implements WorldAccess {
       let hl = 0;
       switch (b.kind) {
         case Kind.Spark:
-          hl = T.hlSpark;
+          hl = b.halfLife > 0 ? b.halfLife : T.hlSpark; // Fire makes an ignited Spark live twice as long (27)
           break;
-        case Kind.Stream:
-          hl = b.flags & Flag.Drawing ? 0 : T.hlStream;
+        case Kind.Stream: {
+          // The energy's lifetime (27): its half-life, and Lightning's hard bar after release.
+          const r = this.energy.recipe(b);
+          hl = b.flags & Flag.Drawing ? 0 : r.halfLife;
+          if (r.lifeBars > 0 && !(b.flags & Flag.Drawing) && b.releaseTime >= 0 && t1 - b.releaseTime >= r.lifeBars * this.transport.samplesPerBar) {
+            this.kill(b, t1, DiedBy.cooled, 0);
+            continue;
+          }
           break;
+        }
         case Kind.Mass:
           hl = b.flags & Flag.Held ? 0 : T.hlMass;
           break;
@@ -2546,6 +2707,8 @@ export class World implements WorldAccess {
           f[o + OE.stream.count] = pt - first;
           f[o + OE.stream.width] = b.width;
           f[o + OE.stream.units] = b.units;
+          f[o + OE.stream.energy] = b.energy;
+          f[o + OE.stream.energyTime] = b.eTime;
           break;
         }
         case Kind.Pulsar:
@@ -2581,6 +2744,7 @@ export class World implements WorldAccess {
       n++;
     }
     this.lastPointCount = pt;
+    this.energy.writeFx(f, this.t1);
     return n;
   }
   lastPointCount = 0;

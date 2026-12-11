@@ -3,7 +3,7 @@
  * Records worst-case scenes on every video chip to 60 fps video for an independent flash analyser
  * (PEAT or Harding FPA). See docs/PEAT-RUN.md.
  *
- *   node tools/peat/record.mjs                                # everything (8 chips × 4 scenes × 6 s)
+ *   node tools/peat/record.mjs                                # everything (8 chips × 5 scenes × 6 s)
  *   node tools/peat/record.mjs --chips copper,horizon --scenes strobe,crash --seconds 8
  *   node tools/peat/record.mjs --size 1280x720 --q 0 --format avi   # uncompressed AVI as well as MP4
  *   node tools/peat/record.mjs --no-video                     # analyse only (no PNGs, no ffmpeg)
@@ -31,7 +31,7 @@ const opt = (k, d) => {
 const flag = (k) => argv.includes(`--${k}`);
 
 const ALL_CHIPS = ['nebula', 'prism', 'cathode', 'glyph', 'glyph2d', 'copper', 'horizon', 'silt'];
-const ALL_SCENES = ['strobe', 'bang', 'crash', 'dense'];
+const ALL_SCENES = ['strobe', 'bang', 'crash', 'dense', 'lightning']; // lightning: Stream energies' storm (27)
 const chips = opt('chips', ALL_CHIPS.join(',')).split(',');
 const scenes = opt('scenes', ALL_SCENES.join(',')).split(',');
 const seconds = Number(opt('seconds', 6));

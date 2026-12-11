@@ -10,7 +10,7 @@
  * a heavy Mass with two orbiting moons, a second Pulsar on eighths, a Stream, a vibrating String,
  * a Void, a Visitor, collision Sparks, periodic kicks, and (optionally) a Crunch and Bang every 8 bars.
  */
-import { SH, OF, OE, RH, VF, Evt, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE, REPORT_VOICES_BASE, REPORT_VOICE_STRIDE, EVT_SLOT, EF } from '../core/protocol';
+import { SH, OF, OE, RH, VF, Evt, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE, REPORT_VOICES_BASE, REPORT_VOICE_STRIDE, EVT_SLOT, EF, SNAP_FX_BASE, FX, FX_ARCS } from '../core/protocol';
 import { Kind, Flag, Role } from '../core/types';
 import { lightSpeed, ringSpacing } from '../core/units';
 
@@ -51,6 +51,14 @@ export interface FakeSceneOptions {
   corruptionStage: number;
   /** Déjà vu every N bars (on the downbeat; 0 = never). */
   dejaVuEvery: number;
+  /**
+   * A Lightning storm (27, Safe Light's worst case for Stream energies): this many Lightning Streams snapping a
+   * new jagged segment on every 16th, each struck on the grid, with the World's limit of arcs (3 per grid step,
+   * chains of up to 3 hops) jumping to the Masses. 0 = none.
+   */
+  lightning: number;
+  /** The scene's own Stream's energy (27: 0 Plasma, 1 Fire, 2 Lightning, 3 Acid), for the energy contact sheets. */
+  streamEnergy: number;
 }
 
 export const FAKE_DEFAULTS: FakeSceneOptions = {
@@ -75,11 +83,22 @@ export const FAKE_DEFAULTS: FakeSceneOptions = {
   threshold: 0,
   corruptionStage: 0,
   dejaVuEvery: 0,
+  lightning: 0,
+  streamEnergy: 0,
 };
 
 type Emit = (type: number, time: number, x: number, y: number, strength: number, id: number, role: number, kind: number, a: number, b: number) => void;
 
-const ID = { P1: 1, P2: 2, M0: 10, M1: 11, M2: 12, M3: 13, M4: 14, STREAM: 20, STRING: 30, VOID: 40, VISITOR: 50 };
+const ID = { P1: 1, P2: 2, M0: 10, M1: 11, M2: 12, M3: 13, M4: 14, STREAM: 20, STRING: 30, VOID: 40, VISITOR: 50, BOLT: 60 };
+/** Lightning storm (27): segments a Stream keeps (its trail fades in a beat: 4 grid steps), arcs per grid step, arc life (s). */
+const BOLT_SEGS = 4;
+const BOLT_ARCS = 3;
+const BOLT_ARC_S = 0.15;
+const bh = (a: number, b: number): number => {
+  let x = (Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35)) >>> 0;
+  x ^= x >>> 15;
+  return (Math.imul(x, 0x2c1b3c6d) >>> 0) / 4294967296;
+};
 
 export class FakeScene {
   o: FakeSceneOptions;
@@ -251,6 +270,7 @@ export class FakeScene {
     // Hold: the world is frozen (objects stop) while the audible clock runs on.
     const t = o.hold > 0 ? Math.min(tAudible, this.holdAt) : tAudible;
     s.fill(0, 0, SNAP_HEADER);
+    if (s.length >= SNAP_FX_BASE + FX.arcs) s.fill(0, SNAP_FX_BASE, SNAP_FX_BASE + FX.pools); // no pools, drops or arcs unless a storm writes them
     s[SH.seq] = ++this.seq;
     s[SH.time] = tAudible;
     s[SH.beat] = t / this.spb;
@@ -438,6 +458,7 @@ export class FakeScene {
     s[sb + OE.stream.count] = count;
     s[sb + OE.stream.width] = 0.009;
     s[sb + OE.stream.units] = 2;
+    s[sb + OE.stream.energy] = o.streamEnergy;
     for (let p = count - 1; p >= 0; p--) {
       this.streamHead(t - p * 0.035 * sr, head);
       const k = 1 - pull;
@@ -447,6 +468,9 @@ export class FakeScene {
     }
     s[sb + OF.x] = head[0];
     s[sb + OF.y] = head[1];
+
+    // Lightning storm (27): Streams of energy 2 snapping per 16th, and arcs in the effects section.
+    if (o.lightning > 0) pts = this.writeStorm(t, s, put, pts);
 
     // String: plucked when the striking ring crosses its midpoint.
     const ea = [0, 0];
@@ -536,6 +560,96 @@ export class FakeScene {
     }
     s[SH.objectCount] = w;
     s[SH.pointCount] = pts;
+  }
+
+  /** A Lightning Stream's head at grid step `n`: a jagged walk across the scene. */
+  private boltHead(k: number, n: number, out: number[]): number[] {
+    const o = this.o;
+    const hw = o.worldW * 0.42;
+    const hh = o.worldH * 0.4;
+    const u = (((n * 0.045 + k * 0.37) % 2) + 2) % 2;
+    const tri = u < 1 ? u : 2 - u; // back and forth across the screen
+    out[0] = (tri * 2 - 1) * hw * 0.9 + (bh(k, n) - 0.5) * 0.08;
+    out[1] = ((k + 0.5) / Math.max(1, o.lightning) - 0.5) * 2 * hh + (bh(n, k + 9) - 0.5) * 0.12;
+    return out;
+  }
+
+  private writeStorm(t: number, s: Float64Array, put: (id: number, kind: number, x: number, y: number, vx: number, vy: number, r: number, temp: number, flags: number) => number, pts: number): number {
+    const o = this.o;
+    const step = this.spb / 4;
+    const n = Math.floor(t / step);
+    const h = [0, 0];
+    const heads: number[] = [];
+    for (let k = 0; k < o.lightning; k++) {
+      const b = put(ID.BOLT + k, Kind.Stream, 0, 0, 0, 0, 0.012, 0.9, 0);
+      if (b < 0) break;
+      s[b + OE.stream.first] = pts;
+      s[b + OE.stream.width] = 0.012;
+      s[b + OE.stream.units] = 2;
+      s[b + OE.stream.energy] = 2;
+      s[b + OE.stream.energyTime] = n * step;
+      let c = 0;
+      let px = 0;
+      let py = 0;
+      for (let q = BOLT_SEGS; q >= 0; q--) {
+        this.boltHead(k, n - q, h);
+        if (q < BOLT_SEGS) {
+          // The zigzag jog at the middle of each segment, as the World lays it.
+          const dx = h[0] - px;
+          const dy = h[1] - py;
+          const len = Math.hypot(dx, dy) || 1;
+          const jog = Math.min(0.3 * len, 0.04) * ((n - q) & 1 ? 1 : -1);
+          if (pts < 8 * 64) {
+            s[SNAP_POINTS_BASE + pts * 2] = px + dx * 0.5 - (dy / len) * jog;
+            s[SNAP_POINTS_BASE + pts * 2 + 1] = py + dy * 0.5 + (dx / len) * jog;
+            pts++;
+            c++;
+          }
+        }
+        if (pts < 8 * 64) {
+          s[SNAP_POINTS_BASE + pts * 2] = h[0];
+          s[SNAP_POINTS_BASE + pts * 2 + 1] = h[1];
+          pts++;
+          c++;
+        }
+        px = h[0];
+        py = h[1];
+      }
+      s[b + OE.stream.count] = c;
+      s[b + OF.x] = h[0];
+      s[b + OF.y] = h[1];
+      heads.push(h[0], h[1]);
+    }
+    // Arcs: the latest grid steps' strikes (3 per step), each drawn for BOLT_ARC_S.
+    const fx = SNAP_FX_BASE;
+    let na = 0;
+    const keep = Math.ceil((BOLT_ARC_S * o.sampleRate) / step) + 1;
+    const targets = this.parked();
+    const A = this.anchorPos([0, 0]);
+    const spacing = ringSpacing(o.beatsPerBar);
+    for (let q = 0; q < keep && na < FX_ARCS; q++) {
+      const tn = (n - q) * step;
+      if (t - tn >= BOLT_ARC_S * o.sampleRate || tn < 0) continue;
+      for (let j = 0; j < BOLT_ARCS && na < FX_ARCS; j++) {
+        const k = Math.floor(bh(n - q, j) * Math.max(1, o.lightning));
+        const hx = heads[k * 2] ?? 0;
+        const hy = heads[k * 2 + 1] ?? 0;
+        const [ring, ang] = targets[(n - q + j) % targets.length];
+        const d = ring * spacing;
+        const p = fx + FX.arcs + na * 6;
+        s[p] = hx;
+        s[p + 1] = hy;
+        s[p + 2] = A[0] + Math.cos(ang) * d;
+        s[p + 3] = A[1] + Math.sin(ang) * d;
+        s[p + 4] = tn;
+        s[p + 5] = 1;
+        na++;
+      }
+    }
+    s[fx + FX.poolCount] = 0;
+    s[fx + FX.dropCount] = 0;
+    s[fx + FX.arcCount] = na;
+    return pts;
   }
 
   lastKick(t: number): number {
@@ -662,6 +776,27 @@ export class FakeScene {
     }
     // Taps.
     for (const tp of this.taps) if (tp.t > t0 && tp.t <= t1) emit(Evt.flash, tp.t, tp.x, tp.y, 0.8, tp.id, Role.Bell, Kind.Pulse, 0, 0);
+    // Lightning storm (27): each Stream's staccato note on every 16th, and the arc strikes' flashes on the Masses.
+    if (o.lightning > 0) {
+      const step = this.spb / 4;
+      const h = [0, 0];
+      for (let n = Math.floor(t0 / step) + 1; n * step <= t1; n++) {
+        const tn = n * step;
+        for (let k = 0; k < o.lightning; k++) {
+          this.boltHead(k, n, h);
+          emit(Evt.flash, tn, h[0], h[1], 0.9, ID.BOLT + k, Role.Lead, Kind.Stream, 0, 0);
+        }
+        const targets = this.parked();
+        for (let j = 0; j < BOLT_ARCS; j++) {
+          const [ring, ang] = targets[(n + j) % targets.length];
+          const d = ring * spacing;
+          const x = A[0] + Math.cos(ang) * d;
+          const y = A[1] + Math.sin(ang) * d;
+          emit(Evt.strike, tn, x, y, 1, ID.M1 + ((n + j) % targets.length), Role.Bass, Kind.Mass, 1000, 0);
+          emit(Evt.flash, tn, x, y, 1, ID.M1 + ((n + j) % targets.length), Role.Bass, Kind.Mass, 0, 0);
+        }
+      }
+    }
     // Crunch / Bang.
     const seen = new Set<number>();
     for (const tb of [...this.allBangs(t0, []), ...this.allBangs(t1, [])]) {

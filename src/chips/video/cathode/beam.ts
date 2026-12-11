@@ -25,6 +25,7 @@ import { Kind, Flag } from '../../../core/types';
 import { panFromX } from '../../../core/units';
 import { HDR } from '../../../memory/map';
 import type { VideoFrame } from '../types';
+import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { WorldRead, hash01, pitchOctaves } from '../world-read';
 import { VectorRom, SH_, glyphOf, SCOPE_WORLD_DIM } from './rom';
@@ -59,6 +60,25 @@ export interface BeamStats {
 }
 
 export class CathodeBeam {
+  /** Stream energies (27): shapes traced by the beam, in su (energy-shapes.ts). Fire and Lightning on the hot channel. */
+  private eCh = 0;
+  private readonly eSink: EnergySink = {
+    line: (x0, y0, x1, y1, I) => {
+      if (!(I > 0.02)) return;
+      this.move(x0, y0);
+      this.draw(x1, y1, I, this.eCh);
+    },
+    dot: (x, y, r, I) => {
+      if (I > 0.02) this.circle(x, y, Math.max(0.002, r), I, this.eCh);
+    },
+    ring: (x, y, r, I) => {
+      if (I > 0.02) this.circle(x, y, r, I, this.eCh);
+    },
+    tone: (e) => {
+      this.eCh = e === 1 || e === 2 ? CH.b : CH.a;
+    },
+  };
+
   readonly world = new WorldRead();
   readonly rom = new VectorRom();
   private path = new Float32Array(MAX_PATH * PS);
@@ -372,6 +392,8 @@ export class CathodeBeam {
       const turn = sharingTurn(f.time, f.wall, tickRate, f.safeLight ? 2.5 : 6, shareN);
       for (let i = 0; i < n; i++) this.matter(f, i, spacing, shareN, turn, motion);
       this.curKind = -1;
+      // Stream energies (27): Acid pools and drops, Lightning arcs.
+      drawEnergyFx(s, f.sampleRate, 0.9, f.reducedMotion, this.eSink);
 
       const pAge = Wd.panicAge;
       if (pAge >= 0 && pAge < 2) {
@@ -548,6 +570,7 @@ export class CathodeBeam {
           lastUy = uy;
         }
         this.shape(SH_.chevron, ax, ay, 0.012, Math.atan2(lastUy, lastUx), Math.min(1.3, I * 1.1), ch);
+        drawStreamEnergy(s, o, f.time, I, f.reducedMotion, this.eSink); // Fire, Lightning, Acid shapes (27)
         break;
       }
       case Kind.Pulsar: {

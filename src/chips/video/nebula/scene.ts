@@ -11,6 +11,7 @@ import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_PO
 import { Kind, Flag, Role } from '../../../core/types';
 import { ringSpacing } from '../../../core/units';
 import type { VideoFrame } from '../types';
+import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { SHAPE } from './shaders';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 
@@ -135,7 +136,38 @@ const ROLE_KIND = [Kind.Pulsar, Kind.Pulsar, Kind.Spark, Kind.Mass, Kind.Spark, 
 
 const MAX_OBJ = 256;
 
+/** Stream energies (27) in the Dimension's kind colours: Plasma the Stream's, Fire the Mass's ember, Lightning the Pulse's, Acid the String's. */
+const ENERGY_KIND = [Kind.Stream, Kind.Mass, Kind.Pulse, Kind.String];
+
 export class NebulaScene {
+  /** Stream energies (27): shapes as instanced quads, in su (energy-shapes.ts). */
+  private eKinds: ArrayLike<number> = new Float32Array(24).fill(1);
+  private eK = Kind.Stream * 3;
+  private readonly eSink: EnergySink = {
+    line: (x0, y0, x1, y1, I, w) => {
+      if (!(I > 0.02)) return;
+      const c = this.eKinds;
+      const k = this.eK;
+      const ww = Math.max(0.0015, w);
+      this.quad(SHAPE.seg, x0, y0, ww * 4.5, c[k], c[k + 1], c[k + 2], I, x1, y1, ww, 0.75, 0);
+    },
+    dot: (x, y, r, I) => {
+      if (!(I > 0.02)) return;
+      const c = this.eKinds;
+      const k = this.eK;
+      this.quad(SHAPE.dot, x, y, r * 4, c[k], c[k + 1], c[k + 2], I, r, 0.35);
+    },
+    ring: (x, y, r, I) => {
+      if (!(I > 0.02)) return;
+      const c = this.eKinds;
+      const k = this.eK;
+      this.quad(SHAPE.ring, x, y, 0, c[k], c[k + 1], c[k + 2], I, r, 0.003, 0.003, 0, 0, 0, 0);
+    },
+    tone: (e) => {
+      this.eK = (ENERGY_KIND[e] ?? Kind.Stream) * 3;
+    },
+  };
+
   readonly quads = new InstanceList(4096);
   readonly rings = new InstanceList(1024);
   readonly dye = new InstanceList(1536, SPLAT_FLOATS);
@@ -509,6 +541,9 @@ export class NebulaScene {
 
     // ── Matter ──
     for (let i = 0; i < n; i++) this.matter(f, i, px, cssPx, beat);
+    // Stream energies (27): Acid pools and drops, Lightning arcs.
+    this.eKinds = f.palette.kinds;
+    drawEnergyFx(f.snap, f.sampleRate, 0.9, f.reducedMotion, this.eSink);
 
     // ── Transient glows (Deferred Flashes etc.) ──
     const G = this.glows;
@@ -962,6 +997,8 @@ export class NebulaScene {
         // Head.
         this.quad(SHAPE.dot, ax, ay, width * 7, r * 0.6 + 0.4, g * 0.6 + 0.4, b * 0.6 + 0.4, bright * 0.8, width * 0.9, 0.5);
         this.ripple(ax, ay, pitch, amp, r, g, b, fringe, f, width * 2);
+        this.eKinds = f.palette.kinds;
+        drawStreamEnergy(s, o, f.time, bright, f.reducedMotion, this.eSink); // Fire, Lightning, Acid shapes (27)
         break;
       }
       case Kind.Pulsar: {

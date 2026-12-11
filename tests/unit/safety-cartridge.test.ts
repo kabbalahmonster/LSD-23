@@ -13,7 +13,7 @@
  *  - An original (Session 1, 2026-12-08) Cartridge, without any of the later fields, still loads.
  */
 import { describe, it, expect } from 'vitest';
-import { validateCartridge, parseCartridge, serializeCartridge, CartridgeError, type Cartridge } from '../../src/storage/cartridge';
+import { CARTRIDGE_FORMAT, validateCartridge, parseCartridge, serializeCartridge, CartridgeError, type Cartridge } from '../../src/storage/cartridge';
 import { loadSettings, sanitize, SETTINGS_KEY } from '../../src/ui/settings';
 import { SimCore } from '../../src/world/sim-core';
 import { Governor } from '../../src/governor/governor';
@@ -247,7 +247,7 @@ describe('random Cartridges never crash anything (24 §Fuzzing)', () => {
       c.world.forEach((m) => expect(Number.isFinite(m.x) && Number.isFinite(m.y) && Number.isFinite(m.radius), `cart ${i}`).toBe(true));
       // What it saves is a valid Cartridge again (round trip of a hostile load).
       const again = validateCartridge({ format: 1, ...c.saveState(), ...c.toCartridgeMatter() });
-      expect(again.format).toBe(1);
+      expect(again.format).toBe(CARTRIDGE_FORMAT); // re-saved in the current format (format 2 since Session 7, 27)
     }
   }, 120_000);
 });
