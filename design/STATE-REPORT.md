@@ -9,6 +9,7 @@ A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md
 - **Session 6 fixed:** the soft, zoomed desktop picture (resolution floor 0.75 canvas px per CSS px); Space stolen by mouse-focused buttons; reduced motion before the first touch ignored; Stress and Big Crunch firing on a swipe; datasheet Escape; the narrow Bay row; the Hive with no Pulsar; fallback recording clones; Safe Light called from chip code in the 2D path (rule 10); Shake never re-arming on fast shakes.
 - **Audits and paperwork:** `docs/TEST-PLAN-AUDIT.md` (42/56 rows covered, from 30), `docs/ACCESSIBILITY-AUDIT.md` (axe scan added, owner approved MPL-2.0), `docs/LICENCES.md`, `docs/PEAT-RUN.md` (32 worst-case clips, 0 over on our analyser), `docs/PLAY-STORE.md`, `docs/PRIVACY.md`, `docs/CHECKPOINTS-SESSION-6.md`, `docs/CHECKPOINT-N0.md`.
 - **Tests at merge:** unit 1,681 passed + 2 skipped (full run); svelte-check 0 errors; browser 108 passed, 62 skipped by design (full run, 18.8 min); crawl 161/161 (standard with Corruption stages 1–5, after a verdict fix: a living Visitor that arrives after the Panic's quiet window is not a leak); PARK off 106/107 before the run was killed by memory pressure (the one fail, 19 Glitch/IDM halcyon "leak", is the pre-fix verdict), rest to finish with `--park off --resume`.
+- **Session 7 (build/s7):** energies merged; unit suite fixed (2 failures); browser specs all pass (run in parts); crawl 161/161 with PARK on + off and Corruption 1–5 (28 min, 2 jobs).
 
 ## Owner's standing instructions
 
