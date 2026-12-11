@@ -24,6 +24,7 @@ import type { VideoFrame } from '../types';
 import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { HorizonCamera, FOCAL, T_OBJ_MAX, T_FLOOR_MAX } from './camera';
+import { ShockRings, isAnnihilation } from '../shock';
 import { FACETS, MESH, MESH_COUNT, MESH_FLOATS, REST_BODY, readHorizonRom } from './mesh';
 
 /** Floats per vertex: x, y, z (view), r, g, b, fog cap, unused. */
@@ -329,6 +330,8 @@ export class HorizonScene {
     this.decoTris += 2;
   }
 
+  /** Annihilation shock rings (22 §Collisions): a shockwave across the floor and a ring of shards. */
+  readonly shock = new ShockRings();
   readonly cam = new HorizonCamera();
   readonly solid = new TriBuffer(9000);
   readonly glow = new TriBuffer(7000);
@@ -574,6 +577,15 @@ export class HorizonScene {
 
     // ── Events whose sound has landed ──
     this.events(f);
+    // ── Annihilation: a floor shockwave. A tall, bright ring heaves out across the floor with a trough behind it
+    //    (by shape: the only wave with a trough), ramped and faded for Safe Light. ──
+    this.shock.update(f.fired, f.wall, f.reducedMotion);
+    for (let si = 0; si < this.shock.count; si++) {
+      const sk = this.shock.list[si];
+      if (sk.level < 0.01) continue;
+      this.sources.push(sk.x, sk.y, sk.r, 0.018 + 0.02 * sk.p, 0.07 * sk.level * motionK, 1.0 * sk.level, SRC.ring, Kind.Mass);
+      if (sk.r > 0.04) this.sources.push(sk.x, sk.y, sk.r * 0.7, 0.02, -0.035 * sk.level * motionK, 0.25 * sk.level, SRC.ring, Kind.Mass);
+    }
 
     // ── Interference and time-sharing ──
     if (n > 0) interferencePartners(s, n, this.partner);
@@ -693,6 +705,14 @@ export class HorizonScene {
           if (sb) this.throwFacets(sb, count, bx - px, by - py, 0.06 + 0.06 * st2);
           this.burst(x, y, 4 + 10 * st2, 0.5 + 0.4 * st2, kind, 0.7, 0, 0);
           this.ripple(x, y, 0.7, 0.012 * st2, 0.5 * st2, 0.016, kind, 0.7);
+          // Annihilation: shards fly out in an even ring with the floor's shockwave (drawn each frame above).
+          if (isAnnihilation(d, o)) {
+            const v = (this.reduced ? 0.12 : 0.36) / 0.42;
+            for (let k = 0; k < 12; k++) {
+              const a = (k / 12) * Math.PI * 2;
+              this.spawnDebris(x + Math.cos(a) * 0.01, y + Math.sin(a) * 0.01, Math.cos(a) * v, Math.sin(a) * v, 0.45, Kind.Mass, 0.007);
+            }
+          }
           break;
         }
         case Evt.edgeHit: {

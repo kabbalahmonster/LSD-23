@@ -1168,6 +1168,27 @@ export class CopperList {
       this.span(l, x - w, x + w, I, I * 0.96, I * 0.9, PRIO_EVENT, 0, -10 - h);
       this.span(l + 1, x - w * 0.6, x + w * 0.6, I * 0.5, I * 0.48, I * 0.45, PRIO_EVENT, 0, -10 - h);
     }
+    // Annihilation: a band disturbance. The ring is traced line by line, and the lines at its top and bottom
+    // tear sideways across a wider band, so it reads as a shock running through the raster (shape, not colour).
+    // Level ramps and fades (Safe Light); a ring is an outline, never a filled area.
+    for (let si = 0; si < sig.shock.count; si++) {
+      const sk = sig.shock.list[si];
+      const L = sk.level;
+      if (L < 0.02) continue;
+      const cx = this.px(sk.x);
+      const cy = this.ln(sk.y);
+      const R = sk.r * this.k;
+      const tag = -60 - sk.slot * 4;
+      this.ring(cx, cy, R, 2.2, L * 1.1, L * 1.05, L, PRIO_EVENT, tag, false, -1);
+      const w = R * 1.5 + 4;
+      for (let side = 0; side < 2; side++) {
+        const dy = side === 0 ? -R : R;
+        const l = Math.floor(cy + dy);
+        const sh = Math.round((dy < 0 ? 1 : -1) * 6 * L);
+        this.span(l, cx - w + sh, cx + w + sh, L * 0.7, L * 0.68, L * 0.62, PRIO_EVENT, 0, tag - 1);
+        this.span(l + (dy < 0 ? -2 : 2), cx - w * 0.7 - sh, cx + w * 0.7 - sh, L * 0.35, L * 0.34, L * 0.31, PRIO_EVENT, 0, tag - 2);
+      }
+    }
     const a = this.accent;
     if (sig.panicAge >= 0 && sig.panicAge < 2) {
       const R = sig.panicAge * PANIC_SPEED * this.k;

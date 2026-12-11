@@ -31,7 +31,7 @@ const opt = (k, d) => {
 const flag = (k) => argv.includes(`--${k}`);
 
 const ALL_CHIPS = ['nebula', 'prism', 'cathode', 'glyph', 'glyph2d', 'copper', 'horizon', 'silt'];
-const ALL_SCENES = ['strobe', 'bang', 'crash', 'dense', 'lightning']; // lightning: Stream energies' storm (27)
+const ALL_SCENES = ['strobe', 'bang', 'crash', 'dense', 'lightning', 'annihilate']; // lightning: Stream energies' storm (27); annihilate: D59 shock rings
 const chips = opt('chips', ALL_CHIPS.join(',')).split(',');
 const scenes = opt('scenes', ALL_SCENES.join(',')).split(',');
 const seconds = Number(opt('seconds', 6));

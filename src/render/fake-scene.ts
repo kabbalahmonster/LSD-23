@@ -59,6 +59,8 @@ export interface FakeSceneOptions {
   lightning: number;
   /** The scene's own Stream's energy (27: 0 Plasma, 1 Fire, 2 Lightning, 3 Acid), for the energy contact sheets. */
   streamEnergy: number;
+  /** An annihilation (a collision with b = 1, its hit and crack) every N beats, off the beat (0 = never). */
+  annihilateEvery: number;
 }
 
 export const FAKE_DEFAULTS: FakeSceneOptions = {
@@ -85,6 +87,7 @@ export const FAKE_DEFAULTS: FakeSceneOptions = {
   dejaVuEvery: 0,
   lightning: 0,
   streamEnergy: 0,
+  annihilateEvery: 0,
 };
 
 type Emit = (type: number, time: number, x: number, y: number, strength: number, id: number, role: number, kind: number, a: number, b: number) => void;
@@ -772,6 +775,18 @@ export class FakeScene {
         const m = this.moon(tc, 0, [0, 0]);
         emit(Evt.collision, tc, m[0], m[1], 0.8, ID.M3, Role.Clang, Kind.Mass, ID.M4, 0);
         emit(Evt.flash, tc, m[0], m[1], 0.7, ID.M3, Role.Clang, Kind.Mass, 0, 0);
+      }
+    }
+    // Annihilations: Mass–Mass impacts at four places in turn, half a beat after the beat.
+    if (o.annihilateEvery > 0) {
+      const step = o.annihilateEvery * this.spb;
+      for (let k = Math.floor(t0 / step); k <= Math.floor(t1 / step); k++) {
+        const ta = k * step + 0.5 * this.spb;
+        if (!(ta > t0 && ta <= t1)) continue;
+        const q = ((k % 4) + 4) % 4;
+        const p = this.P(q & 1 ? 0.45 : -0.45, q & 2 ? 0.22 : -0.22, [0, 0]);
+        emit(Evt.collision, ta, p[0], p[1], 1, ID.M3, Role.Kick, Kind.Mass, ID.M4, 1);
+        emit(Evt.flash, ta, p[0], p[1], 1, ID.M3, Role.Kick, Kind.Mass, 0, 0);
       }
     }
     // Taps.

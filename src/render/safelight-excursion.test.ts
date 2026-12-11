@@ -4,7 +4,7 @@
  * Every chip with a CPU picture (the same images their own flash tests use) goes through the real Safe Light
  * (SafeLightCpu.protect, the reference the GPU path mirrors) at an uneven 8–60 fps, and the protected output is
  * judged by the reference analyser from the very first frame: the strobe scene, the Bang, a crowd, the panic sweep, a
- * Lightning storm (27: eight Lightning Streams and their arcs);
+ * Lightning storm (27: eight Lightning Streams and their arcs), annihilation shock rings;
  * clean and with every chip-visible byte random. Cathode runs in all three scope modes (SCOPE ONLY included), Glyph
  * through its own Canvas 2D fallback (which carries Safe Light itself), and the Fake Crash picture over a strobe with
  * a touch storm punching holes in it.
@@ -134,6 +134,8 @@ const SCENES: Array<{ name: string; opts: Partial<FakeSceneOptions>; t0: number;
   { name: 'panic', opts: {}, t0: 6.2, panic: true },
   // Stream energies (27): eight Lightning Streams snapping every 16th, with the most arcs the World allows. Judged from frame 0.
   { name: 'Lightning storm', opts: { lightning: 8 }, t0: 0.5 },
+  // Annihilation shock rings (22 §Collisions) at the worst scripted rate: one every half beat, four places in turn.
+  { name: 'annihilate', opts: { annihilateEvery: 0.5, autoBang: false, crowd: 8 }, t0: 6.2 },
 ];
 
 interface Tally {

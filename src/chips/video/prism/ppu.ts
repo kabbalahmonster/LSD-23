@@ -34,6 +34,7 @@ import { WorldRead, hash01, pitchOctaves } from '../world-read';
 import { PT, BALLS, PRISM_TILES, PRISM_ATLAS_BYTES, BAYER, readAtlas, type Pattern } from './patterns';
 import { CRAM, CRAM_SIZE, HUE, buildCram, buildShadeLut } from './cram';
 import { mirrorXor } from './mirror';
+import { ShockRings } from '../shock';
 
 /** Pixels along the short side (17: "About 224 pixels"). */
 export const PRISM_SHORT = 224;
@@ -87,6 +88,8 @@ export class PrismPPU {
     },
   };
 
+  /** Annihilation shock rings (22 §Collisions). */
+  readonly shock = new ShockRings();
   W = 1;
   H = 1;
   /** World position of the picture's left edge and top edge (su). */
@@ -401,6 +404,7 @@ export class PrismPPU {
     this.frameNo++;
     const Wd = this.world;
     Wd.update(f, this.sinkBound);
+    this.shock.update(f.fired, f.wall, f.reducedMotion);
     const s = f.snap;
     const rep = f.report;
     const n = Wd.n;
@@ -522,6 +526,22 @@ export class PrismPPU {
       if (flood > 0.13) for (let i = 0; i < T; i++) if (this.tileE[i] < flood) {
         this.tileE[i] = flood;
         this.tileHue[i] = HUE.accent;
+      }
+    }
+    // Annihilation: a ring of star sprites flung outward round a thin ring-layer line (by shape: a crown of
+    // sprites, which claim slots on their lines like any sprite). Brightness steps up, then down (Safe Light).
+    for (let si = 0; si < this.shock.count; si++) {
+      const sk = this.shock.list[si];
+      const cx = this.pxX(sk.x);
+      const cy = this.pxY(sk.y);
+      const R = sk.r * this.S;
+      this.circle(cx, cy, R, HUE.white, 1.2 * sk.level);
+      const shift = sk.level > 0.6 ? 3 : sk.level > 0.3 ? 2 : sk.level > 0.08 ? 1 : 0;
+      if (sk.level > 0.03) {
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2 + sk.slot * 0.5;
+          this.sprite(k & 1 ? PT.sparkB : PT.sparkA, cx + Math.cos(a) * (R + 3), cy + Math.sin(a) * (R + 3), HUE.white, shift, MODE.normal, 1, -100 - sk.slot * 16 - k, -1);
+        }
       }
     }
     if (f.firstTouch.active) {

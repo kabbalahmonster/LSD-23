@@ -29,6 +29,7 @@ import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shape
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { WorldRead, hash01, pitchOctaves } from '../world-read';
 import { VectorRom, SH_, glyphOf, SCOPE_WORLD_DIM } from './rom';
+import { ShockRings } from '../shock';
 
 /** Cathode's 23: screen-lengths of beam per 1/60 s. */
 export const BEAM_SCREENS = 23;
@@ -81,6 +82,8 @@ export class CathodeBeam {
 
   readonly world = new WorldRead();
   readonly rom = new VectorRom();
+  /** Annihilation shock rings (22 §Collisions): a bright beam circle with a crown of ticks. */
+  readonly shock = new ShockRings();
   private path = new Float32Array(MAX_PATH * PS);
   np = 0;
   private cost = new Float32Array(MAX_PATH);
@@ -325,6 +328,7 @@ export class CathodeBeam {
   build(f: VideoFrame): void {
     const Wd = this.world;
     Wd.update(f, this.sinkBound);
+    this.shock.update(f.fired, f.wall, f.reducedMotion);
     this.rom.read(f.memory);
     this.duo = this.rom.phosphor === 4;
     this.wall = f.wall;
@@ -411,6 +415,21 @@ export class CathodeBeam {
           const a = (k / 24) * Math.PI * 2 + 0.13;
           this.move(Math.cos(a) * R * 0.35, Math.sin(a) * R * 0.35);
           this.draw(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8, 0.8 * fade, CH.a);
+        }
+      }
+      // Annihilation: the beam strikes a bright circle that races out, crowned with radial ticks (by shape, not
+      // colour), and a fainter echo inside it. Ramped and faded (Safe Light), never filled.
+      for (let si = 0; si < this.shock.count; si++) {
+        const sk = this.shock.list[si];
+        const I = 1.5 * sk.level;
+        this.circle(sk.x, sk.y, sk.r, I, CH.b);
+        if (sk.r > 0.025) this.circle(sk.x, sk.y, sk.r * 0.72, I * 0.45, CH.a);
+        const t0 = sk.r * 1.06;
+        const t1 = sk.r * 1.06 + 0.012 + 0.03 * (1 - sk.p);
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2 + sk.slot * 0.4;
+          this.move(sk.x + Math.cos(a) * t0, sk.y + Math.sin(a) * t0);
+          this.draw(sk.x + Math.cos(a) * t1, sk.y + Math.sin(a) * t1, I * 0.8, CH.b);
         }
       }
       if (f.firstTouch.active) {

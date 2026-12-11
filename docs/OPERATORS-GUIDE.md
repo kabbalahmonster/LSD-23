@@ -2,7 +2,7 @@
 
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
-DOC NO.     LSD-OG-0023               REV   23 (of 9)
+DOC NO.     LSD-OG-0023               REV   23 (of 10)
 MATCHES     build 0.1.0, build/s7    (Phase 4, built)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
@@ -252,6 +252,7 @@ A still press that lifts between 180 ms and 500 ms does nothing, on purpose. **T
 - **Fuse: let two Masses meet slowly** (under 0.1 su/s relative speed). They become one bigger Mass, up to a limit somewhat past the size you can charge.
 - **Split: hit a Mass hard** (over 1.5 su/s, and it needs a radius over 0.05 su). It breaks into two pieces at 70% and 30% of the mass.
 - **Annihilate: hit a Mass very hard** (over 2.5 su/s relative speed; a bit harder on Locked, easier on Feral). The smaller one is destroyed in a crack of noise and a spray of Sparks, and the other recoils. If they're about the same size and it's even faster, both go. Parked Masses aren't safe.
+- **Every video chip draws an annihilation as a ring that races out from the impact** and is gone in under half a second, as the crack lands. It's a shape, not just a colour: Nebula shoves its fluid outward under a glowing double ring, Prism flings a ring of star sprites, Cathode strikes a bright circle with a crown of ticks, Glyph spells it in `*` characters with a dotted wake, Copper tears the lines above and below it, Horizon heaves the floor with a trough behind the wave and a ring of shards, and Silt smears a rough dithered ring. Safe Light still applies: the ring brightens and fades rather than flashing, and it's an outline, never the whole screen. With **Reduced motion** on, it's smaller and slower.
 - Thrown things keep going: the edges are lively, and Viscosity only slowly takes the speed off.
 
 Here "su" is the world's unit of length. The short side of your screen is always 1 su. I think that's lovely.
@@ -834,7 +835,7 @@ I've checked. It isn't. I'm going to stop checking.
 
 Everything's made of grains, short fragments of 5 to 100 ms. **Its 23 are grain generators, and they really are 23.** A voice's generators are how many grains it can stack: 4 is a cloud, 2 a thin one, 1 separate clicks, and the Keeper's 3 are a burst for the kick. **A Spark really is a grain.**
 
-**How to play it:** **flick,** because here that's the instrument. **Drag a Stream** for a cloud. **Press Hold, or set Viscosity to its maximum:** its sources freeze where they are. **Collide things** to swap their grain sources. High Crunch shortens grains into hard clicks. Clouds drop under each kick, sharply when many grains are sounding. **To hear the machine's own memory: raise Memory, then choose what it Reads.** Those aren't a recording. It's playing the live bytes of the machine, and under Corruption it's playing the damage. It only reads, so nothing you do here breaks anything.
+**How to play it:** **flick,** because here that's the instrument. **Drag a Stream** for a cloud. **Press Hold, or set Viscosity to its maximum:** its sources freeze where they are. **Collide things** to swap their grain sources. High Crunch shortens grains into hard clicks. Clouds drop under each kick, sharply when many grains are sounding. **Except at the Bang:** for that moment the clouds stop making room and Dust turns itself up a little, so the crash lands bigger than any downbeat, then settles back over about a third of a second. **To hear the machine's own memory: raise Memory, then choose what it Reads.** Those aren't a recording. It's playing the live bytes of the machine, and under Corruption it's playing the damage. It only reads, so nothing you do here breaks anything.
 
 | Adjustment | What it does |
 |---|---|
@@ -1631,5 +1632,6 @@ It's enough for a kick.
 | 23 (of 7) | 0.1.0, build/s7 | Stream energies arrived: Plasma, Fire, Lightning and Acid, chosen with the energy key in the Action Row (PLS, FIR, BLT, ACD) or V, and changed on a live Stream by its Inspector ENERGY item. New subsection in Section 4 with what each one does to movement, touch and sound, its numbers, and its limits (Pulsars immune, nothing during Hold or the Crunch, Panic clears pools and arcs, half speed at Locked, Reduced motion, Safe Light). Section 1 Drag row and Section 4 Stream row and cooling updated. A let-go Stream's head can now be held for the Inspector, and DELETE works on Streams (Sections 5, 6). V added (Section 12). Cartridges save the energy for new Streams (Section 11). Colour-independent shapes (Section 14). Glossary: Arc, Energy, Pool; Action Row reworded. |
 | 23 (of 8) | 0.1.0, build/s7 | **Pause** arrived: a key in the Action Row, and **P**. Everything stops, sound included, and a tap carries on (Section 6, Section 12). SERVICE MENU: a **Full screen** switch, and **INSTALL THIS UNIT** is always there now, saying how to install where it can't do it itself (Section 7). The corner glyphs no longer fade out completely (Section 6). |
 | 23 (of 9) | 0.1.0, build/s7 | SPEED OF LIGHT now goes from 20 to 330 BPM (Section 7), in ones up to 219 and twos above. |
+| 23 (of 10) | 0.1.0, build/s7 | Annihilation now has a ring of its own on every video chip, in each chip's own way, gentler with Reduced motion (Section 5). Dust's Bang no longer gets turned down with the clouds: it lands bigger than a downbeat, as on every other chip (Section 9). |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*
