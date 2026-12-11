@@ -11,6 +11,7 @@
  *             glitch=<0..255> (HDR.videoGlitch)  dejavu=<every N bars>
  *             swap=<chip>  swapAt=<s> (SH.video changes then: the hot swap and its boot screen)
  *             bang=0 (no automatic Crunch/Bang every 8 bars: a stable scene for the crawler)
+ *             crash=<s after start> (a 2-bar Fake Crash from the next downbeat; the crawler stages its own)
  */
 import { createChannels, toInits } from '../../src/app/channels';
 import { createRenderer } from '../../src/render/host';
@@ -117,6 +118,7 @@ const sr = driver.scene.o.sampleRate;
 if (qs.has('t')) driver.seek(Number(qs.get('t')) * sr);
 if (qs.has('hold')) driver.scene.setHold(Number(qs.get('hold')), driver.audible() + 0.5 * sr);
 if (qs.has('panic')) driver.scene.panic(driver.audible() + Number(qs.get('panic')) * sr);
+if (qs.has('crash')) driver.scene.crashSoon(driver.audible() + Number(qs.get('crash')) * sr, 2);
 if (qs.get('pause') === '1') driver.setPaused(true);
 if (qs.has('swap')) setTimeout(() => (driver.scene.o.video = chipParam(qs.get('swap'), 3)), Number(qs.get('swapAt') ?? 1) * 1000);
 /** Silent-test proxy (H12): mean screen luminance per frame against beat phase. */

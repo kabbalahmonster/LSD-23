@@ -112,6 +112,8 @@ export class FakeScene {
   holdAt = 0;
   /** Panic sweeps (sample times). */
   readonly panics: number[] = [];
+  /** Fake Crashes (13, stage 5): [start, end) in sample times. The snapshot carries SH.stagedUntil while one holds. */
+  readonly crashes: Array<{ start: number; end: number }> = [];
   constructor(opts: Partial<FakeSceneOptions> = {}) {
     this.o = { ...FAKE_DEFAULTS, ...opts };
   }
@@ -156,6 +158,23 @@ export class FakeScene {
   panic(t: number): void {
     this.panics.push(t);
     if (this.panics.length > 4) this.panics.shift();
+  }
+
+  /**
+   * Stage a Fake Crash as the Corruption engine does: from the next downbeat after `now`, for 1 or 2 bars. Returns
+   * its start. Only the picture's cue (SH.stagedUntil): the fake world keeps moving under it.
+   */
+  crashSoon(now: number, bars = 2): number {
+    const start = (Math.floor(now / this.spBar) + 1) * this.spBar;
+    this.crashes.push({ start, end: start + Math.max(1, Math.min(2, Math.round(bars))) * this.spBar });
+    if (this.crashes.length > 4) this.crashes.shift();
+    return start;
+  }
+
+  /** End of the Fake Crash holding at t (0 = none). */
+  stagedUntilAt(t: number): number {
+    for (const c of this.crashes) if (t >= c.start && t < c.end) return c.end;
+    return 0;
   }
 
   /** A tap: a striking Pulse from (x, y) at time t. */
@@ -294,6 +313,7 @@ export class FakeScene {
     s[SH.viscosity] = o.viscosity;
     s[SH.video] = o.video;
     s[SH.corruptionStage] = o.corruptionStage;
+    s[SH.stagedUntil] = this.stagedUntilAt(tAudible);
     if (o.thresholdPair) {
       s[SH.thresholdA] = 1;
       s[SH.thresholdB] = 2;
