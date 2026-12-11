@@ -47,7 +47,7 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { availableParallelism, freemem } from 'node:os';
-import { auditDaughterboard, daughterboardSamples, runCombo, runCorrupted, standardScript, crowdedScript } from './harness';
+import { auditDaughterboard, daughterboardSamples, runCombo, runCorrupted, standardScript, crowdedScript, quietTailBars } from './harness';
 import { check, checkParkOff } from './verdict';
 import { SOUND_CHIP_KEYS } from '../../src/core/types';
 import { SOUND_CHIPS } from '../../src/chips/sound';
@@ -269,8 +269,11 @@ for (const chip of chips) {
         // Not done yet.
       }
     }
-    const r = runCombo(slot, chip, standardScript(bars, park), bars, { log: true });
-    const c = runCombo(slot, chip, crowdedScript(0.33, Math.min(12, bars)), Math.min(12, bars), { log: true });
+    // quietEnd: a short crawl (--bars 8) plays its 8 bars, then the Panic and 3 quiet bars, as the 23-bar one ends,
+    // so its leak check judges a quiet world. At 23 bars nothing changes.
+    const tail = 2 + quietTailBars(bars);
+    const r = runCombo(slot, chip, standardScript(bars, park, true), bars, { log: true }, tail);
+    const c = runCombo(slot, chip, crowdedScript(0.33, Math.min(12, bars), true), Math.min(12, bars), { log: true });
     const corr = stages.map((st) => runCorrupted(slot, chip, st, corruptBars, 3, { log: false }));
     const lostF = r.kicks - r.keeperKicks - (r.kicksHeard - r.keeperKicksHeard);
     const lostS = r.keeper.shakenKicks - r.keeper.shakenHeard;
@@ -278,7 +281,7 @@ for (const chip of chips) {
     const kick = r.patternHasKick ? `${r.kicksHeard}/${r.kicks}${notes ? ` (${notes})` : ''}` : 'n/a';
     const ck = c.patternHasKick ? `${c.crushKicksHeard}/${c.crushKicks}` : 'n/a';
     // PARK off, the shipped default (D59): the standard performance again, with its standard checks.
-    const o = foldOff ? runCombo(slot, chip, standardScript(bars, 0), bars, { log: true }) : null;
+    const o = foldOff ? runCombo(slot, chip, standardScript(bars, 0, true), bars, { log: true }, tail) : null;
     const offKick = o ? (o.patternHasKick ? `${o.kicksHeard}/${o.kicks}` : 'n/a') : '';
     const fails = [...check(r, c, corr), ...(o ? checkParkOff(o) : [])];
     const cs = corr.map((x) => `${x.stage}${fails.some((f) => f.startsWith(`c${x.stage}:`)) ? '✗' : '✓'}`).join('') || '-';
