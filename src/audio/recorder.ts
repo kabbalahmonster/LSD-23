@@ -8,7 +8,8 @@
  * Stop is complete when ON reads 0, so the last frames before it are never lost.
  *
  * Without shared memory: the worklet fills a pool of preallocated 16-bit buffers and transfers each full one to the
- * main thread, which copies it and transfers it back. A full block is posted as the bare ArrayBuffer (no wrapper
+ * main thread, which copies it and transfers it back as the same Int16Array (so the worklet gets a view it can write
+into straight away, made by the browser as it receives the message, and never builds one itself). A full block is posted as the bare ArrayBuffer (no wrapper
  * object to clone, only the transfer; its length says it's full) about three times a second (16 k frames); only the
  * partial last block, posted by the stop message outside the render call, goes as { t: 'rec', buf, frames }. The
  * transfer list is reused; what's left inside postMessage is the browser's own small bookkeeping (fallback only).
@@ -114,10 +115,12 @@ export class RecordTap {
     this.pos = 0;
     return this.dropped;
   }
-  /** A buffer the main thread sent back (an Int16Array, or its bare ArrayBuffer). */
-  giveBack(b: Int16Array | ArrayBuffer): void {
-    const v = b instanceof ArrayBuffer ? (b.byteLength === REC_CHUNK_FRAMES * 4 ? new Int16Array(b) : null) : b;
-    if (v && v.length === REC_CHUNK_FRAMES * 2 && this.pool.length < REC_POOL) this.pool.push(v);
+  /**
+   * A block the main thread sent back, as the Int16Array itself (bare and transferred). Kept as it is: the audio
+   * thread never makes a view of its own (rule 4). Anything else is ignored.
+   */
+  giveBack(b: unknown): void {
+    if (b instanceof Int16Array && b.length === REC_CHUNK_FRAMES * 2 && this.pool.length < REC_POOL) this.pool.push(b);
   }
 }
 

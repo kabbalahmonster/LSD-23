@@ -16,7 +16,8 @@
  * preallocated PcmRing passed as `processorOptions.record`, which the main thread drains; start/stop is a handshake
  * in the ring, so the audio thread never posts while recording (rule 4). Without shared memory, a pool of
  * preallocated 16-bit buffers is filled and each full one transferred as a bare ArrayBuffer (no message object to
- * clone; the transfer list is reused), and returned the same way; the partial last block goes with the stop as
+ * clone; the transfer list is reused), and comes back as its own bare Int16Array, which goes straight into the pool
+ * (no view made here); the partial last block goes with the stop as
  * { t: 'rec', buf, frames }, outside the render call.
  * Dropped frames are counted, never hidden: { t: 'recDone', dropped }.
  *
@@ -96,9 +97,9 @@ class LsdSocketProcessor extends AudioWorkletProcessor {
     this.ch.clock.store(CK.running, 1);
   }
 
-  private onMessage(m: { t: string; [k: string]: unknown } | ArrayBuffer): void {
-    if (m instanceof ArrayBuffer) {
-      this.rec.giveBack(m); // a recording block back from the main thread (fallback)
+  private onMessage(m: { t: string; [k: string]: unknown } | Int16Array): void {
+    if (m instanceof Int16Array) {
+      this.rec.giveBack(m); // a recording block back from the main thread, as its own view (fallback)
       return;
     }
     switch (m.t) {
