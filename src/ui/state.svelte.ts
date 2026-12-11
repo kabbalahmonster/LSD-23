@@ -77,6 +77,13 @@ export const ui = $state({
   inspect: null as (InspectTarget & { px: number; py: number }) | null,
   /** A PWA install prompt is waiting (beforeinstallprompt fired). */
   installable: false,
+  /** Running as an installed app (display-mode standalone / fullscreen, or iOS home screen). */
+  installed: false,
+  /** The page is in fullscreen, and whether this browser can do it at all (iPhone Safari can't). */
+  fullscreen: false,
+  fullscreenAvailable: false,
+  /** Full pause (owner, Session 7): world, clock and sound all stopped until resumed. */
+  paused: false,
   hold: 0,
   crunchPhase: 0,
   dimension: 1,
@@ -159,6 +166,10 @@ export const actions = {
   setBare: (_on: boolean): void => {},
   /** Show the browser's install prompt (only when ui.installable). */
   install: (): void => {},
+  /** Enter or leave fullscreen (needs a user gesture: call from a click). */
+  fullscreen: (_on: boolean): void => {},
+  /** Full pause: stop the world, the clock and the sound; resume where it left off. */
+  pause: (_on: boolean): void => {},
   /** The Dice: roll a scope (0 all … 4 chip); offers Undo once, briefly. */
   roll: (_scope: number): void => {},
   undoRoll: (): void => {},

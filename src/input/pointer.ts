@@ -45,6 +45,8 @@ export interface InputListener {
   rolled?(scope: number): void;
   /** V: cycle the energy for new Streams (27). */
   energy?(): void;
+  /** P: full pause toggled from the keyboard. */
+  pause?(): void;
 }
 
 export interface InputOptions extends InputListener {
@@ -71,7 +73,7 @@ export interface InputController {
   arm(kind: 0 | 1 | 2): void;
   /** Action Row Crunch button: hold/release. */
   setCrunchHeld(held: boolean): void;
-  setOptions(o: { oneFinger?: boolean; haptics?: boolean; captureBars?: () => number; midi?: boolean }): void;
+  setOptions(o: { oneFinger?: boolean; haptics?: boolean; captureBars?: () => number; midi?: boolean; paused?: boolean }): void;
   subscribe(l: InputListener): () => void;
   /** Latest snapshot frame, or null before the Sim has published one. */
   snapshot(): Float64Array | null;
@@ -136,8 +138,12 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
       noSnap: (h) => (rec.noSnap = h),
       hover: (i) => call('hover', i),
       energy: () => call('energy'),
+      pause: () => call('pause'),
+      paused: () => paused,
     },
   );
+  /** Full pause: the void takes no gestures, so nothing queues to fire on resume. */
+  let paused = false;
   let buttonCrunch = false;
 
   // ── external controllers (all Intents a finger can already send: rule 11) ──
@@ -209,6 +215,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
 
   const onDown = (e: PointerEvent): void => {
     e.preventDefault();
+    if (paused) return;
     releaseUiFocus();
     const { x, y } = local(e);
     try {
@@ -392,6 +399,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
       if (o.captureBars) captureFn = o.captureBars;
       if (o.oneFinger === false && rec.armed) rec.arm(0);
       if (o.midi !== undefined) midi.enable(o.midi);
+      if (o.paused !== undefined) paused = o.paused;
     },
     subscribe: (l) => {
       listeners.push(l);

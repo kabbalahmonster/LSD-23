@@ -9,6 +9,7 @@
   import { ICON } from './font/charrom';
   import { Spring, onFrame } from './physics';
   import PhysSlider from './controls/PhysSlider.svelte';
+  import { PAUSE_ICON } from './install';
   import ActionKey from './controls/ActionKey.svelte';
   import PixelText from './font/PixelText.svelte';
   import { UNDO_OFFER_MS } from './groove';
@@ -160,7 +161,7 @@
       {/each}
     </div>
 
-    <div class="row" class:eight={ui.settings.oneFinger && ui.portrait} role="toolbar" aria-label="Action Row">
+    <div class="row" class:eight={ui.portrait} role="toolbar" aria-label="Action Row">
       <ActionKey
         icon={ICON.capture}
         label="Capture"
@@ -169,6 +170,8 @@
         onhold={() => actions.send(Intent.captureBars, ui.captureBars, 1)}
       />
       <ActionKey icon={ICON.hold} label={ui.hold === 2 ? 'Stopped' : 'Hold'} hue={0x3ff2ff} active={ui.hold > 0} ontap={holdTap} />
+      <!-- Full pause (owner, Session 7): world, clock and sound stop together. P on desktop. -->
+      <ActionKey icon={0} art={PAUSE_ICON} label="Pause" spoken="Pause: world and sound" hue={0xd8e4ff} active={ui.paused} ontap={() => actions.pause(true)} />
       <ActionKey
         icon={ICON.dice}
         label="Dice"

@@ -2,7 +2,7 @@
 
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
-DOC NO.     LSD-OG-0023               REV   23 (of 7)
+DOC NO.     LSD-OG-0023               REV   23 (of 8)
 MATCHES     build 0.1.0, build/s7    (Phase 4, built)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
@@ -336,7 +336,7 @@ Small marks: a pale line under a pip means the Keeper has it. A slow flicker mea
 
 ### The corner glyphs
 
-**Four small glyphs, one in each corner: Time (top left), Chip (top right), Laws (bottom left), Dimensions (bottom right).** They fade after 5 seconds with no activity. They're still there, so **touch the void to wake them, or tap the corner anyway.** Tap a glyph again to close its panel.
+**Four small glyphs, one in each corner: Time (top left), Chip (top right), Laws (bottom left), Dimensions (bottom right).** They dim after 5 seconds with no activity, to a faint mark that never quite goes out, so there's always a corner to find. **Touch the void to wake them, or just tap the corner.** Tap a glyph again to close its panel.
 
 Panels are see-through and never pause the world, so you learn each control by watching what it does. On a phone held upright they're bottom sheets, with the void still playable above.
 
@@ -372,6 +372,7 @@ Under the sliders.
 |---|---|---|---|
 | **Capture** | Turn your last few bars into a Ghost | Arm Capture Next | **C** (hold for Next) |
 | **Hold** | Freeze, then resume. Twice quickly: full stop. | | **H** |
+| **Pause** | Stop everything, sound included, exactly where it is. **Tap anywhere to carry on.** | | **P** |
 | **Dice** | Roll everything | Choose what to roll: ALL, SCALE, KIT, LAWS, CHIP | **Z** |
 | **Big Crunch** | | Big Crunch, then the Bang when you let go | **Space** |
 | **Reseat** | Clear all Corruption on the next downbeat | | **R** |
@@ -550,6 +551,7 @@ There isn't a panel. It's in the Action Row, and it deserves its own heading bec
 | Setting | Default | What it does |
 |---|---|---|
 | **Master volume** | 70% on first run | Overall level. WAV exports aren't affected by it. |
+| **Full screen** | On, on a phone, after the first touch | Fills the whole screen, browser bars and all. **Esc** or your phone's **Back** leaves it, and the switch follows. Reads Not in this browser where it can't (an iPhone's browser, for one). |
 | **Safe Light** | On | See Section 3. Returns to on at every start. |
 | **Reduced motion** | System | System, On or Off. Calms motion and tightens Safe Light. |
 | **Haptics** | On | Small buzzes, where the device has them |
@@ -561,7 +563,7 @@ There isn't a panel. It's in the Action Row, and it deserves its own heading bec
 | **MIDI in** | Off | Notes and knobs from a MIDI controller (Section 12). Turning it on asks the browser. The note reads Listening, No device yet, Access refused or Not in this browser. |
 | **Shake** | Off | Two firm shakes, back and forth, within a second. **A shake does: Reseat** (where it ships) **or Panic**, on the next downbeat. Panic has no undo, so choose it knowing a hard bump will clear the world. Some phones ask first whether the unit may read the motion sensor. The note reads Listening (with how hard your last shake was against what it needs, so SHAKE 15 OF 13 counts), Waiting for the sensor, Motion refused or Not on this device. Shakes don't count while Gravity is Tilt. |
 | **ROLLBACK** | | Appears only when a share link has replaced your session (Section 11). Swaps your old universe back in. |
-| **INSTALL THIS UNIT** | | Appears when your browser offers it. WORKS OFFLINE. |
+| **INSTALL THIS UNIT** | | Keeps the unit on your device as an app, with its own icon. **It works offline after that.** Where your browser can do it from here (Chrome, Edge), tap it. Where it can't, the row says where your browser keeps its own install command: SHARE, THEN ADD TO HOME SCREEN on an iPhone or iPad; MENU, THEN INSTALL APP on Android; ADDRESS BAR, INSTALL ICON on a desktop; FILE, THEN ADD TO DOCK in Safari on a Mac. NEEDS THE RELEASE BUILD means a development copy, which can't be installed. INSTALLED means you're already in it. |
 | **VIDEO line** | | Near the bottom, a line like `VIDEO Q1 720X405 0.75PX/CSS 60FPS 9MS SKIP 0`: the picture's quality level (0 is the richest), the size it draws at, how sharp that is against your screen, and the frame rate. For when something looks soft or chugs. |
 | **OPERATOR'S GUIDE** | | Above the Service Manual, marked LSD-OG-0023. Opens this document in its own tab. Works offline. |
 | **SERVICE MANUAL** | | At the very bottom, marked LSD-23-SM REV.C. Downloads the Service Manual, a separate document. Not this one. |
@@ -1246,6 +1248,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **Backquote** | Macro Deck |
 | **C** | Capture Past. Hold 0.45 s to arm Capture Next. Bars from the Time panel. |
 | **H** | Hold. Twice quickly: full stop. |
+| **P** | Pause, sound and all. **P** again (or Enter, or a click) carries on. |
 | **Z** | Dice (All) |
 | **R** | Reseat |
 | **Q** | Panic. **No confirmation.** |
@@ -1465,6 +1468,7 @@ Your video chip may be doing what it does.
 | **Operator Strip** | The row of pips at the top |
 | **Operator's Guide** | This. Also in the SERVICE MENU. |
 | **Panic** | Clears the world. No undo. |
+| **Pause** | Everything stops, sound included, until you tap. Not Hold, which keeps the sound going. Action Row, or P. |
 | **Parked, free** | Parked stays on its beat, ignoring gravity. Free obeys every Law. |
 | **Patch** | A set of timbre settings |
 | **Phoneme** | One of Psalm's 23 sounds of speech |
@@ -1625,5 +1629,6 @@ It's enough for a kick.
 | 23 (of 5) | 0.1.0, build/s5 | Every video chip now draws the Swarm's flock and the Hive's cells (Section 10). Silt presented as the calm, low-stimulation option (Section 14, owner). Cathode's PHOSPHOR and SCOPE controls arrived (LSD-VB23 ADJUSTMENTS, under VIDEO in the Bay; owner): Scope mode written up in Section 9, the VIDEO socket's adjustments in Section 7, and the Cross-Bus line now says how to see Cathode's link. Hardware Bay: Swap, and dragging a sound chip onto the other socket, move the two chips between sockets, each keeping its share and pin (Section 7, messages table in Section 11). The Kit row shows the selected sound socket's names (Section 7). Dice CHIP now gives Sound B a new chip instead of emptying it (Section 7). PATCH removed from the anchor's Inspector ring (Sections 6, 7). Ticket #0322 closed, with a field note in Section 17. Chip datasheets arrived: DATASHEET in the Hardware Bay opens a sheet for any of the fourteen chips, generated from the chip's data, with CLOSE, Escape, < > and [ ] (Sections 7, 9). Tin Whisker and Copper's Cross-Bus link arrived: the wire flips Copper's line colours (Sections 7 and 9), and its backordered line is gone. Safe Light now holds what's about to flash, cell by cell, from the first frame (Section 3). Exports report any dropout instead of losing it silently (Audio Export, Section 15). Panels scroll on a vertical swipe, even from a slider (Section 7). |
 | 23 (of 6) | 0.1.0, d6de645 | Fixes to the guide alone, from the release check against the code. The control block now matches the changelog (it still said 23 of 4, at d8afffa). INSERTED shows a catalogue number, not a title (messages table, Section 11). Share links: a link from a public address works anywhere and adds nothing to LINK COPIED or LINK SENT; the subsection is retitled (Section 11). Keys, gamepad, MIDI, gesture thresholds, Panic, Hold, Capture and save limits re-read against the code and unchanged. The Hive draws its cells even with no Pulsar on screen, round itself (Section 10). A swipe that starts on Stress or Big Crunch scrolls a scrollable panel instead of pressing (Section 7). Escape closes a datasheet before its panel; the Bay's buttons wrap on narrow phones (Section 7). Operator's Guide in the SERVICE MENU, above the Service Manual, works offline (Section 7). Shake, opt-in, doing Reseat or Panic as you choose (Sections 7, 10, troubleshooting). ROLLBACK swaps back the session a share link replaced (Sections 7, 11). Tickets #0184 and #0207 closed (Section 17). Glossary updated. Surveyor markers draggable (Section 10); Inspector SIZE and SNAP (Sections 5, 6); Space no longer taken by mouse-clicked buttons (Section 12). Shake can do Reseat or Panic (Section 7). The picture never drops below three-quarters of the screen's sharpness, so desktops aren't soft any more; VIDEO line in the SERVICE MENU; Copper steps on the lowest levels (Sections 7, 15). PARK law, off by default: everything moves (Sections 4, 6). Throws leave at the finger's speed and keep going; annihilation (Section 4). The Big Crunch crashes things together under a rising buzz, and the Bang blasts them out (Section 4). |
 | 23 (of 7) | 0.1.0, build/s7 | Stream energies arrived: Plasma, Fire, Lightning and Acid, chosen with the energy key in the Action Row (PLS, FIR, BLT, ACD) or V, and changed on a live Stream by its Inspector ENERGY item. New subsection in Section 4 with what each one does to movement, touch and sound, its numbers, and its limits (Pulsars immune, nothing during Hold or the Crunch, Panic clears pools and arcs, half speed at Locked, Reduced motion, Safe Light). Section 1 Drag row and Section 4 Stream row and cooling updated. A let-go Stream's head can now be held for the Inspector, and DELETE works on Streams (Sections 5, 6). V added (Section 12). Cartridges save the energy for new Streams (Section 11). Colour-independent shapes (Section 14). Glossary: Arc, Energy, Pool; Action Row reworded. |
+| 23 (of 8) | 0.1.0, build/s7 | **Pause** arrived: a key in the Action Row, and **P**. Everything stops, sound included, and a tap carries on (Section 6, Section 12). SERVICE MENU: a **Full screen** switch, and **INSTALL THIS UNIT** is always there now, saying how to install where it can't do it itself (Section 7). The corner glyphs no longer fade out completely (Section 6). |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*

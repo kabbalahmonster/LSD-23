@@ -71,6 +71,8 @@ export interface UIDeps {
   onLoad?(cart: Cartridge): void;
   /** Swap the rollback slot (the universe a shared link replaced) back in: SERVICE MENU, ticket #0184. */
   onRollback?(): void;
+  /** Full pause on or off: main suspends or resumes the Sim and the audio context. */
+  onPause?(on: boolean): void;
   /** The audio engine's recorder, once it exists (WAV export). */
   recorder?(): { startRecording(): void; stopRecording(): Promise<Blob>; readonly recording: boolean; readonly recordingDropped?: number; readonly sampleRate?: number } | null;
   /** The Cartridge this session opened with: panels that mirror the Sim start from it. */
@@ -280,6 +282,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     },
     xray: () => setXRay(!ui.xray),
     energy: () => actions.cycleEnergy(),
+    pause: () => actions.pause(!ui.paused),
     rolled: () => {
       undo.rolled(performance.now());
       ui.undoUntil = performance.now() + UNDO_OFFER_MS;
@@ -316,6 +319,44 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     installEvt = null;
     ui.installable = false; // a prompt can only be used once
     void e.prompt().catch(() => undefined);
+  };
+
+  // Installed already? Checked once at mount, before any fullscreen request (Chrome reports display-mode
+  // fullscreen for a fullscreen tab too). iOS home-screen apps set navigator.standalone.
+  try {
+    const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const mode = matchMedia('(display-mode: standalone), (display-mode: minimal-ui)').matches || (matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement);
+    ui.installed = standalone || mode;
+  } catch {
+    ui.installed = false;
+  }
+  if (typeof addEventListener === 'function') addEventListener('appinstalled', () => (ui.installed = true));
+
+  // Full screen (owner, Session 7): a SERVICE MENU switch that follows the real state (Esc or back leaves it too).
+  const onFullscreen = (): void => {
+    ui.fullscreen = typeof document !== 'undefined' && !!document.fullscreenElement;
+  };
+  if (typeof document !== 'undefined') {
+    ui.fullscreenAvailable = !!document.fullscreenEnabled && typeof document.documentElement?.requestFullscreen === 'function';
+    document.addEventListener('fullscreenchange', onFullscreen);
+    onFullscreen();
+  }
+  actions.fullscreen = (on) => {
+    if (on && !document.fullscreenElement) void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined);
+    else if (!on && document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+  };
+
+  // Full pause (owner, Session 7): world, clock and sound stop together; the frozen world stays visible (D57).
+  actions.pause = (on) => {
+    if (on && !ui.started) return;
+    if (on === ui.paused) return;
+    ui.paused = on;
+    if (on) {
+      ui.deckOpen = false;
+      actions.closeInspector();
+    }
+    deps.onPause?.(on);
+    wake();
   };
 
   const setXRay = (on: boolean): void => {
@@ -722,6 +763,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       if (typeof removeEventListener === 'function') {
         removeEventListener('beforeinstallprompt', onInstallable);
         removeEventListener('appinstalled', onInstalled);
+        document.removeEventListener('fullscreenchange', onFullscreen);
       }
       void unmount(app);
     },

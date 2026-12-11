@@ -316,6 +316,7 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Phone troubleshooting | 15 | `docs/PHONE-TESTING.md` | f7e7edb |
 | Adaptive quality | 15 | `src/render/quality.ts` | 13cf216 |
 | Stream energies: energy key (PLS, FIR, BLT, ACD) and V, Inspector ENERGY, let-go Stream head held for the Inspector, movement, interactions, pools, arcs, cooling, drawing by shape | 1, 4, 5, 6, 11, 12, 14, 16 | `src/world/energy.ts`, `src/memory/energies.ts`, `src/ui/energy.ts`, `src/ui/inspector.ts`, `src/chips/video/energy-shapes.ts` (also `src/input/hittest.ts`, `src/input/keys.ts`, `src/ui/MacroDeck.svelte`) | build/s7 |
+| Pause (Action Row, P, veil), Full screen switch, INSTALL THIS UNIT always present with directions, corner glyphs never fully fade | 6, 7, 12, 16 | `src/ui/PauseVeil.svelte`, `src/ui/install.ts`, `src/ui/SettingsSheet.svelte`, `src/ui/CornerGlyphs.svelte`, `src/ui/bridge.ts` (`actions.pause`, `actions.fullscreen`), `src/app/main.ts` (`onPause`), `src/input/keys.ts` (P) | build/s7 |
 
 ## Checking accuracy before a release
 
