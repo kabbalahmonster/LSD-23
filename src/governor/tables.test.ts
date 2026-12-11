@@ -176,7 +176,7 @@ describe('every one of the 256 values of every table byte decodes safely', () =>
       for (let v = 0; v < 256; v++) {
         mem[a] = v;
         const m = readMusic(mem);
-        if (!(ok(m.bpm, 30, 285) && ok(m.swing, 50, 70) && ok(m.beatsPerBar, 2, 7) && [1, 2, 3, 4, 6, 8].includes(m.grid) && ok(m.key, 0, 11) && ok(m.scale, 0, 8) && ok(m.tideBars, 0, 32)))
+        if (!(ok(m.bpm, 20, 330) && ok(m.swing, 50, 70) && ok(m.beatsPerBar, 2, 7) && [1, 2, 3, 4, 6, 8].includes(m.grid) && ok(m.key, 0, 11) && ok(m.scale, 0, 8) && ok(m.tideBars, 0, 32)))
           throw new Error(`music bad at ${a.toString(16)}=${v}`);
         if (!(m.prog.length >= 1 && m.prog.length <= 8 && m.density.every((d) => ok(d, 1, 16)) && ok(m.maxVoices, 1, 8))) throw new Error(`music lists bad at ${a.toString(16)}=${v}`);
         const r = decodeStyle(mem, STYLE_A);
@@ -202,5 +202,24 @@ describe('every one of the 256 values of every table byte decodes safely', () =>
       mem[a] = clean[a];
     }
     expect(checks).toBe(addrs.length * 256 * 3);
+  });
+});
+
+describe('speed of light: the tempo byte (owner, Session 7)', () => {
+  it('covers 20 to 330 BPM, exact in 1-BPM steps to 219, every Style tempo round-trips', async () => {
+    const { decBpm, encBpm, BPM_MIN, BPM_MAX } = await import('./tables');
+    const { STYLES } = await import('../data/styles');
+    expect(decBpm(0)).toBe(BPM_MIN);
+    expect(decBpm(255)).toBe(BPM_MAX);
+    for (let bpm = 20; bpm <= 219; bpm++) expect(decBpm(encBpm(bpm))).toBe(bpm);
+    for (let bpm = 220; bpm <= 330; bpm += 2) expect(decBpm(encBpm(bpm))).toBe(bpm);
+    for (const s of STYLES) expect(decBpm(encBpm(s.bpm))).toBe(s.bpm);
+    expect(encBpm(5)).toBe(0);
+    expect(encBpm(999)).toBe(255);
+    let last = 0;
+    for (let b = 0; b < 256; b++) {
+      expect(decBpm(b)).toBeGreaterThan(last); // monotonic, so the slider and Corruption see one scale
+      last = decBpm(b);
+    }
   });
 });

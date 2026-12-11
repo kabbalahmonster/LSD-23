@@ -10,6 +10,7 @@ import { Kind, LIMITS, ENERGY_COUNT } from '../core/types';
 import { isChipEditable, isChipKey, isVideoEditable, MAX_CHIP_EDITS, type BenchEdit } from '../memory/chip-edits';
 import { MAX_VIDEO_EDITS } from '../chips/video/controls';
 import { PARK_DEFAULT } from '../memory/tables';
+import { BPM_MIN, BPM_MAX } from '../governor/tables';
 
 /**
  * Format 2 (Session 7, 27-stream-energies.md): adds `energy` (the energy for new Streams) and an optional
@@ -295,7 +296,7 @@ export function validateCartridge(raw: unknown): Cartridge {
     levels: Array.from({ length: 10 }, (_, i) => num(levels[i], 0, 1, 1)),
     mutes: Array.from({ length: 10 }, (_, i) => (bool(mutes[i]) ? 1 : 0)),
     key: { root: int(key.root, 0, 11, 9), scale: int(key.scale, 0, 8, 2) },
-    tempo: { bpm: num(tempo.bpm, 20, 300, 124), swing: num(tempo.swing, 50, 70, 50) },
+    tempo: { bpm: num(tempo.bpm, BPM_MIN, BPM_MAX, 124), swing: num(tempo.swing, 50, 70, 50) },
     patchEdits,
     benchEdits,
     videoEdits,

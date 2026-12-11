@@ -34,6 +34,7 @@ import {
   STYLE_RECORD_BYTES,
   decBeatsPerBar,
   decBpm,
+  encBpm,
   decDensity,
   decEpoch,
   decGrid,
@@ -663,7 +664,7 @@ export class Governor {
         return true;
       }
       case Intent.setTempo:
-        this.legit(G.bpm, Math.max(0, Math.min(255, Math.round(p(0)) - 30)));
+        this.legit(G.bpm, encBpm(p(0)));
         return true;
       case Intent.setSwing:
         this.legit(G.swing, Math.max(0, Math.min(20, Math.round(p(0)) - 50)));

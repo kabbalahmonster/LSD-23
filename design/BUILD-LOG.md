@@ -825,3 +825,9 @@ E1 and E2 of [27](27-stream-energies.md) (D60) merged into build/s7. E3 (tuning)
 - **`--quick`:** Corruption stages 3 and 5 only (5 reaches every zone and the Fake Crash; 3 is the first with Tick Programs, Style tables and the Keeper), no contact sheets. For day-to-day checks; release uses the full crawl.
 - **Memory:** `/tmp` is tmpfs here; Session 6's PEAT clips (3.4 GB) and another old scratchpad were deleted with the owner's permission, and the KDE indexer suspended (`balooctl resume` to restore). Available memory went from ~1.4 GB to ~4.9 GB.
 - **Full combined crawl (2 jobs, alongside the owner's testing):** 161/161 pass with PARK on + off and Corruption stages 1–5, 1,687 s. Before: 2,294 s for PARK on alone, plus a separate PARK-off crawl. PARK off, the shipped default, is now crawled clean on every combination (Session 6's run stopped at 106/107).
+
+## 2026-12-11, Session 7: speed of light widened (owner)
+
+- **Tempo range 40–190 → 20–330 BPM** on the Time panel's SPEED OF LIGHT slider. The tempo byte (`$1103`) was `30 + b` (30–285), so it's re-encoded: `b < 200` → `20 + b` (1-BPM steps to 219, so every Style tempo is exact), `b ≥ 200` → `220 + 2(b − 200)` (to 330). `BPM_MIN`/`BPM_MAX` in `src/governor/tables.ts` drive the slider, the Governor's setTempo and the Cartridge validator (was 20–300). ROM Style records go through `encBpm`, so they re-encode by themselves; Cartridges store BPM as a number, so old ones load unchanged. Corruption of the byte now reaches 20–330. Test: every Style tempo round-trips; the scale is monotonic.
+- Rule 6 holds: wavefronts stay 0.5 su per bar, so at 20 BPM (4/4) a bar is 12 s and a ring crawls; at 330 a bar is 0.73 s. Nothing else changes.
+- **Merge note:** the guide's REV row "23 (of 9)" is this change; later rows renumber.

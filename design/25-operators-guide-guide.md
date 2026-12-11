@@ -132,7 +132,7 @@ Keep these consistent. Add to this list when you add to them.
 | #0184 | Rollback slot has no handle | Closed (Session 6): `swapRollback`, ROLLBACK in `SettingsSheet.svelte` |
 | #0207 | Shake to Reseat | Closed (Session 6): `src/app/shake.ts`, opt-in in the SERVICE MENU |
 | #0230 | Ghost capture says nothing | Closed: `CAPTURE_EMPTY`, `CAPTURE_FULL` in `bay.ts`. |
-| #0253 | Tempo slider range | Closed: slider 40 to 190. |
+| #0253 | Tempo slider range | Closed: slider 40 to 190; widened to 20 to 330 in Session 7 (owner). |
 | #0276 | PATCH names on Sparrow | Closed: `patchNamesOf`, `chipForObject` in `chip-controls.ts`. |
 | #0299 | Edits on an unseated chip | Closed: `unseated` edits save in the Cartridge. |
 | #0322 | PATCH on the anchor does nothing | Closed: the anchor's ring has no PATCH (`ringItems` in `inspector.ts`), since its drums are the kit's role recipes and the Governor never patches the anchor. PATCH BY KIND still skips it, and the guide says so. Closed in a dated field note in Section 17, after the LEAVE IT lines. |

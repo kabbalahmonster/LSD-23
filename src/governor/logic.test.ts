@@ -7,7 +7,7 @@ import { blendLaws, blendMusic, thresholdSide, thresholdTaboos } from './thresho
 import { DiceScope, DICE, rollDice } from './dice';
 import { FlightPlanPlayer, flightPlanAt, validateFlightPlan } from './flight-plan';
 import { applyLoadPlan, noPins, planDimensionLoad } from './load';
-import { decodeStyle, encodeStyle, readMusic, styleMusic, G } from './tables';
+import { decodeStyle, encodeStyle, readMusic, styleMusic, G, encBpm } from './tables';
 import { Rng } from './rng';
 import { Taboo, tabooMask } from './vocab';
 
@@ -173,7 +173,7 @@ describe('Loading a Dimension (plan)', () => {
     expect(readMusic(mem).bpm).toBe(85);
     expect(mem[L.reflections]).toBe(6);
     expect((readMusic(mem).taboos >> Taboo.noBusyMix) & 1).toBe(1);
-    expect(mem[G.bpm]).toBe(55);
+    expect(mem[G.bpm]).toBe(encBpm(85));
     expect(decodeStyle(mem, STYLE_B).id).toBe(0); // B untouched
   });
 });
