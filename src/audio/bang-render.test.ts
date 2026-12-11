@@ -60,10 +60,10 @@ describe.each(Object.keys(SOUND_CHIPS).map(Number))('the Bang on sound chip %i',
     const pre = loudnessLufs(r.left, r.right, sr, Math.round(b0 - spb / 4), Math.round(b0 - spb / 4) + w);
     console.log(`[bang] ${NAMES[chip]}: 250 ms ${bangLufs.toFixed(1)} LUFS vs downbeat ${ref.toFixed(1)}; 500 ms ${bang500.toFixed(1)} vs ${ref500.toFixed(1)}; beat before ${pre.toFixed(1)}; peak ${peak.toFixed(2)}; top ${(top * 100).toFixed(1)} %`);
     expect(r.nonFinite).toBe(0);
-    // At least as big as a normal downbeat after the limiter (2–10 LU bigger on six chips; Dust's grain
-    // level-follower, chip code, keeps its Bang level with a downbeat: open, see the build log).
-    expect(bang500).toBeGreaterThan(ref500 - 0.5);
-    expect(bangLufs).toBeGreaterThan(ref - 1);
+    // Clearly bigger than a normal downbeat after the limiter, on every chip (2026-12-11: 250 ms +2.0 to +14.7 LU,
+    // 500 ms +1.6 to +10.8; Dust +2.1 / +2.1 since its level-follower lets go for the Bang, socket `bang`).
+    expect(bang500).toBeGreaterThan(ref500 + 1);
+    expect(bangLufs).toBeGreaterThan(ref + 1.5);
     expect(bangLufs).toBeGreaterThan(pre + 4); // and a jump out of the Crunch
     expect(peak).toBeGreaterThan(0.5);
     expect(top).toBeGreaterThan(0.02); // full-spectrum: real top end

@@ -170,6 +170,13 @@ export interface SoundChip {
   /** Optional: a single-wire chip's role level and mute (23: they apply at source there, as the bus can't split its sound). */
   setRoleLevel?(role: number, level: number, muted: boolean): void;
 
+  /**
+   * Optional: the Bang lands now (the host forwards Op.bangHold with its hold time, s). A chip whose own level control
+   * (a follower, a duck) would shrink the full-spectrum hit may let it go for that long. Chip logic only: the bus and
+   * the limiter after it are unchanged (rule 10). Allocation-free.
+   */
+  bang?(seconds: number): void;
+
   /** Optional: select kit 0..2 (default + 2 variants). */
   setKit?(kit: number): void;
 

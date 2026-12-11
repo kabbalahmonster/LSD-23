@@ -32,7 +32,8 @@
  * follows the overlap; a high-pass keeps clouds out of the low end; the chip's level follows how many grains sound.
  *
  * The Keeper's beat: a kick is a dense burst of low sine grains started on one phase, so they add up; it's exempt from
- * the level-follower and from the Memory control, and clouds duck out of its way while it plays.
+ * the level-follower and from the Memory control, and clouds duck out of its way while it plays. The Bang (socket `bang`)
+ * opens the level-follower and lifts the duck for its hold, so the full-spectrum hit lands bigger than any downbeat.
  *
  * Everything musical is read from Working Memory each voice tick through safe decoders.
  * Real-time: no allocation after `init()`.
@@ -89,6 +90,14 @@ const STOLEN_FADE = 48;
 const PAN_K = 1.06;
 /** The chip's level starts following grain count above this many sounding. */
 const NORM_GRAINS = 6;
+/**
+ * The Bang lets the level-follower go for at most this long (the host asks for its hold time), then eases it back.
+ * While it's let go the follower opens to BANG_LIFT (about +3 dB) instead of 1: Dust's ordinary downbeat is already the
+ * densest of the chips, and at 1 its Bang was only ~1 LU over one after the limiter (others: 2 LU or more).
+ */
+const BANG_LET_GO_S = 0.6;
+const BANG_EASE_S = 0.35;
+const BANG_LIFT = 1.4;
 /** How much of what's left of the duck a crowd of twice that many takes. */
 const CROWD_DUCK = 0.35;
 const DAC_GRAIN_S = 0.024;
@@ -164,6 +173,10 @@ export class Dust implements SoundChip {
   private duckLeft = 0;
   private duckG = 1;
   private normG = 1;
+  /** The Bang: samples left with the level-follower and the duck let go, then samples of easing back. */
+  private bangLeft = 0;
+  private bangEase = 0;
+  private bangEaseK = 0.02;
   /** Source of the voice most recently let go, for a fusion (claim straight after a release). */
   private lastRelSrc = -1;
   private lastRelTicks = 0;
@@ -1036,9 +1049,17 @@ export class Dust implements SoundChip {
         if (ow >= 0 && ow !== this.gVoice[u]) this.gDF[u] = 1 / STOLEN_FADE;
       }
     }
-    const normT = sounding > NORM_GRAINS ? Math.sqrt(NORM_GRAINS / sounding) : 1;
-    this.normG += (normT - this.normG) * 0.15;
-    if (this.duckLeft > 0) {
+    // The Bang (host → bang()): the level-follower opens to BANG_LIFT and the duck lets go, so the whole full-spectrum
+    // hit lands big, then the follower eases back in over BANG_EASE_S instead of snapping down.
+    const bang = this.bangLeft > 0;
+    if (bang) this.bangLeft -= seg;
+    else if (this.bangEase > 0) this.bangEase -= seg;
+    const normT = bang ? BANG_LIFT : sounding > NORM_GRAINS ? Math.sqrt(NORM_GRAINS / sounding) : 1;
+    this.normG += (normT - this.normG) * (!bang && this.bangEase > 0 && normT < this.normG ? this.bangEaseK : 0.15);
+    if (bang) {
+      if (this.duckLeft > 0) this.duckLeft -= seg;
+      this.duckG += (1 - this.duckG) * 0.5;
+    } else if (this.duckLeft > 0) {
       this.duckLeft -= seg;
       // A dense crowd masks a kick where a sparse one doesn't, so clouds get further out of its way the more of them sound.
       const d = decUnit(this.hdr(DHH.duckDepth));
@@ -1446,6 +1467,21 @@ export class Dust implements SoundChip {
     if (v >= 0) this.vSubAllowed[v] = allowed ? 1 : 0;
   }
 
+  /**
+   * The Bang lands now (socket `bang`, from Op.bangHold): every unit fires at once with a full-spectrum hit. The
+   * level-follower would turn all of it but the kick down as the grains pile up, so it opens to BANG_LIFT for the hold
+   * (at most BANG_LET_GO_S) and the clouds stop ducking under the kick; then the follower eases back over BANG_EASE_S. The
+   * limiter after the bus still follows (rule 10). Allocation-free.
+   */
+  bang(seconds: number): void {
+    if (!(seconds > 0)) return;
+    this.bangLeft = Math.round(Math.min(seconds, BANG_LET_GO_S) * this.sr);
+    this.bangEase = Math.round(BANG_EASE_S * this.sr);
+    // One-pole step per block that covers most of the way back in BANG_EASE_S.
+    this.bangEaseK = 1 - Math.exp(-(3 * BLOCK) / (BANG_EASE_S * this.sr));
+    this.normG = 1;
+  }
+
   setStress(on: boolean): void {
     if (on === this.stress) return;
     this.stress = on;
@@ -1515,6 +1551,8 @@ export class Dust implements SoundChip {
     this.duckLeft = 0;
     this.duckG = 1;
     this.normG = 1;
+    this.bangLeft = 0;
+    this.bangEase = 0;
     this.lastRelSrc = -1;
     this.stress = false;
     this.dacVoice = -1;
