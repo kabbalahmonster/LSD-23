@@ -54,7 +54,7 @@ Every video chip has to keep these distinct ([17](17-video-chips.md)).
 
 ## Background
 
-Pure black at rest. Silence looks like nothing. Light lingers on the void a little like phosphor, and how long it lingers corresponds to the current audio decay. A loud, reverberant scene looks hazy, and a dry scene looks crisp.
+Pure black at rest. Silence looks like nothing. (One owner-approved exception, Session 7: the four corner glyphs keep a faint mark when idle, so there's always a corner to find.) Light lingers on the void a little like phosphor, and how long it lingers corresponds to the current audio decay. A loud, reverberant scene looks hazy, and a dry scene looks crisp.
 
 ## Typography and iconography
 

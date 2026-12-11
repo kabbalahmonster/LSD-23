@@ -1,4 +1,6 @@
-# Handoff: Stream energies (D60), to merge next session
+# Handoff: Stream energies (D60) — done
+
+**Merged and applied in Session 7 (2026-12-11).** Kept as a record; nothing below is still to do. See the build log for how each item was resolved.
 
 Branch `worktree-agent-a3011fdc77cd1fac7` (5 commits on top of build/s6 adf58ee): E1 (World, recipes in Working Memory at $1020–$109F, Governor articulation, Cartridge format 2, ENERGY key, V, Inspector ENERGY) and E2 (all 7 video chips draw energies by shape; Lightning storm in the Safe Light tests and the PEAT kit). Area tests pass (energy 31, data 11, render 28/28, shapes 9, Safe Light 8/8 at 0 over). Not run: full suites, crawl, video crawl; Nebula and Horizon never drawn on a GPU.
 
