@@ -12,6 +12,7 @@ import { Kind, Flag, Role } from '../../../core/types';
 import { ringSpacing } from '../../../core/units';
 import type { VideoFrame } from '../types';
 import { SHAPE } from './shaders';
+import { ShockRings, isAnnihilation } from '../shock';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 
 export const INJECTORS = 23;
@@ -136,6 +137,8 @@ const ROLE_KIND = [Kind.Pulsar, Kind.Pulsar, Kind.Spark, Kind.Mass, Kind.Spark, 
 const MAX_OBJ = 256;
 
 export class NebulaScene {
+  /** Annihilation shock rings (22 §Collisions): a radial shove of the fluid and a glowing double ring. */
+  readonly shock = new ShockRings();
   readonly quads = new InstanceList(4096);
   readonly rings = new InstanceList(1024);
   readonly dye = new InstanceList(1536, SPLAT_FLOATS);
@@ -337,6 +340,7 @@ export class NebulaScene {
 
     // ── Events whose sound has landed ──
     this.events(f);
+    this.shock.update(f.fired, f.wall, f.reducedMotion);
 
     // ── Sound back to world: master signals ──
     const peak = rep ? rep[RH.peak] : 0;
@@ -507,6 +511,18 @@ export class NebulaScene {
       this.quad(SHAPE.ring, this.bangX, this.bangY, 0, kc[0], kc[1], kc[2], 0.8 * fade, R * 0.82, 0.004, 0.004, 0, 0, 0, 0);
     }
 
+    // ── Annihilation shock rings: a glowing double ring with a fringe, racing out and fading (by shape: the only
+    //    double-lined ring that grows from a collision). Ramped and faded for Safe Light; an outline, never a fill. ──
+    {
+      const a = f.palette.accent;
+      for (let si = 0; si < this.shock.count; si++) {
+        const sk = this.shock.list[si];
+        if (sk.level < 0.01) continue;
+        const I = 1.5 * sk.level;
+        this.quad(SHAPE.ring, sk.x, sk.y, 0, a[0] * 0.4 + 0.6, a[1] * 0.4 + 0.6, a[2] * 0.4 + 0.6, I, sk.r, 0.004 + 0.004 * sk.p, 0.004, 1, 0.02, 0.006, 1);
+      }
+    }
+
     // ── Matter ──
     for (let i = 0; i < n; i++) this.matter(f, i, px, cssPx, beat);
 
@@ -607,6 +623,8 @@ export class NebulaScene {
           this.addGlow(x, y, mr * 0.7, mg * 0.7, mb * 0.7, 0.6 + st, 0.02 + 0.02 * st, 0.25);
           this.splat(this.dye, x, y, 0.04, mr * st * 0.45, mg * st * 0.45, mb * st * 0.45);
           this.burst(x, y, 12 + 40 * st, 0.4 + 0.4 * st, mr * 0.8, mg * 0.8, mb * 0.8, 0.6, 0.004);
+          // Annihilation: the fluid is shoved outward in a ring (the shock itself is drawn each frame below).
+          if (isAnnihilation(d, o)) this.ringShove(x, y, f.reducedMotion ? 0.35 : 0.9, f.reducedMotion ? 0.04 : 0.07);
           break;
         }
         case Evt.edgeHit: {

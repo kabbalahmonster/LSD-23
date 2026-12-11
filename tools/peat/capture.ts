@@ -8,7 +8,7 @@
  *
  * URL params:
  *   chip=nebula|prism|cathode|glyph|copper|horizon|silt   force2d=1 (the Canvas 2D fallback, Glyph)
- *   scene=strobe|bang|crash|dense    q=0..4 (quality, fixed)    safe=0 (Safe Light off: a control run only)
+ *   scene=strobe|bang|crash|dense|annihilate    q=0..4 (quality, fixed)    safe=0 (Safe Light off: a control run only)
  *   dim=1..23 (Dimension palette, default 5). The device pixel ratio is the browser's (record.mjs --dpr).
  *
  * Scenes (the worst cases of 24 §Safe Light):
@@ -55,6 +55,8 @@ const sceneOpts = {
   bang: { crowd: 12, autoBang: true, t: 12.0 },
   crash: { crowd: 6, autoBang: false, corruptionStage: 5, t: 6.2 },
   dense: { crowd: 20, pressure: 4, autoBang: true, t: 12.5 },
+  // Annihilation shock rings at the worst rate we script: one every half beat (about 4 a second), four places in turn.
+  annihilate: { crowd: 8, autoBang: false, annihilateEvery: 0.5, t: 6.2 },
   // Not a worst case: the video crawl's scripted scene (bar 4, no Bang), for brightness comparisons.
   crawl: { autoBang: false, t: 6.2 },
 }[scene] ?? { t: 6.2 };

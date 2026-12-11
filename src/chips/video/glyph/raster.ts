@@ -30,6 +30,7 @@ import { VState, Visitor } from '../../../visitors/types';
 import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE } from '../../../core/protocol';
 import { Kind, Flag, Role } from '../../../core/types';
 import type { VideoFrame } from '../types';
+import { ShockRings } from '../shock';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 
 export const GLYPH_CELLS = 23;
@@ -138,6 +139,8 @@ export interface GlyphGlobals {
 }
 
 export class GlyphRaster {
+  /** Annihilation shock rings (22 §Collisions): a ring of stars with a dotted wake. */
+  readonly shock = new ShockRings();
   cols = 1;
   rows = 1;
   /** Cell size in su (1/23), and the world position of the grid's top-left corner. */
@@ -428,6 +431,7 @@ export class GlyphRaster {
 
     // Events whose sound has landed.
     this.events(f, n);
+    this.shock.update(f.fired, f.wall, f.reducedMotion);
 
     // Kick → whole rows shift (a speaker-cone shove in text mode), bass → row wobble.
     const kickT = Math.max(rep ? rep[RH.lastKickTime] : -1, f.hasWorld ? s[SH.lastKickTime] : -1);
@@ -498,6 +502,14 @@ export class GlyphRaster {
       if (g.invert > 0.02) for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) this.paperAt(c, r, GP.accent, g.invert);
     }
 
+    // Annihilation: a ring of '*' characters racing out (no other ring is made of stars) with a dotted wake one
+    // cell inside it. Ramped and faded (Safe Light); characters only, never a flood of paper.
+    for (let si = 0; si < this.shock.count; si++) {
+      const sk = this.shock.list[si];
+      this.ring(sk.x, sk.y, Math.max(this.cell * 0.6, sk.r), GP.white, 1.3 * sk.level, 'shock');
+      if (sk.r > this.cell * 1.6) this.ring(sk.x, sk.y, sk.r - this.cell, GP.accent, 0.5 * sk.level, 'dots');
+    }
+
     // Punctuation particles.
     this.particles(motion);
 
@@ -522,9 +534,9 @@ export class GlyphRaster {
 
   /**
    * A ring of characters at radius R. 'line' follows the circle with - / | \, 'heavy' uses '#',
-   * 'dots' uses '.'. `mod` (optional) scales intensity per cell (interference).
+   * 'dots' uses '.', 'shock' (annihilation) uses '*'. `mod` (optional) scales intensity per cell (interference).
    */
-  ring(x: number, y: number, R: number, hue: number, I: number, style: 'line' | 'heavy' | 'dots' | 'harsh' | 'beat', mod?: (cx: number, cy: number) => number): void {
+  ring(x: number, y: number, R: number, hue: number, I: number, style: 'line' | 'heavy' | 'dots' | 'harsh' | 'beat' | 'shock', mod?: (cx: number, cy: number) => number): void {
     if (R <= 0 || I < 0.02) return;
     const h = this.cell;
     const r0 = Math.max(0, this.rowOf(y + R + h));
@@ -566,6 +578,7 @@ export class GlyphRaster {
         }
         if (style === 'dots') code = CH.dot;
         else if (style === 'heavy') code = CH.hash;
+        else if (style === 'shock') code = CH.star;
         else {
           // Tangent direction: perpendicular to the radius. Angle of the normal folded to 0..π.
           let a = Math.atan2(dy, dx);

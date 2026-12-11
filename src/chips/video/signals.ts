@@ -11,6 +11,7 @@ import { SH, RH, VF, EF, Evt, EVT_SLOT, SNAP_HEADER, OBJ_STRIDE, OF, REPORT_VOIC
 import { HDR } from '../../memory/map';
 import type { VideoFrame } from './types';
 import { holdLook, sharingIds, sharingTurn } from './shared';
+import { ShockRings } from './shock';
 
 /** Collisions remembered for their short flash. */
 export const SIGNAL_HITS = 16;
@@ -61,6 +62,8 @@ export class FrameSignals {
   /** Recent collisions: x, y, strength, wall time (ring of SIGNAL_HITS). */
   readonly hits = new Float64Array(SIGNAL_HITS * 4).fill(-99);
   wall = 0;
+  /** Annihilation shock rings (22 §Collisions): collisions with b = 1 whose sound has landed. */
+  readonly shock = new ShockRings();
 
   private flashId = new Float64Array(FLASH_SLOTS).fill(-1);
   private flashAt = new Float64Array(FLASH_SLOTS);
@@ -124,6 +127,7 @@ export class FrameSignals {
     this.turn = sharingTurn(f.time, f.wall, this.tickRate, f.safeLight ? 2.5 : 6, this.shareN);
 
     this.events(f);
+    this.shock.update(f.fired, f.wall, f.reducedMotion);
 
     // Kick: from the Governor's schedule (snapshot) and the chip's own transient (report).
     const sr = f.sampleRate > 0 ? f.sampleRate : 48000;

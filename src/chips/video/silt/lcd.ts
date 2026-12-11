@@ -308,6 +308,17 @@ export class SiltLcd {
     if (sig.panicAge >= 0 && sig.panicAge < 2) {
       this.ring(this.px(sig.panicX), this.py(sig.panicY), sig.panicAge * PANIC_SPEED * this.k, 2, 1.1 * (1 - sig.panicAge / 2), PAT.coarse, 0, false);
     }
+    // Annihilation: a smeared dither ring. A rough, thick outline with a dotted trail smeared inside it (the slow
+    // crystals drag it), by shape, never a fill. Ramped and faded (Safe Light).
+    for (let si = 0; si < sig.shock.count; si++) {
+      const sk = sig.shock.list[si];
+      if (sk.level < 0.02) continue;
+      const cx = this.px(sk.x);
+      const cy = this.py(sk.y);
+      const R = sk.r * this.k;
+      this.ring(cx, cy, R, 2.5, 1.2 * sk.level, PAT.coarse, 0.5, false);
+      if (R > 4) this.ring(cx, cy, R * 0.78, 1.5, 0.6 * sk.level, PAT.bayer, 0.3, true);
+    }
     if (sig.bangAge >= 0 && sig.bangAge < 1.8) {
       const fade = Math.pow(1 - sig.bangAge / 1.8, 2);
       this.ring(this.px(0), this.py(0), sig.bangAge * 1.45 * this.k, 3, (f.safeLight ? 0.9 : 1.3) * fade, PAT.bayer, 0, false);
