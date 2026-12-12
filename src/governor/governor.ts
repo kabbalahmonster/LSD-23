@@ -2076,7 +2076,7 @@ export class Governor {
     const oct = BASE_OCTAVE[role] + (m && m.kind === Kind.Mass ? massRegister(m.radius) : 0);
     const lead = role === Role.Lead || role === Role.Bell;
     // An open field (26, N1) keeps notes outside the home tile in an audible band; Home and a closed field are as today.
-    const tiles = (this.world as { tiles?: number }).tiles ?? 1;
+    const tiles = this.world.tiles ?? 1;
     const hz = tiles > 1 ? pitchInField(this.mem, y, oct, o, lead, this.world.h / 2) : pitchFromHeight(this.mem, y, oct, o, lead);
     // Fire's warmth (27): up to +5 semitones, then snapped like any pitch.
     const semis = m && m.kind === Kind.Mass ? (m.pitchSemis ?? 0) : 0;
