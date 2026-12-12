@@ -19,10 +19,7 @@
  * Every byte value decodes to something drawable, and a shape is at most 96 points, so any damage is safe.
  */
 import { decEnum, decRange } from '../../../memory/decode';
-import { VideoChipId } from '../../../core/types';
-import { claimVideoBank, videoTableAt } from '../../../memory/video-banks';
 
-/** Home address (bank 0; 28 video banks): where the ROM sits when Cathode is seated alone. */
 export const CATHODE_ROM_BASE = 0x8800;
 export const CATHODE_ROM_BYTES = 0x800;
 export const CR = { magic: 0x00, version: 0x01, phosphor: 0x02, scope: 0x03, focus: 0x04, table: 0x10, data: 0x90 } as const;
@@ -135,10 +132,9 @@ const enc = (v: number): number => {
   return (v < 0 && m > 0 ? 0x80 : 0) | m;
 };
 
-/** Table installer (src/chips/video/tables.ts): the registers, the shape table and the font at `at` (its home, $8800); claims that bank. */
-export function installCathodeRom(rom: Uint8Array, at: number = CATHODE_ROM_BASE): void {
-  writeVectorRom(rom, at);
-  claimVideoBank(rom, VideoChipId.Cathode, at);
+/** ROM installer (register in src/app/rom.ts): writes the registers, the shape table and the font at $8800. */
+export function installCathodeRom(rom: Uint8Array): void {
+  writeVectorRom(rom, CATHODE_ROM_BASE);
 }
 
 export function writeVectorRom(out: Uint8Array, base: number): void {
@@ -195,13 +191,12 @@ export class VectorRom {
   read(mem: Uint8Array | null): void {
     let src: Uint8Array = CLEAN;
     let o = 0;
-    const at = videoTableAt(mem, VideoChipId.Cathode, CATHODE_ROM_BASE);
-    if (mem && at >= 0 && mem.length >= at + CATHODE_ROM_BYTES) {
-      // "Installed" = in a bank, and anything non-zero there. Corruption flips bits; it never blanks 2 KB.
-      for (let i = at; i < at + CATHODE_ROM_BYTES; i += 7) {
+    if (mem && mem.length >= CATHODE_ROM_BASE + CATHODE_ROM_BYTES) {
+      // "Installed" = anything non-zero in the block. Corruption flips bits; it never blanks 2 KB.
+      for (let i = CATHODE_ROM_BASE; i < CATHODE_ROM_BASE + CATHODE_ROM_BYTES; i += 7) {
         if (mem[i] !== 0) {
           src = mem;
-          o = at;
+          o = CATHODE_ROM_BASE;
           break;
         }
       }

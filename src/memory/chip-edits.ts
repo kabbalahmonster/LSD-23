@@ -12,15 +12,13 @@
  * live memory as host requests timed on that same sample, right behind the swap: the outgoing chip
  * never reads them, and the incoming chip never plays a factory byte in their place.
  *
- * A video chip's controls (D55, chips/video/controls.ts) take the same Intent and the same legitimate write. Video
- * tables are installed on seat, in one of two banks (28, memory/video-seat.ts), so those edits are kept by the
- * control's home address (a Cartridge's `videoEdits`) and written into the chip's bank, at the same offset, whenever
- * it's seated; an edit on a chip that holds no bank waits for it.
+ * A video chip's controls (D55, chips/video/controls.ts) take the same Intent and the same legitimate write. Every
+ * video chip's tables stay installed whichever chip is seated, so those edits are kept by address alone
+ * (a Cartridge's `videoEdits`), and nothing has to be written back on a swap.
  */
-import { PATCH_A, PATCH_B, PATCH_HALF, PROGRAM_BASE, PROGRAM_SLOT_BYTES, videoAddrIn } from './map';
+import { PATCH_A, PATCH_B, PATCH_HALF, PROGRAM_BASE, PROGRAM_SLOT_BYTES } from './map';
 import type { WorkingMemory } from './working-memory';
-import { isVideoEditable, videoChipOf, videoControlFromCartridge, videoFactoryByte } from '../chips/video/controls';
-import { VideoBanks } from './video-seat';
+import { isVideoEditable } from '../chips/video/controls';
 
 export { isVideoEditable };
 
@@ -73,37 +71,13 @@ export class ChipEdits {
   private readonly byChip = new Map<number, Map<number, number>>();
   private readonly seated: [number, number] = [-1, -1];
   private count = 0;
-  /** Video chip control edits: home address → byte. Only bytes that differ from the factory. */
+  /** Video chip control edits: address → byte. Only bytes that differ from the factory. */
   private readonly video = new Map<number, number>();
-  /** The video banks (28): which video chips' tables are in Working Memory, and where. */
-  readonly videoBanks: VideoBanks;
 
   constructor(
     private readonly wm: WorkingMemory,
     private readonly live: LiveByteWriter | null = null,
-  ) {
-    this.videoBanks = new VideoBanks(wm, (id) => this.videoEditsOf(id));
-  }
-
-  /**
-   * The Sim calls this every step with the seated video chip and the Threshold pair's (−1 none): their tables go into
-   * the video banks, with the player's control edits on top.
-   */
-  syncVideo(video: number, pairA = -1, pairB = -1): void {
-    this.videoBanks.sync(video, pairA, pairB);
-  }
-
-  private videoEditsOf(id: number): Array<[number, number]> {
-    const out: Array<[number, number]> = [];
-    for (const [addr, byte] of this.video) if (videoChipOf(addr) === id) out.push([addr, byte]);
-    return out;
-  }
-
-  /** Write a video control's byte where its chip's bank is now (nothing if it holds none: it's written on seat). */
-  private writeVideo(addr: number, byte: number): void {
-    const b = this.videoBanks.bankOf(videoChipOf(addr));
-    if (b !== -1) this.wm.writeLegit(videoAddrIn(addr, b), byte);
-  }
+  ) {}
 
   /**
    * The Sim calls this every step: a chip newly in a socket gets its edits back over its fresh tables.
@@ -132,7 +106,7 @@ export class ChipEdits {
     if (!Number.isInteger(byte) || byte < 0 || byte > 255) return false;
     if (isVideoEditable(addr)) {
       this.rememberVideo(addr, byte);
-      this.writeVideo(addr, byte);
+      this.wm.writeLegit(addr, byte);
       return true;
     }
     if (!isChipEditable(addr)) return false;
@@ -206,7 +180,7 @@ export class ChipEdits {
   }
 
   private rememberVideo(addr: number, byte: number): void {
-    if (byte === videoFactoryByte(addr)) this.video.delete(addr);
+    if (this.wm.rom && byte === this.wm.rom[addr]) this.video.delete(addr);
     else this.video.set(addr, byte);
   }
 
@@ -215,19 +189,15 @@ export class ChipEdits {
     return [...this.video].sort((a, b) => a[0] - b[0]);
   }
 
-  /**
-   * A Cartridge's `videoEdits` replace the video control edits: the old ones go back to factory first. Addresses are
-   * translated (`videoControlFromCartridge`: older Cartridges' absolute addresses are the controls' home addresses) and
-   * land in whichever bank the chip is in now.
-   */
+  /** A Cartridge's `videoEdits` replace the video control edits: the old ones go back to factory first. */
   restoreVideo(edits: ReadonlyArray<readonly [number, number]>): void {
-    for (const addr of this.video.keys()) this.writeVideo(addr, videoFactoryByte(addr));
+    const rom = this.wm.rom;
+    if (rom) for (const addr of this.video.keys()) this.wm.writeLegit(addr, rom[addr]);
     this.video.clear();
-    for (const [raw, byte] of edits) {
-      const addr = videoControlFromCartridge(raw);
-      if (addr < 0 || !Number.isInteger(byte) || byte < 0 || byte > 255) continue;
+    for (const [addr, byte] of edits) {
+      if (!isVideoEditable(addr) || !Number.isInteger(byte) || byte < 0 || byte > 255) continue;
       this.rememberVideo(addr, byte);
-      this.writeVideo(addr, byte);
+      this.wm.writeLegit(addr, byte);
     }
   }
 

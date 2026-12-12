@@ -15,10 +15,6 @@
  * inverted shades"). Every byte value decodes to something valid.
  */
 
-import { VideoChipId } from '../../../core/types';
-import { claimVideoBank, videoTableAt } from '../../../memory/video-banks';
-
-/** Home address (bank 1; 28 video banks): where the tables sit when Silt is seated alone. */
 export const SILT_BASE = 0xb800;
 export const SILT_BYTES = 0x200;
 export const ST = { magic: 0x000, version: 0x002, tints: 0x010, patterns: 0x040, rows: 0x100 } as const;
@@ -78,10 +74,9 @@ export function cleanSiltTable(): Uint8Array {
 
 const CLEAN = cleanSiltTable();
 
-/** Table installer (src/chips/video/tables.ts): copies the clean table to `at` (its home, $B800) and claims that bank. */
-export function installSiltTable(rom: Uint8Array, at: number = SILT_BASE): void {
-  rom.set(CLEAN, at);
-  claimVideoBank(rom, VideoChipId.Silt, at);
+/** ROM installer (register in src/app/rom.ts): copies the clean table to $B800. */
+export function installSiltTable(rom: Uint8Array): void {
+  rom.set(CLEAN, SILT_BASE);
 }
 
 export interface SiltTable {
@@ -101,19 +96,18 @@ export function newSiltTable(): SiltTable {
   return t;
 }
 
-function installed(mem: Uint8Array, at: number): boolean {
-  for (let i = at; i < at + 0x100; i += 3) if (mem[i] !== 0) return true;
+function installed(mem: Uint8Array): boolean {
+  for (let i = SILT_BASE; i < SILT_BASE + 0x100; i += 3) if (mem[i] !== 0) return true;
   return false;
 }
 
 /** Decode the live table (the clean one before memory exists). Safe for any bytes; allocation-free. */
 export function readSiltTable(mem: Uint8Array | null, t: SiltTable): void {
-  const at = videoTableAt(mem, VideoChipId.Silt, SILT_BASE);
-  if (mem && at >= 0 && mem.length >= at + SILT_BYTES && installed(mem, at)) {
-    decode(mem, at, t);
+  if (mem && mem.length >= SILT_BASE + SILT_BYTES && installed(mem)) {
+    decode(mem, SILT_BASE, t);
     t.fromMemory = true;
     let d = 0;
-    for (let i = 0; i < SILT_BYTES; i++) if (mem[at + i] !== CLEAN[i]) d++;
+    for (let i = 0; i < SILT_BYTES; i++) if (mem[SILT_BASE + i] !== CLEAN[i]) d++;
     t.damage = d;
   } else {
     decode(CLEAN, 0, t);

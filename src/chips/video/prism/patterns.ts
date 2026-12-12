@@ -18,10 +18,6 @@
  * palettes: the cartridge-tilt look"), and healing restores them. All 256 byte values decode to valid pixels.
  */
 
-import { VideoChipId } from '../../../core/types';
-import { claimVideoBank, videoTableAt } from '../../../memory/video-banks';
-
-/** Home address (bank 0; 28 video banks): where the atlas sits when Prism is seated alone. */
 export const PRISM_ATLAS_BASE = 0x7800;
 export const PRISM_TILES = 128;
 export const PRISM_TILE_BYTES = 32;
@@ -219,10 +215,9 @@ const VISITOR_B = [
   '................',
 ];
 
-/** Table installer (src/chips/video/tables.ts): writes the 128 patterns at `at` (its home, $7800) and claims that bank. */
-export function installPrismRom(rom: Uint8Array, at: number = PRISM_ATLAS_BASE): void {
-  writeAtlas(rom, at);
-  claimVideoBank(rom, VideoChipId.Prism, at);
+/** ROM installer (register in src/app/rom.ts): writes the 128 patterns at $7800. */
+export function installPrismRom(rom: Uint8Array): void {
+  writeAtlas(rom, PRISM_ATLAS_BASE);
 }
 
 /** The clean atlas into `out` at `base` (also the built-in fallback before Working Memory exists). */
@@ -257,12 +252,11 @@ writeAtlas(CLEAN, 0);
 export function readAtlas(mem: Uint8Array | null, raw: Uint8Array, px: Uint8Array): boolean {
   let src: Uint8Array = CLEAN;
   let o = 0;
-  const at = videoTableAt(mem, VideoChipId.Prism, PRISM_ATLAS_BASE);
-  if (mem && at >= 0 && mem.length >= at + PRISM_ATLAS_BYTES) {
-    for (let i = at + 32; i < at + PRISM_ATLAS_BYTES; i += 29) {
+  if (mem && mem.length >= PRISM_ATLAS_BASE + PRISM_ATLAS_BYTES) {
+    for (let i = PRISM_ATLAS_BASE + 32; i < PRISM_ATLAS_BASE + PRISM_ATLAS_BYTES; i += 29) {
       if (mem[i] !== 0) {
         src = mem;
-        o = at;
+        o = PRISM_ATLAS_BASE;
         break;
       }
     }
