@@ -1,6 +1,6 @@
 # 29: Matter Forms
 
-**Status: proposal (2026-12-12), written at the owner's request: "a greater variety of elements so it's not just the few types but subtypes as well." Not approved, not built.** Numbers are starting points. Where it would change [22](22-input-and-physics-spec.md), [23](23-music-and-audio-spec.md) or [21](21-data-model.md), it says so; those docs get the edits when it's built.
+**Status: approved by the owner (2026-12-12), D64, with every open question at its default. Not built yet; F1 starts after the second row's proving pair (Cantor, Marquee).** Written at the owner's request: "a greater variety of elements so it's not just the few types but subtypes as well." Numbers are starting points. Where it would change [22](22-input-and-physics-spec.md), [23](23-music-and-audio-spec.md) or [21](21-data-model.md), it says so; those docs get the edits when it's built.
 
 ## The idea in one line
 
@@ -157,7 +157,7 @@ Forms and the second row grow together: each new chip ([28](28-second-row.md)) i
 5. **Safe Light:** Glass shatter, Lighthouse sweep, White hole swell. Shaped and eased by design; tested from frame 0.
 6. **Crawl time:** forms multiply scenes. The crawler plays one scene per kind with a random non-default form per combination, plus a full forms sweep on release gates.
 
-## Open questions (sensible defaults chosen; change any)
+## Open questions (owner: "yes to all", 2026-12-12: every default below is decided)
 
 1. **How many forms?** Four per kind (default plus three), plus Frost. More can come later as data.
 2. **FORM key vs separate keys:** one key with a ring (default), or forms only through the Inspector and Styles.
