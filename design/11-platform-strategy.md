@@ -39,8 +39,9 @@ The mouse works just like a finger for tap, flick, hold, throw, drag and double-
 
 | Input | Action |
 |---|---|
-| **Right-drag** | Stretch a String from press to release |
-| **Trackpad pinch** | Void, the same gesture as touch |
+| **Right-drag** | From an object: stretch a String from press to release. On empty space: pan the view once it has moved 12 px (Session 8, [26](26-navigable-space.md); it used to make a String anywhere). A plain right-click there opens nothing. W and two fingers still make a String anywhere. |
+| **Middle-drag** on empty space | Pan the view, once it has moved 12 px |
+| **Trackpad pinch** | Void, the same gesture as touch. In Map mode it zooms instead. |
 | **A** | Pulse at the cursor |
 | **S** | Spray of Sparks at the cursor, thrown along mouse movement |
 | **D** (hold) | Mass that grows; release while moving to throw |
@@ -49,6 +50,7 @@ The mouse works just like a finger for tap, flick, hold, throw, drag and double-
 | **W** (press, move, release) | String |
 | **E** (hold) | Void that grows |
 | **Wheel over an object** | Adjust its main value: Pulsar rate, Mass size, String tension |
+| **Wheel on empty space** | Zoom the view about the cursor (Session 8). In Map mode the wheel zooms anywhere. |
 | **Number row** | Strike objects, as a finger drum |
 | **Space** (hold, release) | Big Crunch, then Bang |
 | **Shift** (hold) | Ignore Beat Ring snap for precise placement |
@@ -63,6 +65,9 @@ The mouse works just like a finger for tap, flick, hold, throw, drag and double-
 | **I** | Inspector on the object under the cursor |
 | **V** | Next energy for new Streams: Plasma, Fire, Lightning, Acid ([27](27-stream-energies.md)) |
 | **P** | Pause: world, clock and sound; P, Enter or a click resumes (owner, Session 7) |
+| **M** | Map mode on and off ([26](26-navigable-space.md)); while it's lit, left-drag pans, the wheel zooms anywhere and the matter keys (A S D F G W E) do nothing |
+| **Home** | Back to Home: the centre, 1×, over half a second (unless a focused slider used Home itself) |
+| **,** and **.** | Reserved for rotation (N2). Unbound. |
 
 This table is the canonical key map.
 
@@ -116,6 +121,8 @@ In LSD-23 distance is rhythm, so a portrait phone and an ultrawide monitor will 
 **What stays constant:** tempo, key, Dimension, kit, the 23 operators and the relationships between objects. The Governor keeps everything on the grid, so a Cartridge can sound different on another screen but never out of time.
 
 To be tested as part of experiment B.
+
+**Navigable space (Session 8, [26](26-navigable-space.md)).** Once the player navigates, the world is a 3 × 3 field of home screens and the screen is a camera onto it. The home screen still fills the screen exactly, and every row above holds for it: the field is that home screen tiled, so a different screen shape gives a different field. A screen change moves the walls of the home screen and the field together.
 
 ## External controllers
 

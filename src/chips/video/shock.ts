@@ -9,10 +9,15 @@
  * Safe Light: the level ramps up over SHOCK_RISE_S and fades out (never a step to full, never full screen),
  * the ring is a thin outline of at most SHOCK_R su, and reduced motion makes it smaller and slower.
  *
+ * Camera (26, N1): pass the frame's screen info to `update` and the rings stay where they happened in the world while
+ * the camera pans or zooms (they're kept in world su and handed back in this frame's view). Without it, positions are
+ * kept as given (today's behaviour, and exact while the field is closed).
+ *
  * Pure TypeScript, allocation-free in steady state. No chip reaches Safe Light from here (rule 10).
  */
 import { EF, Evt, EVT_SLOT } from '../../core/protocol';
-import type { FiredEvents } from './types';
+import type { FiredEvents, ScreenInfo } from './types';
+import { ViewAnchor } from './view-anchor';
 
 /** Seconds a ring takes to reach full size and fade (reduced motion: SHOCK_S_RM). */
 export const SHOCK_S = 0.42;
@@ -57,11 +62,16 @@ export class ShockRings {
   private dur = SHOCK_S;
   private rMax = SHOCK_R;
   private n = 0;
+  private readonly anchor = new ViewAnchor();
   /** The live rings after `update`: entries 0 .. count − 1 (reused objects; copy what you keep). */
   readonly list: Shock[] = Array.from({ length: SHOCK_CAP }, () => ({ x: 0, y: 0, r: 0, rMax: 0, level: 0, p: 0, age: 0, slot: 0 }));
 
-  /** Read this frame's fired events (call once per frame, before drawing). */
-  update(fired: FiredEvents, wall: number, reducedMotion: boolean): void {
+  /**
+   * Read this frame's fired events (call once per frame, before drawing). `screen` (the frame's screen info): rings
+   * are anchored in the world, so they don't stick to the glass when the camera moves.
+   */
+  update(fired: FiredEvents, wall: number, reducedMotion: boolean, screen?: ScreenInfo): void {
+    if (screen) this.anchor.update(screen);
     this.wall = wall;
     this.dur = reducedMotion ? SHOCK_S_RM : SHOCK_S;
     this.rMax = reducedMotion ? SHOCK_R_RM : SHOCK_R;
@@ -73,12 +83,12 @@ export class ShockRings {
     this.layout();
   }
 
-  /** Start a ring at (x, y) at wall time `wall`. */
+  /** Start a ring at (x, y) (this frame's view su) at wall time `wall`. */
   add(x: number, y: number, wall: number): void {
     const k = this.cursor;
     this.cursor = (k + 1) % SHOCK_CAP;
-    this.xs[k] = Number.isFinite(x) ? x : 0;
-    this.ys[k] = Number.isFinite(y) ? y : 0;
+    this.xs[k] = this.anchor.toWorldX(Number.isFinite(x) ? x : 0);
+    this.ys[k] = this.anchor.toWorldY(Number.isFinite(y) ? y : 0);
     this.at[k] = wall;
     this.layout();
   }
@@ -95,8 +105,8 @@ export class ShockRings {
       if (!(age >= 0 && age < this.dur)) continue;
       const p = age / this.dur;
       const c = this.list[n++];
-      c.x = this.xs[k];
-      c.y = this.ys[k];
+      c.x = this.anchor.toViewX(this.xs[k]);
+      c.y = this.anchor.toViewY(this.ys[k]);
       c.age = age;
       c.p = p;
       c.rMax = this.rMax;

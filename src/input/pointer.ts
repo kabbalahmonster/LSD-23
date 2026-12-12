@@ -7,16 +7,23 @@
  * - Gestures become Intents in the `intents` ring (layout IF; time = audio frame or −1).
  * - Hit-tests use the latest `snapMain` snapshot.
  * - Desktop keys (keys.ts) and wheel are attached here too; right-drag makes a String.
+ * - Navigation (navigation.ts; 26, N1), when a `camera` is given: Map mode (M), Home, desktop right/middle-drag
+ *   and wheel on empty space. It sees each press first; what it takes never reaches the recogniser. Every Intent
+ *   leaves in world su (the writer converts through the camera), and the hit test reads the snapshot moved into
+ *   screen su through the camera. The camera is advanced and published (camRender, camSim) every frame it moves.
  * - Gamepad (gamepad.ts): polled each frame once a pad connects; its two fingers go through the same recogniser.
  * - MIDI in (midi.ts): off until `setOptions({ midi: true })` (the Settings toggle), which asks the browser.
  * - Tilt (tilt.ts): listens while the Gravity law is Tilt; iOS permission on the next user gesture.
  */
 import type { Channels } from '../app/channels';
-import { Intent, SH, TS, TOUCH_STATE_MAX } from '../core/protocol';
+import { Intent, SH, TS, TOUCH_STATE_MAX, SNAP_SIZE } from '../core/protocol';
+import type { Camera } from '../core/camera';
+import { viewSnapshot } from '../core/view';
+import { Navigator, CameraPublisher } from './navigation';
 import { worldSize } from '../core/units';
 import { Recognizer, TouchVis, Phase, type GestureSink } from './recognizer';
-import { KeyController, type HoverInfo } from './keys';
-import { hitTestSnapshot, type Hit } from './hittest';
+import { KeyController, KEY_MAP, type HoverInfo } from './keys';
+import { hitTestSnapshot, newHit, type Hit } from './hittest';
 import { IntentWriter } from './intents';
 import { keyGoesToElement, releaseUiFocus, focusTracker } from './focus';
 import { createHaptics, type Haptics } from './haptics';
@@ -47,6 +54,10 @@ export interface InputListener {
   energy?(): void;
   /** P: full pause toggled from the keyboard. */
   pause?(): void;
+  /** Map mode turned on or off (MAP key, M). */
+  map?(on: boolean): void;
+  /** The field opened (first navigation, or a Cartridge with an open field). */
+  fieldOpened?(): void;
 }
 
 export interface InputOptions extends InputListener {
@@ -58,6 +69,11 @@ export interface InputOptions extends InputListener {
   captureBars?: () => number;
   /** Where to listen for keys (default window). */
   keyTarget?: Window | HTMLElement;
+  /**
+   * The camera onto the field (26, N1). Given: navigation is on, Intents leave in world su, and the camera is
+   * published to `channels.camRender` and `channels.camSim`. Omitted (labs, previews): exactly as before.
+   */
+  camera?: Camera;
 }
 
 export interface InputController {
@@ -67,6 +83,8 @@ export interface InputController {
   readonly haptics: Haptics;
   readonly gamepad: GamepadInput;
   readonly midi: MidiInput;
+  /** Navigation (Map mode, Home, the field), when a camera was given. */
+  readonly nav: Navigator | null;
   /** Send an Intent from UI code: send(Intent.setMacro, macroId, value). */
   send(code: number, ...payload: number[]): void;
   /** One-Finger Mode: arm the next touch(es). 1 String, 2 Void, 0 disarm. */
@@ -82,8 +100,13 @@ export interface InputController {
   detach(): void;
 }
 
+/** A trackpad pinch (ctrl+wheel) sends small deltas: in Map mode it zooms this much faster than the wheel. */
+const TRACKPAD_PINCH = 6;
+
 export function attachInput(canvas: HTMLElement, channels: Channels, opts: InputOptions = {}): InputController {
   const writer = opts.writer ?? new IntentWriter(channels.intents, channels.touch, channels.clock);
+  const camera = opts.camera ?? null;
+  if (camera) writer.camera = camera;
   const haptics: Haptics = typeof opts.haptics === 'object' ? opts.haptics : createHaptics({ enabled: opts.haptics !== false });
   const listeners: InputListener[] = [opts];
   const call = <K extends keyof InputListener>(k: K, ...args: Parameters<NonNullable<InputListener[K]>>): void => {
@@ -100,10 +123,27 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     const s = channels.snapMain.read();
     return s[SH.seq] > 0 ? s : null;
   };
-  const hitTest = (x: number, y: number, out: Hit): boolean => {
+  // The hit test speaks screen su: with an open field it reads the snapshot moved through the camera (scale =
+  // zoom), recomputed only when the snapshot or the camera changed.
+  const viewSnap = camera ? new Float64Array(SNAP_SIZE) : null;
+  let viewSeq = -1;
+  let viewCam = -1;
+  const hitSnapshot = (): Float64Array | null => {
     const s = snapshot();
-    return !!s && hitTestSnapshot(s, x, y, cssW, cssH, out);
+    if (!s || !camera || !viewSnap || !camera.open) return s;
+    if (s[SH.seq] !== viewSeq || publisher!.version !== viewCam) {
+      viewSnapshot(s, viewSnap, camera, camera.zoom);
+      viewSeq = s[SH.seq];
+      viewCam = publisher!.version;
+    }
+    return viewSnap;
   };
+  const hitTest = (x: number, y: number, out: Hit): boolean => {
+    const s = hitSnapshot();
+    return !!s && hitTestSnapshot(s, x, y, cssW, cssH, out, camera && camera.open ? camera.zoom : 1);
+  };
+  const navHit = newHit();
+  const overObject = (x: number, y: number): boolean => hitTest(x, y, navHit);
 
   const first = (x: number, y: number): void => {
     if (started) return;
@@ -127,7 +167,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
   const rec = new Recognizer(sink, { width: cssW, height: cssH, hitTest, nextHandle: writer.nextHandle });
   const keys = new KeyController(
     sink,
-    { width: cssW, height: cssH, hitTest, snapshot, nextHandle: writer.nextHandle, captureBars: () => captureFn() },
+    { width: cssW, height: cssH, hitTest, snapshot, nextHandle: writer.nextHandle, captureBars: () => captureFn(), camera: () => camera },
     {
       toggleDeck: () => call('toggleDeck'),
       xray: () => call('xray'),
@@ -145,6 +185,37 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
   /** Full pause: the void takes no gestures, so nothing queues to fire on resume. */
   let paused = false;
   let buttonCrunch = false;
+
+  // ── navigation (26, N1) ──
+  const nav = camera
+    ? new Navigator(camera, writer, {
+        map: (on) => call('map', on),
+        opened: () => call('fieldOpened'),
+      })
+    : null;
+  const publisher = camera ? new CameraPublisher([channels.camRender, channels.camSim]) : null;
+  if (camera) publisher!.publish(camera, true);
+  /** Desktop keys that make matter: swallowed while Map mode is lit (26: no matter until you leave it). */
+  const MATTER_KEYS = new Set<string>(['pulse', 'sparks', 'mass', 'stream', 'pulsar', 'string', 'void']);
+  /**
+   * Navigation keys (26): M toggles Map mode, Home goes Home; while Map mode is lit the matter keys are swallowed.
+   * `,` and `.` are kept for rotation (N2). Returns true when the key was navigation's.
+   */
+  const navKey = (e: KeyboardEvent): boolean => {
+    if (!nav || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.code === 'KeyM') {
+      if (!e.repeat) nav.toggleMap();
+      return true;
+    }
+    // A focused control that used Home itself (a slider going to its minimum) keeps it.
+    if (e.code === 'Home') {
+      if (e.defaultPrevented) return false;
+      nav.home();
+      return true;
+    }
+    const action = (KEY_MAP as Record<string, string>)[e.code];
+    return nav.map && action !== undefined && MATTER_KEYS.has(action);
+  };
 
   // ── external controllers (all Intents a finger can already send: rule 11) ──
   const activityAt = (): void => {
@@ -223,6 +294,14 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     } catch {
       /* synthetic events */
     }
+    const mouse = e.pointerType === 'mouse';
+    // Navigation sees the press first: Map mode takes every press; a right/middle press on empty space pans.
+    if (nav && (nav.map || (mouse && (e.button === 1 || e.button === 2))) && nav.wantsDown(mouse, e.button, !nav.map && overObject(x, y))) {
+      nav.down(e.pointerId, x, y, e.timeStamp);
+      first(x, y);
+      call('activity', x, y);
+      return;
+    }
     if (e.pointerType === 'mouse' && e.button === 2) {
       // Right-drag: String from press to release. Still an instant contact.
       sink.contact!(e.pointerId, x, y, 0.7);
@@ -237,6 +316,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
 
   const onMove = (e: PointerEvent): void => {
     const { x, y } = local(e);
+    if (nav?.move(e.pointerId, x, y, e.timeStamp)) return;
     if (e.pointerType === 'mouse') keys.mouseMove(x, y, e.timeStamp, e.buttons);
     if (rightDrag && rightDrag.id === e.pointerId) {
       rightDrag.x = x;
@@ -256,6 +336,10 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
 
   const onUp = (e: PointerEvent): void => {
     const { x, y } = local(e);
+    if (nav?.up(e.pointerId, x, y, e.timeStamp)) {
+      call('activation');
+      return;
+    }
     if (rightDrag && rightDrag.id === e.pointerId) {
       const r = rightDrag;
       rightDrag = null;
@@ -271,6 +355,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
   };
 
   const onCancel = (e: PointerEvent): void => {
+    if (nav?.cancel(e.pointerId, e.timeStamp)) return;
     if (rightDrag && rightDrag.id === e.pointerId) rightDrag = null;
     rec.cancel(e.pointerId, e.timeStamp);
     writeTouchState();
@@ -280,6 +365,16 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
   const onWheel = (e: WheelEvent): void => {
     const { x, y } = local(e);
     const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+    if (nav && !paused) {
+      // Map mode: the wheel (and a trackpad pinch, which arrives as ctrl+wheel) zooms anywhere. Otherwise the
+      // plain wheel on empty space zooms; on an object it keeps its meaning (keys.wheel).
+      const zoomed = nav.map ? nav.wheel(x, y, e.ctrlKey ? dy * TRACKPAD_PINCH : dy, e.timeStamp, false) : !e.ctrlKey && nav.wheel(x, y, dy, e.timeStamp, overObject(x, y));
+      if (zoomed) {
+        e.preventDefault();
+        first(x, y);
+        return;
+      }
+    }
     if (keys.wheel(x, y, dy, e.ctrlKey, e.timeStamp) || e.ctrlKey) e.preventDefault();
   };
   const onLeave = (): void => keys.mouseLeave();
@@ -293,6 +388,14 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     // A UI control already acted on this Space/Enter (an Inspector arrow): the world doesn't get it too.
     if (e.defaultPrevented && (e.code === 'Space' || e.code === 'Enter')) return;
     if (e.code === 'Escape') return;
+    if (nav && !paused && navKey(e)) {
+      e.preventDefault();
+      first(-1, -1);
+      call('activity', -1, -1);
+      tilt.activation();
+      call('activation');
+      return;
+    }
     const handled = keys.keyDown(e.code, e.timeStamp, e.repeat, { ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey });
     if (handled) {
       e.preventDefault();
@@ -313,6 +416,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     writeTouchState();
   };
   const onBlur = (): void => {
+    nav?.releaseAll();
     keys.releaseAll(performance.now());
     gamepad.releaseAll(performance.now());
     writeTouchState();
@@ -354,6 +458,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     cssW = Math.max(1, rect.width);
     cssH = Math.max(1, rect.height);
     world = worldSize(cssW, cssH);
+    camera?.setScreen(cssW, cssH);
     rec.setView(cssW, cssH);
     keys.setView(cssW, cssH);
     gamepad.mapper.setView(cssW, cssH);
@@ -365,8 +470,14 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
 
   // ── time-based transitions: Charging growth, Inspect, Crunch hold, held keys ──
   let raf = 0;
+  let lastT = -1;
   const frame = (): void => {
     const t = performance.now();
+    if (nav && camera) {
+      nav.tick(t, lastT >= 0 ? (t - lastT) / 1000 : 0);
+      publisher!.publish(camera);
+    }
+    lastT = t;
     gamepad.poll(t);
     rec.tick(t);
     keys.tick(t);
@@ -387,6 +498,7 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
     haptics,
     gamepad,
     midi,
+    nav,
     send: (code, ...payload) => void writer.send(code, writer.nextHandle(), ...payload),
     arm: (kind) => rec.arm(kind),
     setCrunchHeld: (held) => {
@@ -399,7 +511,10 @@ export function attachInput(canvas: HTMLElement, channels: Channels, opts: Input
       if (o.captureBars) captureFn = o.captureBars;
       if (o.oneFinger === false && rec.armed) rec.arm(0);
       if (o.midi !== undefined) midi.enable(o.midi);
-      if (o.paused !== undefined) paused = o.paused;
+      if (o.paused !== undefined) {
+        paused = o.paused;
+        if (nav) nav.paused = o.paused;
+      }
     },
     subscribe: (l) => {
       listeners.push(l);

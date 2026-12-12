@@ -23,10 +23,12 @@
 import { SH, OF, OE, VF, EF, Evt, EVT_SLOT, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE } from '../../../core/protocol';
 import { Kind, Flag } from '../../../core/types';
 import { VState, Visitor } from '../../../visitors/types';
-import type { VideoFrame } from '../types';
+import type { VideoFrame, ScreenInfo } from '../types';
+import { PixelLattice, ShockFollow, followPoints, shiftGrid } from '../pixel-camera';
 import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { FrameSignals, hash01 } from '../signals';
+import { homeInView, seamCell, seamImages } from '../view-anchor';
 import { PAT, PITCH_PATTERNS, ROW_DEAD, ROW_INVERT, SILT_ROW_SLOTS, type SiltTable } from './table';
 
 /** Pixels along the short side (17: about 144). */
@@ -62,9 +64,29 @@ export class SiltLcd {
 
   w = 0;
   h = 0;
-  readonly k = SILT_PX;
+  /** LCD pixels per view su (144 at Home). */
+  k: number = SILT_PX;
   x0 = 0;
   yTop = 0;
+  /** The camera (26, N1): LCD dots at whole-number sizes on a world-anchored lattice (pixel-camera.ts). */
+  readonly lat = new PixelLattice(SILT_PX);
+  private readonly shockFollow = new ShockFollow();
+  /** The world's centre (Home) in this frame's view: where the Bang lands (26 N1, rule 1). */
+  private readonly homeV = { x: 0, y: 0 };
+  /** Ring copies across the field's seam (view-anchor.ts): offsets (su), the copy being drawn, its cell's half-size (px). */
+  private readonly seam = new Float64Array(18);
+  private readonly seamHalf: [number, number] = [0, 0];
+  private seamOx = 0;
+  private seamOy = 0;
+  private clipHx = 0;
+  private clipHy = 0;
+  /** Away from Home: the lattice phase of the dither (0..3), so patterns scroll with the world. 0 at Home. */
+  private ox = 0;
+  private oy = 0;
+  /** The panic sweep's centre follows the world (FrameSignals stores it in the view of the frame it started). */
+  private panicOX = 0;
+  private panicOY = 0;
+  private lastPanicAge = Infinity;
 
   /** Raster (this frame): light, pattern owner, its intensity and roughness, Visitor mask, Void lock. */
   lum = new Float32Array(1);
@@ -104,11 +126,46 @@ export class SiltLcd {
   private glitch = 0;
 
   resize(worldW: number, worldH: number): void {
+    this.k = SILT_PX;
+    this.ox = this.oy = 0;
     const w = Math.max(1, Math.ceil(worldW * this.k - 1e-6));
     const h = Math.max(1, Math.ceil(worldH * this.k - 1e-6));
     this.x0 = -w / (2 * this.k);
     this.yTop = h / (2 * this.k);
-    if (w === this.w && h === this.h) return;
+    this.alloc(w, h);
+  }
+
+  /**
+   * Lay the LCD for this frame's screen and camera (26, N1). At Home: exactly `resize`. Away from it: dots are 1, 2
+   * or 3 times their Home size on a lattice fixed to the world. The dither patterns scroll with the world, and what
+   * the controller last wrote and the crystal itself shift with it (the LCD's hardware scroll), so a pan doesn't
+   * smear the whole glass; newly uncovered dots arrive through the 23-rows-a-tick refresh like any other change.
+   * The row drivers, the refresh scan and the stuck pixels belong to the glass and stay put.
+   */
+  place(sc: ScreenInfo): void {
+    const L = this.lat;
+    L.update(sc);
+    homeInView(sc, this.homeV);
+    followPoints(this.specks, SPECKS, SPECK_F, L.dx, L.dy);
+    if (L.home) {
+      this.resize(sc.worldW, sc.worldH);
+      return;
+    }
+    this.k = L.k;
+    this.x0 = L.x0;
+    this.yTop = L.yTop;
+    this.ox = L.ix & 3;
+    this.oy = L.iy & 3;
+    if (!this.alloc(L.w, L.h) && L.kept && (L.shiftX !== 0 || L.shiftY !== 0)) {
+      shiftGrid(this.latched, this.w, this.h, L.shiftX, L.shiftY);
+      shiftGrid(this.latchedVis, this.w, this.h, L.shiftX, L.shiftY);
+      shiftGrid(this.disp, this.w, this.h, L.shiftX, L.shiftY);
+    }
+  }
+
+  /** (Re)allocate the buffers for w × h; false if they were already that size. */
+  private alloc(w: number, h: number): boolean {
+    if (w === this.w && h === this.h) return false;
     this.w = w;
     this.h = h;
     const n = w * h;
@@ -124,6 +181,7 @@ export class SiltLcd {
     this.disp = new Float32Array(n);
     this.out = new Uint8Array(n * 2);
     this.scan = 0;
+    return true;
   }
 
   px(x: number): number {
@@ -136,7 +194,14 @@ export class SiltLcd {
   // ───────────────────────── frame ─────────────────────────
 
   build(f: VideoFrame, table: SiltTable, sig: FrameSignals): void {
-    this.resize(f.screen.worldW, f.screen.worldH);
+    this.place(f.screen);
+    this.shockFollow.apply(sig.shock, this.lat.dx, this.lat.dy);
+    if (!(sig.panicAge >= this.lastPanicAge)) this.panicOX = this.panicOY = 0;
+    else {
+      this.panicOX -= this.lat.dx;
+      this.panicOY -= this.lat.dy;
+    }
+    this.lastPanicAge = sig.panicAge;
     this.lum.fill(0);
     this.patI.fill(0);
     this.vis.fill(0);
@@ -247,17 +312,38 @@ export class SiltLcd {
           const dx = x + 0.5 - cx;
           const d = Math.sqrt(dx * dx + dy * dy);
           if (Math.abs(d - R) > t * 0.5 + 0.35) continue;
+          // A copy across the seam keeps to its own cell, where it's the nearest copy (26 N1).
+          if (this.clipHx > 0 && (Math.abs(dx) > this.clipHx || Math.abs(dy) > this.clipHy)) continue;
           if (dotted && ((Math.floor(Math.atan2(dy, dx) * R * 0.5) & 1) !== 0)) continue;
           let k = I;
           if (interf) {
-            const wx = this.x0 + (x + 0.5) / this.k;
-            const wy = this.yTop - (y + 0.5) / this.k;
+            const wx = this.x0 + (x + 0.5) / this.k - this.seamOx;
+            const wy = this.yTop - (y + 0.5) / this.k - this.seamOy;
             k *= 0.12 + 0.88 * interferenceFactor(wx, wy, A[0], A[1], A[2], A[3], A[4]);
           }
           this.add(x, y, k, pat, rough);
         }
       }
     }
+  }
+
+  /**
+   * Ring copies across the field's seam (26 N1: wavefronts wrap with the field): list the copies of a ring at view
+   * (x, y) su reaching `reach` su that show in the view. One, at (0, 0) and unclipped, while the field is closed.
+   */
+  private seamBegin(sc: ScreenInfo, x: number, y: number, reach: number): number {
+    seamCell(sc, this.seamHalf);
+    return seamImages(x, y, reach, sc, this.seam);
+  }
+  /** Draw copy `i` next: its offset (su; x right, y up), and its cell as the clip in LCD px (none while closed). */
+  private seamAt(i: number): void {
+    this.seamOx = this.seam[2 * i];
+    this.seamOy = this.seam[2 * i + 1];
+    this.clipHx = this.seamHalf[0] * this.k;
+    this.clipHy = this.seamHalf[1] * this.k;
+  }
+  private seamEnd(): void {
+    this.seamOx = this.seamOy = this.clipHx = this.clipHy = 0;
   }
 
   private line(ax: number, ay: number, bx: number, by: number, I0: number, I1: number, pat: number, rough: number, thick = 0, visitor = false): void {
@@ -308,11 +394,19 @@ export class SiltLcd {
         if (s[o + OF.kind] !== Kind.Pulsar) continue;
         const anchor = (s[o + OF.flags] & Flag.Anchor) !== 0;
         const kmax = anchor ? 9 : 4;
-        for (let k = 1; k <= kmax; k++) {
-          const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
-          const I = (ringA * (anchor ? 0.2 : 0.13) * (k % bpb === 0 ? 1.5 : 1) * (1 + near * 1.6)) / (1 + k * 0.12);
-          this.ring(this.px(s[o + OF.x]), this.py(s[o + OF.y]), k * spacing * this.k, 1, I * 0.55, PAT.bayer, 0, false);
+        // Wavefronts wrap with the field: each copy across the seam that reaches the view (one while closed).
+        const qx = s[o + OF.x];
+        const qy = s[o + OF.y];
+        const copies = this.seamBegin(f.screen, qx, qy, kmax * spacing + 2 / this.k);
+        for (let ci = 0; ci < copies; ci++) {
+          this.seamAt(ci);
+          for (let k = 1; k <= kmax; k++) {
+            const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
+            const I = (ringA * (anchor ? 0.2 : 0.13) * (k % bpb === 0 ? 1.5 : 1) * (1 + near * 1.6)) / (1 + k * 0.12);
+            this.ring(this.px(qx + this.seamOx), this.py(qy + this.seamOy), k * spacing * this.k, 1, I * 0.55, PAT.bayer, 0, false);
+          }
         }
+        this.seamEnd();
       }
     }
     interferencePartners(s, n, this.partner);
@@ -323,7 +417,7 @@ export class SiltLcd {
     this.drawSpecks(f, motion);
     // The panic sweep and the Bang's shockwave.
     if (sig.panicAge >= 0 && sig.panicAge < 2) {
-      this.ring(this.px(sig.panicX), this.py(sig.panicY), sig.panicAge * PANIC_SPEED * this.k, 2, 1.1 * (1 - sig.panicAge / 2), PAT.coarse, 0, false);
+      this.ring(this.px(sig.panicX + this.panicOX), this.py(sig.panicY + this.panicOY), sig.panicAge * PANIC_SPEED * this.k, 2, 1.1 * (1 - sig.panicAge / 2), PAT.coarse, 0, false);
     }
     // Annihilation: a smeared dither ring. A rough, thick outline with a dotted trail smeared inside it (the slow
     // crystals drag it), by shape, never a fill. Ramped and faded (Safe Light).
@@ -338,7 +432,9 @@ export class SiltLcd {
     }
     if (sig.bangAge >= 0 && sig.bangAge < 1.8) {
       const fade = Math.pow(1 - sig.bangAge / 1.8, 2);
-      this.ring(this.px(0), this.py(0), sig.bangAge * 1.45 * this.k, 3, (f.safeLight ? 0.9 : 1.3) * fade, PAT.bayer, 0, false);
+      // Centred on the world's centre (Home), where the World throws matter from, at its world size (26 N1, rule 1).
+      // Off screen, the part that reaches the view comes in from Home's direction. The bloom stays screen-wide.
+      this.ring(this.px(this.homeV.x), this.py(this.homeV.y), sig.bangAge * 1.45 * this.k, 3, (f.safeLight ? 0.9 : 1.3) * fade, PAT.bayer, 0, false);
       // The Bang's bloom: the whole screen is written at once, so it rolls down as a band (17).
       const flood = sig.bangAge < 0.9 ? Math.exp(-sig.bangAge * 4) * (f.safeLight ? 0.3 : 0.5) : 0;
       if (flood > 0.01) for (let i = 0; i < this.lum.length; i++) if (!this.lock[i]) {
@@ -410,11 +506,19 @@ export class SiltLcd {
           interf = true;
         }
         const R = rad * K;
-        this.ring(cx, cy, R, kick && strikes ? 2.2 : 1.1, Ip, pat, rough, !strikes, interf);
-        if (snare && strikes) this.ring(cx, cy, R - 2.2, 1, Ip * 0.8, pat, rough, false, interf);
         // Echo → ghost rings trailing inside.
         const ghosts = echo ? 2 : sig.echoes > 0 && strikes ? 1 : 0;
-        for (let k = 1; k <= ghosts; k++) this.ring(cx, cy, R - 2.5 * k - 0.5, 1, Ip * Math.pow(0.4, k), PAT.fine, 0, true, interf);
+        // Across the seam too (an echo's origin is a mirror image outside the world: it doesn't wrap).
+        const copies = echo ? 1 : this.seamBegin(f.screen, s[o + OF.x], s[o + OF.y], rad + 3 / K);
+        for (let ci = 0; ci < copies; ci++) {
+          if (!echo) this.seamAt(ci);
+          const qx = cx + this.seamOx * K;
+          const qy = cy - this.seamOy * K;
+          this.ring(qx, qy, R, kick && strikes ? 2.2 : 1.1, Ip, pat, rough, !strikes, interf);
+          if (snare && strikes) this.ring(qx, qy, R - 2.2, 1, Ip * 0.8, pat, rough, false, interf);
+          for (let k = 1; k <= ghosts; k++) this.ring(qx, qy, R - 2.5 * k - 0.5, 1, Ip * Math.pow(0.4, k), PAT.fine, 0, true, interf);
+        }
+        this.seamEnd();
         break;
       }
       case Kind.Spark: {
@@ -693,7 +797,8 @@ export class SiltLcd {
     const P = table.patterns;
     const tick = sig.tick;
     for (let y = 0; y < H; y++) {
-      const ry = (y & 3) * 4;
+      const ry = ((y + this.oy) & 3) * 4;
+      const ox = this.ox;
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
         const v = this.lum[i] * 3;
@@ -701,7 +806,7 @@ export class SiltLcd {
           this.shade[i] = 0;
           continue;
         }
-        let thr = P[this.pat[i] * 16 + ry + (x & 3)];
+        let thr = P[this.pat[i] * 16 + ry + ((x + ox) & 3)];
         const r = this.rough[i];
         if (r > 8) thr += (hash01(x, y, tick) - thr) * (r / 255) * 0.85;
         const sh = Math.floor(v + thr);

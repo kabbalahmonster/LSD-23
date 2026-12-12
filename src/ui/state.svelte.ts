@@ -150,6 +150,16 @@ export const ui = $state({
   shakePeak: 0,
   /** The rollback slot (ticket #0184): the universe a shared link replaced, if one is kept. */
   rollback: null as { title: string; catalogue: string } | null,
+
+  // ── Navigable space (26, N1) ──
+  /** Map mode is lit (MAP key, M): one finger pans, a pinch zooms, a double-tap goes Home; no matter is made. */
+  map: false,
+  /** The field is open (the player has navigated): 3 × 3 home screens. */
+  fieldOpen: false,
+  /** The camera is away from Home (centre, 1×): the HOME key shows. */
+  camAway: false,
+  /** Camera zoom, rounded to 0.01 (the Inspector ring clears zoomed objects). */
+  zoom: 1,
 });
 
 /** Functions the bridge installs (kept out of $state). */
@@ -187,6 +197,10 @@ export const actions = {
   showFault: (_kind: FaultKind, _detail?: string): void => {},
   /** Swap the rollback slot back in (wired by main). */
   rollback: (): void => {},
+  /** Map mode on or off (MAP key; M on desktop). Turning it on opens the field. */
+  setMap: (_on: boolean): void => {},
+  /** HOME: back to the centre at 1× over half a second. */
+  home: (): void => {},
 };
 
 /** Is this panel open (single corner panel, or docked on the Workbench)? */

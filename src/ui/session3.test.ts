@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ghostsFromMasks, addStep, editStep, removeStep, nextBars, UndoOffer, UNDO_OFFER_MS, workbenchActive, shouldShowBoot, BOOT_GRACE_MS, clock, FLIGHT_STEPS_MAX, dimensionLanded, landingWaitMs } from './groove';
-import { consoleName, bootText, dropSocket, faultText, hackLibrary, kitChip, kitNames, swapIntents, SOUND_CHIPS, VIDEO_CHIPS, chipInfo } from './bay';
+import { consoleName, bootText, dropSocket, faultText, hackLibrary, kitChip, kitNames, swapIntents, SOUND_CHIPS, VIDEO_CHIPS, chipInfo, chipAbbr, trayRows } from './bay';
+import { isSoundChipBuilt } from '../chips/sound';
 import { labelPlan, warrantyLine, cartHash, catalogueOf } from './label';
 import { cleanTitle, labelled, listLibrary, saveToLibrary, shareCartridge, reachOf, readCartridgeFile, fileName, type CartStore } from './cartridges';
 import { validateCartridge, serializeCartridge, cartridgeFits, CartridgeError, type Cartridge } from '../storage/cartridge';
@@ -97,9 +98,23 @@ describe('Workbench and boot gating', () => {
 });
 
 describe('Hardware Bay data', () => {
-  it('catalogues all 14 chips and names the consoles', () => {
-    expect(SOUND_CHIPS).toHaveLength(7);
-    expect(VIDEO_CHIPS).toHaveLength(7);
+  it('catalogues all 28 chips, two rows of seven a kind (28), and names the consoles', () => {
+    expect(SOUND_CHIPS).toHaveLength(14);
+    expect(VIDEO_CHIPS).toHaveLength(14);
+    for (const list of [SOUND_CHIPS, VIDEO_CHIPS]) {
+      expect(list.map((c) => c.id)).toEqual(Array.from({ length: 14 }, (_, i) => i));
+      // Three letters each, none shared within a kind (28: HLL, MRQ, PRS, SVE where the first three would clash).
+      expect(new Set(list.map(chipAbbr)).size).toBe(14);
+      for (const c of list) expect(chipAbbr(c)).toMatch(/^[A-Z]{3}$/);
+      expect(new Set(list.map((c) => c.part)).size).toBe(14);
+      for (const c of list) expect(c.part).toMatch(/^LSD-[A-Z0-9]{2}23$/);
+    }
+    expect(chipInfo('sound', SoundChipId.Cantor)?.part).toBe('LSD-AD23');
+    expect(chipInfo('video', VideoChipId.Marquee)?.part).toBe('LSD-BL23');
+    expect(chipAbbr(chipInfo('video', VideoChipId.Hall)!)).toBe('HLL');
+    expect(chipAbbr(chipInfo('sound', SoundChipId.Sieve)!)).toBe('SVE');
+    expect(chipAbbr(chipInfo('video', VideoChipId.Press)!)).toBe('PRS');
+    expect(chipAbbr(chipInfo('video', VideoChipId.Marquee)!)).toBe('MRQ');
     expect(chipInfo('video', VideoChipId.Glyph)?.name).toBe('Glyph');
     expect(consoleName(SoundChipId.Halcyon, -1, VideoChipId.Nebula)).toBe('Model 23');
     expect(consoleName(SoundChipId.Sparrow, -1, VideoChipId.Silt)).toBe('Pocket');
@@ -361,7 +376,7 @@ describe('Console startup screens (15, 18)', () => {
 
 describe('every chip has its own Hack Library', () => {
   it('no chip shows another family\'s tricks', () => {
-    const libs = SOUND_CHIPS.map((c) => hackLibrary(c.id));
+    const libs = SOUND_CHIPS.filter((c) => isSoundChipBuilt(c.id)).map((c) => hackLibrary(c.id));
     expect(new Set(libs).size).toBe(7);
     for (const l of libs) expect(l.length).toBeGreaterThan(2);
   });

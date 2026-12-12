@@ -88,8 +88,12 @@ const STREAM_HIT_PENALTY = 1e6;
 /**
  * Nearest grabbable object under (xPx, yPx), or failing that a Pulsar dial band.
  * Returns false (out untouched beyond `id = -1`) when the touch lands on empty space.
+ *
+ * Navigable space (26, N1): `snap` may be a view snapshot in screen su (src/core/view.ts viewSnapshot with
+ * scale = zoom); `zoom` then scales the sizes that are fixed in world su (a Pulsar's core, a Visitor's default
+ * size, the Surveyor's marker ring). Pads and reaches stay in px, the same at every zoom.
  */
-export function hitTestSnapshot(snap: Float64Array, xPx: number, yPx: number, cssW: number, cssH: number, out: Hit): boolean {
+export function hitTestSnapshot(snap: Float64Array, xPx: number, yPx: number, cssW: number, cssH: number, out: Hit, zoom = 1): boolean {
   out.id = -1;
   out.marker = -1;
   const n = Math.min(snap[SH.objectCount] | 0, SNAP_MAX_OBJECTS);
@@ -163,13 +167,13 @@ export function hitTestSnapshot(snap: Float64Array, xPx: number, yPx: number, cs
     }
 
     if (kind === Kind.Visitor && (snap[o + OE.visitor.type] | 0) === Visitor.Surveyor) {
-      const s = markerHit(snap, o, xPx, yPx, short, hw, hh, pad, best, out);
+      const s = markerHit(snap, o, xPx, yPx, short, hw, hh, pad, best, out, zoom);
       if (s < best) best = s;
     }
 
     let visR: number;
-    if (kind === Kind.Pulsar) visR = G.pulsarCoreSu * short;
-    else if (kind === Kind.Visitor) visR = (snap[o + OF.radius] || G.visitorDefaultSu) * short;
+    if (kind === Kind.Pulsar) visR = G.pulsarCoreSu * zoom * short;
+    else if (kind === Kind.Visitor) visR = (snap[o + OF.radius] || G.visitorDefaultSu * zoom) * short;
     else visR = snap[o + OF.radius] * short;
 
     const dx = xPx - cx;
@@ -227,15 +231,15 @@ export function hitTestSnapshot(snap: Float64Array, xPx: number, yPx: number, cs
  * any other object (+0.5 px), so the Surveyor sitting on a marker is still grabbed as itself.
  * Writes `out` and returns the score when it beats `best`; else returns Infinity.
  */
-function markerHit(snap: Float64Array, o: number, xPx: number, yPx: number, short: number, hw: number, hh: number, pad: number, best: number, out: Hit): number {
+function markerHit(snap: Float64Array, o: number, xPx: number, yPx: number, short: number, hw: number, hh: number, pad: number, best: number, out: Hit, zoom = 1): number {
   const marks = ((snap[o + OF.e4] | 0) | (snap[o + OF.e5] | 0)) & 0xffff;
   if (!marks) return Infinity;
   const po = findObject(snap, snap[o + OE.visitor.target]);
   if (po < 0 || snap[po + OF.kind] !== Kind.Pulsar || (snap[po + OF.flags] | 0) & Flag.Dying) return Infinity;
   const pcx = snap[po + OF.x] * short + hw;
   const pcy = hh - snap[po + OF.y] * short;
-  const ringPx = VT.markerSu * short;
-  const visR = VT.markerVisSu * short;
+  const ringPx = VT.markerSu * zoom * short;
+  const visR = VT.markerVisSu * zoom * short;
   let won = Infinity;
   for (let st = 0; st < STEPS; st++) {
     if (!((marks >> st) & 1)) continue;

@@ -186,10 +186,11 @@ export async function createAudioEngine(channels: Channels, mem: MemoryInit, opt
     finish(ring.dropped());
   };
 
-  /** Fallback transport: a filled 16-bit block. Copied, and the original transferred straight back to the pool. */
+  /** Fallback transport: a filled 16-bit block. Copied, and the original view transferred straight back to the pool. */
   const recBlock = (buf: Int16Array, frames: number) => {
     if (accepting && !sink.capped && sink.push(buf.slice(0, frames * 2), frames)) capped();
-    if (buf.length === REC_CHUNK_FRAMES * 2) node.port.postMessage(buf.buffer, [buf.buffer]);
+    // The view itself, bare: the worklet takes it back into its pool as it is, without making one of its own (rule 4).
+    if (buf.length === REC_CHUNK_FRAMES * 2) node.port.postMessage(buf, [buf.buffer]);
   };
   node.port.onmessage = (e: MessageEvent) => {
     if (isRecBlock(e.data)) return recBlock(new Int16Array(e.data), REC_CHUNK_FRAMES);

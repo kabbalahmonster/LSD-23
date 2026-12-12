@@ -3,8 +3,8 @@
  * rules end to end, Pressure 4 with the Keeper's kick, the Bang, rim memory, and a 23-Style smoke run.
  */
 import { describe, it, expect } from 'vitest';
-import { Harness, ScriptBuilder, standardScript, crowdedScript, runCombo, runCorrupted, keeperVerdict, loudnessInSpec, CEILING, type HarnessResult, type KickCheck } from './harness';
-import { Evt, Op, RF } from '../../src/core/protocol';
+import { Harness, ScriptBuilder, standardScript, crowdedScript, quietTailBars, QUIET_BARS, runCombo, runCorrupted, keeperVerdict, loudnessInSpec, CEILING, type HarnessResult, type KickCheck } from './harness';
+import { Evt, Intent, Op, RF } from '../../src/core/protocol';
 import { Kind, Role, ROLE_COUNT, ROLE_NAMES, SoundChipId } from '../../src/core/types';
 import { DAC_BASE, DAC_PAGE } from '../../src/memory/map';
 
@@ -213,4 +213,43 @@ describe('the Keeper verdict (24 Not silent; 13: "the Keeper can be shaken" at D
   it('a long silence fails even when most kicks are heard', () => {
     expect(keeperVerdict(kicks('H'.repeat(60) + '-'.repeat(9) + 'H', true), BAR).ok).toBe(false);
   });
+});
+
+describe('a short crawl ends quietly (open issue 5: --bars 8 "leak")', () => {
+  const PANIC = Intent.panic;
+  it('at 23 bars (and 12 for the crowded run) quietEnd changes nothing', () => {
+    expect(standardScript(23, 1, true)).toEqual(standardScript(23, 1));
+    expect(standardScript(23, 0, true)).toEqual(standardScript(23, 0));
+    expect(crowdedScript(0.33, 12, true)).toEqual(crowdedScript(0.33, 12));
+    expect(quietTailBars(23)).toBe(0);
+    // The Panic 3 bars before the end comes after the whole performance from 22 bars up.
+    const last = Math.max(...standardScript(23).filter((s) => s.code !== PANIC).map((s) => s.beat));
+    expect(22 * 4 - 12).toBeGreaterThanOrEqual(last);
+    expect(quietTailBars(22)).toBe(0);
+    expect(21 * 4 - 12).toBeLessThan(last);
+    expect(quietTailBars(21)).toBe(QUIET_BARS);
+  });
+  it('at 8 bars the performance plays its 8 bars, then the Panic, and nothing starts after it', () => {
+    const busy = standardScript(8);
+    const quiet = standardScript(8, 1, true);
+    expect(busy.find((s) => s.code === PANIC)!.beat).toBe(20); // the busy version panics mid-performance and plays on
+    expect(busy.some((s) => s.beat > 20 && s.code !== PANIC)).toBe(true);
+    expect(quiet.find((s) => s.code === PANIC)!.beat).toBe(32);
+    expect(quiet.filter((s) => s.beat >= 32 && s.code !== PANIC)).toEqual([]);
+    // Everything the busy version starts before beat 32 is kept, every gesture whole.
+    const before = (sc: typeof busy) => sc.filter((s) => s.beat < 32 && s.code !== PANIC);
+    expect(before(quiet)).toEqual(before(busy).filter((s) => !busy.some((t) => t.handle && t.handle === s.handle && t.beat >= 32)));
+    expect(quietTailBars(8)).toBe(QUIET_BARS);
+    const crowd = crowdedScript(0.33, 8, true);
+    expect(crowd.filter((s) => s.beat >= 28 && s.code !== PANIC)).toEqual([]);
+  });
+  it('an 8-bar crawl run (slot 5, the audit F3 case) leaves no units, chip voices or Governor voices', () => {
+    const r = runCombo(5, SoundChipId.Halcyon, standardScript(8, 1, true), 8, { log: true }, 2 + quietTailBars(8));
+    expectValid(r);
+    expect(r.unitsAtEnd).toBe(0);
+    expect(r.chipVoicesAtEnd).toBe(0);
+    expect(r.governorVoicesAtEnd).toBe(0);
+    // The quiet bars added for that are left out of the (ungated) loudness, so it's judged as the 23-bar run's is.
+    expect(loudnessInSpec(r.lufs)).toBe(true);
+  }, 120000);
 });

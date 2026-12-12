@@ -45,7 +45,7 @@ import type { FlashWriter } from '../core/sim-contract';
 import type { Transport } from '../core/transport';
 import { HDR, MEM_SIZE, PATCH_A, PATCH_B, PALETTE_BASE, PALETTE_BYTES, PALETTE_COLOURS, PROGRAM_BASE, PROGRAM_SLOT_BYTES, STYLE_A, STYLE_B, DAC_BASE, DAC_PAGE, DAC_PAGES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from './map';
 import { L, LAWS_BASE } from './tables';
-import { ENERGY_BASE, ENERGY_END } from './energies';
+import { ENERGY_BASE, ENERGY_END, ENERGY_ROW2_BASE, ENERGY_ROW2_END } from './energies';
 import { decUnit } from './decode';
 import type { WorkingMemory } from './working-memory';
 import { G, GOV_END, SR, STYLE_RECORD_BYTES, SCALE_SLOT, decMaxCorruption, decHealMul } from '../governor/tables';
@@ -191,7 +191,7 @@ export const ZONES: readonly Zone[] = [
   zone('governor', [[G.grid, G.beatsPerBar], [G.key, GOV_END]], 4, LL.Feral, 2),
   zone('scratch', [[SCRATCH_SHARED_DELTA + SCRATCH_SHARED_DELTA_BYTES, MEM_SIZE]], 4, LL.Feral, 1, false),
   // Stream energy recipes (27): a garbled energy moves and sounds stranger, and heals like the Laws.
-  zone('energies', [[ENERGY_BASE, ENERGY_END]], 3, LL.Drift, 0.5),
+  zone('energies', [[ENERGY_BASE, ENERGY_END], [ENERGY_ROW2_BASE, ENERGY_ROW2_END]], 3, LL.Drift, 0.5),
 ];
 
 /** True if a zone can be hit at this stage and Leash level. */

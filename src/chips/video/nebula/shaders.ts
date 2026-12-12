@@ -20,12 +20,26 @@ uniform vec2 uWorld;
 uniform float uDecay;
 uniform vec4 uVoids[4];
 uniform int uVoidN;
+// The camera (26 N1; only while the field is open): uRemap maps this frame's uv to where that point of the world was
+// in the source's layout (xy scale, zw offset); nothing comes in from outside it, and the margin band fades.
+uniform int uOpen;
+uniform vec4 uRemap;
+uniform float uMarginUv;
+uniform float uEdgeKeep;
 in vec2 vUv;
 out vec4 o;
 void main() {
   vec2 v = texture(uVel, vUv).xy;
   vec2 c = vUv - uDt * v / uWorld;
-  vec4 s = uDecay * texture(uSrc, c);
+  vec4 s;
+  if (uOpen == 1) {
+    vec2 pc = c * uRemap.xy + uRemap.zw;
+    float inside = step(0.0, pc.x) * step(pc.x, 1.0) * step(0.0, pc.y) * step(pc.y, 1.0);
+    float e = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+    s = uDecay * texture(uSrc, pc) * inside * mix(uEdgeKeep, 1.0, smoothstep(0.0, uMarginUv, e));
+  } else {
+    s = uDecay * texture(uSrc, c);
+  }
   vec2 p = (vUv - 0.5) * uWorld;
   for (int i = 0; i < 4; i++) {
     if (i >= uVoidN) break;
@@ -175,11 +189,23 @@ uniform float uDamp;    // per-step velocity keep (viscosity law)
 uniform sampler2D uDye; // Corruption: colour leaks into velocity
 uniform float uGlitch;
 uniform vec4 uPanic;    // panic sweep: origin xy, radius, strength
+// The camera (26 N1; only while the field is open): the velocity follows it (uRemap: this frame's uv → last frame's),
+// and the Crunch gathers toward the world's centre (uHome, view su), not the screen's.
+uniform int uOpen;
+uniform vec4 uRemap;
+uniform vec2 uHome;
 in vec2 vUv;
 out vec4 o;
 void main() {
   vec2 p = (vUv - 0.5) * uWorld;
-  vec2 v = texture(uVel, vUv).xy * uDamp;
+  vec2 v;
+  if (uOpen == 1) {
+    vec2 pc = vUv * uRemap.xy + uRemap.zw;
+    float inside = step(0.0, pc.x) * step(pc.x, 1.0) * step(0.0, pc.y) * step(pc.y, 1.0);
+    v = texture(uVel, pc).xy * uDamp * inside;
+  } else {
+    v = texture(uVel, vUv).xy * uDamp;
+  }
   vec2 d = p - uKick.xy;
   float r = length(d) + 1e-4;
   v += (d / r) * uKick.z * exp(-r * 1.6) * smoothstep(0.0, 0.05, r) * uDt;
@@ -197,7 +223,8 @@ void main() {
     float pull = uVoids[i].w;
     v += (dv / rv) * 0.02 / (rv * rv + 0.01) * smoothstep(pull, pull * 0.5, rv) * uDt;
   }
-  v += -p * uGather * uDt;
+  if (uOpen == 1) v += -(p - uHome) * uGather * uDt;
+  else v += -p * uGather * uDt;
   vec2 dp = p - uPanic.xy;
   float rp = length(dp) + 1e-4;
   v += (dp / rp) * uPanic.w * 3.0 * exp(-pow((rp - uPanic.z) / 0.08, 2.0)) * uDt;
@@ -216,6 +243,7 @@ layout(location = 1) in vec4 iPos;  // x, y, radius, aniso (≥1 stretches along
 layout(location = 2) in vec4 iVal;  // dye rgb + 0, or velocity xy
 layout(location = 3) in vec2 iDir;
 uniform vec2 uWorld;
+uniform vec2 uOff;  // camera (26 N1): dye splats land in last frame's layout, offset by the camera's motion
 out vec2 vQ;
 out vec4 vVal;
 void main() {
@@ -226,7 +254,7 @@ void main() {
   vec2 w = iPos.xy + dir * q.x * r * iPos.w + perp * q.y * r;
   vQ = q;
   vVal = iVal;
-  gl_Position = vec4(w / (uWorld * 0.5), 0.0, 1.0);
+  gl_Position = vec4((w + uOff) / (uWorld * 0.5), 0.0, 1.0);
 }`;
 
 export const SPLAT_FS = `${HEAD}
@@ -323,6 +351,7 @@ uniform vec4 uVoids[4];
 uniform int uVoidN;
 uniform vec4 uInterf[4]; // interference pairs: source xy, partner xy
 uniform float uSpacing;  // ring spacing (su)
+uniform vec2 uCell;      // camera (26 N1): a wavefront copy is drawn only in its own cell, |p − c| ≤ uCell (0: off)
 out vec4 o;
 
 float glow(float d, float w) { return exp(-(d * d) / (w * w)); }
@@ -493,6 +522,8 @@ void main() {
     float rv = length(vP - uVoids[i].xy);
     outc *= smoothstep(uVoids[i].z * 0.9, uVoids[i].z * 1.02, rv);
   }
+  // Across the seam: where another copy of this wavefront is nearer, that copy draws it (no crossing rings).
+  if (uCell.x > 0.0 && (shape == 1 || shape == 9) && (abs(d2.x) > uCell.x || abs(d2.y) > uCell.y)) outc = vec3(0.0);
   o = vec4(outc * I, 1.0);
 }`;
 
@@ -505,6 +536,10 @@ layout(location = 2) in vec4 aC; // r, g, b, drag
 uniform vec2 uWorld;
 uniform float uTime;
 uniform float uPxPerSu;
+// The camera (26 N1): particles are born in world su; drawn relative to the camera, the short way round the field
+// (uField = 0 while the field is closed: positions as they are).
+uniform vec2 uCam;
+uniform vec2 uField;
 out vec3 vC;
 void main() {
   float age = uTime - aB.x;
@@ -518,6 +553,10 @@ void main() {
   vec2 p = aA.xy + aA.zw * (1.0 - exp(-drag * age)) / drag;
   float s = aB.w * 61.0;
   p += vec2(sin(s + age * 2.7), cos(s * 1.3 + age * 2.1)) * 0.012 * age;
+  if (uField.x > 0.0) {
+    p -= uCam;
+    p = mod(p + uField * 0.5, uField) - uField * 0.5;
+  }
   float u = age / aB.y;
   float fade = pow(1.0 - u, 1.6) * min(1.0, age * 40.0);
   float px = aB.z * uPxPerSu;
@@ -556,6 +595,7 @@ uniform vec4 uVoidRim[4]; // rim fill, presence, -, -
 uniform int uVoidN;
 uniform vec3 uVoidColour;
 uniform float uGlitch;
+uniform vec2 uFluid;    // the fluid's extent, su (26 N1: the view plus a margin while the field is open; else uWorld)
 in vec2 vUv;
 out vec4 o;
 float glow(float d, float w) { return exp(-(d * d) / (w * w)); }
@@ -594,10 +634,11 @@ void main() {
     rim += uVoidColour * pres * (glow(dr, 0.0035 + lit * 0.004) * (0.9 + 0.6 * fill) * pageK + glow(dr, 0.03) * (0.18 + 0.3 * fill));
   }
   vec2 uv = q / uWorld + 0.5;
-  vec3 c = texture(uDye, uv).rgb * uDyeGain + texture(uPhos, uv).rgb;
+  vec2 fuv = q / uFluid + 0.5;
+  vec3 c = texture(uDye, fuv).rgb * uDyeGain + texture(uPhos, uv).rgb;
   if (uGlitch > 0.0) {
     // Corruption: velocity leaks into colour, as false-colour flow (bounded, so it never whites out).
-    vec2 fv = texture(uVel, uv).xy;
+    vec2 fv = texture(uVel, fuv).xy;
     vec3 lk = vec3(abs(fv.x), abs(fv.y), abs(fv.x - fv.y)) * 3.0;
     c += lk / (1.0 + lk) * uGlitch * 0.45;
   }
@@ -747,10 +788,20 @@ export const PHOSPHOR_FS = `${HEAD}
 uniform sampler2D uPrev;
 uniform sampler2D uLight;
 uniform float uKeep;
+// The camera (26 N1): the trails stay on the world, not on the glass (uRemap: this frame's uv → last frame's).
+uniform int uOpen;
+uniform vec4 uRemap;
 in vec2 vUv;
 out vec4 o;
 void main() {
-  vec3 p = texture(uPrev, vUv).rgb * uKeep;
+  vec3 p;
+  if (uOpen == 1) {
+    vec2 pc = vUv * uRemap.xy + uRemap.zw;
+    float inside = step(0.0, pc.x) * step(pc.x, 1.0) * step(0.0, pc.y) * step(pc.y, 1.0);
+    p = texture(uPrev, pc).rgb * uKeep * inside;
+  } else {
+    p = texture(uPrev, vUv).rgb * uKeep;
+  }
   vec3 l = texture(uLight, vUv).rgb;
   o = vec4(max(p, l), 1.0);
 }`;

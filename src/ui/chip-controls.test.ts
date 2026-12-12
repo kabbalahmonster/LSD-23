@@ -2,7 +2,7 @@
 import { chipForObject, patchNamesOf } from './chip-controls';
 import { Kind } from '../core/types';
 import { describe, it, expect } from 'vitest';
-import { SOUND_CHIP_DESCS, SOUND_CHIP_INSTALLERS, soundChipRanges } from '../chips/sound';
+import { SOUND_CHIP_DESCS, SOUND_CHIP_INSTALLERS, isSoundChipBuilt, soundChipRanges } from '../chips/sound';
 import { SoundChipId } from '../core/types';
 import { PATCH_A, PATCH_B, PATCH_HALF, MEM_SIZE } from '../memory/map';
 import { addrOf, isChipEditable, keyOf } from '../memory/chip-edits';
@@ -105,7 +105,7 @@ describe('a chip with no descriptor', () => {
 
 describe('patch names follow the chip', () => {
   it('each of the seven gives its own eight, short enough for the label; an unknown chip gets generic names', () => {
-    for (const id of Object.values(SoundChipId)) {
+    for (const id of Object.values(SoundChipId).filter(isSoundChipBuilt)) {
       const names = patchNamesOf(id);
       expect(names.length, String(id)).toBe(9);
       expect(names[0]).toBe('OWN');

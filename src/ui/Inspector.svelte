@@ -8,13 +8,13 @@
 <script lang="ts">
   import { ui, actions, wake } from './state.svelte';
   import { Intent } from '../core/protocol';
-  import { HOME_HUES, Flag } from '../core/types';
+  import { HOME_HUES } from '../core/types';
   import { Spring, onFrame, hex } from './physics';
   import { panAt } from './blip';
   import PixelText from './font/PixelText.svelte';
   import { ICON } from './font/charrom';
   import { chipForObject, patchNamesOf } from './chip-controls';
-  import { ringItems, toggleIntent, stepIntent, actionIntent, applyLocal, stepPosition, targetName, type ItemId, type IntentCall } from './inspector';
+  import { ringItems, toggleIntent, stepIntent, actionIntent, applyLocal, stepPosition, toggleBlipPos, targetName, type ItemId, type IntentCall } from './inspector';
 
   const PETAL = 46;
   const ARM_MS = 2600;
@@ -37,7 +37,7 @@
   const R = $derived.by(() => {
     if (!t) return 76;
     const short = Math.min(w, h);
-    const objPx = (t.radius || 0.02) * short;
+    const objPx = (t.radius || 0.02) * short * ui.zoom; // world su, seen through the camera (26)
     const g = 1 + (ui.settings.glyphScale - 1) * 0.35;
     // Room for every petal and its label around the circumference (~84 px each).
     const fit = (items.length * 84) / (Math.PI * 2);
@@ -113,9 +113,9 @@
     if (!target) return;
     const el = e.currentTarget as HTMLElement;
     if (id === 'pin') {
-      fire([Intent.visitorControl, target.id, 0], (target.flags & Flag.Immortal) !== 0 ? 0.3 : 0.75, el, true);
+      fire([Intent.visitorControl, target.id, 0], toggleBlipPos(target, id), el, true);
     } else if (type === 'toggle') {
-      fire(toggleIntent(target, id), (target.flags & flagOf(id)) !== 0 ? 0.3 : 0.75, el, true);
+      fire(toggleIntent(target, id), toggleBlipPos(target, id), el, true);
     } else if (type === 'step') {
       if (active === id) step(1, el);
       else {
@@ -142,7 +142,6 @@
       close();
     }
   }
-  const flagOf = (id: ItemId): number => (id === 'lock' ? Flag.PitchLocked : id === 'mute' ? Flag.Muted : id === 'immortal' ? Flag.Immortal : 0);
 
   function step(dir: number, el: HTMLElement | null = null): void {
     const target = ui.inspect;

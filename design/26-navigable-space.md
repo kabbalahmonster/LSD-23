@@ -1,6 +1,6 @@
 # 26: Navigable Space (proposal)
 
-**Status: approved for v1.1 (owner, 2026-12-10; D58).** Written 2026-12-10 at the owner's request. The N0 lab runs alongside v1.0 release prep; N1 onward starts after v1.0 ships. Numbers are starting points; the N0 checkpoint decides the feel.
+**Status: approved for v1.1 (owner, 2026-12-10; D58). N1 (pan and zoom) built in Session 8 on `build/s8`, 2026-12-12; owner checkpoint pending** (the owner asked for N1 to proceed as if N0 were approved; the N0 verdicts are still pending). N2 and N3 not started. Written 2026-12-10 at the owner's request. Numbers are starting points; the checkpoints decide the feel. What was built, and the decisions made where this page was silent, are under "N1 as built" at the end.
 
 ## The idea
 
@@ -52,7 +52,7 @@ Every multi-finger gesture is already taken: two fingers make a String, a pinch 
 ### Sound
 
 - **The listener is the camera.** Pan comes from a sound's position relative to the camera, after rotation, not from its screen x. At zoom 1× and at Home, it's identical to today.
-- **Distance:** full level inside the view, fading to −18 dB at two screen-widths beyond it, then silent (but still simulated; Pulsars still fire, units are still claimed). Tunable.
+- **Distance:** full level inside the view, fading to −18 dB at two home-screen long sides beyond it (as built; orientation-free), then silent (but still simulated; Pulsars still fire, units are still claimed). Tunable.
 - **Zooming out** narrows the stereo image slightly, so a whole-field view sounds like a whole field rather than everything hard left and right.
 - The Governor, Leash, Keeper and density gate don't change. Only pan and a distance gain are added, after the Governor, in the socket request.
 
@@ -96,3 +96,29 @@ Every multi-finger gesture is already taken: two fingers make a String, a pinch 
 3. **Off-screen sound:** keeps sounding, fading with distance, with edge glints. Fallback (only on-screen matter sounds) if the N0 checkpoint finds it confusing.
 4. **Rotation:** later, in N2.
 5. **Timing:** v1.1. The **N0 lab** is built in parallel with release prep, after the current Session 6 merge.
+
+## N1 as built (Session 8, 2026-12-12)
+
+Details in [BUILD-LOG](BUILD-LOG.md) (Session 8 entries), [20](20-system-spec.md), [21](21-data-model.md), [22](22-input-and-physics-spec.md) and [17](17-video-chips.md); the player's view in the [Operator's Guide](../docs/OPERATORS-GUIDE.md). Decisions where this page was silent, small and reversible, flagged to the owner:
+
+| Decision | Why |
+|---|---|
+| **The field opens on the first navigation** (Map mode, a desktop pan or a wheel zoom on empty space, or loading a Cartridge saved open). Until then it's closed: one tile, camera fixed at Home, exactly the old world. Once open it stays open for the session and is saved (Cartridge format 3; a closed field is still written as format 2). | Rule 12 and the N1 gate: a newcomer's first throw mustn't fly off into a field they can't see |
+| **Opening sets Edges to Wrap** (owner decision 1), as a normal Law change the Laws panel shows and the player can undo, **without** the Gravity test Spark | Opening is a camera act; a Spark at Home while the player looks elsewhere is noise |
+| **Pitch stays with world height** (higher tiles are higher; with Wrap the top seam drops to the bottom). **Outside the home tile's height**, notes below E1 (41.2 Hz) or above C8 (4186 Hz) fold by whole scale periods into that band. Inside the home tile pitch is exactly as before. | Unfolded, a 3 × 3 field reaches the 27.5 Hz and 12 kHz clamps |
+| **Bodiless voices are unplaced:** UI blips, the Wake Chord and the Bang's hits keep the Governor's pan and level wherever the camera is | They belong to the screen, not a place; the lab's "at Home" faded a UI blip |
+| **The Bang, the Big Crunch, Visitors, Panic's sweep centre, the test Spark and the Dimension's anchor stay at Home** (the world's centre). The pixel chips first drew the Bang centred on the screen; the lead chose Home for every chip (being finished in Session 8). | They're whole-world events, and the World puts them there |
+| **Off-screen glints**: a white arrowhead with a dark outline, 14 CSS px in from the edge, 5–16 CSS px by loudness, slewed (0.12 s up, 0.5 s down; 0.35 / 0.9 s with Reduced motion), only while the field is open, drawn before Safe Light. High contrast: opaque, thicker outline, at least 7 px. Pulses don't glint; a String glints from its middle. | Rule 1, without anything that can flash |
+| **Desktop right-drag on empty space pans**, so it no longer makes a String there; from an object it still does, and W and two fingers still do anywhere | Owner decision 2 (right-drag pans without Map mode) |
+| **Map mode swallows the matter keys** (A S D F G W E); strikes, Hold, Dice and the rest still work. Map mode survives Pause; nothing navigates while paused. | "Matter can't be made until you leave Map mode" |
+| **Rings** reach and fade by the farthest corner of the home-sized tile they're in, so a ring lasts the same in every tile | Keeps rule 6 and ring cost as at Home |
+| **Nebula's fluid** covers the view plus 0.1 of the view each side on the same grid, resampled each frame by pan and zoom; dye fades across the margin | Flat GPU cost at every zoom |
+| **Cathode's** 23 screen-lengths are the view's long side; its afterglow moves with the world. **Copper** keeps 240 lines on the screen at every zoom. **Horizon's** horizon stays put while its floor grid scrolls and scales. **Prism's** sprite limit stays per picture line, so zoomed out a crowd takes turns sooner. **Silt** scrolls its crystal like a hardware scroll register, and new dots arrive through its 23-row refresh. | Each chip's character ([17](17-video-chips.md)) |
+| **Distance fall-off is measured in home-screen long sides** (max of width and height), not widths (lead, Session 8) | Orientation-free: a portrait phone hears its field as a landscape screen does. In a 3 × 3 field nothing is ever silent: worst case about −10.3 dB at 1× and −13.8 dB at 3× on 16:9, −9.9 and −13.2 dB on 390 × 844 portrait, −17.0 dB at 3× on a square screen |
+| **Zoom changes the view, not the instrument** (lead, Session 8). Only positions go through the camera: radii and throw and fling velocities are not divided by the zoom, so the same gesture makes the same-sized, same-speed matter in world su, with the same pitch, at 1/3× and 3×. On screen a Mass made at 3× looks three times the finger's circle; accepted. | The musical result of a gesture never depends on where the view is |
+| **A desktop right or middle drag pans only once it has moved 12 px** (the recogniser's movement threshold), and only then opens the field. A plain right-click on empty space opens nothing (lead, Session 8). The wheel on empty space still zooms and opens the field. | A stray right-click mustn't change a Law (Edges → Wrap) |
+
+**Note on the fall-off:** the first N1 build measured it in home-screen widths, so on a portrait phone the far corners of the field went silent at 1× (and about a quarter of it at 3×). Fixed in Session 8 by measuring in the long side (row above).
+
+**For N2:** a **one-finger zoom** in Map mode (for example double-tap and drag up or down), so One-Finger Mode players can zoom as well as pan. Today zoom needs a pinch or a mouse wheel; HOME always returns to 1×.
+

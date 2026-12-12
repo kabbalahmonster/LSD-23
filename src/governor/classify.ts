@@ -31,10 +31,18 @@ export const TIER_UNITS: readonly (readonly [number, number, number, number])[] 
   [1, 3, 5, 5], // Marrow
   [1, 3, 5, 5], // Psalm
   [1, 2, 4, 3], // Dust
+  // The second row (28 §Tiers and costs): starting values, each chip's specialist checks its own row.
+  [1, 2, 4, 3], // Sinew
+  [1, 3, 6, 3], // Cantor
+  [1, 2, 3, 2], // Moth
+  [1, 2, 3, 3], // Velvet
+  [1, 2, 4, 2], // Spool
+  [1, 3, 6, 3], // Sieve
+  [1, 2, 4, 2], // Bramble
 ];
 export function tierUnits(chip: number, tier: Tier): number {
   if (tier === Tier.None) return 0;
-  const row = TIER_UNITS[((chip % 7) + 7) % 7];
+  const row = TIER_UNITS[chip] ?? TIER_UNITS[0];
   return row[Math.min(4, Math.max(1, tier)) - 1];
 }
 

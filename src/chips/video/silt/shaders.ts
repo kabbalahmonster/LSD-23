@@ -18,6 +18,7 @@ uniform sampler2D uLcd;     // w × h, RG8, top row first
 uniform vec2 uRes;
 uniform vec2 uGrid;
 uniform float uPx;          // target pixels per LCD pixel
+uniform vec2 uShift;        // camera (26, N1): the grid's offset from centred, px (GL, bottom-up; 0 at Home)
 uniform vec3 uShade[3];     // tint shades 1..3
 uniform vec3 uMint[3];
 uniform float uGap;         // 0..1 pixel grid
@@ -46,7 +47,7 @@ vec4 cell(ivec2 c) {
 }
 
 void main() {
-  vec2 g0 = (uRes - uGrid * uPx) * 0.5;
+  vec2 g0 = (uRes - uGrid * uPx) * 0.5 + uShift;
   vec2 q = (gl_FragCoord.xy - g0) / uPx;
   // Top-down LCD coordinates (row 0 is the top row).
   vec2 qt = vec2(q.x, uGrid.y - q.y);

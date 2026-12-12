@@ -38,11 +38,15 @@ precision highp float;
 uniform sampler2D uCur;
 uniform sampler2D uPrev;
 uniform float uKeep;
+uniform ivec2 uShift;  // the camera's step in whole low-res pixels (y up): the old light moves with the world
 out vec4 o;
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec3 cur = texelFetch(uCur, p, 0).rgb;
-  vec3 prev = max(texelFetch(uPrev, p, 0).rgb * uKeep - vec3(2.0 / 255.0), vec3(0.0));
+  ivec2 q = p + uShift;
+  ivec2 size = textureSize(uPrev, 0);
+  vec3 old = (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) ? vec3(0.0) : texelFetch(uPrev, q, 0).rgb;
+  vec3 prev = max(old * uKeep - vec3(2.0 / 255.0), vec3(0.0));
   o = vec4(max(cur, prev), 1.0);
 }`;
 

@@ -30,6 +30,8 @@ export const T_OBJ_MAX = 3.2;
 /** The floor is drawn out to this ray parameter; beyond it there is only fog and the horizon band. */
 export const T_FLOOR_MAX = 26;
 export const NEAR = 0.04;
+/** The floor grid's cell, in floor su (the floor shader's uCell). */
+export const FLOOR_CELL = 0.125;
 export const FAR = 120;
 
 export class HorizonCamera {
@@ -131,6 +133,37 @@ export class HorizonCamera {
     const pz = Z * this.fwd[2] - CAM_H * this.up[2];
     return this.project(px, py, pz, out, o);
   }
+
+  /**
+   * The floor grid under the camera (26, N1), so the world isn't painted on glass: grid coordinates are
+   * (X·sx + ox, Z·sz + oz) for the floor point (X, Z) under a screen point. Panning scrolls the grid with the world, as
+   * it moves under the screen's centre (X by t0 per su across, Z by the floor's slope there per su up); zooming scales
+   * it about the floor point under the screen's centre. `ax, ay`: the camera's anchor (chip-camera.ts), never
+   * wrapped, so the grid doesn't jump at the field's seam. Offsets are reduced modulo the cell (the grid repeats).
+   * Exactly (1, 1, 0, 0) at Home. Writes [sx, sz, ox, oz].
+   */
+  gridTransform(zoom: number, ax: number, ay: number, cell: number, out: Float64Array): Float64Array {
+    const z = zoom > 0 && Number.isFinite(zoom) ? zoom : 1;
+    const t0 = this.floorT(0);
+    const tmp = this.gridTmp;
+    this.floorAt(0, 0, tmp);
+    const Z0 = tmp[1];
+    const e = 1e-3;
+    this.floorAt(0, e, tmp);
+    const zp = tmp[1];
+    this.floorAt(0, -e, tmp);
+    const kz = (zp - tmp[1]) / (2 * e);
+    let ox = (Number.isFinite(ax) ? ax : 0) * t0;
+    let oz = Z0 - Z0 / z + (Number.isFinite(ay) ? ay : 0) * kz;
+    ox -= Math.floor(ox / cell) * cell;
+    oz -= Math.floor(oz / cell) * cell;
+    out[0] = 1 / z;
+    out[1] = 1 / z;
+    out[2] = ox;
+    out[3] = oz;
+    return out;
+  }
+  private readonly gridTmp = new Float64Array(2);
 
   /** The shadow point (view space) of a view-space point: straight down onto the floor. */
   shadow(x: number, y: number, z: number, out: Float64Array | Float32Array, o = 0): void {

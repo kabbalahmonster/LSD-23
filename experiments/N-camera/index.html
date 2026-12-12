@@ -7,7 +7,6 @@
     <style>
       html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; }
       canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
-      #glints { pointer-events: none; z-index: 1; }
       #panel {
         position: fixed; left: 50%; transform: translateX(-50%); top: 36px; z-index: 2; color: #cbb89a; font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace;
         background: rgba(8, 6, 10, 0.72); border: 1px solid rgba(255, 179, 107, 0.18); padding: 6px 9px; border-radius: 4px;
@@ -26,7 +25,6 @@
   </head>
   <body>
     <canvas id="void"></canvas>
-    <canvas id="glints"></canvas>
     <div id="panel">
       <div><b>Lab N0 · Camera</b> <span style="opacity:.6">(26, throwaway)</span></div>
       <label>chip <select id="chip"><option value="nebula">Nebula</option><option value="glyph">Glyph</option></select></label>

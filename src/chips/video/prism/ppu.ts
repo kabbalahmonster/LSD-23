@@ -27,7 +27,8 @@ import { SH, OF, OE, Evt, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE } fr
 import { Kind, Flag } from '../../../core/types';
 import { HDR } from '../../../memory/map';
 import { CHAR_ROM } from '../../../ui/font/charrom';
-import type { VideoFrame } from '../types';
+import type { VideoFrame, ScreenInfo } from '../types';
+import { PixelLattice, ShockFollow, followPoints, shiftGrid } from '../pixel-camera';
 import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { WorldRead, hash01, pitchOctaves } from '../world-read';
@@ -35,6 +36,7 @@ import { PT, BALLS, PRISM_TILES, PRISM_ATLAS_BYTES, BAYER, readAtlas, type Patte
 import { CRAM, CRAM_SIZE, HUE, buildCram, buildShadeLut } from './cram';
 import { mirrorXor } from './mirror';
 import { ShockRings } from '../shock';
+import { homeInView, seamCell, seamImages } from '../view-anchor';
 
 /** Pixels along the short side (17: "About 224 pixels"). */
 export const PRISM_SHORT = 224;
@@ -90,12 +92,30 @@ export class PrismPPU {
 
   /** Annihilation shock rings (22 §Collisions). */
   readonly shock = new ShockRings();
+  /** The camera (26, N1): picture pixels at whole-number sizes on a world-anchored lattice (pixel-camera.ts). */
+  readonly lat = new PixelLattice(PRISM_SHORT);
+  private readonly shockFollow = new ShockFollow();
+  /** The world's centre (Home) in this frame's view: where the Bang lands (26 N1, rule 1). */
+  private readonly homeV = { x: 0, y: 0 };
+  /** Ring copies across the field's seam (view-anchor.ts): offsets (su), the copy being drawn, its cell's half-size (px). */
+  private readonly seam = new Float64Array(18);
+  private readonly seamHalf: [number, number] = [0, 0];
+  private seamOx = 0;
+  private seamOy = 0;
+  private clipHx = 0;
+  private clipHy = 0;
   W = 1;
   H = 1;
-  /** World position of the picture's left edge and top edge (su). */
+  /** View position of the picture's left edge and top edge (su). */
   x0 = 0;
   yTop = 0;
-  readonly S = PRISM_SHORT;
+  /** Picture pixels per view su (224 at Home). */
+  S: number = PRISM_SHORT;
+  /** Away from Home: the lattice phase of the dither (0..3) and of the 8 × 8 field tiles (0..7). 0 at Home. */
+  private bx = 0;
+  private by = 0;
+  private tox = 0;
+  private toy = 0;
   out = new Uint8Array(1);
   // Ring layer (BG-A): level and code per pixel. Codes 0..9 = hue, 16 + c = cycle colour c.
   private planeL = new Float32Array(1);
@@ -180,11 +200,55 @@ export class PrismPPU {
 
   /** Size the picture for a world of worldW × worldH su (short side = 1 = 224 px). */
   resize(worldW: number, worldH: number): void {
+    this.S = PRISM_SHORT;
+    this.bx = this.by = this.tox = this.toy = 0;
     const W = Math.max(1, Math.ceil(worldW * this.S - 1e-6));
     const H = Math.max(1, Math.ceil(worldH * this.S - 1e-6));
     this.x0 = -W / 2 / this.S;
     this.yTop = H / 2 / this.S;
-    if (W === this.W && H === this.H) return;
+    this.alloc(W, H, Math.ceil(H / 8));
+  }
+
+  /**
+   * Lay the picture for this frame's screen and camera (26, N1). At Home: exactly `resize`. Away from it: picture
+   * pixels are 1, 2 or 3 times their Home size on a lattice fixed to the world; the ring layer's trails, the field
+   * tiles, the dither, particles, the panic sweep and shock rings all move with the world.
+   */
+  place(sc: ScreenInfo): void {
+    const L = this.lat;
+    L.update(sc);
+    homeInView(sc, this.homeV);
+    followPoints(this.parts, PARTICLE_CAP, PART, L.dx, L.dy);
+    const Wd = this.world;
+    Wd.panicX -= L.dx;
+    Wd.panicY -= L.dy;
+    Wd.kickX -= L.dx;
+    Wd.kickY -= L.dy;
+    if (L.home) {
+      this.resize(sc.worldW, sc.worldH);
+      return;
+    }
+    this.S = L.k;
+    this.x0 = L.x0;
+    this.yTop = L.yTop;
+    this.bx = L.ix & 3;
+    this.by = L.iy & 3;
+    this.tox = L.ix & 7;
+    this.toy = L.iy & 7;
+    if (!this.alloc(L.w, L.h, Math.ceil(L.h / 8) + 1) && L.kept && (L.shiftX !== 0 || L.shiftY !== 0)) {
+      shiftGrid(this.planeL, this.W, this.H, L.shiftX, L.shiftY);
+      shiftGrid(this.planeC, this.W, this.H, L.shiftX, L.shiftY);
+      // Tiles move when the lattice crosses a multiple of 8.
+      const tx = Math.floor(L.ix / 8) - Math.floor((L.ix - L.shiftX) / 8);
+      const ty = Math.floor(L.iy / 8) - Math.floor((L.iy - L.shiftY) / 8);
+      shiftGrid(this.tileE, this.TC, this.TR, tx, ty);
+      shiftGrid(this.tileHue, this.TC, this.TR, tx, ty);
+    }
+  }
+
+  /** (Re)allocate the layers for a W × H picture with TR tile rows; false if they were already that size. */
+  private alloc(W: number, H: number, TR: number): boolean {
+    if (W === this.W && H === this.H && TR === this.TR) return false;
     this.W = W;
     this.H = H;
     const N = W * H;
@@ -192,7 +256,7 @@ export class PrismPPU {
     this.planeL = new Float32Array(N);
     this.planeC = new Uint8Array(N);
     this.TC = Math.ceil(W / 8) + 1;
-    this.TR = Math.ceil(H / 8);
+    this.TR = TR;
     const T = this.TC * this.TR;
     this.tileE = new Float32Array(T);
     this.tileHue = new Uint8Array(T);
@@ -200,6 +264,7 @@ export class PrismPPU {
     this.rowHas = new Uint8Array(this.TR);
     this.scrollA = new Int16Array(H);
     this.scrollB = new Int16Array(H);
+    return true;
   }
 
   /** World → picture pixel (floats). */
@@ -253,10 +318,32 @@ export class PrismPPU {
       const x = cx + c0 * r;
       const y = cy + s0 * r;
       if (x < -1.5 || y < -1.5 || x > W + 0.5 || y > H + 0.5) continue;
-      const l = mod ? L * mod(x, y) : L;
+      // A copy across the seam keeps to its own cell, where it's the nearest copy (26 N1).
+      if (this.clipHx > 0 && (Math.abs(x - cx) > this.clipHx || Math.abs(y - cy) > this.clipHy)) continue;
+      const l = mod ? L * mod(x - this.seamOx * this.S, y + this.seamOy * this.S) : L;
       this.plot(x, y, code, l);
       if (thick > 1) this.plot(x + c0, y + s0, code, l * 0.85);
     }
+  }
+
+  /**
+   * Ring copies across the field's seam (26 N1: wavefronts wrap with the field): list the copies of a ring at view
+   * (x, y) su reaching `reach` su that show in the view. One, at (0, 0) and unclipped, while the field is closed.
+   * Copies are ring-layer pixels, so they never take a sprite slot.
+   */
+  private seamBegin(sc: ScreenInfo, x: number, y: number, reach: number): number {
+    seamCell(sc, this.seamHalf);
+    return seamImages(x, y, reach, sc, this.seam);
+  }
+  /** Draw copy `i` next: its offset (su; x right, y up), and its cell as the clip in picture px (none while closed). */
+  private seamAt(i: number): void {
+    this.seamOx = this.seam[2 * i];
+    this.seamOy = this.seam[2 * i + 1];
+    this.clipHx = this.seamHalf[0] * this.S;
+    this.clipHy = this.seamHalf[1] * this.S;
+  }
+  private seamEnd(): void {
+    this.seamOx = this.seamOy = this.clipHx = this.clipHy = 0;
   }
 
   /** A line on the ring layer, with an optional sideways offset along it (vibration). */
@@ -281,6 +368,9 @@ export class PrismPPU {
   /** Light lingering on the void: energy into the 8 × 8 cells round a point (px). The brighter source takes the cell's hue. */
   field(x: number, y: number, R: number, hue: number, E: number): void {
     if (!(E > 0.01)) return;
+    // Tile (c, r) covers picture px c·8 − tox .. (the lattice phase: 0 at Home).
+    x += this.tox;
+    y += this.toy;
     const c0 = Math.max(0, Math.floor((x - R) / 8));
     const c1 = Math.min(this.TC - 1, Math.floor((x + R) / 8));
     const r0 = Math.max(0, Math.floor((y - R) / 8));
@@ -388,7 +478,8 @@ export class PrismPPU {
         this.burst(x, y, 3 + 4 * st, 0.3, kind, 0.35);
         break;
       case Evt.bang:
-        for (let k = 0; k < 7; k++) this.burst(0, 0, 9, 1.2, k, 1.2);
+        // From the world's centre (Home), where the World throws matter from (26 N1).
+        for (let k = 0; k < 7; k++) this.burst(this.homeV.x, this.homeV.y, 9, 1.2, k, 1.2);
         break;
       default:
         break;
@@ -399,12 +490,13 @@ export class PrismPPU {
 
   /** Build the layers and sprite list for this frame, then composite every scanline. */
   build(f: VideoFrame): void {
-    this.resize(f.screen.worldW, f.screen.worldH);
+    this.place(f.screen);
     this.wall = f.wall;
     this.frameNo++;
     const Wd = this.world;
     Wd.update(f, this.sinkBound);
     this.shock.update(f.fired, f.wall, f.reducedMotion);
+    this.shockFollow.apply(this.shock, this.lat.dx, this.lat.dy);
     const s = f.snap;
     const rep = f.report;
     const n = Wd.n;
@@ -493,11 +585,19 @@ export class PrismPPU {
         if (s[o + OF.kind] !== Kind.Pulsar) continue;
         const anchor = (s[o + OF.flags] & Flag.Anchor) !== 0;
         const kmax = anchor ? 9 : 4;
-        for (let k = 1; k <= kmax; k++) {
-          const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
-          const L = (ringA * (anchor ? 0.34 : 0.22) * (k % bpb === 0 ? 1.4 : 1) * (1 + near * 1.5)) / (1 + k * 0.1);
-          this.circle(this.pxX(s[o + OF.x]), this.pxY(s[o + OF.y]), k * spacing * this.S, Kind.Pulsar, L, 2);
+        // Wavefronts wrap with the field: each copy across the seam that reaches the view (one while closed).
+        const qx = s[o + OF.x];
+        const qy = s[o + OF.y];
+        const copies = this.seamBegin(f.screen, qx, qy, kmax * spacing + 2 / this.S);
+        for (let ci = 0; ci < copies; ci++) {
+          this.seamAt(ci);
+          for (let k = 1; k <= kmax; k++) {
+            const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
+            const L = (ringA * (anchor ? 0.34 : 0.22) * (k % bpb === 0 ? 1.4 : 1) * (1 + near * 1.5)) / (1 + k * 0.1);
+            this.circle(this.pxX(qx + this.seamOx), this.pxY(qy + this.seamOy), k * spacing * this.S, Kind.Pulsar, L, 2);
+          }
         }
+        this.seamEnd();
       }
     }
 
@@ -520,8 +620,12 @@ export class PrismPPU {
     // The Bang: a shockwave and a flood of the field (a bloom, not a white-out).
     if (bAge >= 0 && bAge < 1.8) {
       const fade = Math.pow(1 - bAge / 1.8, 2);
-      this.circle(this.pxX(0), this.pxY(0), bAge * 1.45 * this.S, HUE.white, (f.safeLight ? 1 : 1.4) * fade, 0, 2);
-      this.circle(this.pxX(0), this.pxY(0), bAge * 1.45 * 0.82 * this.S, Kind.Pulse, 0.8 * fade);
+      // Centred on the world's centre (Home), where the World throws matter from, at its world size (26 N1, rule 1).
+      // Off screen, the part that reaches the view comes in from Home's direction. The field's flood stays screen-wide.
+      const hx = this.pxX(this.homeV.x);
+      const hy = this.pxY(this.homeV.y);
+      this.circle(hx, hy, bAge * 1.45 * this.S, HUE.white, (f.safeLight ? 1 : 1.4) * fade, 0, 2);
+      this.circle(hx, hy, bAge * 1.45 * 0.82 * this.S, Kind.Pulse, 0.8 * fade);
       const flood = bang * (f.safeLight ? 0.34 : 0.6);
       if (flood > 0.13) for (let i = 0; i < T; i++) if (this.tileE[i] < flood) {
         this.tileE[i] = flood;
@@ -622,11 +726,19 @@ export class PrismPPU {
           const sp = spacing * this.S;
           mod = (px, py) => 0.1 + 0.9 * interferenceFactor(px, py, ax, ay, bx, by, sp);
         }
-        this.circle(x, y, R, Kind.Pulse, Ip, strikes ? 0 : 1, kick && strikes ? 2 : 1, mod);
-        if (snare && strikes) this.circle(x, y, R - 3, Kind.Pulse, Ip * 0.8, 0, 1, mod);
         const echoes = rep ? Math.min(2, rep[RH.echoCount]) : 0;
         const ghosts = echo ? 2 : echoes > 0 && strikes ? 1 : 0;
-        for (let k = 1; k <= ghosts; k++) this.circle(x, y, R - 4 - k * 4, Kind.Pulse, Ip * Math.pow(0.45, k), 1, 1, mod);
+        // Across the seam too (an echo's origin is a mirror image outside the world: it doesn't wrap).
+        const copies = echo ? 1 : this.seamBegin(f.screen, s[o + OF.x], s[o + OF.y], rad + 2 / this.S);
+        for (let ci = 0; ci < copies; ci++) {
+          if (!echo) this.seamAt(ci);
+          const cx = x + this.seamOx * this.S;
+          const cy = y - this.seamOy * this.S;
+          this.circle(cx, cy, R, Kind.Pulse, Ip, strikes ? 0 : 1, kick && strikes ? 2 : 1, mod);
+          if (snare && strikes) this.circle(cx, cy, R - 3, Kind.Pulse, Ip * 0.8, 0, 1, mod);
+          for (let k = 1; k <= ghosts; k++) this.circle(cx, cy, R - 4 - k * 4, Kind.Pulse, Ip * Math.pow(0.45, k), 1, 1, mod);
+        }
+        this.seamEnd();
         break;
       }
       case Kind.Spark: {
@@ -989,10 +1101,10 @@ export class PrismPPU {
       const base = y * W;
       out.fill(0, base, base + W);
       // Field layer.
-      const ty = y >> 3;
+      const ty = (y + this.toy) >> 3;
       if (ty < this.TR && this.rowHas[ty]) {
-        const sB = this.scrollB[y];
-        const fy = (y & 7) * 8;
+        const sB = this.scrollB[y] - this.tox;
+        const fy = ((y + this.toy) & 7) * 8;
         const trow = ty * TC;
         for (let x = 0; x < W; x++) {
           const X = x - sB;
@@ -1009,7 +1121,8 @@ export class PrismPPU {
       }
       // Ring layer.
       const sA = this.scrollA[y];
-      const brow = (y & 3) * 4;
+      const brow = ((y + this.by) & 3) * 4;
+      const bx = this.bx;
       for (let x = 0; x < W; x++) {
         const X = x - sA;
         if (X < 0 || X >= W) continue;
@@ -1020,10 +1133,10 @@ export class PrismPPU {
         let idx: number;
         if (code >= 16) {
           if (L >= 0.35) idx = CRAM.cycle + (code - 16);
-          else if (B4[brow + (x & 3)] < L * 2.5) idx = CRAM.dim + Kind.Stream;
+          else if (B4[brow + ((x + bx) & 3)] < L * 2.5) idx = CRAM.dim + Kind.Stream;
           else continue;
         } else {
-          const sh = L >= 1.05 ? 3 : L >= 0.5 ? 2 : L >= 0.26 ? 1 : B4[brow + (x & 3)] < (L - 0.07) / 0.19 ? 1 : 0;
+          const sh = L >= 1.05 ? 3 : L >= 0.5 ? 2 : L >= 0.26 ? 1 : B4[brow + ((x + bx) & 3)] < (L - 0.07) / 0.19 ? 1 : 0;
           if (sh === 0) continue;
           idx = glow[code * 4 + sh];
         }
@@ -1103,7 +1216,9 @@ export class PrismPPU {
    * text from the built-in character ROM (the interface's font, never Working Memory: 17).
    */
   boot(f: VideoFrame, u: number, lines: readonly string[]): void {
-    this.resize(f.screen.worldW, f.screen.worldH);
+    // Boot text is screen space: the Home layout over the whole screen at any zoom.
+    const z = f.screen.zoom ?? 1;
+    this.resize(f.screen.worldW * z, f.screen.worldH * z);
     this.cycle = (this.cycle + f.dt * 12) % CRAM.cycleSteps;
     buildCram({ palette: f.palette, loud: 1, cycle: this.cycle, bits: 3, collapse: false, bangTint: 0, xor: null }, this.cram, this.cramRGBA);
     this.split = 0;

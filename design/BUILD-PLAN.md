@@ -132,6 +132,46 @@ Run as five parallel specialists on worktrees, integrated on `build/s6` (2026-12
 - **Then v1.1:** N1 of [26](26-navigable-space.md) (D58) if the N0 checkpoint passes; N2 rotation and Follow; N3 minimap
 - **Then v1.2:** the second row of chips ([28](28-second-row.md), D61): video memory banks first, then the proving pair (Cantor and Marquee), then one chip at a time to its H15
 
+### Session 8: Navigable space N1, the second row begins (2026-12-12, `build/s8`)
+
+**Owner:** proceed as if the open checkpoints were approved (they're still PENDING); N1 now; then the second row with **every chip a flagship** (D62); Matter Forms designed and approved (D64). Session capped at about 2–3 hours: steps 1–2 tonight, the rest documented.
+- [x] Merge the QA/fixes branch (`worktree-agent-a8a713099c81ef911`)
+- [x] **N1** of [26](26-navigable-space.md): contracts (`src/core/camera.ts`, `view.ts`, CAM channels, `setField`), field and Wrap, the listener is the camera, Map mode / HOME / desktop pan and zoom, host view transform and glints, all 7 video chips, Cartridge format 3, Operator's Guide 23 (of 12), decisions D63
+- [x] Second row **scaffold**: ids 7–13, two-row Bay (row II outlines), Cartridge format 4, crawler, `design/SECOND-ROW-CHECKLIST.md`
+- [x] [29 Matter Forms](29-matter-forms.md) written and approved (D64)
+- [x] N1 finishing: seam rings on every chip, the Bang at Home
+- [ ] **Video memory banks** (28 step 1): built on `s8-banks`, reverted on build/s8 (two failures: Cross-Bus with an unseated chip, a Mnemosyne stuck voice)
+- [x] Full unit suite (2,035 passed; the 2 bank failures gone after the revert)
+- [ ] Browser suite and crawl (not run: owner's time cap)
+- [ ] **Frozen picture on the owner's phone**: investigated (likely the Sim staying suspended after a return), not fixed
+- **Checkpoint pack:** [docs/CHECKPOINTS-SESSION-8.md](../docs/CHECKPOINTS-SESSION-8.md)
+
+### Session 9: Finish N1's gate, video memory banks, the proving pair
+
+**Start with:** [STATE-REPORT](STATE-REPORT.md) "Next steps" and any Pack 6–8 verdicts.
+- [ ] **Frozen picture** first: repro, fix, diagnostics
+- [ ] Video memory banks from `s8-banks`: fix the Cross-Bus and the stuck voice, full suite, merge
+- [ ] **N1 gate:** browser suite incl. `video-crawl.spec.ts` "Safe Light holds with the camera moving" (Nebula, glyph2d) and `map-mode.spec.ts`; crawl clean; owner's N1 checkpoint
+- [ ] **Cantor** (sound) and **Marquee** (video), one specialist each, to the flagship bar (28 §"The flagship bar"), following `design/SECOND-ROW-CHECKLIST.md`; opened in `SECOND_ROW_BUILT` when done; H15 packs for the owner
+- **Size:** one session (Cantor and Marquee about 2–4 h each in parallel, plus integration)
+
+### Session 10: Forms framework and the first chip wave
+
+- [ ] **F1** of [29](29-matter-forms.md): form code in matter, recipe tables, material tags, FORM key and ring, Inspector FORM, V / Shift+V, Cartridges, snapshot, shape grammar defaults on every video chip, Dice scope. Defaults bit-identical
+- [ ] **Wave 1** (one specialist per chip): Sinew, Velvet; Tally, Filament
+- **Size:** about 2–3 h for F1 alongside 3–4 h for the wave
+
+### Sessions 11–13: Forms F2–F4 and chip waves 2–4
+
+- [ ] **F2** Mass and String forms; **F3** Pulsar and Pulse forms (Lighthouse included); **F4** Spark, Void and Frost — each with its owner checkpoint
+- [ ] **Wave 2:** Spool, Moth; Press, Ridge. **Wave 3:** Sieve, Bramble; Strata. **Wave 4:** Hall (last: Safe Light), then Consoles, Cross-Bus, datasheets for pairs that pass H15 (28 build order 4)
+- [ ] **F5** rides along: each chip's specialist adds per-chip form overrides and drawings; a handful of Styles get default forms
+- **Size:** waves about 3–4 h each; F2–F4 about 2–3 h each, overlapping. In all about 20–30 h of build time across Sessions 9–13, plus owner checkpoint time
+
+### Later
+
+- **N2** rotation and Follow; one-finger zoom (One-Finger Mode). **N3** minimap. Release checklist items still with the owner (PEAT, phone budgets, deployment, Play Store, sign-off).
+
 ## Quality bar (every session)
 
 - **The 12 rules** in the Agent Guide are never broken.

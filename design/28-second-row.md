@@ -2,7 +2,7 @@
 
 **Status: approved by the owner (2026-12-11), D61.** Seven more sound chips and seven more video chips, in a second row of the [Hardware Bay](15-hardware-bay.md) under the first. This page is the full spec for all fourteen, written to the same depth as [16](16-sound-chips.md) and [17](17-video-chips.md). When a chip is built, its entry moves into 16 or 17 and this page keeps only what's still to come. Numbers are starting values, to be tuned by ear and eye.
 
-**Target: v1.2**, after Navigable Space (v1.1, [26](26-navigable-space.md)) so the new video chips are born with a camera, and **after the owner's H15 verdicts** on the first fourteen, which say what "earning a place" means in practice. Both are defaults the owner can change (open questions at the end).
+**Started 2026-12-12 alongside N1 (D62: every chip is a flagship; the owner's H15 verdicts come per chip as they're built).** Originally targeted v1.2, after Navigable Space (v1.1, [26](26-navigable-space.md)) so the new video chips are born with a camera, and **after the owner's H15 verdicts** on the first fourteen, which say what "earning a place" means in practice. Both are defaults the owner can change (open questions at the end).
 
 *All fourteen are fictional. They borrow from real families of technology (physical modelling, additive organs, tape, thermal printers, vacuum fluorescent displays) without emulating any real product, circuit or source code, and without trademarks. Study behaviour, not source ([Agent Guide](AGENT-GUIDE.md)).*
 
@@ -670,6 +670,8 @@ Any two chips from either row can share the 23 (15 §Daughterboard). Natural pai
 | **Energies** ([27](27-stream-energies.md)) | Per-energy patch overrides per sound chip; every video chip draws the four energies by shape. |
 | **Navigable Space** ([26](26-navigable-space.md)) | Every new video chip has the camera transform and declares its capabilities from the start. |
 
+**Scaffold landed (Session 8, 2026-12-12).** Ids, keys, the Bay's two rows (row II drawn as outlines, NOT FABRICATED), Cartridge format 4 (written only when a second-row chip is named), Style-table chip bytes for 14 (Sound B keeps 7 as "none", so every first-row byte reads as before), Visitor tiers for all fourteen sound chips, the second row's energy patch bytes at `$10A0`, and a crawler that takes whatever is registered. A chip opens to players when its id goes into `SECOND_ROW_BUILT` (`src/data/dimensions/index.ts`). **Every chip specialist follows [SECOND-ROW-CHECKLIST.md](SECOND-ROW-CHECKLIST.md).**
+
 ## Testing
 
 | Test | Change |
@@ -691,6 +693,22 @@ Any two chips from either row can share the 23 (15 §Daughterboard). Natural pai
 4. **Consoles, Cross-Bus, datasheets** after the chips involved pass H15.
 
 **Rough size:** two to three sessions with parallel specialists (one per two chips, as in Sessions 4 and 5), plus a short session for the memory banks and the proving pair.
+
+## The flagship bar (owner, 2026-12-12, D62)
+
+**Every chip is a flagship. No excuses.** A chip is done only when all of this is true, checked by its specialist and then the lead:
+
+1. **It earns its place in the first minute.** Seated on a fresh session, a newcomer hears or sees what makes it unlike every other chip within 60 seconds, with no text (rule 12). Its three answers (above) are audible or visible, not just true in code.
+2. **Complete, not a sketch.** Everything its section in this document specifies: its 23 (conserved, claimed and returned, rule 7), all five collision behaviours (Collision, Fusion, Thin, Share, Echo), its parameters as Chip panel controls with touch paths (rule 11), its kits (three, as the first row), recipes for all ten roles, Pressure 1–4, its Hack Library tricks, boot screen and boot line, Bay catalogue entry, datasheet, and its look or sound for all four Stream energies (27).
+3. **Everything is data** (rule 8): patches, recipes and tables are ROM bytes in Working Memory read through safe decoders; its Corruption reaches only its own tables, heals, and sounds or looks like *this* chip breaking (13).
+4. **Every Style sounds or looks good on it.** All 23 Styles played on it in the crawler, clean; no Style-specific code paths. Its "Best for" Styles are noticeably at home.
+5. **Safety from frame 0:** limiter-bypass tests at Corruption stages 4 and 5 (sound), Safe Light 0 frames over in every scene including its own worst case (video), PEAT kit scene added (video).
+6. **Within budget** on this low-spec laptop at every quality level, and degrading gracefully (adaptive quality for video; voice cost for sound). The audio thread never allocates (rule 4).
+7. **Camera-born** (video): pans and zooms with the field from day one (26), declaring its capabilities.
+8. **Proved to the owner:** a golden render and a set of offline WAV renders (sound) or contact sheets and a short capture (video) of its best moments, plus a "what to listen / look for" list for its H15. The specialist compares it side by side with its first-row neighbours and says honestly where it's weaker.
+9. **The Operator's Guide** has its section (§9), Bay rows and coverage rows (25), in the guide's voice.
+
+A chip that can't clear the bar is reworked, not shipped thin. Cutting one is the owner's call only.
 
 ## Risks
 

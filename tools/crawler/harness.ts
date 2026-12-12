@@ -51,62 +51,89 @@ export type Script = ScriptStep[];
 export class ScriptBuilder {
   readonly steps: Script = [];
   private handle = 1;
+  /** Gestures that start at or after this beat are left out whole (see `quietFrom`). */
+  private cutoff = Infinity;
+  private skipping = false;
+  /** Leave out every gesture that starts at or after `beat` (a Panic is always kept). */
+  quietFrom(beat: number): this {
+    this.cutoff = beat;
+    return this;
+  }
+  /** A gesture starts: all its steps are kept or left out together. */
+  private begin(beat: number): void {
+    this.skipping = beat >= this.cutoff;
+  }
   private at(beat: number, code: number, payload: number[], handle = 0, source = 0): this {
+    if (this.skipping) return this;
     this.steps.push({ beat, code, payload, handle, source });
     return this;
   }
   tap(beat: number, x: number, y: number, s = 1, source = 0): this {
+    this.begin(beat);
     return this.at(beat, Intent.createPulse, [x, y, s], 0, source);
   }
   pulsar(beat: number, x: number, y: number, rate = -1): this {
+    this.begin(beat);
     return this.at(beat, Intent.createPulsar, [x, y, rate]);
   }
   /** Charge a Mass and release it: still (parks), or thrown with (vx, vy). */
   mass(beat: number, x: number, y: number, r: number, vx = 0, vy = 0, holdBeats = 0.5): this {
+    this.begin(beat);
     const h = this.handle++;
     this.at(beat, Intent.beginMass, [x, y, r * 0.5], h);
     this.at(beat + holdBeats * 0.5, Intent.growMass, [x, y, r], h);
     return this.at(beat + holdBeats, Intent.releaseMass, [x, y, r, vx, vy, 0], h);
   }
   stream(beat: number, pts: [number, number][], beatsPerPoint = 0.125): this {
+    this.begin(beat);
     const h = this.handle++;
     this.at(beat, Intent.beginStream, pts[0], h);
     for (let i = 1; i < pts.length - 1; i++) this.at(beat + i * beatsPerPoint, Intent.extendStream, pts[i], h);
     return this.at(beat + (pts.length - 1) * beatsPerPoint, Intent.endStream, pts[pts.length - 1], h);
   }
   string(beat: number, x1: number, y1: number, x2: number, y2: number): this {
+    this.begin(beat);
     return this.at(beat, Intent.createString, [x1, y1, x2, y2]);
   }
   sparks(beat: number, x: number, y: number, vx: number, vy: number, count: number): this {
+    this.begin(beat);
     return this.at(beat, Intent.createSparks, [x, y, vx, vy, count]);
   }
   voidAt(beat: number, x: number, y: number, r: number): this {
+    this.begin(beat);
     const h = this.handle++;
     this.at(beat, Intent.beginVoid, [x, y, r * 0.5], h);
     return this.at(beat + 0.25, Intent.endVoid, [x, y, r], h);
   }
   /** Strike object by creation order: resolved at run time (n-th object of `kind`). */
   strikeNth(beat: number, kind: number, n: number, s = 1, source = 0): this {
+    this.begin(beat);
     return this.at(beat, Intent.strikeObject, [-(1000 + kind * 100 + n), s], 0, source);
   }
   crunch(beat: number, releaseBeat: number): this {
+    this.begin(beat);
     this.at(beat, Intent.beginCrunch, []);
     return this.at(releaseBeat, Intent.releaseCrunch, []);
   }
   hold(beat: number, releaseBeat: number): this {
+    this.begin(beat);
     this.at(beat, Intent.hold, []);
     return this.at(releaseBeat, Intent.releaseHold, []);
   }
   panic(beat: number): this {
+    this.skipping = false;
     return this.at(beat, Intent.panic, []);
   }
   leash(beat: number, v: number): this {
+    this.begin(beat);
     return this.at(beat, Intent.setMacro, [Macro.Leash, v]);
   }
   macro(beat: number, id: number, v: number): this {
+    this.begin(beat);
     return this.at(beat, Intent.setMacro, [id, v]);
   }
   intent(beat: number, code: number, payload: number[], source = 0): this {
+    this.begin(beat);
     return this.at(beat, code, payload, 0, source);
   }
   build(): Script {
@@ -114,10 +141,34 @@ export class ScriptBuilder {
   }
 }
 
-/** The standard performance: every kind of matter and every gesture, ending in a Panic (23 bars in 4/4). */
-export function standardScript(bars = 23, park = 1): Script {
+/** The quiet bars after the standard performance's Panic (23 bars: the Panic is on beat 80 of 92). */
+export const QUIET_BARS = 3;
+/** The standard performance's gestures run to here (beats); a Panic 3 bars before the end of a run this long or longer cuts nothing. */
+const PERFORMANCE_BEATS = 74;
+/**
+ * Extra bars a run of the standard script needs for its quiet end (`quietEnd`): 0 when the Panic already comes after
+ * the whole performance (23 bars), else QUIET_BARS.
+ */
+export function quietTailBars(bars: number): number {
+  return bars * 4 - QUIET_BARS * 4 >= PERFORMANCE_BEATS ? 0 : QUIET_BARS;
+}
+
+/**
+ * The standard performance: every kind of matter and every gesture, ending in a Panic 3 bars before the end (23 bars
+ * in 4/4). The gestures run to bar 19, so a shorter run cuts the performance off part-way and its Panic lands in the
+ * middle of it, with the world still busy when the run stops.
+ *
+ * `quietEnd` (the Combo Crawler) makes any length end the way the 23-bar run does: the performance for `bars` bars,
+ * then the Panic, then QUIET_BARS quiet bars, in which the leak check means something. When the Panic would cut the
+ * performance short it goes at the end of the `bars` bars instead, nothing starts after it, and the caller runs
+ * `quietTailBars(bars)` more bars. At 23 bars the script is unchanged. (The other callers keep the busy short version
+ * their goldens and comparisons were made with.)
+ */
+export function standardScript(bars = 23, park = 1, quietEnd = false): Script {
   const b = new ScriptBuilder();
   const end = bars * 4;
+  const panicAt = quietEnd && quietTailBars(bars) > 0 ? end : Math.max(8, end - 12);
+  if (quietEnd) b.quietFrom(panicAt);
   b.tap(0, 0.1, 0.05);
   // The reference performance was written for parking ("space is time"): it pins PARK on, so the crawl
   // baseline and every panel test that compares against it stay meaningful. PARK off (the shipped
@@ -159,13 +210,14 @@ export function standardScript(bars = 23, park = 1): Script {
   b.mass(62, 0.1, 0.2, 0.05);
   b.stream(64, [[0.6, -0.3], [0.5, -0.1], [0.4, 0.1], [0.3, 0.3]]);
   for (let k = 0; k < 8; k++) b.strikeNth(66 + k, Kind.Mass, k % 3);
-  b.panic(Math.max(8, end - 12));
+  b.panic(panicAt);
   return b.build();
 }
 
-/** The crowded script: fill the world past the 23 units (24 §Under Pressure). */
-export function crowdedScript(leash = 0.33, bars = 12): Script {
+/** The crowded script: fill the world past the 23 units (24 §Under Pressure). `quietEnd` as for the standard one. */
+export function crowdedScript(leash = 0.33, bars = 12, quietEnd = false): Script {
   const b = new ScriptBuilder();
+  if (quietEnd) b.quietFrom(bars * 4 - 4);
   b.tap(0, 0, 0);
   b.pulsar(0.25, 0, 0);
   b.leash(0.5, leash);
@@ -739,9 +791,22 @@ export class Harness {
 }
 
 /** One crawler row: a Style (by Dimension slot) on a chip, with a script. */
-export function runCombo(slot: number, chip: number, script: Script, bars: number, o: Partial<HarnessOptions> = {}): HarnessResult {
+/**
+ * One crawl run: `bars` bars and a 2-bar tail. Extra tail bars (a short run's quiet end, `quietTailBars`) are left
+ * out of the loudness, which is ungated: measured over the first `bars` + 2 bars, as every run's always was, a short
+ * run's silent share stays the 23-bar run's (its last 5 of 25 bars are after the Panic; a quiet 8-bar run's last 2 of
+ * 10). Everything else, the leak check above all, sees the whole run.
+ */
+export function runCombo(slot: number, chip: number, script: Script, bars: number, o: Partial<HarnessOptions> = {}, tailBars = 2): HarnessResult {
   const h = new Harness({ slot, chip, ...o });
-  return h.run(script, bars, 2);
+  const r = h.run(script, bars, tailBars);
+  if (tailBars > 2 && r.left.length > QUANTUM) {
+    const sr = h.sr;
+    const bpm = decBpm(h.renderer.wm.mem[G.bpm]);
+    const end = Math.min(r.left.length, Math.ceil((((bars + 2) * 4 * 60) / bpm) * sr) + QUANTUM);
+    r.lufs = loudnessLufs(r.left, r.right, sr, Math.min(end - 1, Math.round(2 * sr)), end);
+  }
+  return r;
 }
 
 export interface CorruptionRow {

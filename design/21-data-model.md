@@ -34,7 +34,7 @@ Extra fields per kind:
 
 ### Stream energy recipes
 
-The four energies ([27](27-stream-energies.md), D60) are a table in Working Memory at **`$1020`–`$109F`**, inside the law region: one 32-byte record per energy (Plasma, Fire, Lightning, Acid), installed with the law defaults and read only through safe decoders (`src/memory/energies.ts`), so every byte decodes to a legal value. Fields: head movement (follow, inertia, snap, lag) and its spring time, coast after release, trail law factor, trail points (8–64), half-life, hard lifetime in bars, fade in beats, drip interval, act (none, burn, arc, corrode), strength, arc reach, contact reach, kick, buoyancy, and the sound articulation ([23](23-music-and-audio-spec.md)), then a patch slot per sound chip. It's Corruption zone `energies` (stage 3 and up, Leash at Drift or looser), so damage makes a stranger energy and heals back.
+The four energies ([27](27-stream-energies.md), D60) are a table in Working Memory at **`$1020`–`$109F`**, inside the law region: one 32-byte record per energy (Plasma, Fire, Lightning, Acid), installed with the law defaults and read only through safe decoders (`src/memory/energies.ts`), so every byte decodes to a legal value. Fields: head movement (follow, inertia, snap, lag) and its spring time, coast after release, trail law factor, trail points (8–64), half-life, hard lifetime in bars, fade in beats, drip interval, act (none, burn, arc, corrode), strength, arc reach, contact reach, kick, buoyancy, and the sound articulation ([23](23-music-and-audio-spec.md)), then a patch slot per first-row sound chip. The second row's patch slots ([28](28-second-row.md), sound 7–13) don't fit the records: they're a 7-byte row per energy right after them, **`$10A0`–`$10BB`**, same encoding (0 = the lead's own patch, until that chip's specialist fills its column). It's Corruption zone `energies` (stage 3 and up, Leash at Drift or looser), so damage makes a stranger energy and heals back.
 
 ## Intents
 
@@ -64,8 +64,9 @@ The four energies ([27](27-stream-energies.md), D60) are a table in Working Memo
 | `loadDimension`, `setThresholdPair` | ids |
 | `roll` | scope: all, scale, kit, laws or chip |
 | `captureBars` | number of bars, or `past` for Always-On Capture |
+| `setField` | tiles per side: 1 (closed) or 3 (open). Session 8, [26](26-navigable-space.md). The World accepts odd 1 to 5. Opening sets Edges to Wrap; it's routed before the first-touch gate, so a Cartridge can open the field before play. |
 
-Each Intent also carries its **musical timestamp** and a **source** (player, Ghost id or Visitor id). Positions are stored in su.
+Each Intent also carries its **musical timestamp** and a **source** (player, Ghost id or Visitor id). Positions are stored in su. With the field open (Session 8) they're **world** su: every adapter converts screen positions through the live camera before writing.
 
 ## World Events
 
@@ -143,6 +144,7 @@ The `echo` flag asks the chip for its echo behaviour ([15](15-hardware-bay.md)).
 | `reportMap` | How it shows pitch, loudness, harshness, kick and over-budget |
 | `crunchMap` | What low and high Crunch mean on this chip |
 | `touchGuides` | Whether it needs faint touch guides |
+| `camera` | Optional (Session 8): `zoomSteps` (the zooms it settles on; Glyph, Prism and Silt use 1/3, 1/2, 1, 2, 3; missing = continuous with a 1× snap) and `rotate` (false on all seven until N2) |
 
 ## Style
 
@@ -208,15 +210,16 @@ A Cartridge is the **recipe for a universe**, never its audio or its damage.
 
 | Field | Meaning |
 |---|---|
-| `format` | Format version. **2** since Session 7 (Stream energies): a format 1 Cartridge opens with everything on Plasma; a format 2 Cartridge on a format 1 machine is refused ("from a newer machine") so an energy is never silently dropped. |
+| `format` | Format version. **2** since Session 7 (Stream energies): a format 1 Cartridge opens with everything on Plasma; a format 2 Cartridge on a format 1 machine is refused ("from a newer machine") so an energy is never silently dropped. **3** for an open field ([26](26-navigable-space.md), Session 8). **4** for the Bay's second row ([28](28-second-row.md), Session 8): chip ids are 0–13, and a Cartridge naming a second-row chip (seated, pinned, a Daughterboard's second chip, or bench edits on one) is written as format 4, so an older machine refuses it instead of reading the id as some first-row chip. **Every Cartridge is written at the lowest format that holds it**: 2 closed, 3 open field, 4 second row (`cartridgeFormatFor` in `src/storage/cartridge.ts`). |
 | `app` | App version that wrote it |
-| `chips` | Sound (1 or 2) and video chip ids, **with revisions**, and which are pinned |
+| `chips` | Sound (1 or 2) and video chip ids (0–13), **with revisions**, and which are pinned. A chip this build hasn't got falls back (sound A to Halcyon, B left empty, video to Nebula), its pin is dropped, and X-Ray's NOTE row says so; its edits wait for it and are saved again |
 | `split` | Daughterboard split, if used |
 | `dimension` | Slot and overrides |
 | `macros`, `laws`, `levels`, `key`, `tempo` | Current values |
 | `patchEdits` | Changes made in the Chip panel on the seated chips, if any, as [address, byte] |
 | `benchEdits` | Changes on chips that aren't seated, as [chip id, half-relative key, byte]. Added within format 1: an older Cartridge has none, and an older reader ignores them |
-| `matter` | Persistent objects only: Pulsars, Masses, Strings, Voids |
+| `matter` | Persistent objects only: Pulsars, Masses, Strings, Voids. Positions are fractions of the **home screen**: ±0.5 with a closed field, up to ±tiles/2 with an open one. |
+| `field` | Optional, format 3: `{ tiles, camera: { nx, ny, zoom } }`. An open field's tiles (only 3 is legal; any other count above 1 becomes 3) and where the camera was, as fractions of the field (−0.5 to 0.5) and a zoom (1/3 to 3). Missing = closed. Loading opens the field before the matter is restored, and puts the camera back. The camera itself is never in Working Memory. |
 | `ghosts` | Ghost list |
 | `flightPlan` | If any |
 | `kit`, `threshold`, `kindPatch` | The chip's kit, the Threshold pair, and the Chip panel's patch per matter kind |

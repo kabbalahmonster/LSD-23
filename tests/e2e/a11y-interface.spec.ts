@@ -168,7 +168,8 @@ for (const width of [320, 360, 390]) {
     }
     const wide = await dialog.locator('.body').evaluate((el) => {
       const r = el.getBoundingClientRect();
-      return [...el.querySelectorAll('*')].filter((c) => c.getBoundingClientRect().right > r.right + 1 && c.getBoundingClientRect().width > 0).slice(0, 6).map((c) => `${c.tagName}.${c.className} ${Math.round(c.getBoundingClientRect().right)} > ${Math.round(r.right)}`);
+      // A tray row (28) scrolls sideways inside itself on a narrow phone: what's scrolled out of it isn't overflow.
+      return [...el.querySelectorAll('*')].filter((c) => !c.parentElement?.closest('.rchips') &&c.getBoundingClientRect().right > r.right + 1 && c.getBoundingClientRect().width > 0).slice(0, 6).map((c) => `${c.tagName}.${c.className} ${Math.round(c.getBoundingClientRect().right)} > ${Math.round(r.right)}`);
     });
     expect(wide).toEqual([]);
     if (SHOTS) {

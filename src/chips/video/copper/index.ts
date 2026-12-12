@@ -18,6 +18,35 @@ import { FrameSignals } from '../signals';
 import { CopperList, COPPER_LINES, COPPER_WRITES, LIST_STRIDE } from './list';
 import { COPPER_BASE, COPPER_BYTES, newCopperProgram, readCopperProgram } from './program';
 import { COPPER_LIST_FS, COPPER_TRAIL_FS, COPPER_PRESENT_FS, glowTaps } from './shaders';
+import { zoomOf, type CameraTrack } from '../chip-camera';
+
+/**
+ * The trail with the camera (26, N1): the old light moves by whole low-res pixels with the world (the remainder
+ * carries to the next frame), so a pan doesn't smear it across the screen. A zoom or a jump clears it instead: Copper's
+ * trail is short, and rescaling a raster by fractions would blur its lines.
+ */
+export class TrailCarry {
+  sx = 0;
+  sy = 0;
+  private cx = 0;
+  private cy = 0;
+  /** After a list build: the shift (pixels, y up) for this frame's trail pass; returns false to clear the trail. */
+  step(t: CameraTrack, k: number): boolean {
+    this.sx = this.sy = 0;
+    if (!t.moved) return true;
+    if (t.cut || t.zoom !== t.prevZoom) {
+      this.cx = this.cy = 0;
+      return false;
+    }
+    this.cx += t.dx * k;
+    this.cy += t.dy * k;
+    this.sx = Math.round(this.cx);
+    this.sy = Math.round(this.cy);
+    this.cx -= this.sx;
+    this.cy -= this.sy;
+    return true;
+  }
+}
 
 export const COPPER_DESCRIPTOR: VideoChipDescriptor = {
   id: VideoChipId.Copper,
@@ -41,6 +70,9 @@ export const COPPER_DESCRIPTOR: VideoChipDescriptor = {
   },
   touchGuides: true,
   gpu: 'low',
+  // The list is always 240 lines on the screen, rebuilt each frame at the camera's zoom: any zoom works. Per-line
+  // programs can't rotate (26 "Picture"); N2 decides between a rotated overlay and rotating the output.
+  camera: { rotate: false },
 };
 
 /** List rebuilds by quality level: every frame on 0–2, every 2nd frame on 3, every 3rd on 4. */
@@ -105,6 +137,7 @@ export class CopperChip implements VideoChip {
   private trailClean = true;
   readonly pacer = new ListPacer();
   private listStale = false;
+  readonly carry = new TrailCarry();
 
   init(ctx: VideoChipContext, quality: QualityProfile): void {
     const gl = ctx.gl;
@@ -156,10 +189,16 @@ export class CopperChip implements VideoChip {
     const lf = this.pacer.next(f, this.list.lines === 0);
     if (lf) {
       readCopperProgram(f.memory, this.program);
-      this.signals.update(lf);
-      this.list.build(lf, this.program, this.signals);
+      // The camera first: the signals keep event positions between frames, so they read the anchored frame too.
+      const af = this.list.view(lf);
+      this.signals.update(af);
+      this.list.build(af, this.program, this.signals);
       this.listStale = false;
-    } else this.listStale = true;
+      if (!this.carry.step(this.list.track, this.list.k)) this.trailClean = true;
+    } else {
+      this.listStale = true;
+      this.carry.sx = this.carry.sy = 0;
+    }
     const el = f.hasWorld ? f.snap[SH.elasticity] : 0.5;
     const tau = 0.035 + 0.12 * el * el + 0.03 * this.signals.echoes;
     const keep = Math.exp((-Math.max(0, f.dt) * this.signals.holdDecay) / tau);
@@ -168,7 +207,8 @@ export class CopperChip implements VideoChip {
 
   renderBoot(f: VideoFrame, target: VideoTarget, u: number): void {
     if (!this.ready) return;
-    this.list.bootPattern(f.screen.worldW, f.screen.worldH, f.palette, u);
+    const z = zoomOf(f.screen);
+    this.list.bootPattern(f.screen.worldW * z, f.screen.worldH * z, f.palette, u);
     this.listStale = false;
     this.pacer.force(); // the first real frame builds the list
     this.trailClean = true;
@@ -213,7 +253,8 @@ export class CopperChip implements VideoChip {
         this.trailClean = false;
       }
       tr.write.bind();
-      this.pTrail!.use().tex('uCur', 0, img.tex).tex('uPrev', 1, tr.read.tex).f1('uKeep', keep);
+      const pt = this.pTrail!.use().tex('uCur', 0, img.tex).tex('uPrev', 1, tr.read.tex).f1('uKeep', keep);
+      gl.uniform2i(pt.u('uShift'), this.carry.sx, this.carry.sy);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       tr.swap();
       src = tr.read.tex;

@@ -573,7 +573,8 @@ export class EnergyField {
     const tr = w.transport;
     const bs = w.allBodies();
     const sr = tr.sampleRate;
-    const hh = w.h / 2;
+    // The floor drops land on is the field's (the home screen's while the field is closed).
+    const hh = w.fieldH / 2;
     // Drips: on the downbeat of every dripBars-th bar, the lowest trail point falls as a drop.
     const db = tr.nextDownbeat(t0, true);
     if (!crunch && db < t1) {
@@ -742,7 +743,7 @@ export class EnergyField {
       this.killPool(k);
     }
     this.poolAlive[k] = 1;
-    this.poolX[k] = clamp(x, -this.w.w / 2, this.w.w / 2);
+    this.poolX[k] = clamp(x, -this.w.fieldW / 2, this.w.fieldW / 2);
     this.poolY[k] = y;
     this.poolBorn[k] = t;
     this.poolOwner[k] = owner;

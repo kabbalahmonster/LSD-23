@@ -4,7 +4,8 @@
  * ENERGY key's input path (IntentWriter, V) and the Inspector's ENERGY item.
  */
 import { describe, it, expect } from 'vitest';
-import { ENERGY_BASE, ENERGY_END, ENERGY_STRIDE, ENERGY_DEFAULTS, EF_, readEnergy, newEnergyRecipe, installEnergyDefaults } from '../../src/memory/energies';
+import { ENERGY_BASE, ENERGY_END, ENERGY_STRIDE, ENERGY_DEFAULTS, EF_, readEnergy, newEnergyRecipe, installEnergyDefaults, ENERGY_CHIPS, ENERGY_ROW2_BASE, ENERGY_ROW2_END, energyPatchAddr } from '../../src/memory/energies';
+import { isSoundChipBuilt } from '../../src/chips/sound';
 import { installLawDefaults } from '../../src/memory/tables';
 import { ZONES, Z } from '../../src/memory/corruption';
 import { regionOf } from '../../src/memory/map';
@@ -30,7 +31,7 @@ describe('energy recipe table: every byte of every field decodes to a legal valu
     for (let e = 0; e < ENERGY_COUNT; e++) {
       for (let off = 0; off < ENERGY_STRIDE; off++) {
         for (const v of ALL) {
-          for (let a = ENERGY_BASE; a < ENERGY_END; a++) mem[a] = rnd();
+          for (let a = ENERGY_BASE; a < ENERGY_ROW2_END; a++) mem[a] = rnd();
           mem[ENERGY_BASE + e * ENERGY_STRIDE + off] = v;
           readEnergy(mem, e, r);
           // One expect at the end: 32,768 decodes × 30 fields would be slow as individual expects.
@@ -57,7 +58,7 @@ describe('energy recipe table: every byte of every field decodes to a legal valu
             inRange(r.lfoHz, 0.1, 12) &&
             inRange(r.lfoCents, 0, 100) &&
             int(r.detune, -128, 127) &&
-            r.patch.length === 7 &&
+            r.patch.length === ENERGY_CHIPS &&
             r.patch.every((p) => int(p, -1, 7));
           if (!ok) bad.push(`energy ${e} byte +${off} = ${v}`);
           checks++;
@@ -66,6 +67,29 @@ describe('energy recipe table: every byte of every field decodes to a legal valu
     }
     expect(bad).toEqual([]);
     expect(checks).toBe(4 * 32 * 256);
+  });
+
+  it('the second row\'s patch bytes (28: sound 7..13, $10A0–$10BB) decode the same way, every value', () => {
+    const mem = new Uint8Array(0x10000);
+    const r = newEnergyRecipe();
+    expect(ENERGY_ROW2_BASE).toBe(ENERGY_END);
+    expect(ENERGY_ROW2_END).toBe(ENERGY_END + 4 * 7);
+    expect(ENERGY_ROW2_END).toBeLessThanOrEqual(0x1100); // under the Governor's table
+    const bad: string[] = [];
+    for (let e = 0; e < ENERGY_COUNT; e++)
+      for (let c = 0; c < ENERGY_CHIPS; c++)
+        for (const v of ALL) {
+          mem[energyPatchAddr(e, c)] = v;
+          readEnergy(mem, e, r);
+          if (r.patch[c] !== (v % 9) - 1) bad.push(`energy ${e} chip ${c} = ${v}`);
+        }
+    expect(bad).toEqual([]);
+    // Addresses: the first row inside the records, the second row in its own rows, none shared.
+    const addrs = new Set<number>();
+    for (let e = 0; e < ENERGY_COUNT; e++) for (let c = 0; c < ENERGY_CHIPS; c++) addrs.add(energyPatchAddr(e, c));
+    expect(addrs.size).toBe(ENERGY_COUNT * ENERGY_CHIPS);
+    expect(energyPatchAddr(0, 6)).toBe(ENERGY_BASE + EF_.patch + 6);
+    expect(energyPatchAddr(3, 13)).toBe(ENERGY_ROW2_END - 1);
   });
 
   it('any energy code reads a record (junk codes wrap), and toEnergy makes any value legal', () => {
@@ -111,8 +135,14 @@ describe('the shipped recipes (27 table)', () => {
     expect(a.halfLife).toBeCloseTo(6, 1);
     expect(a.headTau).toBeCloseTo(0.15, 2);
     expect(a.dripBars).toBe(1);
-    // Every non-Plasma energy picks a patch on every chip (data, no chip code).
-    for (const e of [f, l, a]) expect(e.patch.every((x) => x >= 0 && x <= 7)).toBe(true);
+    // Every non-Plasma energy picks a patch on every built chip (data, no chip code). A second-row chip's column is
+    // filled by its specialist when it's registered; until then it reads −1, the lead's own patch.
+    for (const e of [f, l, a])
+      for (let c = 0; c < ENERGY_CHIPS; c++) {
+        if (isSoundChipBuilt(c)) expect(e.patch[c], `chip ${c}`).toBeGreaterThanOrEqual(0);
+        else expect(e.patch[c], `chip ${c}`).toBe(-1);
+        expect(e.patch[c]).toBeLessThanOrEqual(7);
+      }
     void ENERGY_DEFAULTS;
   });
 });
@@ -121,13 +151,17 @@ describe('Corruption and healing (rule 9)', () => {
   it('the table lives in a healing region and Corruption can reach it (an energy garbles, then heals)', () => {
     expect(regionOf(ENERGY_BASE).heals).toBe(true);
     expect(regionOf(ENERGY_END - 1).heals).toBe(true);
+    expect(regionOf(ENERGY_ROW2_END - 1).heals).toBe(true);
     const z = ZONES[Z.energies];
     expect(z.name).toBe('energies');
-    expect(z.ranges).toEqual([[ENERGY_BASE, ENERGY_END]]);
+    expect(z.ranges).toEqual([
+      [ENERGY_BASE, ENERGY_END],
+      [ENERGY_ROW2_BASE, ENERGY_ROW2_END],
+    ]);
     expect(z.heals).toBe(true);
     // Never overlaps the laws or macros the World reads.
     expect(ENERGY_BASE).toBeGreaterThan(0x1014);
-    expect(ENERGY_END).toBeLessThanOrEqual(0x1100);
+    expect(ENERGY_ROW2_END).toBeLessThanOrEqual(0x1100);
     void EF_;
   });
 });
@@ -135,13 +169,13 @@ describe('Corruption and healing (rule 9)', () => {
 describe('Cartridges: the energy for new Streams (format 2)', () => {
   const base = { format: 2, matter: [], ghosts: [] };
   it('round-trips the energy, and refuses a Cartridge from a newer machine', () => {
-    expect(CARTRIDGE_FORMAT).toBe(2);
+    expect(CARTRIDGE_FORMAT).toBeGreaterThanOrEqual(2);
     for (const e of [0, 1, 2, 3]) {
       const c = validateCartridge({ ...base, energy: e });
       expect(c.energy).toBe(e);
       expect(parseCartridge(serializeCartridge(c)).energy).toBe(e);
     }
-    expect(() => validateCartridge({ ...base, format: 3 })).toThrow(CartridgeError);
+    expect(() => validateCartridge({ ...base, format: CARTRIDGE_FORMAT + 1 })).toThrow(CartridgeError);
   });
   it('a format 1 Cartridge (no energy) still opens, as Plasma; junk clamps', () => {
     expect(validateCartridge({ format: 1 }).energy).toBe(0);

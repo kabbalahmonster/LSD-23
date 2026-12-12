@@ -18,6 +18,16 @@
  * Tin Whisker + Copper (Cross-Bus): while Tin Whisker is seated, each line where its one-bit wire was high takes the
  * program's wire mask on its lit writes (wire.ts). The writes themselves, and so the 23, are unchanged.
  *
+ * The camera (26, N1): the list is always about 240 lines along the screen's short side, whatever the zoom; the
+ * world is drawn into it at `k` = 240 × zoom low-res pixels per su, in ANCHORED world su (chip-camera.ts), so
+ * event lights, shock rings and the panic sweep stay where they happened while the camera moves. World-anchored
+ * light scrolls and scales with the camera: matter, the raster bars at their voices' heights (their spacing × zoom),
+ * the bass wobble and the plasma (phases taken from world height and position). The raster stays the screen's: the
+ * line wait table, the Crunch roll, tears, glitches, the touch guide, the Bang's line flash. The Bang's ring is the
+ * world's: it centres on Home (world 0, 0), where the World throws matter from, at its world size. Beat Rings and
+ * Pulses near the field's seam are drawn again across it, each copy clipped to its own cell; a copy's spans count
+ * against a line's 23 writes like any ring's.
+ *
  * Pure CPU, allocation-free in steady state. The GPU only reads the finished list (two small textures).
  */
 import { SH, RH, OF, OE, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE, REPORT_VOICES_BASE, REPORT_VOICE_STRIDE, REPORT_MAX_VOICES } from '../../../core/protocol';
@@ -30,6 +40,8 @@ import { harshStep, sharingLit, rankOf, interferencePartners, interferenceFactor
 import { FrameSignals, hash01, SIGNAL_HITS } from '../signals';
 import { CP_LINE_SLOTS, CP_PROFILE, progSine, type CopperProgram } from './program';
 import { CopperWire } from './wire';
+import { AnchoredFrame, CameraTrack } from '../chip-camera';
+import { homeInView, seamCell, seamImages } from '../view-anchor';
 
 /** Lines along the short side (17: about 240). */
 export const COPPER_LINES = 240;
@@ -98,8 +110,25 @@ export class CopperList {
   /** Lines and line width (low-res pixels). */
   lines = 0;
   width = 0;
-  /** Low-res pixels per su. */
-  readonly k = COPPER_LINES;
+  /** Low-res pixels per (world) su: COPPER_LINES × zoom. */
+  k = COPPER_LINES;
+  /** The camera from frame to frame (the trail reads its steps), and the frame moved by its anchor. */
+  readonly track = new CameraTrack();
+  private readonly anchored = new AnchoredFrame();
+  private viewed: VideoFrame | null = null;
+  /** The anchor (the view's centre, anchored su) and the zoom of the last build. */
+  ax = 0;
+  ay = 0;
+  zoom = 1;
+  /** The world's centre (Home) in this frame's view: where the Bang lands (26 N1, rule 1). */
+  private readonly homeV = { x: 0, y: 0 };
+  /** Ring copies across the field's seam (view-anchor.ts): offsets (su), the copy being drawn, its cell's half-size (px). */
+  private readonly seam = new Float64Array(18);
+  private readonly seamHalf: [number, number] = [0, 0];
+  private seamOx = 0;
+  private seamOy = 0;
+  private clipHx = 0;
+  private clipHy = 0;
   /** World x of pixel 0, world y of line 0's top edge. */
   x0 = 0;
   yTop = 0;
@@ -219,17 +248,35 @@ export class CopperList {
     this.offset = new Float32Array(l);
   }
 
-  /** Pixel x of a world x; line (float, top = 0) of a world y. */
+  /** Pixel x of an (anchored) world x; line (float, top = 0) of an (anchored) world y. */
   px(x: number): number {
-    return (x - this.x0) * this.k;
+    return (x - this.ax - this.x0) * this.k;
   }
   ln(y: number): number {
-    return (this.yTop - y) * this.k;
+    return (this.yTop - (y - this.ay)) * this.k;
+  }
+
+  /**
+   * The camera: take this frame's step and return the frame moved by the anchor (or `f` itself at Home). Call it once
+   * per build, before FrameSignals.update, and hand both the frame it returns (build calls it itself if you don't).
+   */
+  view(f: VideoFrame): VideoFrame {
+    const t = this.track.update(f.screen);
+    this.ax = t.ax;
+    this.ay = t.ay;
+    this.zoom = t.zoom;
+    this.k = COPPER_LINES * t.zoom;
+    homeInView(f.screen, this.homeV);
+    const out = this.anchored.of(f, t);
+    this.viewed = out;
+    return out;
   }
 
   // ───────────────────────── frame ─────────────────────────
 
   build(f: VideoFrame, prog: CopperProgram, sig: FrameSignals): void {
+    if (f !== this.viewed) f = this.view(f);
+    this.viewed = null;
     this.resize(f.screen.worldW, f.screen.worldH);
     this.spanN.fill(0);
     this.spanM.fill(0);
@@ -271,7 +318,7 @@ export class CopperList {
       const br = 0.5 + 0.5 * Math.sin((f.wall * Math.PI * 2) / 4.2);
       const a = this.accent;
       const I = 0.25 + 0.5 * br;
-      this.disc(this.px(0), this.ln(0), 1.6, a[0] * I, a[1] * I, a[2] * I, 0, PRIO_EVENT, -2);
+      this.disc(this.px(this.ax), this.ln(this.ay), 1.6, a[0] * I, a[1] * I, a[2] * I, 0, PRIO_EVENT, -2);
     }
     if (f.firstTouch.active) {
       const age = f.firstTouch.age;
@@ -352,8 +399,11 @@ export class CopperList {
       const muted = (s[o + OF.flags] & Flag.Muted) !== 0;
       // Pitch → spacing: a bar per wavelength, so low notes make long, slow bars (04's ripple rule).
       const sp = pitch > 0 ? 9 * Math.sqrt(220 / Math.max(30, pitch)) : 9;
-      const spacing = Math.max(3, Math.min(30, sp * prog.spacing));
-      const th = Math.max(2, Math.min(10, spacing * 0.62));
+      // The bars belong to the voice's place in the world: zoom spaces them out (or in), never under a line apart.
+      const z = this.zoom;
+      const sp0 = Math.max(3, Math.min(30, sp * prog.spacing));
+      const spacing = z === 1 ? sp0 : Math.max(1.5, sp0 * z);
+      const th = z === 1 ? Math.max(2, Math.min(10, sp0 * 0.62)) : Math.max(1, Math.min(10, sp0 * 0.62) * z);
       let I = Math.sqrt(level) * prog.brightness * (1 + 0.6 * sig.flash(id) + 0.5 * sig.kickEnv) * (muted ? 0.32 : 1);
       if (sig.shareN > 1 && vo >= 0 && rep && rep[vo + VF.sharing] > 0) I *= sharingLit(rankOf(sig.shareIds, sig.shareN, id), sig.shareN, sig.turn) ? 1.1 : 0.4;
       // Timbre steps → colour steps (04): the bar's colour register steps with the recipe.
@@ -501,7 +551,8 @@ export class CopperList {
     const beat = f.hasWorld ? s[SH.beat] : 0;
     const wob = prog.wobble * motion;
     if (sig.bass > 0.02) {
-      for (let l = 0; l < L; l++) this.offset[l] += wob * sig.bass * progSine(prog, (l / this.k) * 3 + beat * 0.5);
+      // The wobble's phase follows world height, so it scrolls with the camera.
+      for (let l = 0; l < L; l++) this.offset[l] += wob * sig.bass * progSine(prog, (l / this.k - this.ay) * 3 + beat * 0.5);
     }
     for (let i = 0; i < sig.n; i++) {
       const o = SNAP_HEADER + i * OBJ_STRIDE;
@@ -597,7 +648,8 @@ export class CopperList {
         }
       }
       if (plasmaOn) {
-        const ph = progSine(prog, ls * 0.013 + beat * 0.125) * 0.5;
+        // World height in home-screen lines (the plasma's slant scrolls and scales with the camera).
+        const ph = progSine(prog, ((ls - this.ay * this.k) / this.zoom) * 0.013 + beat * 0.125) * 0.5;
         for (let k = 1; k < segs && n < BG_CAP; k++) {
           tx[n] = ((k + ph) / segs) * W;
           tp[n++] = PRIO_BG_PLASMA;
@@ -678,7 +730,7 @@ export class CopperList {
           // inside the bars' light only, so the void between them stays black.
           const pres = Math.min(1, (r + g + b) * 1.6);
           if (pres > 0.01) {
-            const u = 0.5 + 0.25 * progSine(prog, (mid / this.k) * prog.plasmaX * 0.25 + beat * prog.plasmaBeat) + 0.25 * progSine(prog, (ls / this.k) * prog.plasmaLine * 0.25 - beat * prog.plasmaBeat * 0.7);
+            const u = 0.5 + 0.25 * progSine(prog, (mid / this.k + this.ax) * prog.plasmaX * 0.25 + beat * prog.plasmaBeat) + 0.25 * progSine(prog, (ls / this.k - this.ay) * prog.plasmaLine * 0.25 - beat * prog.plasmaBeat * 0.7);
             // The bright half of the ramp: plasma is light, never mud.
             const ci = prog.plasmaRamp[Math.max(0, Math.min(15, 6 + Math.floor(u * 9.99)))];
             const I = sig.bass * 0.55 * pres;
@@ -774,6 +826,8 @@ export class CopperList {
     for (let l = l0; l <= l1; l++) {
       if (dotted && l % (flags & DECOR ? 3 : 2)) continue;
       const dy = l + 0.5 - cy;
+      // A copy across the field's seam keeps to its own cell, where it's the nearest copy (26 N1).
+      if (this.clipHx > 0 && Math.abs(dy) > this.clipHy) continue;
       const outer = ro * ro - dy * dy;
       if (outer <= 0) continue;
       const xo = Math.sqrt(outer);
@@ -784,8 +838,8 @@ export class CopperList {
       if (interf >= 0) {
         // Interference: nodes dark, antinodes bright, sampled where the ring crosses this line.
         const A = this.interfA;
-        const wy = this.yTop - (l + 0.5) / this.k;
-        const wx = this.x0 + (cx + (inner > 0 ? Math.sqrt(inner) : 0)) / this.k;
+        const wy = this.yTop - (l + 0.5) / this.k + this.ay - this.seamOy;
+        const wx = this.x0 + (cx + (inner > 0 ? Math.sqrt(inner) : 0)) / this.k + this.ax - this.seamOx;
         const fct = 0.12 + 0.88 * interferenceFactor(wx, wy, A[0], A[1], A[2], A[3], A[4]);
         mr *= fct;
         mg *= fct;
@@ -794,10 +848,38 @@ export class CopperList {
       if (inner > 0) {
         let xi = Math.sqrt(inner);
         if (xo - xi < 1) xi = xo - 1;
-        this.span(l, cx - xo, cx - xi, mr, mg, mb, prio, flags, tag);
-        this.span(l, cx + xi, cx + xo, mr, mg, mb, prio, flags, tag + 0.25);
-      } else this.span(l, cx - xo, cx + xo, mr, mg, mb, prio, flags, tag);
+        this.ringSpan(l, cx, cx - xo, cx - xi, mr, mg, mb, prio, flags, tag);
+        this.ringSpan(l, cx, cx + xi, cx + xo, mr, mg, mb, prio, flags, tag + 0.25);
+      } else this.ringSpan(l, cx, cx - xo, cx + xo, mr, mg, mb, prio, flags, tag);
     }
+  }
+
+  /** A ring's span, cut to the cell of the seam copy being drawn (no cut while closed). */
+  private ringSpan(l: number, cx: number, x0: number, x1: number, r: number, g: number, b: number, prio: number, flags: number, tag: number): void {
+    if (this.clipHx > 0) {
+      x0 = Math.max(x0, cx - this.clipHx);
+      x1 = Math.min(x1, cx + this.clipHx);
+    }
+    this.span(l, x0, x1, r, g, b, prio, flags, tag);
+  }
+
+  /**
+   * Ring copies across the field's seam (26 N1: wavefronts wrap with the field): list the copies of a ring at
+   * anchored (x, y) reaching `reach` su that show in the view. One, at (0, 0) and unclipped, while the field is closed.
+   */
+  private seamBegin(f: VideoFrame, x: number, y: number, reach: number): number {
+    seamCell(f.screen, this.seamHalf);
+    return seamImages(x - this.ax, y - this.ay, reach, f.screen, this.seam);
+  }
+  /** Draw copy `i` next: its offset (su; x right, y up), and its cell as the clip in low-res px (none while closed). */
+  private seamAt(i: number): void {
+    this.seamOx = this.seam[2 * i];
+    this.seamOy = this.seam[2 * i + 1];
+    this.clipHx = this.seamHalf[0] * this.k;
+    this.clipHy = this.seamHalf[1] * this.k;
+  }
+  private seamEnd(): void {
+    this.seamOx = this.seamOy = this.clipHx = this.clipHy = 0;
   }
 
   /** A thick segment (capsule-ish), as one span per line it crosses. */
@@ -847,14 +929,22 @@ export class CopperList {
       if (s[o + OF.kind] !== Kind.Pulsar) continue;
       const anchor = (s[o + OF.flags] & Flag.Anchor) !== 0;
       const kmax = anchor ? 9 : 4;
-      const cx = this.px(s[o + OF.x]);
-      const cy = this.ln(s[o + OF.y]);
-      for (let k = 1; k <= kmax; k++) {
-        const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
-        const I = (ringA * (anchor ? 0.16 : 0.1) * (k % bpb === 0 ? 1.5 : 1) * (1 + near * 1.6)) / (1 + k * 0.12);
-        // Dotted (every other line), so a Beat Ring never reads as a Pulse.
-        this.ring(cx, cy, k * spacing * this.k, 1, c[P] * I, c[P + 1] * I, c[P + 2] * I, PRIO_DECOR, 1e6 + i * 16 + k, true, -1, DECOR);
+      const qx = s[o + OF.x];
+      const qy = s[o + OF.y];
+      // Wavefronts wrap with the field: each copy across the seam that reaches the view (one while closed).
+      const copies = this.seamBegin(f, qx, qy, kmax * spacing + 2 / this.k);
+      for (let ci = 0; ci < copies; ci++) {
+        this.seamAt(ci);
+        const cx = this.px(qx + this.seamOx);
+        const cy = this.ln(qy + this.seamOy);
+        for (let k = 1; k <= kmax; k++) {
+          const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
+          const I = (ringA * (anchor ? 0.16 : 0.1) * (k % bpb === 0 ? 1.5 : 1) * (1 + near * 1.6)) / (1 + k * 0.12);
+          // Dotted (every other line), so a Beat Ring never reads as a Pulse.
+          this.ring(cx, cy, k * spacing * this.k, 1, c[P] * I, c[P + 1] * I, c[P + 2] * I, PRIO_DECOR, 1e6 + i * 16 + k, true, -1, DECOR);
+        }
       }
+      this.seamEnd();
     }
   }
 
@@ -924,14 +1014,23 @@ export class CopperList {
           interf = 1;
         }
         const t = !strikes ? 1 : kick ? 3.2 : 1.7;
-        this.ring(cx, cy, R, t, cr * Ip, cg * Ip, cb * Ip, prio, tag, !strikes, interf);
-        if (snare && strikes) this.ring(cx, cy, R - 3, 1.2, cr * Ip * 0.8, cg * Ip * 0.8, cb * Ip * 0.8, prio - 0.01, tag + 1, false, interf);
         // Echo → ghost rings trailing inside.
         const ghosts = echo ? 2 : sig.echoes > 0 && strikes ? 1 : 0;
-        for (let k = 1; k <= ghosts; k++) {
-          const gI = Ip * Math.pow(0.42, k);
-          this.ring(cx, cy, R - 4 * k - 1, 1, cr * gI, cg * gI, cb * gI, PRIO_DECOR, tag + 2 + k * 0.1, true, interf, DECOR);
+        // Across the seam too (an echo's origin is a mirror image outside the world: it doesn't wrap). A copy's spans
+        // count against the line's 23 writes like any ring's.
+        const copies = echo ? 1 : this.seamBegin(f, s[o + OF.x], s[o + OF.y], rad + 3 / K);
+        for (let ci = 0; ci < copies; ci++) {
+          if (!echo) this.seamAt(ci);
+          const qx = cx + this.seamOx * K;
+          const qy = cy - this.seamOy * K;
+          this.ring(qx, qy, R, t, cr * Ip, cg * Ip, cb * Ip, prio, tag, !strikes, interf);
+          if (snare && strikes) this.ring(qx, qy, R - 3, 1.2, cr * Ip * 0.8, cg * Ip * 0.8, cb * Ip * 0.8, prio - 0.01, tag + 1, false, interf);
+          for (let k = 1; k <= ghosts; k++) {
+            const gI = Ip * Math.pow(0.42, k);
+            this.ring(qx, qy, R - 4 * k - 1, 1, cr * gI, cg * gI, cb * gI, PRIO_DECOR, tag + 2 + k * 0.1, true, interf, DECOR);
+          }
         }
+        this.seamEnd();
         break;
       }
       case Kind.Spark: {
@@ -1197,7 +1296,9 @@ export class CopperList {
     }
     if (sig.bangAge >= 0 && sig.bangAge < 1.8) {
       const fade = Math.pow(1 - sig.bangAge / 1.8, 2) * (f.safeLight ? 0.9 : 1.3);
-      this.ring(this.px(0), this.ln(0), sig.bangAge * 1.45 * this.k, 4, fade, fade * 0.96, fade * 0.9, PRIO_EVENT, -41, false, -1);
+      // Round the world's centre (Home), where the World throws matter from, at its world size (26 N1, rule 1). Off
+      // screen, the part that reaches the view comes in from Home's direction. The line flash stays screen-wide.
+      this.ring(this.px(this.ax + this.homeV.x), this.ln(this.ay + this.homeV.y), sig.bangAge * 1.45 * this.k, 4, fade, fade * 0.96, fade * 0.9, PRIO_EVENT, -41, false, -1);
     }
   }
 
@@ -1211,7 +1312,8 @@ export class CopperList {
       const x = this.px(t.data[o + 1]);
       const y = this.ln(t.data[o + 2]);
       const state = t.data[o + 4] | 0;
-      const charge = state === 2 ? Math.max(0, t.data[o + 6]) * this.k : 0;
+      // The charge is screen su (the Mass it would make, as the finger sees it).
+      const charge = state === 2 ? Math.max(0, t.data[o + 6]) * COPPER_LINES : 0;
       const l = Math.floor(y);
       const tag = -100 - k * 4;
       // The guide: a faint full-width line (where a note would land: height is pitch) and a short tick.
@@ -1491,6 +1593,11 @@ export class CopperList {
    * Dim on purpose (Safe Light follows anyway).
    */
   bootPattern(worldW: number, worldH: number, P: Palette, u: number): void {
+    // The boot screen is the screen's own (worldW/H: the SCREEN's size): no camera; the next build starts it afresh.
+    this.track.reset();
+    this.ax = this.ay = 0;
+    this.zoom = 1;
+    this.k = COPPER_LINES;
     this.resize(worldW, worldH);
     this.colours(P);
     const L = this.lines;

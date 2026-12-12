@@ -29,9 +29,11 @@
 import { VState, Visitor } from '../../../visitors/types';
 import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE } from '../../../core/protocol';
 import { Kind, Flag, Role } from '../../../core/types';
-import type { VideoFrame } from '../types';
+import type { VideoFrame, ScreenInfo } from '../types';
+import { PixelLattice, ShockFollow, followPoints, shiftGrid } from '../pixel-camera';
 import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { ShockRings } from '../shock';
+import { homeInView, seamCell, seamImages } from '../view-anchor';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 
 export const GLYPH_CELLS = 23;
@@ -164,10 +166,22 @@ export class GlyphRaster {
 
   /** Annihilation shock rings (22 §Collisions): a ring of stars with a dotted wake. */
   readonly shock = new ShockRings();
+  /** The camera (26, N1): cells at whole-number sizes on a world-anchored grid (pixel-camera.ts). */
+  readonly lat = new PixelLattice(GLYPH_CELLS);
+  private readonly shockFollow = new ShockFollow();
+  /** The world's centre (Home) in this frame's view: where the Bang lands (26 N1, rule 1). */
+  private readonly homeV = { x: 0, y: 0 };
+  /** Ring copies across the field's seam (view-anchor.ts): offsets, the copy being drawn and its cell's half-size. */
+  private readonly seam = new Float64Array(18);
+  private readonly seamHalf: [number, number] = [0, 0];
+  private seamOx = 0;
+  private seamOy = 0;
+  private clipHx = 0;
+  private clipHy = 0;
   cols = 1;
   rows = 1;
-  /** Cell size in su (1/23), and the world position of the grid's top-left corner. */
-  readonly cell = 1 / GLYPH_CELLS;
+  /** Cell size in view su (1/23 at Home), and the view position of the grid's top-left corner. */
+  cell = 1 / GLYPH_CELLS;
   x0 = 0;
   yTop = 0;
   code = new Uint8Array(1);
@@ -217,9 +231,45 @@ export class GlyphRaster {
   resize(worldW: number, worldH: number): void {
     const cols = Math.max(1, Math.ceil(worldW * GLYPH_CELLS - 1e-6));
     const rows = Math.max(1, Math.ceil(worldH * GLYPH_CELLS - 1e-6));
+    this.cell = 1 / GLYPH_CELLS;
     this.x0 = (-cols * this.cell) / 2;
     this.yTop = (rows * this.cell) / 2;
-    if (cols === this.cols && rows === this.rows) return;
+    this.alloc(cols, rows);
+  }
+
+  /**
+   * Lay the grid for this frame's screen and camera (26, N1). At Home: exactly `resize`. Away from it: cells are
+   * 1, 2 or 3 times their Home size on a grid fixed to the world, and the phosphor, the particles, the panic sweep
+   * and the shock rings move with the world.
+   */
+  place(sc: ScreenInfo): void {
+    const L = this.lat;
+    L.update(sc);
+    homeInView(sc, this.homeV);
+    followPoints(this.parts, PARTICLE_CAP, PART, L.dx, L.dy);
+    this.panicX -= L.dx;
+    this.panicY -= L.dy;
+    if (L.home) {
+      this.resize(sc.worldW, sc.worldH);
+      return;
+    }
+    this.cell = 1 / L.k;
+    this.x0 = L.x0;
+    this.yTop = L.yTop;
+    if (!this.alloc(L.w, L.h) && L.kept && (L.shiftX !== 0 || L.shiftY !== 0)) {
+      const w = this.cols;
+      const h = this.rows;
+      shiftGrid(this.code, w, h, L.shiftX, L.shiftY, CH.space);
+      shiftGrid(this.ink, w, h, L.shiftX, L.shiftY);
+      shiftGrid(this.paper, w, h, L.shiftX, L.shiftY);
+      shiftGrid(this.inkI, w, h, L.shiftX, L.shiftY);
+      shiftGrid(this.paperI, w, h, L.shiftX, L.shiftY);
+    }
+  }
+
+  /** (Re)allocate the cell arrays for cols × rows; false if they were already that size. */
+  private alloc(cols: number, rows: number): boolean {
+    if (cols === this.cols && rows === this.rows) return false;
     this.cols = cols;
     this.rows = rows;
     const n = cols * rows;
@@ -232,6 +282,7 @@ export class GlyphRaster {
     this.stamp = new Uint32Array(n);
     this.lock = new Uint8Array(n);
     this.rowShift = new Float32Array(rows);
+    return true;
   }
 
   /** Cell column / row of a world position (may be out of range). */
@@ -383,7 +434,7 @@ export class GlyphRaster {
   // ───────────────────────── build ─────────────────────────
 
   build(f: VideoFrame): void {
-    this.resize(f.screen.worldW, f.screen.worldH);
+    this.place(f.screen);
     this.wall = f.wall;
     this.frameNo = (this.frameNo + 1) >>> 0 || 1;
     this.clashes = 0;
@@ -455,6 +506,7 @@ export class GlyphRaster {
     // Events whose sound has landed.
     this.events(f, n);
     this.shock.update(f.fired, f.wall, f.reducedMotion);
+    this.shockFollow.apply(this.shock, this.lat.dx, this.lat.dy);
 
     // Kick → whole rows shift (a speaker-cone shove in text mode), bass → row wobble.
     const kickT = Math.max(rep ? rep[RH.lastKickTime] : -1, f.hasWorld ? s[SH.lastKickTime] : -1);
@@ -492,11 +544,19 @@ export class GlyphRaster {
         if (s[o + OF.kind] !== Kind.Pulsar) continue;
         const anchor = (s[o + OF.flags] & Flag.Anchor) !== 0;
         const kmax = anchor ? 9 : 4;
-        for (let k = 1; k <= kmax; k++) {
-          const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
-          const I = (ringA * (anchor ? 0.16 : 0.1) * (k % bpb === 0 ? 1.5 : 1) * (1 + near * 1.6)) / (1 + k * 0.12);
-          this.ring(s[o + OF.x], s[o + OF.y], k * spacing, GP.kind + Kind.Pulsar, I, 'beat');
+        // Wavefronts wrap with the field: each copy across the seam that reaches the view (one while closed).
+        const px = s[o + OF.x];
+        const py = s[o + OF.y];
+        const copies = this.seamBegin(f.screen, px, py, kmax * spacing + this.cell);
+        for (let ci = 0; ci < copies; ci++) {
+          this.seamAt(ci);
+          for (let k = 1; k <= kmax; k++) {
+            const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
+            const I = (ringA * (anchor ? 0.16 : 0.1) * (k % bpb === 0 ? 1.5 : 1) * (1 + near * 1.6)) / (1 + k * 0.12);
+            this.ring(px + this.seamOx, py + this.seamOy, k * spacing, GP.kind + Kind.Pulsar, I, 'beat');
+          }
         }
+        this.seamEnd();
       }
     }
 
@@ -522,8 +582,12 @@ export class GlyphRaster {
     // Bang shockwave.
     if (bAge >= 0 && bAge < 1.8) {
       const fade = Math.pow(1 - bAge / 1.8, 2);
-      this.ring(0, 0, bAge * 1.45, GP.white, (f.safeLight ? 0.9 : 1.3) * fade, 'heavy');
-      this.ring(0, 0, bAge * 1.45 * 0.82, GP.kind + Kind.Pulse, 0.7 * fade, 'line');
+      // Centred on the world's centre (Home), where the World throws matter from, at its world size (26 N1, rule 1).
+      // Off screen, the part that reaches the view comes in from Home's direction. The paper flood stays screen-wide.
+      const hx = this.homeV.x;
+      const hy = this.homeV.y;
+      this.ring(hx, hy, bAge * 1.45, GP.white, (f.safeLight ? 0.9 : 1.3) * fade, 'heavy');
+      this.ring(hx, hy, bAge * 1.45 * 0.82, GP.kind + Kind.Pulse, 0.7 * fade, 'line');
       if (g.invert > 0.02) for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) this.paperAt(c, r, GP.accent, g.invert);
     }
 
@@ -591,8 +655,10 @@ export class GlyphRaster {
         const d = Math.sqrt(dx * dx + dy * dy);
         const e = Math.abs(d - R);
         if (e > half) continue;
+        // A copy across the seam keeps to its own cell, where it's the nearest copy (26 N1).
+        if (this.clipHx > 0 && (Math.abs(px - x) > this.clipHx || Math.abs(py - y) > this.clipHy)) continue;
         let k = I * (1 - (e / half) * 0.35);
-        if (mod) k *= mod(px, py);
+        if (mod) k *= mod(px - this.seamOx, py - this.seamOy);
         if (k < 0.03) continue;
         let code: number;
         if (style === 'beat') {
@@ -615,6 +681,25 @@ export class GlyphRaster {
         this.put(c, r, code, hue, k, style !== 'dots');
       }
     }
+  }
+
+  /**
+   * Ring copies across the field's seam (26 N1: wavefronts wrap with the field): list the copies of a ring at view
+   * (x, y) reaching `reach` su that show in the view. One, at (0, 0) and unclipped, while the field is closed.
+   */
+  private seamBegin(sc: ScreenInfo, x: number, y: number, reach: number): number {
+    seamCell(sc, this.seamHalf);
+    return seamImages(x, y, reach, sc, this.seam);
+  }
+  /** Draw copy `i` next: its offset, and its cell as the clip (none while closed). */
+  private seamAt(i: number): void {
+    this.seamOx = this.seam[2 * i];
+    this.seamOy = this.seam[2 * i + 1];
+    this.clipHx = this.seamHalf[0];
+    this.clipHy = this.seamHalf[1];
+  }
+  private seamEnd(): void {
+    this.seamOx = this.seamOy = this.clipHx = this.clipHy = 0;
   }
 
   /** A run of characters along a segment (Strings, streaks). */
@@ -690,11 +775,19 @@ export class GlyphRaster {
           mod = (cx, cy) => 0.12 + 0.88 * interferenceFactor(cx, cy, ax, ay, bx, by, spacing);
         }
         const style = !strikes ? 'dots' : kick ? 'heavy' : 'line';
-        this.ring(x, y, rad, GP.kind + Kind.Pulse, Ip, style, mod);
-        if (snare && strikes) this.ring(x, y, rad - this.cell * 0.9, GP.kind + Kind.Pulse, Ip * 0.8, 'line', mod);
-        // Echo → ghost rings of dots trailing inside.
         const ghosts = echo ? 2 : (rep ? Math.min(2, rep[RH.echoCount]) : 0) > 0 && strikes ? 1 : 0;
-        for (let k = 1; k <= ghosts; k++) this.ring(x, y, rad - this.cell * (1 + k * 1.2), GP.kind + Kind.Pulse, Ip * Math.pow(0.45, k), 'dots', mod);
+        // Across the seam too (an echo's origin is a mirror image outside the world: it doesn't wrap).
+        const copies = echo ? 1 : this.seamBegin(f.screen, x, y, rad + this.cell);
+        for (let ci = 0; ci < copies; ci++) {
+          if (!echo) this.seamAt(ci);
+          const cx = x + this.seamOx;
+          const cy = y + this.seamOy;
+          this.ring(cx, cy, rad, GP.kind + Kind.Pulse, Ip, style, mod);
+          if (snare && strikes) this.ring(cx, cy, rad - this.cell * 0.9, GP.kind + Kind.Pulse, Ip * 0.8, 'line', mod);
+          // Echo → ghost rings of dots trailing inside.
+          for (let k = 1; k <= ghosts; k++) this.ring(cx, cy, rad - this.cell * (1 + k * 1.2), GP.kind + Kind.Pulse, Ip * Math.pow(0.45, k), 'dots', mod);
+        }
+        this.seamEnd();
         break;
       }
       case Kind.Spark: {
@@ -1012,7 +1105,7 @@ export class GlyphRaster {
         case Evt.bang:
           if (this.wall > this.bangWall + 0.5) {
             this.bangWall = this.wall;
-            for (let k = 0; k < 7; k++) this.burst(0, 0, 18, 1.2, GP.kind + k, 1.2, 1.3);
+            for (let k = 0; k < 7; k++) this.burst(this.homeV.x, this.homeV.y, 18, 1.2, GP.kind + k, 1.2, 1.3);
           }
           break;
         case Evt.panicSweep:
@@ -1030,7 +1123,7 @@ export class GlyphRaster {
       const age = (f.sample - bt) / (f.sampleRate || 48000);
       if (age >= 0 && age < 2 && this.wall - age > this.bangWall + 0.5) {
         this.bangWall = this.wall - age;
-        for (let k = 0; k < 7; k++) this.burst(0, 0, 18, 1.2, GP.kind + k, 1.2, 1.3);
+        for (let k = 0; k < 7; k++) this.burst(this.homeV.x, this.homeV.y, 18, 1.2, GP.kind + k, 1.2, 1.3);
       }
     }
   }

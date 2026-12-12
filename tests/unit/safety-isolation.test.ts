@@ -12,6 +12,7 @@ import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OfflineRenderer } from '../../src/audio/offline';
 import { installersFor } from '../../tools/crawler/harness';
+import { isSoundChipBuilt } from '../../src/chips/sound';
 import { Limiter } from '../../src/safety/limiter';
 import { Op } from '../../src/core/protocol';
 import { SoundChipId, SOUND_CHIP_KEYS } from '../../src/core/types';
@@ -45,7 +46,8 @@ function resolveSpec(from: string, spec: string): string | null {
 }
 
 const inside = (f: string, dir: string): boolean => !relative(dir, f).startsWith('..');
-const isTest = (f: string): boolean => /\.test\.ts$/.test(f);
+/** Tests, and test kits (`*.testkit.ts`: helpers only tests may import; checked below). */
+const isTest = (f: string): boolean => /\.(test|testkit)\.ts$/.test(f);
 
 describe('isolation (24 §Safety tests, rule 10)', () => {
   it('nothing src/safety reaches, directly or transitively, is a chip or memory module', () => {
@@ -92,6 +94,17 @@ describe('isolation (24 §Safety tests, rule 10)', () => {
     expect(outside).toEqual([]);
   });
 
+  it('test kits (*.testkit.ts) are imported only by tests and other test kits, never by the product', () => {
+    const bad: string[] = [];
+    for (const f of walk(SRC).filter((x) => !isTest(x))) {
+      for (const s of specs(f)) {
+        const r = resolveSpec(f, s);
+        if (r && /\.testkit\.ts$/.test(r)) bad.push(`${relative(ROOT, f)} → ${relative(ROOT, r)}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
   it('only the socket host, the render core and the Canvas 2D fallback import Safe Light or the limiter', () => {
     // F2 (docs/TEST-PLAN-AUDIT.md) is closed: the Canvas 2D path's Safe Light moved into the render host
     // (src/render/safelight-2d.ts). No chip imports src/safety. Anything new here needs a look before it is allowed.
@@ -113,9 +126,10 @@ describe('isolation (24 §Safety tests, rule 10)', () => {
   });
 
   it('no seated sound chip can reach the limiter at run time (object graph), on either socket', () => {
-    for (const chip of Object.values(SoundChipId)) {
+    const built = Object.values(SoundChipId).filter(isSoundChipBuilt);
+    for (const [i, chip] of built.entries()) {
       const o = new OfflineRenderer({ installers: installersFor(chip), host: { chipId: chip } });
-      o.writer.system(0, Op.installChip, -1, 1, (chip + 1) % 7, 12);
+      o.writer.system(0, Op.installChip, -1, 1, built[(i + 1) % built.length], 12);
       o.render(0.1);
       const lim = o.host.limiter;
       expect(lim).toBeInstanceOf(Limiter);

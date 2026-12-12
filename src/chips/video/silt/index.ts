@@ -17,6 +17,7 @@ import { FrameSignals } from '../signals';
 import { SiltLcd, SILT_PX, SILT_ROWS_PER_TICK } from './lcd';
 import { SILT_BASE, SILT_BYTES, newSiltTable, readSiltTable, tintFor } from './table';
 import { SILT_FS } from './shaders';
+import { PIXEL_CAMERA } from '../pixel-camera';
 
 export const SILT_DESCRIPTOR: VideoChipDescriptor = {
   id: VideoChipId.Silt,
@@ -40,6 +41,7 @@ export const SILT_DESCRIPTOR: VideoChipDescriptor = {
   },
   touchGuides: false,
   gpu: 'very-low',
+  camera: PIXEL_CAMERA,
 };
 
 const MINT = HOME_HUES[Kind.Visitor];
@@ -63,6 +65,7 @@ export class SiltChip implements VideoChip {
   private shades = new Float32Array(9);
   private mint = new Float32Array(9);
   private touch = new Float32Array(40);
+  private readonly where = { left: 0, top: 0, px: 0 };
 
   init(ctx: VideoChipContext, quality: QualityProfile): void {
     const gl = ctx.gl;
@@ -108,7 +111,9 @@ export class SiltChip implements VideoChip {
   renderBoot(f: VideoFrame, target: VideoTarget, u: number): void {
     if (!this.ready) return;
     readSiltTable(f.memory, this.table);
-    this.lcd.bootPattern(f.screen.worldW, f.screen.worldH, u, Math.max(0, Math.min(0.1, f.dt)));
+    // The power-up sweep is screen space: the Home layout over the whole screen at any zoom.
+    const z = f.screen.zoom ?? 1;
+    this.lcd.bootPattern(f.screen.worldW * z, f.screen.worldH * z, u, Math.max(0, Math.min(0.1, f.dt)));
     this.draw(f, target, 0, 0, true);
   }
 
@@ -147,7 +152,16 @@ export class SiltChip implements VideoChip {
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.vao);
     const short = Math.min(target.width, target.height);
-    const pxPer = short / SILT_PX;
+    let pxPer = short / SILT_PX;
+    let shX = 0;
+    let shY = 0;
+    if (!boot && !L.lat.home) {
+      // The camera (26, N1): LCD dots 1, 2 or 3 times their Home size, on the world-anchored lattice.
+      const w = L.lat.place(target.width, target.height, this.where);
+      pxPer = w.px;
+      shX = w.left - (target.width - L.w * pxPer) / 2;
+      shY = -(w.top - (target.height - L.h * pxPer) / 2);
+    }
     const p = this.prog!.use();
     p.tex('uLcd', 0, this.tex);
     gl.uniform3fv(p.u('uShade'), this.shades);
@@ -157,6 +171,7 @@ export class SiltChip implements VideoChip {
       .f2('uRes', target.width, target.height)
       .f2('uGrid', L.w, L.h)
       .f1('uPx', pxPer)
+      .f2('uShift', shX, shY)
       .f1('uGap', pxPer >= 3 ? this.gap : 0)
       .i1('uGlowTaps', this.glowTaps)
       .f1('uGlow', this.glow)

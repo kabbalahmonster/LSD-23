@@ -265,3 +265,25 @@ describe('adaptive quality on very slow frames', () => {
     expect(q.level).toBe(0);
   });
 });
+
+describe('the fake scene stages a Fake Crash (lab E, browser Safe Light scenes)', () => {
+  it('carries SH.stagedUntil from the next downbeat for the bars asked, and 0 outside it', () => {
+    const sc = new FakeScene();
+    const bar = sc.spBar;
+    const s = new Float64Array(SNAP_SIZE);
+    const start = sc.crashSoon(2.5 * bar, 2);
+    expect(start).toBeCloseTo(3 * bar, 3);
+    const at = (t: number) => {
+      sc.writeSnapshot(t, s);
+      return s[SH.stagedUntil];
+    };
+    expect(at(2.9 * bar)).toBe(0);
+    expect(at(start)).toBeCloseTo(5 * bar, 3);
+    expect(at(4.99 * bar)).toBeCloseTo(5 * bar, 3);
+    expect(at(5.01 * bar)).toBe(0);
+    expect(sc.stagedUntilAt(6 * bar)).toBe(0);
+    // 1 or 2 bars, as the Corruption engine stages it.
+    sc.crashSoon(9.2 * bar, 7);
+    expect(sc.stagedUntilAt(10.5 * bar)).toBeCloseTo(12 * bar, 3);
+  });
+});

@@ -127,9 +127,11 @@ export interface WorldAccess {
   readonly transport: Transport;
   readonly laws: LawsView;
   readonly macros: MacrosView;
-  /** Screen size in su. */
+  /** Screen size in su (the HOME screen, also once the field is open). */
   readonly w: number;
   readonly h: number;
+  /** Field tiles per side (26, N1): 1 closed, FIELD_TILES open. Optional: missing = 1. Additive, Session 8. */
+  readonly tiles?: number;
   get(id: number): Matter | undefined;
   forEach(cb: (m: Matter) => void): void;
   /** Id of the anchor Pulsar, or −1. */

@@ -8,7 +8,7 @@
 import { Evt, EnergyAct, IF, Intent, Op } from '../core/protocol';
 import { installSoundChipClean, installSoundChipTables } from '../chips/sound';
 import type { FlashWriter, Matter, RequestWriter, WorldAccess, WorldEvent } from '../core/sim-contract';
-import { Flag, Kind, PulsarRate, Role, ROLE_COUNT, SettingId, Source, Tier, Leash as LeashPoint } from '../core/types';
+import { Flag, Kind, PulsarRate, Role, ROLE_COUNT, SettingId, Source, Tier, Leash as LeashPoint, VideoChipId } from '../core/types';
 import { dbToGain, panFromX } from '../core/units';
 import { decUnit } from '../memory/decode';
 import { HDR, PALETTE_BASE, PALETTE_BYTES, STYLE_A, STYLE_B } from '../memory/map';
@@ -22,7 +22,7 @@ import { claimFor, collisionRole, socketForKind, tierUnits, VISITOR_UNIT_CAP, is
 import { DiceScope, rollDice, type DiceRoll } from './dice';
 import { FlightPlanPlayer, FLIGHT_MAX_STEPS, validateFlightPlan, type FlightPlan } from './flight-plan';
 import { applyLoadPlan, noPins, planDimensionLoad, type Pins } from './load';
-import { BASE_OCTAVE, PITCHED, chordAt, keyRootHz, massRegister, pitchFromHeight, recipeHz, snapHz, stringHz, type PitchOpts } from './pitch';
+import { BASE_OCTAVE, PITCHED, chordAt, keyRootHz, massRegister, pitchFromHeight, pitchInField, recipeHz, snapHz, stringHz, type PitchOpts } from './pitch';
 import {
   CHORD_MINOR,
   chordRoot,
@@ -446,10 +446,14 @@ export class Governor {
   }
   /** The pair's video chips (−1 none), for the snapshot. From the Clean Image, so damage can't redirect the dissolve (rule 9). */
   get thresholdVideoA(): number {
-    return this.pairA > 0 && this.pairB > 0 ? decVideoChip(this.cleanMem[STYLE_A + SR.video]) : -1;
+    return this.pairA > 0 && this.pairB > 0 ? this.builtVideo(decVideoChip(this.cleanMem[STYLE_A + SR.video])) : -1;
   }
   get thresholdVideoB(): number {
-    return this.pairA > 0 && this.pairB > 0 ? decVideoChip(this.cleanMem[STYLE_B + SR.video]) : -1;
+    return this.pairA > 0 && this.pairB > 0 ? this.builtVideo(decVideoChip(this.cleanMem[STYLE_B + SR.video])) : -1;
+  }
+  /** A video chip id this build can show: an unbuilt one (a Cartridge's override byte naming the second row) is Nebula, as resolveChips does. */
+  private builtVideo(id: number): number {
+    return this.avail('video', id) ? id : VideoChipId.Nebula;
   }
   /** Flight Plan step playing, or −1. */
   get flightStep(): number {
@@ -610,6 +614,8 @@ export class Governor {
         // Hot-swap: lands on the next downbeat (15 §Hot-swap). A swap doesn't pin; Intent.pinChip does.
         const socket = Math.round(p(0));
         const id = Math.round(p(1));
+        // Only a built chip can be seated (28: the second row is catalogued before it's built). Anything else is ignored.
+        if (id >= 0 && !this.avail(socket === 2 ? 'video' : 'sound', id)) return true;
         const c = this.pendingChips ?? { ...this.chips };
         // Socket A given the chip in B is the Bay's SWAP (the panel offers no other way to ask): each chip takes its pips and its pin with it.
         if (socket === 0 && id >= 0 && id === c.soundB) this.pendingSwap = true;
@@ -760,7 +766,9 @@ export class Governor {
     const b = sound[1];
     this.installChips({ soundA: a ? a.id : this.chips.soundA, soundB: b ? b.id : -1, video: video.id, splitA: b ? split : 23 }, time);
     this.pins.chips = false;
-    this.pinMask = (a?.pinned ? PIN.soundA : 0) | (b?.pinned ? PIN.soundB : 0) | (video.pinned ? PIN.video : 0);
+    // A chip this build hasn't got falls back (resolveChips), and its pin isn't moved onto the stand-in: the player pinned that chip, not this one.
+    const ok = (kind: 'sound' | 'video', id: number): boolean => this.avail(kind, id);
+    this.pinMask = (a?.pinned && ok('sound', a.id) ? PIN.soundA : 0) | (b?.pinned && ok('sound', b.id) ? PIN.soundB : 0) | (video.pinned && ok('video', video.id) ? PIN.video : 0);
   }
 
   /** Undo the last Dice roll (once). */
@@ -2074,7 +2082,10 @@ export class Governor {
     if (m && m.kind === Kind.Void) return pitchFromHeight(this.mem, 0, BASE_OCTAVE[Role.Bass], o, false);
     if (!PITCHED[role]) return recipeHz(this.mem, role, y);
     const oct = BASE_OCTAVE[role] + (m && m.kind === Kind.Mass ? massRegister(m.radius) : 0);
-    const hz = pitchFromHeight(this.mem, y, oct, o, role === Role.Lead || role === Role.Bell);
+    const lead = role === Role.Lead || role === Role.Bell;
+    // An open field (26, N1) keeps notes outside the home tile in an audible band; Home and a closed field are as today.
+    const tiles = this.world.tiles ?? 1;
+    const hz = tiles > 1 ? pitchInField(this.mem, y, oct, o, lead, this.world.h / 2) : pitchFromHeight(this.mem, y, oct, o, lead);
     // Fire's warmth (27): up to +5 semitones, then snapped like any pitch.
     const semis = m && m.kind === Kind.Mass ? (m.pitchSemis ?? 0) : 0;
     return semis > 0 ? snapHz(this.mem, hz * Math.pow(2, Math.min(5, semis) / 12), o) : hz;

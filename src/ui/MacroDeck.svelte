@@ -14,6 +14,7 @@
   import PixelText from './font/PixelText.svelte';
   import { UNDO_OFFER_MS } from './groove';
   import { ENERGY_ICONS, ENERGY_HUES, energyLabel, energyName } from './energy';
+  import { MAP_ICON } from './navigation';
 
   const MACROS = [
     { id: Macro.Leash, label: 'Leash', lo: 'Locked', hi: 'Feral', hue: HOME_HUES[Kind.Pulse], stops: [
@@ -193,6 +194,8 @@
         active={ui.energy !== 0}
         ontap={() => actions.cycleEnergy()}
       />
+      <!-- Map mode (26, N1): one finger pans, a pinch zooms, a double-tap goes Home; no matter is made. M on desktop. -->
+      <ActionKey icon={0} art={MAP_ICON} label="Map" spoken={ui.map ? 'Map mode on. Tap to leave' : 'Map mode: move and zoom the view'} hue={0x9fd8ff} active={ui.map} ontap={() => actions.setMap(!ui.map)} />
       {#if ui.settings.oneFinger}
         <ActionKey icon={ICON.string} label="String" hue={HOME_HUES[Kind.String]} active={ui.oneFingerArm === 1} ontap={() => actions.arm(ui.oneFingerArm === 1 ? 0 : 1)} />
         <ActionKey icon={ICON.void} label="Void" hue={HOME_HUES[Kind.Void]} active={ui.oneFingerArm === 2} ontap={() => actions.arm(ui.oneFingerArm === 2 ? 0 : 2)} />

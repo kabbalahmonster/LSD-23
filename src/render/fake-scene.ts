@@ -13,6 +13,20 @@
 import { SH, OF, OE, RH, VF, Evt, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE, REPORT_VOICES_BASE, REPORT_VOICE_STRIDE, EVT_SLOT, EF, SNAP_FX_BASE, FX, FX_ARCS } from '../core/protocol';
 import { Kind, Flag, Role } from '../core/types';
 import { lightSpeed, ringSpacing } from '../core/units';
+import { FIELD_TILES, HOME_S, ZOOM_MIN, ZOOM_MAX, wrap, writeCamera, type CameraState } from '../core/camera';
+
+/**
+ * Scripted cameras (26 N1) for labs and tests: the field is open (3 × 3 home screens) and the scene stays on the home
+ * screen in the middle of it.
+ *  - 'pan':  fast pans (up to about 3.5 screens a second), round and round the field, across the seams.
+ *  - 'zoom': zoom breathing between 1/3× and 3× every 4 s (log-sine), drifting slowly.
+ *  - 'home': every 2 s, a 1.5 s flight out (to a corner, zoomed out to 1/3×) and the 0.5 s Home ease back.
+ *  - 'tour': all three in turn, 4 s each.
+ *  - 'still': the field open, the camera parked at Home (the closed field's picture, but open).
+ */
+export type FakeCamera = '' | 'still' | 'pan' | 'zoom' | 'home' | 'tour';
+
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export interface FakeSceneOptions {
   /** Lab: a Saucer scanning a Mass (beam sweep = bar phase) and a Surveyor with E(5,16) markers on a Pulsar. */
@@ -61,6 +75,8 @@ export interface FakeSceneOptions {
   streamEnergy: number;
   /** An annihilation (a collision with b = 1, its hit and crack) every N beats, off the beat (0 = never). */
   annihilateEvery: number;
+  /** A scripted camera over an open field (26 N1; '' = the field closed, today's world). See FakeCamera. */
+  camera: FakeCamera;
 }
 
 export const FAKE_DEFAULTS: FakeSceneOptions = {
@@ -88,6 +104,7 @@ export const FAKE_DEFAULTS: FakeSceneOptions = {
   lightning: 0,
   streamEnergy: 0,
   annihilateEvery: 0,
+  camera: '',
 };
 
 type Emit = (type: number, time: number, x: number, y: number, strength: number, id: number, role: number, kind: number, a: number, b: number) => void;
@@ -115,6 +132,8 @@ export class FakeScene {
   holdAt = 0;
   /** Panic sweeps (sample times). */
   readonly panics: number[] = [];
+  /** Fake Crashes (13, stage 5): [start, end) in sample times. The snapshot carries SH.stagedUntil while one holds. */
+  readonly crashes: Array<{ start: number; end: number }> = [];
   constructor(opts: Partial<FakeSceneOptions> = {}) {
     this.o = { ...FAKE_DEFAULTS, ...opts };
   }
@@ -159,6 +178,23 @@ export class FakeScene {
   panic(t: number): void {
     this.panics.push(t);
     if (this.panics.length > 4) this.panics.shift();
+  }
+
+  /**
+   * Stage a Fake Crash as the Corruption engine does: from the next downbeat after `now`, for 1 or 2 bars. Returns
+   * its start. Only the picture's cue (SH.stagedUntil): the fake world keeps moving under it.
+   */
+  crashSoon(now: number, bars = 2): number {
+    const start = (Math.floor(now / this.spBar) + 1) * this.spBar;
+    this.crashes.push({ start, end: start + Math.max(1, Math.min(2, Math.round(bars))) * this.spBar });
+    if (this.crashes.length > 4) this.crashes.shift();
+    return start;
+  }
+
+  /** End of the Fake Crash holding at t (0 = none). */
+  stagedUntilAt(t: number): number {
+    for (const c of this.crashes) if (t >= c.start && t < c.end) return c.end;
+    return 0;
   }
 
   /** A tap: a striking Pulse from (x, y) at time t. */
@@ -268,6 +304,68 @@ export class FakeScene {
 
   // ───────────────────────── snapshot ─────────────────────────
 
+  /**
+   * The scripted camera at audible sample time `t` (closed-form, like everything here). The field is closed (Home)
+   * without a `camera` option.
+   */
+  cameraAt(t: number, out: CameraState): CameraState {
+    const o = this.o;
+    const tiles = o.camera ? FIELD_TILES : 1;
+    const sw = o.worldW;
+    const sh = o.worldH;
+    const fw = sw * tiles;
+    const fh = sh * tiles;
+    let x = 0;
+    let y = 0;
+    let z = 1;
+    const ts = Math.max(0, t / o.sampleRate);
+    let mode = o.camera;
+    let u = ts;
+    if (mode === 'tour') {
+      const k = Math.floor(ts / 4) % 3;
+      mode = k === 0 ? 'pan' : k === 1 ? 'zoom' : 'home';
+      u = ts % 4;
+    }
+    if (mode === 'pan') {
+      x = 1.6 * sw * Math.sin((2 * Math.PI * u) / 4) + u * sw;
+      y = 0.6 * sh * Math.sin((2 * Math.PI * u) / 3) + 0.4 * u * sh;
+    } else if (mode === 'zoom') {
+      z = Math.exp(Math.log(3) * Math.sin((2 * Math.PI * u) / 4));
+      x = 0.3 * sw * Math.sin(u * 0.7);
+      y = 0.2 * sh * Math.cos(u * 0.5);
+    } else if (mode === 'home') {
+      const c = u % 2;
+      const fx = 0.4 * fw;
+      const fy = 0.3 * fh;
+      if (c < 1.5) {
+        const k = easeInOut(c / 1.5);
+        x = fx * k;
+        y = fy * k;
+        z = Math.exp(Math.log(ZOOM_MIN) * k);
+      } else {
+        // The Home ease (camera.ts): position eased, zoom eased in log space, over HOME_S.
+        const k = easeInOut(Math.min(1, (c - 1.5) / HOME_S));
+        x = fx * (1 - k);
+        y = fy * (1 - k);
+        z = Math.exp(Math.log(ZOOM_MIN) * (1 - k));
+      }
+    }
+    z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+    out.x = tiles > 1 ? wrap(x, fw) : 0;
+    out.y = tiles > 1 ? wrap(y, fh) : 0;
+    out.zoom = tiles > 1 ? z : 1;
+    out.rotation = 0;
+    out.tiles = tiles;
+    out.screenW = sw;
+    out.screenH = sh;
+    out.fieldW = fw;
+    out.fieldH = fh;
+    out.visW = sw / out.zoom;
+    out.visH = sh / out.zoom;
+    out.fall = 2;
+    return out;
+  }
+
   writeSnapshot(tAudible: number, s: Float64Array): void {
     const o = this.o;
     // Hold: the world is frozen (objects stop) while the audible clock runs on.
@@ -281,8 +379,9 @@ export class FakeScene {
     s[SH.interference] = o.interference ? 1 : 0;
     s[SH.bpm] = o.bpm;
     s[SH.beatsPerBar] = o.beatsPerBar;
-    s[SH.worldW] = o.worldW;
-    s[SH.worldH] = o.worldH;
+    // With a camera the World is the whole open field (the scene sits on the home screen in its middle).
+    s[SH.worldW] = o.camera ? o.worldW * FIELD_TILES : o.worldW;
+    s[SH.worldH] = o.camera ? o.worldH * FIELD_TILES : o.worldH;
     s[SH.timeMul] = 1;
     s[SH.leash] = 0.33;
     s[SH.crunch] = o.crunch;
@@ -297,6 +396,7 @@ export class FakeScene {
     s[SH.viscosity] = o.viscosity;
     s[SH.video] = o.video;
     s[SH.corruptionStage] = o.corruptionStage;
+    s[SH.stagedUntil] = this.stagedUntilAt(tAudible);
     if (o.thresholdPair) {
       s[SH.thresholdA] = 1;
       s[SH.thresholdB] = 2;
@@ -855,6 +955,8 @@ export interface FakeDriverChannels {
   reportRender: { writeFrame(): Float64Array; publish(): Float64Array };
   eventsRender: { beginWrite(): number; commitWrite(): void; data: Float64Array };
   clock: { store(i: number, v: number): void; writeF64(seq: number, v: ArrayLike<number>): void };
+  /** Main → Render camera (26 N1): written every pump when the scene has a `camera`. */
+  camRender?: { writeFrame(): Float64Array; publish(): Float64Array };
 }
 
 export class FakeDriver {
@@ -868,6 +970,7 @@ export class FakeDriver {
   lookahead = 0.03 + 0.02;
   paused = false;
   private pausedAt = 0;
+  private readonly cam: CameraState = { x: 0, y: 0, zoom: 1, rotation: 0, tiles: 1, screenW: 1, screenH: 1, fieldW: 1, fieldH: 1, visW: 1, visH: 1, fall: 2 };
 
   constructor(
     private ch: FakeDriverChannels,
@@ -939,6 +1042,12 @@ export class FakeDriver {
         ring.commitWrite();
       });
       this.lastEvt = simT;
+    }
+    // Main: the camera at the audible time (the camera is what's on screen now).
+    if (this.scene.o.camera && this.ch.camRender) {
+      const c = this.ch.camRender.writeFrame();
+      writeCamera(this.scene.cameraAt(audible, this.cam), c, 0);
+      this.ch.camRender.publish();
     }
     // Audio: the report at the audible time.
     const r = this.ch.reportRender.writeFrame();

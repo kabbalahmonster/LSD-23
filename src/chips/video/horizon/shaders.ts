@@ -13,7 +13,7 @@
  *   - flat shading: the floor's light is per facet (`flat`), the matter's is computed per facet on the CPU;
  *   - fog from depth hides how little can be drawn far away.
  */
-import { MAX_SOURCES, MAX_LIGHTS, MAX_PULSARS } from './scene';
+import { MAX_SOURCES, MAX_LIGHTS, MAX_PULSAR_SLOTS } from './scene';
 
 const PROJECT = `
 uniform vec4 uProj;   // F/(W/2), F/(H/2), depth A, depth B
@@ -197,7 +197,8 @@ in float vFog;
 uniform vec3 uGrid;
 uniform vec3 uFogC;
 uniform float uCell;
-uniform vec4 uPulsar[${MAX_PULSARS}];
+uniform vec4 uPulsar[${MAX_PULSAR_SLOTS}];
+uniform vec2 uCellHalf; // each entry's cell across the field's seam (screen su); 0, 0 = no clip (closed)
 uniform int uPulsarN;
 uniform float uSpacing;
 uniform float uBeatInBar;
@@ -205,19 +206,22 @@ uniform float uBpb;
 uniform vec3 uPulsarCol;
 uniform float uPxSu;
 uniform float uReveal;
+uniform vec4 uGridCam;  // the camera: grid = floor × (x, y) + (z, w); exactly (1, 1, 0, 0) at Home
 out vec4 o;
 void main() {
   if (vS.y > uReveal) discard;
-  vec2 XZ = vAff.xy / vAff.z / uCell;
+  vec2 XZ = (vAff.xy / vAff.z * uGridCam.xy + uGridCam.zw) / uCell;
   vec2 g = abs(fract(XZ + 0.5) - 0.5);
   vec2 fw = max(fwidth(XZ), vec2(1e-4));
   vec2 l = 1.0 - smoothstep(fw * 0.6, fw * 1.4, g);
   float line = max(l.x, l.y);
   vec3 c = vLit * (0.45 + 0.85 * line) + uGrid * line;
   // Beat Rings: faint circles on the floor, centred under each Pulsar (distance is time).
-  for (int i = 0; i < ${MAX_PULSARS}; i++) {
+  for (int i = 0; i < ${MAX_PULSAR_SLOTS}; i++) {
     if (i >= uPulsarN) break;
     vec4 p = uPulsar[i];
+    // A copy across the seam keeps to its own cell, where it's the nearest copy (26 N1).
+    if (uCellHalf.x > 0.0 && (abs(vS.x - p.x) > uCellHalf.x || abs(vS.y - p.y) > uCellHalf.y)) continue;
     float k = length(vS - p.xy) / uSpacing;
     float n = floor(k + 0.5);
     if (n < 0.5 || n > 40.0) continue;
@@ -273,6 +277,9 @@ uniform sampler2D uSrc;
 uniform sampler2D uPrev;
 uniform vec2 uTexel;
 uniform float uKeep;
+uniform float uMove;  // 1 while the camera moves: last frame's glow is read from where its world was
+uniform float uK;     // last zoom / this zoom
+uniform vec2 uShift;  // the camera's step, in uv at last frame's zoom
 out vec4 o;
 void main() {
   vec3 c = texture(uSrc, vUv).rgb * 0.25;
@@ -280,7 +287,9 @@ void main() {
       + texture(uSrc, vUv + vec2(0.0, uTexel.y * 1.5)).rgb + texture(uSrc, vUv - vec2(0.0, uTexel.y * 1.5)).rgb) * 0.125;
   c += (texture(uSrc, vUv + uTexel * 1.5).rgb + texture(uSrc, vUv - uTexel * 1.5).rgb
       + texture(uSrc, vUv + uTexel * vec2(1.5, -1.5)).rgb + texture(uSrc, vUv + uTexel * vec2(-1.5, 1.5)).rgb) * 0.0625;
-  o = vec4(max(c, texture(uPrev, vUv).rgb * uKeep), 1.0);
+  vec2 pv = uMove > 0.5 ? 0.5 + (vUv - 0.5) * uK + uShift : vUv;
+  vec3 prev = (pv.x < 0.0 || pv.y < 0.0 || pv.x > 1.0 || pv.y > 1.0) ? vec3(0.0) : texture(uPrev, pv).rgb;
+  o = vec4(max(c, prev * uKeep), 1.0);
 }`;
 
 /** Up to the screen: no smoothing, ordered dither to the chip's colour depth, then Safe Light. */

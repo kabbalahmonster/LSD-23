@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Intent, SH, OF, OE, SNAP_HEADER, OBJ_STRIDE, SNAP_SIZE } from '../core/protocol';
 import { Kind, Flag } from '../core/types';
 import { Visitor } from '../governor/vocab';
-import { readTarget, ringItems, toggleIntent, stepIntent, actionIntent, applyLocal, targetName, Field, RATE_NAMES, PATCH_NAMES, TRIM_MAX } from './inspector';
+import { readTarget, ringItems, toggleIntent, stepIntent, actionIntent, applyLocal, targetName, toggleOn, toggleBlipPos, Field, RATE_NAMES, PATCH_NAMES, TRIM_MAX } from './inspector';
 import { createBlipper, blipDegree, panAt, BLIP_MIN_GAP_MS } from './blip';
 import { degreeName, degreeSemitones, tideName } from './music';
 import { styleVars, DEFAULT_SETTINGS } from './settings';
@@ -89,6 +89,20 @@ describe('Inspector model', () => {
     applyLocal(s, off);
     expect(ringItems(s).find((i) => i.id === 'snap')!.on).toBe(false);
     expect(toggleIntent(s, 'snap')).toEqual([Intent.setObjectValue, 9, Field.flagClear, Flag.NoSnap]);
+    // The SNAP blip follows its state, like every Toggle: up a fifth turning on, back down turning off (degree +4, −3).
+    expect(toggleOn(s, 'snap')).toBe(false);
+    expect(blipDegree(toggleBlipPos(s, 'snap'))).toBe(4); // NoSnap set: this tap turns SNAP on
+    applyLocal(s, toggleIntent(s, 'snap')!);
+    expect(toggleOn(s, 'snap')).toBe(true);
+    expect(blipDegree(toggleBlipPos(s, 'snap'))).toBe(-3); // this tap turns it off
+    // The others read their own flag the same way.
+    for (const id of ['lock', 'mute', 'immortal'] as const) {
+      const before = toggleBlipPos(s, id);
+      expect(toggleOn(s, id)).toBe(ringItems(s).find((i) => i.id === id)!.on);
+      applyLocal(s, toggleIntent(s, id)!);
+      expect(toggleBlipPos(s, id)).not.toBe(before);
+      applyLocal(s, toggleIntent(s, id)!);
+    }
     // Pulsars and Voids never ring-capture, so they offer no SNAP.
     expect(ringItems(readTarget(snap, 7)!).some((i) => i.id === 'snap')).toBe(false);
     expect(ringItems(v).some((i) => i.id === 'snap')).toBe(false);

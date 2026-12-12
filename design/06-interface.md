@@ -23,9 +23,11 @@ Pull down the Operator Strip to reveal five oversized controls. These can do alm
 | **Threshold** | Dimension A to Dimension B | Morphs laws, kit and palette |
 | **Strangeness** | Alone to Invaded | Visitors and Corruption ([12](12-visitors.md), [13](13-corruption.md)) |
 
-Below them is the **Action Row**: Capture, Hold, **Pause**, Dice, Crunch, Reseat, Panic and the Stream energy ([02](02-interactions.md), [27](27-stream-energies.md)). **Pause** (owner, 2026-12-11; **P** on desktop) stops the world, the clock and the sound together by the same suspend as a hidden tab ([20](20-system-spec.md) §4), under a light veil that leaves the frozen world visible; a tap resumes exactly where it stopped. Hold's full stop fades the sound over a bar instead. The SERVICE MENU has a **Full screen** switch and an always-present **INSTALL THIS UNIT** row (the browser's prompt where there is one, directions where there isn't).
+Below them is the **Action Row**: Capture, Hold, **Pause**, Dice, Crunch, Reseat, Panic, the Stream energy and **MAP** ([02](02-interactions.md), [27](27-stream-energies.md), [26](26-navigable-space.md)). **Pause** (owner, 2026-12-11; **P** on desktop) stops the world, the clock and the sound together by the same suspend as a hidden tab ([20](20-system-spec.md) §4), under a light veil that leaves the frozen world visible; a tap resumes exactly where it stopped. Hold's full stop fades the sound over a bar instead. The SERVICE MENU has a **Full screen** switch and an always-present **INSTALL THIS UNIT** row (the browser's prompt where there is one, directions where there isn't).
 
 On a phone in portrait, the Deck can take up to the top three-quarters of the screen, and the void stays playable below it.
+
+**MAP and HOME** (Session 8, N1 of [26](26-navigable-space.md); **M** and **Home** on desktop). The **MAP** key (four-arrow art, after the energy key, before the One-Finger keys) toggles **Map mode**: while it's lit, one finger pans (sliding on after a flick), a pinch zooms (0.33× to 3×), a double-tap goes Home, and no press reaches the recogniser, so no matter is made. Turning it on blips like a toggle and closes the Deck. While it's lit, a lit **MAP** key sits at the bottom centre (tap to leave) and a faint 1 px cyan frame runs round the screen, so the mode is visible state. A **HOME** key shows at the bottom centre only while the camera is away from Home (centre, 1×); it goes back over half a second. Both hide under the open Deck. The Undo offer and the X-RAY tag move up over them. Nothing covers the world (D57). The first navigation opens the 3 × 3 field and sets Edges to Wrap ([26](26-navigable-space.md) status). Map mode survives Pause, but nothing navigates while paused.
 
 ## The corner panels
 
@@ -67,6 +69,7 @@ Everything here is optional. No object requires configuration in order to work.
 Saved work is a **Cartridge**: a small file with laws, any patch edits, Ghosts and a seed. No audio, just the *recipe* for the universe. That makes it small enough to fit in a share link, unless it's large, in which case it's shared as a file.
 
 - Each one gets a generated label art and a title.
+- An open field (Session 8) is saved with the Cartridge, with where the camera was, and comes back open ([21](21-data-model.md)).
 - Opening a shared link "inserts" the Cartridge and starts it playing, reflowed to fill your screen ([11](11-platform-strategy.md)). Each screen performs it a little differently.
 - **Export** records audio of a performance, as a WAV file. Video and stem export are in the backlog.
 

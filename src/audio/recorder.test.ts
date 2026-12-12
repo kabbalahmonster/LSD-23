@@ -200,6 +200,22 @@ describe('Recording without shared memory (the postMessage fallback)', () => {
     for (let i = 0; i < frames.length; i++) if (frames[i] !== expected[i]) throw new Error(`sample ${i}`);
   });
 
+  it('takes a returned block back as the very view it was given, and ignores anything else', () => {
+    const posted: Int16Array[] = [];
+    const tap = new RecordTap(null, (b) => posted.push(b));
+    const z = new Float32Array(128);
+    tap.start();
+    for (let k = 0; k < REC_CHUNK_FRAMES / 128; k++) tap.tap(z, z, 128);
+    expect(posted.length).toBe(1);
+    // A bare ArrayBuffer or a wrong-sized view would need a view made on the audio thread, or isn't ours: ignored.
+    tap.giveBack(new ArrayBuffer(REC_CHUNK_FRAMES * 4));
+    tap.giveBack(new Int16Array(16));
+    const mine = new Int16Array(REC_CHUNK_FRAMES * 2);
+    tap.giveBack(mine);
+    for (let k = 0; k < REC_CHUNK_FRAMES / 128; k++) tap.tap(z, z, 128);
+    expect(posted[1]).toBe(mine);
+  });
+
   it('across a real MessagePort: full blocks travel as bare transferred buffers, come back, and nothing is cloned', async () => {
     const o = playing();
     const { port1: worklet, port2: main } = new MessageChannel();
@@ -224,7 +240,7 @@ describe('Recording without shared memory (the postMessage fallback)', () => {
         frames = e.data.frames;
       } else return done();
       sink.push(buf.slice(0, frames * 2), frames);
-      main.postMessage(buf.buffer, [buf.buffer]);
+      main.postMessage(buf, [buf.buffer]);
     };
     const sent: Int16Array[] = [];
     const post = recPoster(worklet);
@@ -232,7 +248,12 @@ describe('Recording without shared memory (the postMessage fallback)', () => {
       sent.push(b);
       post(b, f);
     });
-    worklet.onmessage = (e: MessageEvent) => tap.giveBack(e.data);
+    let returned = 0;
+    worklet.onmessage = (e: MessageEvent) => {
+      // Back as the view itself, so the audio thread never has to make one (rule 4).
+      if (e.data instanceof Int16Array) returned++;
+      tap.giveBack(e.data);
+    };
     o.host.tap = (l, r, n) => {
       tap.tap(l, r, n);
       if (recording) for (let i = 0; i < n; i++) expected.push(toI16(l[i]), toI16(r[i]));
@@ -254,6 +275,7 @@ describe('Recording without shared memory (the postMessage fallback)', () => {
     for (const b of sent) expect(b.buffer.byteLength).toBe(0);
     // 6 s through a pool of 12 × 0.34 s: it can only have lasted because the buffers came back.
     expect(bare).toBeGreaterThan(REC_POOL);
+    expect(returned).toBeGreaterThanOrEqual(bare);
     const frames = await wavFrames(sink.finish());
     expect(frames.length).toBe(expected.length);
     for (let i = 0; i < frames.length; i++) if (frames[i] !== expected[i]) throw new Error(`sample ${i}`);
