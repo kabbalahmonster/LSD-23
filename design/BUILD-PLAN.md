@@ -139,14 +139,18 @@ Run as five parallel specialists on worktrees, integrated on `build/s6` (2026-12
 - [x] **N1** of [26](26-navigable-space.md): contracts (`src/core/camera.ts`, `view.ts`, CAM channels, `setField`), field and Wrap, the listener is the camera, Map mode / HOME / desktop pan and zoom, host view transform and glints, all 7 video chips, Cartridge format 3, Operator's Guide 23 (of 12), decisions D63
 - [x] Second row **scaffold**: ids 7–13, two-row Bay (row II outlines), Cartridge format 4, crawler, `design/SECOND-ROW-CHECKLIST.md`
 - [x] [29 Matter Forms](29-matter-forms.md) written and approved (D64)
-- [ ] N1 finishing (seam rings on six chips, Bang/Crunch at Home on every chip) and the **video memory banks** (28 step 1): see the State Report for where they stopped
-- [ ] Full unit, browser (in parts) and crawl after the merges
+- [x] N1 finishing: seam rings on every chip, the Bang at Home
+- [ ] **Video memory banks** (28 step 1): built on `s8-banks`, reverted on build/s8 (two failures: Cross-Bus with an unseated chip, a Mnemosyne stuck voice)
+- [x] Full unit suite (2,035 passed; the 2 bank failures gone after the revert)
+- [ ] Browser suite and crawl (not run: owner's time cap)
+- [ ] **Frozen picture on the owner's phone**: investigated (likely the Sim staying suspended after a return), not fixed
 - **Checkpoint pack:** [docs/CHECKPOINTS-SESSION-8.md](../docs/CHECKPOINTS-SESSION-8.md)
 
 ### Session 9: Finish N1's gate, video memory banks, the proving pair
 
 **Start with:** [STATE-REPORT](STATE-REPORT.md) "Next steps" and any Pack 6–8 verdicts.
-- [ ] Anything from Session 8 not merged (banks, N1 finishing), with full suites
+- [ ] **Frozen picture** first: repro, fix, diagnostics
+- [ ] Video memory banks from `s8-banks`: fix the Cross-Bus and the stuck voice, full suite, merge
 - [ ] **N1 gate:** browser suite incl. `video-crawl.spec.ts` "Safe Light holds with the camera moving" (Nebula, glyph2d) and `map-mode.spec.ts`; crawl clean; owner's N1 checkpoint
 - [ ] **Cantor** (sound) and **Marquee** (video), one specialist each, to the flagship bar (28 §"The flagship bar"), following `design/SECOND-ROW-CHECKLIST.md`; opened in `SECOND_ROW_BUILT` when done; H15 packs for the owner
 - **Size:** one session (Cantor and Marquee about 2–4 h each in parallel, plus integration)

@@ -1,79 +1,61 @@
-# State Report (2026-12-11, Session 7: energies merged, owner's requests, faster crawler, spec 28)
+# State Report (2026-12-12, Session 8: navigable space N1, the second row begins, Matter Forms designed)
 
-A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md) and [BUILD-LOG](BUILD-LOG.md) hold the detail.
+A starting point for the next agent. The design pack, [BUILD-PLAN](BUILD-PLAN.md) (Sessions 9–13 are planned there) and [BUILD-LOG](BUILD-LOG.md) hold the detail.
 
 ## Where we are
 
-- **Phases 0–4 are built, and Session 6 did the agent-side release checklist.** What's left for v1.0 is the owner's: checkpoint verdicts, PEAT, phone budgets, deployment, sign-off.
-- **Session 6 added (owner-directed):** real physics by default (D59: PARK law off by default, mutual gravity, annihilation, throws at finger speed, the Bang as a blast with a Crunch buzz); Shake (Reseat or Panic); ROLLBACK; the Operator's Guide in the SERVICE MENU, offline; draggable Surveyor markers; Inspector SIZE and SNAP (rule 11); a VIDEO readout; the N0 navigable-space lab (D58, v1.1).
-- **Session 6 fixed:** the soft, zoomed desktop picture (resolution floor 0.75 canvas px per CSS px); Space stolen by mouse-focused buttons; reduced motion before the first touch ignored; Stress and Big Crunch firing on a swipe; datasheet Escape; the narrow Bay row; the Hive with no Pulsar; fallback recording clones; Safe Light called from chip code in the 2D path (rule 10); Shake never re-arming on fast shakes.
-- **Audits and paperwork:** `docs/TEST-PLAN-AUDIT.md` (42/56 rows covered, from 30), `docs/ACCESSIBILITY-AUDIT.md` (axe scan added, owner approved MPL-2.0), `docs/LICENCES.md`, `docs/PEAT-RUN.md` (32 worst-case clips, 0 over on our analyser), `docs/PLAY-STORE.md`, `docs/PRIVACY.md`, `docs/CHECKPOINTS-SESSION-6.md`, `docs/CHECKPOINT-N0.md`.
-- **Tests at merge:** unit 1,681 passed + 2 skipped (full run); svelte-check 0 errors; browser 108 passed, 62 skipped by design (full run, 18.8 min); crawl 161/161 (standard with Corruption stages 1–5, after a verdict fix: a living Visitor that arrives after the Panic's quiet window is not a leak); PARK off 106/107 before the run was killed by memory pressure (the one fail, 19 Glitch/IDM halcyon "leak", is the pre-fix verdict), rest to finish with `--park off --resume`.
-- **Session 7 (build/s7):** energies merged; unit suite fixed (2 failures); browser specs all pass (run in parts); crawl 161/161 with PARK on + off and Corruption 1–5 (28 min, 2 jobs).
+- **v1.0 (Phases 0–4)** is built; what's left for it is the owner's: checkpoint verdicts (Packs 6, 7, 8), PEAT, phone budgets, deployment, sign-off.
+- **Session 8 (`build/s8`, not merged into main, not pushed)**, owner's instruction: *proceed as if the open checkpoints were approved; they can be undone.* Session capped at ~2 hours by the owner; steps 1–2 done, the rest documented.
+  - **QA/fixes branch merged** (SNAP blip, short crawls end quietly, recording allocation, N0 glints before Safe Light, Nebula/Horizon flash scenes).
+  - **N1 of [26](26-navigable-space.md) built** (D58, decisions D63): `src/core/camera.ts` + `view.ts` (contracts), CAM channels, `Intent.setField`; the field (3 × 3, opens on first navigation, Edges → Wrap, seam-correct physics); the listener is the camera (`src/governor/camera-requests.ts`, fall-off in long sides, pitch folded E1–C8 outside Home); Map mode / MAP / M / HOME / desktop right-drag and wheel (`src/input/navigation.ts`, `src/ui/NavKeys.svelte`); the render host views every frame and draws glints before Safe Light (`src/render/camera-host.ts`, `glints.ts`); all 7 video chips pan and zoom (pixel chips on whole-number scales, `pixel-camera.ts`; Cathode/Copper/Horizon via `chip-camera.ts`); seam rings and the Bang at Home on every chip; Cartridge format 3 for an open field. Operator's Guide 23 (of 12).
+  - **Second row started** (D61, **D62: every chip is a flagship**): scaffold (ids 7–13, two-row Bay with row II outlines NOT FABRICATED, Cartridge format 4 only when needed, crawler). **Video memory banks** (28 step 1) were built on branch `s8-banks`, merged, then **reverted on build/s8** after the full suite found two failures they cause (Cross-Bus reads an empty region when the chip isn't seated; a Mnemosyne + Mnemosyne stuck voice); they wait on that branch for Session 9. Guide 23 (of 13). The chip-by-chip checklist: [SECOND-ROW-CHECKLIST](SECOND-ROW-CHECKLIST.md). The flagship bar: [28](28-second-row.md) §"The flagship bar".
+  - **[29 Matter Forms](29-matter-forms.md) written and approved** (D64): four forms per kind, Frost, material tags, FORM key; not built.
+- **Tests (final `build/s8`, 3afd5e1):** unit 2,035 passed + 2 skipped on 2debcd4 with the 2 bank failures, which pass again after the revert (195/195 across the affected files); svelte-check 0 errors; tsc clean. **Not run this session (owner's time cap):** the browser suite (including the three new specs) and the crawl.
 
 ## Owner's standing instructions
 
 - **Checkpoints are batched.** Build, then hand over "what to try" packs. Never mark one passed for the owner.
 - **Git:** small commits on a session branch, merged into `main` when asked. Never push.
-- **Priorities:** UX and aesthetics first. Smooth on low-spec, glorious on high-spec. Fast, with parallel agents.
-- **Rule 1 is upheld** (D57): no mode may hide the world.
-- **Owner decisions this session:** D58 (navigable space, v1.1), D59 (real physics by default), faint text stays (High contrast covers it), MPL-2.0 approved (lightningcss, axe-core), store name "Liminal Sonic Dimension - 23", source maps ship, shake assignable, doc 21 matches the shared Saucer alteration.
+- **Priorities:** UX and aesthetics first. Smooth on low-spec, glorious on high-spec. **Use a team of parallel specialists**; the lead keeps contracts, decisions, integration and design, and stays free for the owner's questions.
+- **Every chip is a flagship. No excuses** (D62).
+- **Session length:** the owner may cap a session (Session 8: ~2 h, 3 h absolute max). Plan to the cap; document the rest.
 
 ## Checkpoints: all PENDING with the owner
 
-One index of every open checkpoint is in [docs/CHECKPOINTS-SESSION-6.md](../docs/CHECKPOINTS-SESSION-6.md) (H1–H16, the Phase 4 gate). New since that pack:
-- **H3 re-run** (60-second test): PARK now defaults to off, which changes the first minute.
-- **Feel:** the Bang, collisions and annihilation, throws and walls (all numbers in `src/world/tuning.ts`); Shake thresholds (note shows `Shake N of 13`); Stress and Big Crunch's 100 ms commit; Surveyor marker size on a phone; the 7-item Inspector ring on narrow phones.
-- **Desktop picture** after the resolution floor (VIDEO line in the SERVICE MENU).
-- **N0 lab** ([docs/CHECKPOINT-N0.md](../docs/CHECKPOINT-N0.md)): decides N1 for v1.1.
+- **[Pack 8](../docs/CHECKPOINTS-SESSION-8.md)** (new): N1-1 to N1-12 (first minute unchanged, Map mode feel, no accidents, same instrument at every zoom, off-screen sound and glints, the seam, HOME, pitch in the field, each chip, right-click trade, save/reload, phone performance), B2-1 (row II in the Bay), and the decisions made for the owner.
+- [Pack 7](../docs/CHECKPOINTS-SESSION-7.md) (E3 energies and Session 7 requests; its N0 row is superseded by N1), [Pack 6](../docs/CHECKPOINTS-SESSION-6.md) (H1–H16, H15 cuts, H3 with PARK off).
 
 ## Waiting on the owner
 
-1. **Checkpoint verdicts**, especially H15 cuts and H3 with PARK off.
-2. **PEAT or Harding FPA** on the clips (`docs/PEAT-RUN.md`; clips must be regenerated with `node tools/peat/record.mjs`, the scratchpad copy is temporary).
-3. **Public HTTPS deployment**, then Play Store ([docs/PLAY-STORE.md](../docs/PLAY-STORE.md)): developer account, 14-day closed test with 12+ testers, privacy policy details.
-4. **Horizon brightness:** keep, or lower `HORIZON_AMBIENT` (e.g. 0.6).
-5. **Ladder on phones:** keep 50% at quality 3 (20 §5), or 0.75 until level 4.
+1. Checkpoint verdicts (Packs 6–8).
+2. **Right-click Contact Tick:** before N1 a plain right-click on empty space played one; now it doesn't. The fix is one line in `src/input/pointer.ts` (call `sink.contact` for a right press outside Map mode in `onDown`); a specialist was refused permission to edit that file, so it wasn't worked around. Owner: say if you want it.
+3. PEAT, public HTTPS deployment, Play closed test, horizon brightness, the phone ladder (Session 7's list, unchanged).
 
 ## Open issues
 
-1. **Nothing has been checked on the owner's phone or a strong GPU** this session. Phone-side quality fixes (pacer backlog, probe frames, missed-frame threshold) are code-reasoned only.
-2. ~~Annihilation shock ring~~ (closed, Session 7).
-3. ~~Dust's Bang~~ (closed, Session 7: louder than a downbeat by 2+ LU).
-4. **The crawl's reference performance pins PARK on**; since Session 7 every combination also plays it with PARK off (the shipped default) and gets the same standard checks, in the same crawl.
-5. ~~**`--bars 8` crawls fail "leak"** at short lengths.~~ Closed in Session 7: a short crawl now plays its bars, then the Panic and the 23-bar run's 3 quiet bars (`quietEnd`); `--bars 8 --quick` passes 46/46 on Halcyon and Dust.
-6. **The "only a click" report** couldn't be reproduced (Session 5).
-7. ~~**Smaller gaps:** fallback recording still allocates a small view per returned block; the SNAP toggle blip ignores its state; the N0 lab's glints are drawn after Safe Light (lab only).~~ All three closed in Session 7 (BUILD-LOG, "small fixes and test gaps").
+0. **Frozen picture, sound still playing (owner, on a phone, 2026-12-12; not yet reproducible on demand):** twice the graphics froze while sound kept responding to touch: once after leaving the app and coming back, once after a Panic (the Panic didn't clear the picture). Points at the render path stopping or holding a stale frame (context loss on resume, the render clock after a background jump, a held Safe Light or Fake Crash frame). A read-only investigation ran (log, "Session 8: wrap-up"). **Most likely: the Sim stays suspended after returning** — `src/app/main.ts` sends the Sim's `resume` only when `engine.resume()` resolves (no `.catch`), and later touches restart audio without resuming the Sim; snapshots stop (frozen picture), Contact Ticks still play (Main → Audio), Panic is never processed. Present on `main` too. Next: WebGL context lost and never restored, or the worker's rAF not restarting. **First job in Session 9:** a Playwright repro (stub `resume` to reject, fake hide/show), the fix (resume the Sim independently of the audio promise; `statechange`-driven), a context-loss retry/2D fallback and a render watchdog, plus diagnostics on the SERVICE MENU (snapshot age, context state, Sim suspended). Ask the owner: while frozen, did the music keep going, or only the touch ticks?
+1. **N1 gate not yet run in a browser:** `tests/e2e/video-crawl.spec.ts` "Safe Light holds with the camera moving" (Nebula, glyph2d; Nebula and Horizon are GPU-only, so this is their only Safe Light check with the camera), `tests/e2e/map-mode.spec.ts` and `tests/e2e/second-row.spec.ts` are written, never run. **Horizon's floor-shader changes (seam copies, `uCellHalf`, 16 slots) haven't been compiled in a browser.**
+2. **Crawl** not run on `build/s8` (needed for the N1 gate and after the banks).
+3. Horizon's Pulse floor-ripple seam copies aren't clipped to their cell (matters only for Pulses wider than 1.5 su).
+4. **Banks:** a chip swap can show stray bytes for up to a frame (safe decoders, under the boot screen); during a Threshold crossing between two chips with the same home bank, Mnemosyne/Dust's Cross-Bus reads the other chip's tables (safe; a Governor change would fix it); X-Ray and the Hack Library show home addresses.
+5. Short right-drags (8–12 px) no longer make a tiny String (the 12 px pan threshold).
+6. One-finger zoom for One-Finger Mode: N2.
+7. From earlier sessions: nothing checked on the owner's phone or a strong GPU; the "only a click" report unreproduced.
 
-## Operator's Guide
+## Next steps (Session 9; full plan in [BUILD-PLAN](BUILD-PLAN.md))
 
-[docs/OPERATORS-GUIDE.md](../docs/OPERATORS-GUIDE.md) is at REV 23 (of 6), checked against the code and updated with every Session 6 change; linked from the SERVICE MENU and precached. Not yet walked on a device.
-
-## Next steps
-
-**Session 7 (2026-12-11, `build/s7`, not merged into main, not pushed) did:** Stream energies merged (E1, E2) and verified (unit, browser, crawl 161/161 with PARK on + off); Pause, Full screen, always-present INSTALL THIS UNIT, brighter corner glyphs; SPEED OF LIGHT 20–330 BPM; annihilation shock ring on every video chip and Dust's Bang (open issues 2 and 3 closed); crawler `--jobs`, PARK-off fold, `--quick`; spec [28](28-second-row.md) and D61 (second row, v1.2); Play closed-testing details in `docs/PLAY-STORE.md`; checkpoint pack `docs/CHECKPOINTS-SESSION-7.md`.
-
-0. **Merge the QA/fixes branch** `worktree-agent-a8a713099c81ef911` (SNAP blip, `--bars 8` leak, fallback recording allocation, N0 glints under Safe Light, video crawl 16:10 shape, Nebula/Horizon browser Bang and Fake Crash scenes, doc 24 wording). Stopped at session end with 4 commits (SNAP blip, recording allocation, N0 glints, short crawls) and **uncommitted** work in `.claude/worktrees/agent-a8a713099c81ef911` on the video crawl's 16:10 shape, the Nebula/Horizon scenes and doc 24 (`fake-scene.ts`, `render-s3.test.ts`, `video-crawl.spec.ts`, `experiments/E-look/main.ts`, 24, the audit): review, finish, test, commit there, then merge. Note: Session 7's worktree agents branched from `main`, not `build/s7`, so expect conflicts with energies code (keep both sides; resolved this way for the shock ring).
-1. **Regenerate the PEAT clips** (`node tools/peat/record.mjs`, now 6 scenes incl. lightning and annihilate) into `tools/peat/out/` (on disk; **never /tmp, which is RAM here**), and point `docs/PEAT-RUN.md` at them.
-2. **Full suites once more** after the merge: unit (`npx vitest run --maxWorkers=2`), browser (run specs in parts on this machine), `npm run crawl`.
-3. **Owner:** Pack 7 (E3, N0, Session 7 requests), then Pack 6's open checkpoints, H15 cuts, PEAT, phone budgets, deployment, Play closed test (start the account and 12+ testers early: 14 days), sign-off.
-4. **Tune** from the owner's feel reports.
-5. **v1.1:** N1–N3 of [26](26-navigable-space.md) if N0 passes. **v1.2:** the second row ([28](28-second-row.md)).
-6. **Owner's machine:** the KDE file indexer was suspended for test runs; `balooctl resume` restores it.
+0. **Frozen picture** (open issue 0): repro, fix, diagnostics. Then **the video memory banks** from `s8-banks`: fix the Cross-Bus (read the seated chip's bank, define what Nebula offers), re-check the Mnemosyne + Mnemosyne stuck voice, full suite, merge.
+1. **N1 gate:** browser specs in parts (the three new ones above first, Horizon in a real browser), `npm run crawl` (full), fix anything found. The owner's Pack 8.
+2. **The proving pair: Cantor and Marquee**, one specialist each, to the flagship bar, following the checklist; open each in `SECOND_ROW_BUILT` when done (before its H15; a cut removes it); H15 packs with renders/contact sheets.
+3. Then Session 10: **Forms F1** + chip wave 1 (Sinew, Velvet; Tally, Filament). Sessions 11–13: Forms F2–F4 and waves 2–4 (Hall last). Estimate: 20–30 h of build time across Sessions 9–13, plus checkpoint time.
+4. **Owner's machine:** the KDE indexer may still be suspended from Session 7 (`balooctl resume`).
 
 ## Gotchas
 
-- **Every change a player can see, hear or do updates [the Operator's Guide](../docs/OPERATORS-GUIDE.md)** in the same work ([25](25-operators-guide-guide.md)).
-- **Parallel agents:** give each one owned folders; expect merge contact in `docs/OPERATORS-GUIDE.md` (the REV changelog row), `design/25`, `src/chips/video/registry.ts` and `ChipPanel.svelte`. Keep both sides. Video memory: Glyph $7000, Prism $7800, Cathode $8800, Copper $9000, Horizon $B000, Silt $B800 (`src/app/video-rom-ranges.test.ts` guards overlaps). Cross-Bus rings in scratch: $FD00 wire, $FE00 text.
-- **The crawler takes chip availability from `BUILT_CHIPS`.** Before a fresh crawl, move `tools/crawler/out/rows` aside, or `--resume` skips stale rows.
-- **Crawl speed (Session 7):** `npm run crawl` runs in parallel by default (jobs from cores and free memory; `--jobs N` overrides) and folds the PARK-off standard run into each combination. `npm run crawl -- --quick` (Corruption stages 3 and 5, no contact sheets) is for day-to-day checks; release gates use the full crawl. On this 2-core laptop 3 jobs is ~1.5× (12 combos: 181 s → 117 s); a desktop scales much further.
-- **`/tmp` is RAM (tmpfs) on this machine.** Big outputs (PEAT clips, frame dumps) go under the project (git-ignored), never the scratchpad. Session 6's PEAT clips held 3.4 GB of RAM there until Session 7 deleted them.
-- **Vite 8 allows one dev and one preview process per project.** Browser tests use `tools/serve-dist.mjs` for `dist/`. The owner's dev server (5223) can serve a stale module after a file swap; restart it with `--force`.
-- **On a loaded 4-core machine,** timing tests and SwiftShader screenshots are unreliable. Re-run failed files alone (`--no-file-parallelism`) before believing them.
-- **`pkill -f <pattern>` kills your own shell** if the pattern appears in the command line. Find the PIDs with `pgrep` first.
-- **`git add -A` in the main checkout** would add `.claude/worktrees/`; it's excluded in `.git/info/exclude`.
-- **Test across the real path.** Use the real Governor → ring → host path for anything crossing threads.
-- **Safe Light tests judge from frame 0.** Never slice off the first second.
-- **Vite labs are dev-server only;** the N0 lab has its own `experiments/N-camera/vite.config.ts` for builds and its unit tests (`npx vitest run --config experiments/N-camera/vite.config.ts`).
-- **Browser tests against one worktree:** build into a scratch folder, serve it with a copy of `tools/serve-dist.mjs` on a free port, run with `LSD_BASE=https://localhost:<port>`. The full suite needs a dev server on 5223 (Playwright reuses it).
-- **World and crawler tests pin PARK on** where they test parking; anything new about motion should test PARK off too.
+- **Use the team model:** contracts first (lead), then specialists in worktrees with owned folders; tell each to `git checkout -B <name> build/s8` (worktrees may branch from `main`). Expect merge contact in `design/BUILD-LOG.md` (always), `docs/OPERATORS-GUIDE.md` (the REV row: **renumber on merge**, two branches will pick the same number), `design/17`, `design/21`, `src/storage/cartridge.ts`.
+- **Camera contracts:** everything is an identity while the field is closed (tested); `wrap()` leaves in-range values untouched; touches are in screen su (divide by zoom for view space); matter sizes and speeds never scale with zoom.
+- **Test kits:** test-only helpers that import Safe Light or the limiter must be named `*.testkit.ts` (the safety-isolation test allows them only there, and checks nothing else imports them).
+- **Video tables live in banks now:** read through `videoTableAt` (`src/memory/video-banks.ts`); controls and Cartridge `videoEdits` keep home addresses.
+- **Second-row chips:** `SECOND_ROW_BUILT` in `src/data/dimensions/index.ts` is the one switch; follow [SECOND-ROW-CHECKLIST](SECOND-ROW-CHECKLIST.md).
+- **This laptop:** 2 cores, ~7.8 GB, `/tmp` is RAM. At most 3–4 specialists at once, targeted tests only for them; full suites by the lead alone. Big outputs go under the project (git-ignored), never `/tmp`.
+- From earlier sessions (still true): Vite 8 allows one dev and one preview process per project (browser tests use `tools/serve-dist.mjs`); `pkill -f <pattern>` kills your own shell; `git add -A` in the main checkout would add `.claude/worktrees/` (excluded in `.git/info/exclude`); Safe Light tests judge from frame 0; world and crawler tests pin PARK on where they test parking.
