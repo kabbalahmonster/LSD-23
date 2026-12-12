@@ -36,6 +36,9 @@ export function pixelScale(zoom: number): number {
   return Math.max(1, Math.round(nearestStep(zoom, PIXEL_ZOOM_STEPS)));
 }
 
+/** A camera this close to 0, 0 (su) at 1× is Home (a billionth of a screen: float noise from the field's wrap). */
+const HOME_EPS = 1e-9;
+
 const num = (v: number | undefined, d: number): number => (v !== undefined && Number.isFinite(v) ? v : d);
 
 export class PixelLattice {
@@ -98,7 +101,8 @@ export class PixelLattice {
     this.dy = Number.isNaN(this.prevCamY) ? 0 : fh > 0 ? wrap(camY - this.prevCamY, fh) : camY - this.prevCamY;
     this.prevCamX = camX;
     this.prevCamY = camY;
-    const home = zoom === 1 && camX === 0 && camY === 0;
+    // Home within a hair: opening the field wraps the camera's 0 into ~4e−16 su (wrap(0, 16/3) isn't exactly 0).
+    const home = zoom === 1 && Math.abs(camX) < HOME_EPS && Math.abs(camY) < HOME_EPS;
     this.zoom = zoom;
     const pw = this.w;
     const ph = this.h;

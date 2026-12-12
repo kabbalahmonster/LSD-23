@@ -49,6 +49,11 @@ describe('PixelLattice', () => {
     expect(L.k).toBe(224);
     L.update(screen(1, 0, 0, 1));
     expect(L.home).toBe(true);
+    // Opening the field wraps the camera's 0 into float noise: still Home.
+    L.update(screen(1, wrap(0, SW * 3), wrap(0, 3)));
+    expect(L.home).toBe(true);
+    L.update(screen(1, 1e-6, 0));
+    expect(L.home).toBe(false);
   });
 
   it('covers the view, one pixel spare each way, at k = density × zoom / scale', () => {
