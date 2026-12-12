@@ -2,7 +2,7 @@
 
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
-DOC NO.     LSD-OG-0023               REV   23 (of 11)
+DOC NO.     LSD-OG-0023               REV   23 (of 12)
 MATCHES     build 0.1.0, build/s8    (Phase 4, built)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
@@ -55,6 +55,7 @@ Introducing the **LSD-23**, the only universe with **TWENTY-THREE OPERATORS STAN
 - **Pull down the row of tiny lights at the top** for the five big sliders. (Section 6.)
 - **Tap the corners** for the four panels. (Section 7.) On your first visit they stay hidden for about 45 seconds.
 - **Press and hold any object** to open its ring of options. (Section 6.)
+- **Run out of room?** Open the sliders and tap **MAP**. One finger moves the view, a pinch zooms, and there are eight more screens out there. **Tap MAP again to play.** (Section 5.)
 - **Too much of everything?** Open the sliders and press **Panic**. (Section 5.)
 - **Flashing light? Hearing?** Section 3. It's short, and I'm not joking in it.
 
@@ -89,7 +90,7 @@ I'm going to stop being funny for a section.
 
 **Flashing light.** LSD-23 is built around bright, moving, sometimes rapidly changing light. Flashing can trigger seizures in people with photosensitive epilepsy, and it can affect people who have never had a seizure. **If you or anyone who can see the screen has photosensitive epilepsy, or a history of seizures, take care, and get medical advice if you're unsure. If you feel unwell, stop and look away.**
 
-**Safe Light** is on by default. It sits after the video chips, on the final picture. It watches for large-area flashing at 3 or more flashes per second, and it turns that flashing into slower fades. It also watches what it has actually put on the screen: if a large part of the picture is one flash away from that limit, those parts hold still for a moment, up to a second, instead of flashing again. So a strobe that starts suddenly gets two flashes, then a pause, then fades. Saturated red gets extra care. With **Reduced motion** on, the limits get stricter (2 flashes per second, over a smaller area). No chip, Cartridge, Style, Dice roll or Corruption can reach it or turn it off. That includes the Fake Crash (Section 10): a dim, still screen of tiles that changes the picture once when it starts and once when it ends, and Safe Light checks it like everything else.
+**Safe Light** is on by default. It sits after the video chips, on the final picture. It watches for large-area flashing at 3 or more flashes per second, and it turns that flashing into slower fades. It also watches what it has actually put on the screen: if a large part of the picture is one flash away from that limit, those parts hold still for a moment, up to a second, instead of flashing again. So a strobe that starts suddenly gets two flashes, then a pause, then fades. Saturated red gets extra care. With **Reduced motion** on, the limits get stricter (2 flashes per second, over a smaller area). No chip, Cartridge, Style, Dice roll or Corruption can reach it or turn it off. That includes the Fake Crash (Section 10): a dim, still screen of tiles that changes the picture once when it starts and once when it ends, and Safe Light checks it like everything else. **Moving the view** (Section 5) can move a lot of light across the screen at once. Safe Light judges the result as usual, and the small marks at the screen's edge (glints, Section 4) are drawn before Safe Light, so it checks those too.
 
 Safe Light reduces risk. It can't promise there's none, and it hasn't yet been through an independent flash analyser.
 
@@ -182,7 +183,7 @@ Every Pulsar fires a striking ring on the downbeat. **The ring takes one bar to 
 
 **To place a note:** put a Mass or String on a ring. **To move a note in time:** move it to a different ring. That's the entire sequencer. There's no step grid. I looked everywhere.
 
-**On a mouse, hover over the void:** a small readout shows the note under the cursor, the beat, and how many bars out you are.
+**On a mouse, hover over the void:** a small readout shows the note under the cursor, the beat, and how many bars out you are. It reads the note from where the cursor is in the world, wherever you've moved the view.
 
 ### Parking
 
@@ -207,6 +208,37 @@ Every Pulsar fires a striking ring on the downbeat. **The ring takes one bar to 
 **[3]** *ok. — F.*
 
 I don't know who wrote [3]. It's in pencil. I've started leaving the draft in the kitchen, and I think someone is reading it.
+
+### The field
+
+The screen used to be the whole world. It still is, until you go looking. **The first time you move the view (Section 5), the world opens out to three screens by three,** with the one you've been playing on in the middle. That one is **Home**. The field stays open from then on, and Cartridges and the autosave remember it, and where you were looking.
+
+```
+   +----------+----------+----------+
+   |          |          |          |
+   |          |          |          |
+   +----------+----------+----------+
+   |          |   HOME   |          |
+   |          |          |          |
+   +----------+----------+----------+
+   |          |          |          |
+   |          |          |          |
+   +----------+----------+----------+
+     off the right edge, in at the left
+```
+
+Marketing wants it called "Eight Extra Screens of Reality, Absolutely Free". Legal (me) notes they were there all along. Nobody had looked.
+
+- **Opening the field sets Edges to Wrap.** The Laws panel shows it. **Change it back there** if you like. No test Spark falls for this one.
+- **With Wrap, the edges join up.** Off the right, in at the left; off the top, in at the bottom. The join is the **seam**. Matter, Strings, Streams, Voids and rings cross it without noticing, and gravity, Voids, collisions and parking all reach across it the short way round. Rings carry on across the seam on every video chip. <!-- verify: s8-finish -->
+- **With Reflect or Absorb,** things stop at the field's outer edge. The view still goes round the seam. The matter doesn't.
+- **Nothing gets bigger but the room.** The limits are the same (8 Pulsars, 23 Masses and the rest), and so is the 23. A ring still takes one bar to cross half of Home's short side, at any zoom: zooming changes how many bars you can see, never when they land. A ring lasts as long in any screen as it would at Home.
+- **Pitch still goes with height.** The screens above Home carry on up, and the ones below carry on down. Out there, a note that would go below a low E (E1) or above a top C (C8) is moved by whole octaves back inside, so you can still hear it. Within Home's height, nothing has changed. With Wrap, going over the top seam brings you in at the bottom, low.
+- **Some things live at Home, wherever you're looking.** The Big Crunch pulls everything toward the middle of Home, and the Bang goes off there. Visitors arrive, wander and leave at Home. Panic sweeps outward from the middle of Home, so the far screens go last. The Gravity test Spark falls at Home, and a Dimension's anchor starts there.
+
+**You hear from where you're looking.** Left and right follow where things are on the screen. Things off the screen get quieter the further away they are, down to about −18 dB two Home-widths past the edge of the view. On a wide screen nothing in the field is ever that far away, so you can always hear all of it. **On a phone held upright, the far corners of the field can go silent,** and zoomed right in, more of it can. Those things are still there, still playing, and still holding their pips. They're just out of earshot. Zoomed out, left and right narrow a little, so the whole field doesn't sit hard in your ears. Control blips and the Bang's crash stay at full level, in the middle, wherever you look.
+
+**Glints.** With the field open, anything you can hear that's off the screen shows as a **glint**: a small white arrowhead with a dark outline, just inside the edge of the screen, pointing at it. Louder is bigger. They grow and shrink smoothly and never flash, and a glint goes away when its thing comes on screen. **Follow a glint to find what's playing.** A Pulse doesn't get one, being a ring rather than a place. A String's glint points at its middle. With **High contrast** on they're solid, with a thicker outline. With **Reduced motion** on they change size more slowly.
 
 *Site Rule 3: Do not stand in the Void. There's no way you could. It's just on the sign.*
 
@@ -255,7 +287,7 @@ A still press that lifts between 180 ms and 500 ms does nothing, on purpose. **T
 - **Every video chip draws an annihilation as a ring that races out from the impact** and is gone in under half a second, as the crack lands. It's a shape, not just a colour: Nebula shoves its fluid outward under a glowing double ring, Prism flings a ring of star sprites, Cathode strikes a bright circle with a crown of ticks, Glyph spells it in `*` characters with a dotted wake, Copper tears the lines above and below it, Horizon heaves the floor with a trough behind the wave and a ring of shards, and Silt smears a rough dithered ring. Safe Light still applies: the ring brightens and fades rather than flashing, and it's an outline, never the whole screen. With **Reduced motion** on, it's smaller and slower.
 - Thrown things keep going: the edges are lively, and Viscosity only slowly takes the speed off.
 
-Here "su" is the world's unit of length. The short side of your screen is always 1 su. I think that's lovely.
+Here "su" is the world's unit of length. The short side of your screen is 1 su at Home. Zooming changes how many you can see, not how long one is. I think that's lovely.
 
 **[4]** *The Licensee is reminded that loveliness isn't warranted. — Compliance*
 
@@ -269,16 +301,44 @@ Masses have gravity, so **throw a small Mass past a bigger one** and it may go r
 
 ### Big Crunch and Bang
 
-- **To start: hold three fingers down, or hold the Big Crunch key in the Action Row, or hold Space.** Everything, parked things too, falls toward the centre and crashes together. The music ducks under a rising buzz. New touches are ignored until it's over.
+- **To start: hold three fingers down, or hold the Big Crunch key in the Action Row, or hold Space.** Everything, parked things too, falls toward the centre (of Home, once the field is open: Section 4) and crashes together. The music ducks under a rising buzz. New touches are ignored until it's over.
 - **To release: lift a finger, or let go of the key.** Matter keeps falling until **the next downbeat** (at least a beat after you began), and then the Bang: every voice fires at once with a kick and a full-spectrum crash, free matter is blasted outward and coasts to a stop, and parked objects fly out past home and spring back, home again by the end of the bar. **The higher the Crunch macro, the bigger the blast.**
 
 Sparks and Pulses don't come back. Some phones claim three-finger gestures for themselves, which is why the Big Crunch key exists.
+
+With the field open, the Crunch and the Bang show centred on Home on every video chip. When Home is off the screen, they come in from its direction. <!-- verify: s8-finish -->
 
 ### Hold
 
 - **Press Hold (Action Row, or H):** physics freezes and sustained sound hangs. Touches you make meanwhile wait and fire when it resumes.
 - **Press it again:** it resumes on the next beat.
 - **Press it twice within 0.4 s:** full stop. The key reads **Stopped**, and sound fades over a bar. **Touch the void to resume.**
+
+### Moving the view: Map mode
+
+Every gesture on the glass is already something, so moving the view gets a mode of its own.
+
+**To move around: open the Macro Deck and tap MAP** in the Action Row, or **press M** on a keyboard. The Deck gets out of the way, a faint frame appears round the edge of the screen, and a lit **MAP** key sits at the bottom. The first time, the field opens (Section 4). **While MAP is lit, nothing you touch makes matter.**
+
+| Gesture | Exactly | Result |
+|---|---|---|
+| **One finger, drag** | Anywhere | The world moves with your finger |
+| **Let go while it's moving** | | It slides on, and slows to a stop |
+| **Two fingers, pinch** | At least 10 px apart | Zoom, about the middle of your fingers: from 0.33× (the whole field) to 3×. Moving both fingers together pans as well. |
+| **Double-tap** | Each tap lifted within 300 ms and moved under 12 px; the second within 350 ms and 40 px of the first | Home |
+
+**To play again: tap MAP,** at the bottom or in the Action Row, **or press M.**
+
+**To go Home: tap HOME** at the bottom of the screen. It's only there while you're away from Home. The view goes back to the middle at 1× in half a second. On a keyboard, **press Home**.
+
+- **The zoom settles.** Let go near 1× and it eases to exactly 1×. On Glyph, Prism and Silt it settles on 1/3, 1/2, 1, 2 or 3×, so their pixels stay square (Section 9).
+- **Touch works the same at every zoom.** Every distance and time in this section and in the tables above is in pixels and milliseconds on the glass, whatever the zoom.
+- **What you make is the size it looks.** Out of Map mode you can play at any zoom, and matter lands under your finger. Zoomed in, a Mass or Void comes out smaller in the world (so a Mass is higher); zoomed out, it reaches full size sooner. Throws go at the speed they look, so a flick zoomed out is faster in the world, and hits harder.
+- **In Map mode, a press can't grab anything or open the Inspector.** Leave Map mode first. The corners, the Strip and the Deck all still work.
+- **Pause** keeps Map mode as it was, but nothing moves until you carry on.
+- **On a mouse,** Map mode makes a drag with any button pan, and the wheel zoom anywhere. Without Map mode, see Section 12: **right-drag or middle-drag on empty space** pans, and **the wheel on empty space** zooms. Either one opens the field, the first time.
+
+The firm's position is that you aren't moving. The universe is. Marketing has asked to use that.
 
 ### Panic
 
@@ -312,6 +372,8 @@ At rest the screen is nearly all void, which Marketing calls "98% content".
  | LAWS                      DIMENSIONS |
  +--------------------------------------+
 ```
+
+**At the bottom centre,** once you've moved the view: a **HOME** key while you're away from Home, and a lit **MAP** key while Map mode is on (Section 5). They hide while the Deck is open.
 
 ### The Operator Strip
 
@@ -379,12 +441,13 @@ Under the sliders.
 | **Reseat** | Clear all Corruption on the next downbeat | | **R** |
 | **Panic** | Clear the world | | **Q** |
 | **PLS**, **FIR**, **BLT** or **ACD** (energy) | The next energy for new Streams: Plasma, Fire, Lightning, Acid (Section 4) | | **V** |
+| **MAP** | Map mode on or off: move and zoom the view, and make nothing. Turning it on closes the Deck. (Section 5) | | **M** |
 
 With One-Finger Mode on, **String** and **Void** keys appear here too (Section 14).
 
 ### The Inspector
 
-**Press and hold an object for half a second,** or **press I with the cursor over it.** A ring of keys opens around it, and the world keeps going. It follows the object if the object moves. **Tap outside to close** (that tap doesn't make a Pulse), or press Esc.
+**Press and hold an object for half a second,** or **press I with the cursor over it.** A ring of keys opens around it, and the world keeps going. It follows the object if the object moves, or the view does. **Tap outside to close** (that tap doesn't make a Pulse), or press Esc.
 
 Nothing here is required. No object needs configuring.
 
@@ -501,7 +564,7 @@ I've read this several times. I've put it on the fridge.
 |---|---|---|
 | **Gravity** | None, Down, Well, Wind, Tilt | Well pulls to the centre, Wind pushes sideways. **Tilt follows the real floor: tilt the phone and everything slides that way. Lay it flat and things float.** |
 | **Strength** | 0 to 2x | How hard. Dimmed when Gravity is None. |
-| **Edges** | Reflect, Wrap, Absorb | What the screen edge does to free matter and Pulses |
+| **Edges** | Reflect, Wrap, Absorb | What the edge of the world does to free matter and Pulses: the screen's edge, or the field's once you've opened it (Section 4). **Opening the field sets it to Wrap.** |
 | **Reflections** | 0 to 8 | How many times a Pulse may bounce. Each bounce is a quieter, later echo. |
 | **Viscosity** | Thin to Thick | Slows moving things, and glides pitches |
 | **Elasticity** | Dead to Bouncy | Bounce, and how long things ring |
@@ -558,7 +621,7 @@ There isn't a panel. It's in the Action Row, and it deserves its own heading bec
 | **Haptics** | On | Small buzzes, where the device has them |
 | **Speaker voicing** | On | For small speakers |
 | **Glyph size** | 1x | 1x, 1.5x, 2x |
-| **High contrast** | Off | Stronger pips, labels and lines |
+| **High contrast** | Off | Stronger pips, labels and lines. Solid glints with a thicker outline (Section 4). |
 | **One-Finger Mode** | Off | Adds String and Void keys |
 | **Workbench** | On | Wide screens: panels stay open |
 | **MIDI in** | Off | Notes and knobs from a MIDI controller (Section 12). Turning it on asks the browser. The note reads Listening, No device yet, Access refused or Not in this browser. |
@@ -856,9 +919,13 @@ Everything's made of grains, short fragments of 5 to 100 ms. **Its 23 are grain 
 
 Liquid light. **Its 23 are fluid injectors:** points where matter pours light into the fluid. Past 23, objects share and their colours go muddy. Kicks shove the fluid. It's the default, and it was designed to be the most demanding chip in the tray. Copper, on the bench, turned out to work the processor hard too (Section 15). **Crunch turns it from smooth glow into hard, chunky pixels.**
 
+**Moving the view:** its light stays on the world when you pan or zoom, so a trail stays where it was poured. Light dragged off the edge of the view fades out, and doesn't come back when you return.
+
 ### Glyph (LSD-CR23): video. *"The world, typed."*
 
 The world as characters. **Its 23 are cells across the short side.** Each cell has one symbol and two colours, so when objects overlap they fight over colour. That's called attribute clash, and here it's a law. It costs very little to run, which makes it **the first thing to try on a hot phone.** Under Corruption the character set itself decays. Keep an eye on it. It may say things. I don't know why, and it isn't a bug, and I'm not filing it.
+
+**Moving the view:** the zoom settles on 1/3, 1/2, 1, 2 or 3×, so the characters stay square. Zoom in and they get two or three times bigger, so fewer fit across. Zoom out and they stay the same size while everything else shrinks. Mid-pinch, they jump to the next size once, halfway between steps, and settle when you let go.
 
 The other five came the way the sound chips did: unmarked boxes on the kitchen counter, with FT5's tape inside. Three came first, and I signed for them before anyone asked. Then two more boxes, the same week: *slow on purpose. — FT5* in one, and in the other a list of numbers that turned out to be the chip. F. had written *sign.* on both. I signed. As Goods In.
 
@@ -896,6 +963,8 @@ Bass wobbles the back layer more than the front one. Light lingers round soundin
 
 **Crunch** shrinks the palette from 512 possible colours to 64, then to 8, tears sprites across the line, and makes motion step at the chip's tick rate. **Corruption:** its shapes live in a pattern table in the unit's memory, so damage draws the wrong tiles, and video glitches swap palettes on whole sprites. In a Fake Crash its own background tiles turn to garbage too, so even the holes you punch show some. It all heals.
 
+**Moving the view:** the zoom settles on 1/3, 1/2, 1, 2 or 3×, so the pixels stay square. Zoom in and sprites get two or three times bigger. Zoom out and they stay the same size while the world shrinks. Mid-pinch, they jump to the next size once, halfway between steps, and settle when you let go. **Zoomed out, each line carries more of the world, so a crowd takes turns sooner.** Still 23 to a line. Zoom in to calm it.
+
 Arcade Cathedral, Bounce Cellar and Iron Gallop open on it. Seat it with Halcyon for a **Sixteen**, and see the Cross-Bus (Section 7).
 
 ### Cathode (LSD-VB23): video. *"Vector beam, warm phosphor."*
@@ -925,6 +994,8 @@ A String is drawn as its own wave. A Mass is a ring with a smaller hot ring insi
 
 Both settings are two bytes in the vector table. Corruption can still find them and knock them about, but they heal back to whatever you picked, a Reseat keeps your pick, and so does a Cartridge. **To go back, tap AUTO and OFF.**
 
+**Moving the view:** the beam stays as fine at any zoom. Its 23 screen-lengths are your screen's, so **zoomed right out over a busy field, it can run past 23**, and dims and flickers as usual. The afterglow travels with the world. Your finger's cross and the scope trace stay the size of the screen. In SCOPE mode, left and right are the voices as you hear them, from where you're looking.
+
 Accretion, Squelch Orbit, Chrome Signal and Slow Phase open on it. Seat it with Marrow for a **Cabinet**.
 
 ### Horizon (LSD-PG23): video. *"Flat-shaded depth."*
@@ -943,6 +1014,8 @@ Visitors are made of 23 too. The Saucer's seven lamps fold into its beam while i
 **Crunch** takes pixels, colours and precision away: fewer colours, a coarser grid for the corners to snap to, polygons breaking off their bodies near the top, and motion that steps at the chip's tick rate. **Corruption** reaches its mesh table in the unit's memory, so shapes go wrong and come back as it heals, and a video glitch flings single corners off to wild places for a frame.
 
 On a weaker device it drops the reflections in the floor first, then thins the loose shards that are only decoration, then the glow. The 23 stay. Nobody has measured it on your phone, including me.
+
+**Moving the view:** the floor grid slides and scales with the world. The horizon stays where it is, being a very long way off. Shockwaves and shards stay where the collision happened.
 
 Neon Tomorrow, Slow Collapse and Endless Road open on it. Seat it with Psalm for a **Deluxe**.
 
@@ -978,6 +1051,8 @@ The centre bar of a group wears the voice's own colour. The bars out from it wal
 
 Its boot screen is the list testing itself: 23 colour bars, one per write, counted down the screen.
 
+**Moving the view:** always 240 lines on the screen, at any zoom. A voice's bars stay at its height in the world, so they scroll when you pan and spread apart when you zoom in. Your finger's line stays right across the screen. On the two lowest quality levels (Section 15), panning steps.
+
 Row Zero and Cartridge Burn open on it. Seat it with Mnemosyne for a **Demo Machine**, or with Tin Whisker to watch the wire flip its colours (the Cross-Bus, Section 7).
 
 Compliance asked what was in the box. I said a list. Compliance asked of what. I said writes. Compliance has asked me to stop answering.
@@ -1007,6 +1082,8 @@ The crystal is slow on purpose. Pixels come on quickly and fade slowly, so **eve
 **Corruption:** dead rows that stop refreshing and keep whatever they last showed, stuck pixels, and bands where the light and dark shades swap. It all heals, and a dead row starts again when it does.
 
 It was built down to a price, and it shows. That's also why it's the other one to try on a hot phone, with Glyph.
+
+**Moving the view:** the zoom settles on 1/3, 1/2, 1, 2 or 3×, so the dots stay square. Zoom in and they get two or three times bigger; zoom out and they stay the same size while everything else shrinks. Mid-pinch, they jump to the next size once, halfway between steps, and settle when you let go. The crystal scrolls with the world, ghosts and all. Newly uncovered rows still come in through the same 23 a tick, so **a fast pan shows the refresh catching up at the leading edge.**
 
 Coin Slot, Dust Crate and No Permission open on it. Seat it with Sparrow for a **Pocket**.
 
@@ -1165,7 +1242,7 @@ It makes a decent screensaver. Compliance has asked me to stop calling it that, 
 
 ## 11. Saving
 
-A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masses, Strings and Voids, your Ghosts, Laws, macros, key, tempo, chips and split, kit, the Threshold pair, patches by kind, chip edits, the energy for new Streams and a seed. It doesn't hold Sparks, Pulses or Streams (they don't last), Corruption, your settings, or your Marrow's filter curve. Each one gets its own label art, catalogue number and a line of warranty text, which I didn't write, and which I think about a lot.
+A **Cartridge** is a universe's recipe, never its audio. It holds Pulsars, Masses, Strings and Voids, your Ghosts, Laws, macros, key, tempo, chips and split, kit, the Threshold pair, patches by kind, chip edits, the energy for new Streams and a seed, and, once you've opened the field, the field and where you were looking. It doesn't hold Sparks, Pulses or Streams (they don't last), Corruption, your settings, or your Marrow's filter curve. Each one gets its own label art, catalogue number and a line of warranty text, which I didn't write, and which I think about a lot.
 
 ### How to save
 
@@ -1257,14 +1334,18 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **B** | Bare |
 | **I** | Inspector on what's under the cursor |
 | **V** | Next energy for new Streams: Plasma, Fire, Lightning, Acid |
+| **M** | Map mode on and off (Section 5). While it's on, A, S, D, F, G, W and E do nothing. Everything else works. |
+| **Home** | Back to Home, at 1× (Section 5). A slider with keyboard focus keeps Home for itself. |
 | **Esc** | Closes, in order: Inspector, SERVICE MENU, panel, docked panel, Deck |
 
 | Mouse | Action |
 |---|---|
-| **Left button** | Same as a finger: tap, flick, hold, throw, drag, double-tap |
-| **Right-drag** | String, from press to release |
+| **Left button** | Same as a finger: tap, flick, hold, throw, drag, double-tap. In Map mode: drag to pan. |
+| **Right-drag** | **From an object:** String, from press to release. **From empty space:** pans the view. It used to make a String anywhere. For a String from empty space, **use W**, or two fingers. |
+| **Middle-drag** on empty space | Pans the view |
 | **Wheel over an object** | Pulsar: rate. Mass or Void: size. String: tension. |
-| **Trackpad pinch** | Void |
+| **Wheel on empty space** | Zooms the view, about the cursor. In Map mode, the wheel zooms anywhere. |
+| **Trackpad pinch** | Void. In Map mode, it zooms. |
 | **Hover** | Note, beat and bars out, under the cursor |
 
 **On a slider with keyboard focus:** arrow keys move it, Shift moves it further, Page Up and Page Down jump, Home and End go to the ends. On the SPLIT row, arrow keys move the join one unit. **Tab** moves through panel controls. In the Inspector, arrow keys change the selected value, and Shift makes it five steps.
@@ -1292,7 +1373,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | **D-pad left** | Reseat |
 | **D-pad right** | Macro Deck |
 
-Only the first pad plays. Unplug it mid-gesture and everything it was holding lets go.
+Only the first pad plays. Unplug it mid-gesture and everything it was holding lets go. **The pad can't move the view,** and its fingers still play in Map mode.
 
 ### MIDI
 
@@ -1301,7 +1382,7 @@ Only the first pad plays. Unplug it mid-gesture and everything it was holding le
 | Input | What it does |
 |---|---|
 | **Notes 36 to 58** | Strike your objects in the order you made them, like the number row, as hard as you hit. That's 23 pads. A pad with no object to strike makes a Pulse instead. |
-| **Any other note** | A Pulse. The note's name sets how far across, and its octave how high up. |
+| **Any other note** | A Pulse. The note's name sets how far across, and its octave how high up, on the screen you're looking at. |
 | **Sustain pedal** | Hold while it's down |
 | **CC 70 to 74** | Leash, Crunch, Heat, Threshold, Strangeness |
 | **CC 75 to 78** | Viscosity, Elasticity, gravity Strength, Reflections |
@@ -1332,6 +1413,8 @@ I'm a bit less funny here too, because these matter and they ought to be easy to
 - **Glyph size** (1x, 1.5x, 2x) and **High contrast:** SERVICE MENU.
 - **Keyboard and screen readers.** Panels can be tabbed through, and controls have text names. The Strip has hidden buttons that appear on keyboard focus: **Macro Deck**, and a **Mute** for each kind in use. Safety warnings use plain readable type, not pixel font.
 - **Everything musical is reachable by one finger or one mouse.** Keys are only quicker: Shift does what SNAP off does, and the wheel does what SIZE does.
+- **Moving the view needs one finger** (Map mode, Section 5). **Zooming needs two fingers or a mouse wheel.** HOME always brings you back to 1×. Nobody needs to move the view to play: Home is the whole instrument it always was.
+- **Glints** (Section 4) are a shape and a size, never just a colour. High contrast makes them solid, and Reduced motion slows their changes.
 - **Haptics** are a bonus. Nothing depends on them.
 - **The calm option, for low stimulation: Chip panel, tap VIDEO, then tap SIL** (Silt). Four shades, no glow, and a picture that changes slowly. It's also built down to a price, so it's the one to pick if your device runs hot. It can't rewrite more than 23 rows a tick, so a change that covers the whole screen rolls down it as a band over several ticks, rather than arriving at once. That happens before Safe Light, which still runs after it, as on every chip. It doesn't replace Safe Light. Its ghosts linger: **lower Elasticity** for shorter ones, and **keep Crunch low.** **Pin the VIDEO socket** so Dimensions don't swap it back.
 
@@ -1348,6 +1431,28 @@ I'm a bit less funny here too, because these matter and they ought to be easy to
 5. **Are you on Deep Field?** It has no drums. **Tap something.**
 6. **Is there nothing left?** Everything cools. **Double-tap for a Pulsar.**
 7. **FAULT 0x05 on screen?** The browser can't run the sound engine. **Use a current browser.**
+
+### I can't make anything
+
+1. **Is there a faint frame round the screen, and a lit MAP key at the bottom?** That's Map mode: touches move the view instead. **Tap MAP,** or **press M.**
+2. **Is the world paused?** **Tap anywhere,** or press P.
+3. **Is a Big Crunch going on?** New touches are ignored until the Bang. **Let go** of the key, Space, or your three fingers, and wait for the downbeat.
+4. **Does Hold read Hold, lit?** Your touches are waiting, and fire when it resumes. **Press Hold again.**
+5. **On a keyboard, do A to G do nothing?** Map mode again. **Press M.**
+
+### Everything's gone
+
+1. **Is there a HOME key at the bottom?** You've moved the view. **Tap HOME,** or press Home.
+2. **Glints on the edge?** Things are playing off the screen. **Follow one.**
+3. **Nothing at all?** Everything cools. See No sound, step 6.
+
+### Right-drag doesn't make a String any more
+
+It does, **from an object.** From empty space it now moves the view. **Use W, or two fingers,** for a String that starts in empty space.
+
+### Things out in the field have gone quiet
+
+You hear from where you're looking (Section 4). **On a phone held upright, the far corners of the field are out of earshot,** and more of it is when you're zoomed in. **Move the view toward them, or zoom out.** They were playing all along.
 
 ### The phone can't reach it
 
@@ -1413,8 +1518,8 @@ That's the Fake Crash (Section 10). Nothing is broken.
 
 Your video chip may be doing what it does.
 
-1. **Prism: things are blinking.** More than 23 sprites share a line. **Spread them out up and down the screen,** or let a few Masses fuse.
-2. **Cathode: the picture is dim and flickery.** It has more than 23 screen-lengths to draw. **Remove some Pulses and Masses,** or slow a Pulsar's rate. A Dimension with lots of Pulsars will do this on purpose.
+1. **Prism: things are blinking.** More than 23 sprites share a line. **Spread them out up and down the screen,** or let a few Masses fuse. Zoomed out, every line carries more: **zoom in.**
+2. **Cathode: the picture is dim and flickery.** It has more than 23 screen-lengths to draw. **Remove some Pulses and Masses,** or slow a Pulsar's rate. A Dimension with lots of Pulsars will do this on purpose. Zoomed right out over a busy field, it has the whole field to draw: **zoom in.**
 3. **Copper: streaks running off to the right.** That's a line over its 23 writes, with one colour running on. **Spread your matter up and down the screen,** or **mute something** on that line. If the bars roll, **lower Crunch.**
 4. **Silt: moving things tear, or the screen smears.** More than 23 rows changed in a tick, so the refresh fell behind. **Move things more slowly,** or **clear some matter.** For shorter ghosts, **lower Elasticity** and **lower Crunch.**
 
@@ -1428,7 +1533,7 @@ Your video chip may be doing what it does.
 
 | Word | Meaning |
 |---|---|
-| **Action Row** | Capture, Hold, Dice, Big Crunch, Reseat, Panic and the energy key, in the Macro Deck |
+| **Action Row** | Capture, Hold, Pause, Dice, Big Crunch, Reseat, Panic, the energy key and MAP, in the Macro Deck |
 | **Arc** | Lightning's jump from a Stream's head to something within 0.15 su. Up to 3 hops. |
 | **Anchor** | The oldest Pulsar. Plays the Style's pattern. Guarded by the Keeper. |
 | **Attract Mode** | What the Visitors do when nobody's touching it |
@@ -1448,6 +1553,7 @@ Your video chip may be doing what it does.
 | **Energy** | What a Stream is charged with: Plasma, Fire, Lightning or Acid. The PLS key, or V. |
 | **Epoch** | Slow change on a 23-bar arc |
 | **Facilities** | A person. I've asked. |
+| **Field** | The whole world once you've moved the view: three screens by three, Home in the middle. It opens the first time you navigate, and stays open. |
 | **Fake Crash** | Corruption stage 5. Looks broken. Isn't. Reboots on a downbeat. |
 | **Flight Plan** | A chain of Dimensions that plays itself |
 | **FM** | One oscillator bending another's pitch. Halcyon's whole deal. |
@@ -1455,15 +1561,18 @@ Your video chip may be doing what it does.
 | **FT5** | Field Technician 5. A legend. Writes on tape. |
 | **Generated Experience Engine** | The product. Legal prefers the full name. Legal is me. |
 | **Ghost** | A loop of gestures, replayed live |
+| **Glint** | A small white arrowhead on the edge of the screen, pointing at something you can hear but can't see. Bigger is louder. |
 | **Glyph** | (1) A video chip. (2) A small corner icon. See Marketing. |
 | **Governor** | The invisible thing that makes physics musical |
 | **Grain** | A fragment of sound, 5 to 100 ms. Dust's whole deal. A Spark is one, there. |
 | **Heat** | How fast matter cools |
+| **Home** | The screen you started on, in the middle of the field, at 1×. The HOME key, the Home key, or a double-tap in Map mode. |
 | **Inspector** | Ring of options on a held object |
 | **Keeper** | Guards the anchor's operators |
 | **Kit** | A chip's set of drums and voices |
 | **Leash** | Strict to free. The main control. |
 | **Macro Deck** | The big sliders under the Strip |
+| **Map mode** | MAP in the Action Row, or M. One finger moves the view, a pinch zooms, and nothing you touch makes matter. |
 | **Operator** | One of the 23 on Halcyon. The budget. |
 | **Operator 24** | I can't define this. See #0552. |
 | **Operator Strip** | The row of pips at the top |
@@ -1485,6 +1594,7 @@ Your video chip may be doing what it does.
 | **Routing** | Which of two sound chips plays which kind of matter |
 | **Safe Light** | The flash limiter. See Section 3. |
 | **Scanline** | One row of Prism's picture. There are 224 along the short side. |
+| **Seam** | Where the field's edges meet, with Edges on Wrap. Everything crosses it. |
 | **Service Manual** | The other document. SERVICE MENU, at the bottom. |
 | **SERVICE MENU** | The settings. Bottom of the Chip panel. |
 | **Shake** | Two firm shakes: a Reseat, or a Panic if you chose it. SERVICE MENU, off by default. |
@@ -1492,7 +1602,7 @@ Your video chip may be doing what it does.
 | **Split** | How the 23 divide between two sound chips. Each keeps at least 1. |
 | **Sprite** | On Prism, a small stamped picture on top of the layers. 23 to a line. |
 | **Strangeness** | How many Visitors, and how much Corruption |
-| **su** | The short side of your screen is 1 su |
+| **su** | The short side of your screen is 1 su, at Home. Zoom doesn't change it. |
 | **Style** | A genre rewritten as physics |
 | **Taboo** | What a Style blocks under a tight Leash |
 | **Threshold** | Morphs between two Dimensions |
@@ -1634,5 +1744,6 @@ It's enough for a kick.
 | 23 (of 9) | 0.1.0, build/s7 | SPEED OF LIGHT now goes from 20 to 330 BPM (Section 7), in ones up to 219 and twos above. |
 | 23 (of 10) | 0.1.0, build/s7 | Annihilation now has a ring of its own on every video chip, in each chip's own way, gentler with Reduced motion (Section 5). Dust's Bang no longer gets turned down with the clouds: it lands bigger than a downbeat, as on every other chip (Section 9). |
 | 23 (of 11) | 0.1.0, build/s7 | The Inspector's SNAP blip goes up when SNAP comes on and down when it goes off; it used to play the same note both ways (Section 6). |
+| 23 (of 12) | 0.1.0, build/s8 | Navigable space (pan and zoom) arrived. The field, the seam, Edges going to Wrap when it opens, pitch out in the field, what stays at Home, hearing from where you're looking, and glints: new subsection in Section 4. Map mode, Home and zoom: new subsection in Section 5, with the Crunch and Bang at Home. MAP in the Action Row and the bottom-centre MAP and HOME keys (Sections 1, 6). Safe Light and moving the view (Section 3). Edges, High contrast (Section 7). Each video chip with the view moved (Section 9). Cartridges keep an open field (Section 11). Keys M and Home; right-drag on empty space now pans instead of making a String; middle-drag; the wheel on empty space zooms; trackpad pinch zooms in Map mode; the pad can't navigate; MIDI notes land where you're looking (Section 12). Accessibility (Section 14). Troubleshooting: I can't make anything, Everything's gone, right-drag, far things gone quiet; Prism and Cathode zoomed out (Section 15). Glossary: Field, Glint, Home, Map mode, Seam; Action Row and su reworded. Hover reads the note from the world. |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*
