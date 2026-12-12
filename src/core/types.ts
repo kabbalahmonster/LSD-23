@@ -125,11 +125,35 @@ export const Source = { Player: 0, GhostBase: 1, VisitorBase: 100 } as const;
 /** Pressure stages. */
 export const Pressure = { Abundant: 1, Thin: 2, Share: 3, Crush: 4 } as const;
 
-/** Sound chip ids (stable codes, also used in reports). */
-export const SoundChipId = { Halcyon: 0, Sparrow: 1, TinWhisker: 2, Mnemosyne: 3, Marrow: 4, Psalm: 5, Dust: 6 } as const;
-export const SOUND_CHIP_KEYS = ['halcyon', 'sparrow', 'tinwhisker', 'mnemosyne', 'marrow', 'psalm', 'dust'] as const;
-export const VideoChipId = { Nebula: 0, Prism: 1, Cathode: 2, Glyph: 3, Copper: 4, Horizon: 5, Silt: 6 } as const;
-export const VIDEO_CHIP_KEYS = ['nebula', 'prism', 'cathode', 'glyph', 'copper', 'horizon', 'silt'] as const;
+/**
+ * Sound chip ids (stable codes, also used in reports and Cartridges). 0–6 are the first row of the Hardware Bay,
+ * 7–13 the second (28, D61). An id existing here doesn't mean the chip is built: `BUILT_CHIPS` (src/app/chips.ts)
+ * says which are, and only those are ever selectable, rolled, crawled, restored or shown as seatable.
+ */
+export const SoundChipId = {
+  Halcyon: 0, Sparrow: 1, TinWhisker: 2, Mnemosyne: 3, Marrow: 4, Psalm: 5, Dust: 6,
+  Sinew: 7, Cantor: 8, Moth: 9, Velvet: 10, Spool: 11, Sieve: 12, Bramble: 13,
+} as const;
+export const SOUND_CHIP_KEYS = ['halcyon', 'sparrow', 'tinwhisker', 'mnemosyne', 'marrow', 'psalm', 'dust', 'sinew', 'cantor', 'moth', 'velvet', 'spool', 'sieve', 'bramble'] as const;
+export const VideoChipId = {
+  Nebula: 0, Prism: 1, Cathode: 2, Glyph: 3, Copper: 4, Horizon: 5, Silt: 6,
+  Tally: 7, Filament: 8, Hall: 9, Ridge: 10, Strata: 11, Press: 12, Marquee: 13,
+} as const;
+export const VIDEO_CHIP_KEYS = ['nebula', 'prism', 'cathode', 'glyph', 'copper', 'horizon', 'silt', 'tally', 'filament', 'hall', 'ridge', 'strata', 'press', 'marquee'] as const;
+/** Chips per row of the Hardware Bay tray. Ids 0..6 are row one, 7..13 row two. */
+export const CHIPS_PER_ROW = 7;
+/** Chip ids per kind in the design: two rows of seven. Valid ids are 0..CHIP_ID_COUNT − 1. */
+export const CHIP_ID_COUNT = 14;
+/** Is this id on the second row (28)? */
+export const isSecondRow = (id: number): boolean => id >= CHIPS_PER_ROW && id < CHIP_ID_COUNT;
+/** A chip id from a key ('sinew') or a number ('7'), or −1. For tools (the crawler's --chips) and test filters. */
+export function chipIdFromKey(kind: 'sound' | 'video', s: string): number {
+  const keys: readonly string[] = kind === 'sound' ? SOUND_CHIP_KEYS : VIDEO_CHIP_KEYS;
+  const k = keys.indexOf(s.trim().toLowerCase());
+  if (k >= 0) return k;
+  const n = Number(s);
+  return s.trim() !== '' && Number.isInteger(n) && n >= 0 && n < CHIP_ID_COUNT ? n : -1;
+}
 
 /** Population limits (22-input-and-physics-spec.md). */
 export const LIMITS = {

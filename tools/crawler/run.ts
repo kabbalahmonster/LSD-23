@@ -1,5 +1,5 @@
 /**
- * Combo Crawler (24 §The Combo Crawler): every Style × every built sound chip (Halcyon, Sparrow).
+ * Combo Crawler (24 §The Combo Crawler): every Style × every registered sound chip (both rows of the Bay, as built; chips.ts).
  * Per combination: the standard 23-bar performance, the crowded Pressure run, and a Corruption rerun
  * at each implemented stage (the real CorruptionEngine inside SimCore), each followed by a Reseat.
  *
@@ -50,6 +50,7 @@ import { availableParallelism, freemem } from 'node:os';
 import { auditDaughterboard, daughterboardSamples, runCombo, runCorrupted, standardScript, crowdedScript, quietTailBars } from './harness';
 import { check, checkParkOff } from './verdict';
 import { SOUND_CHIP_KEYS } from '../../src/core/types';
+import { crawlChips, pickChips } from './chips';
 import { SOUND_CHIPS } from '../../src/chips/sound';
 import { IMPLEMENTED_MAX_STAGE } from '../../src/memory/corruption';
 import { spectrogram, contactSheet, type Spectrogram, type Tile } from './spectrogram';
@@ -69,8 +70,12 @@ const corruptBars = Number(arg('--corrupt-bars') ?? 8);
 const slots = (arg('--slots') ?? '').split(',').filter(Boolean).map(Number);
 const slotList = slots.length ? slots : Array.from({ length: 23 }, (_, i) => i + 1);
 const chipArg = (arg('--chips') ?? '').split(',').filter(Boolean);
-const built = Object.keys(SOUND_CHIPS).map(Number).filter((id) => !!SOUND_CHIPS[id]);
-const chips = chipArg.length ? built.filter((id) => chipArg.includes(String(id)) || chipArg.includes(SOUND_CHIP_KEYS[id])) : built;
+/**
+ * Every sound chip in the registry (src/chips/sound), in id order: the first row and any second-row chip (28) that's
+ * registered, whether or not BUILT_CHIPS has opened it to players yet, so a chip is crawled before it ships.
+ */
+const built = crawlChips(SOUND_CHIPS);
+const chips = chipArg.length ? pickChips(chipArg, built) : built;
 const stagesArg = arg('--stages');
 const stages =
   stagesArg === 'none' || parkArg === 'off'

@@ -9,7 +9,7 @@ import { decUnit } from '../memory/decode';
 import { PALETTE_BASE, PALETTE_BYTES } from '../memory/map';
 import { installPalettes } from '../chips/video/palette';
 import { SimCore, type CartridgeState } from '../world/sim-core';
-import { dimensionBySlot } from '../data/dimensions';
+import { builtChips, dimensionBySlot } from '../data/dimensions';
 import { Governor, OP_SET_KIT, PIN } from './governor';
 import { romInstallers } from './rom';
 import { readMusic } from './tables';
@@ -43,8 +43,8 @@ class Rec implements RequestWriter, FlashWriter {
   }
 }
 
-/** Sparrow and Glyph exist in these tests (every chip available). */
-const allChips = () => true;
+/** Every chip that's built: both rows of the Bay as they land (28). A second-row id that isn't built is never rolled. */
+const allChips = builtChips;
 
 function setup(avail?: (k: 'sound' | 'video', id: number) => boolean) {
   const wm = WorkingMemory.create([installLawDefaults, ...romInstallers(), installPalettes], false);

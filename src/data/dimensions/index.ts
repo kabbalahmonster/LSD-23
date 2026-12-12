@@ -87,6 +87,16 @@ export const session4Chips: ChipAvailable = (kind, id) => (kind === 'sound' ? id
 /** The chips Session 5 adds: all seven video chips. Every chip in the design is now built. */
 export const session5Chips: ChipAvailable = (kind, id) => (kind === 'sound' ? session4Chips(kind, id) : id >= VideoChipId.Nebula && id <= VideoChipId.Silt);
 
+/**
+ * Second-row chips (28, D61) that are built and open to players. Empty until the first one clears the flagship bar
+ * (D62): its specialist adds its id here, in the same change that registers it (design/SECOND-ROW-CHECKLIST.md).
+ * Until then a second-row id is catalogued in the Bay but never selectable, rolled, restored or seatable.
+ */
+export const SECOND_ROW_BUILT: { readonly sound: readonly number[]; readonly video: readonly number[] } = { sound: [], video: [] };
+
+/** Every built chip: the whole first row, and whatever of the second row is in SECOND_ROW_BUILT. BUILT_CHIPS in the app. */
+export const builtChips: ChipAvailable = (kind, id) => session5Chips(kind, id) || (kind === 'sound' ? SECOND_ROW_BUILT.sound : SECOND_ROW_BUILT.video).includes(id);
+
 export function setChipAvailable(fn: ChipAvailable | null): void {
   available = fn ?? defaultAvailable;
 }

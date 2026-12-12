@@ -670,6 +670,8 @@ Any two chips from either row can share the 23 (15 §Daughterboard). Natural pai
 | **Energies** ([27](27-stream-energies.md)) | Per-energy patch overrides per sound chip; every video chip draws the four energies by shape. |
 | **Navigable Space** ([26](26-navigable-space.md)) | Every new video chip has the camera transform and declares its capabilities from the start. |
 
+**Scaffold landed (Session 8, 2026-12-12).** Ids, keys, the Bay's two rows (row II drawn as outlines, NOT FABRICATED), Cartridge format 4 (written only when a second-row chip is named), Style-table chip bytes for 14 (Sound B keeps 7 as "none", so every first-row byte reads as before), Visitor tiers for all fourteen sound chips, the second row's energy patch bytes at `$10A0`, and a crawler that takes whatever is registered. A chip opens to players when its id goes into `SECOND_ROW_BUILT` (`src/data/dimensions/index.ts`). **Every chip specialist follows [SECOND-ROW-CHECKLIST.md](SECOND-ROW-CHECKLIST.md).**
+
 ## Testing
 
 | Test | Change |

@@ -14,8 +14,20 @@ import { ENERGY_COUNT } from '../core/types';
 export const ENERGY_BASE = 0x1020;
 export const ENERGY_STRIDE = 32;
 export const ENERGY_END = ENERGY_BASE + ENERGY_COUNT * ENERGY_STRIDE;
-/** Sound chips with a patch byte in each record (SoundChipId order). */
-export const ENERGY_CHIPS = 7;
+/** Sound chips with a patch byte per energy (SoundChipId order): both rows of the Bay. */
+export const ENERGY_CHIPS = 14;
+/** First-row chips: their patch bytes are in each 32-byte record, at EF_.patch. */
+export const ENERGY_ROW_CHIPS = 7;
+/**
+ * The second row's patch bytes (28: sound ids 7..13), which don't fit the 32-byte records: one 7-byte row per energy
+ * right after them, $10A0–$10BB, same encoding. A byte of 0 is −1 (the lead's own patch), so until a chip's
+ * specialist fills its column every energy plays its lead's own patch on it.
+ */
+export const ENERGY_ROW2_BASE = ENERGY_END;
+export const ENERGY_ROW2_END = ENERGY_ROW2_BASE + ENERGY_COUNT * ENERGY_ROW_CHIPS;
+/** Address of energy `e`'s patch byte for sound chip `chip` (0..13). */
+export const energyPatchAddr = (e: number, chip: number): number =>
+  chip < ENERGY_ROW_CHIPS ? ENERGY_BASE + e * ENERGY_STRIDE + EF_.patch + chip : ENERGY_ROW2_BASE + e * ENERGY_ROW_CHIPS + (chip - ENERGY_ROW_CHIPS);
 
 /** Field offsets inside one record. */
 export const EF_ = {
@@ -67,7 +79,7 @@ export const EF_ = {
   attackHarsh: 22,
   /** Contact sound on the Stream's own voice, 0..1. */
   contactGain: 23,
-  /** Patch slot per sound chip (7 bytes, SoundChipId order): (b % 9) − 1, so −1 (the lead's own) .. 7. */
+  /** Patch slot per first-row sound chip (7 bytes, SoundChipId order): (b % 9) − 1, so −1 (the lead's own) .. 7. The second row's are at ENERGY_ROW2_BASE. */
   patch: 24,
 } as const;
 
@@ -147,7 +159,7 @@ export function readEnergy(mem: Uint8Array, energy: number, out: EnergyRecipe): 
   out.detune = decSigned(r(EF_.detune));
   out.attackHarsh = decUnit(r(EF_.attackHarsh));
   out.contactGain = decUnit(r(EF_.contactGain));
-  for (let c = 0; c < ENERGY_CHIPS; c++) out.patch[c] = (r(EF_.patch + c) % 9) - 1;
+  for (let c = 0; c < ENERGY_CHIPS; c++) out.patch[c] = ((mem[energyPatchAddr(e, c)] & 255) % 9) - 1;
   return out;
 }
 
@@ -159,7 +171,8 @@ export function readEnergies(mem: Uint8Array, out: EnergyRecipe[]): EnergyRecipe
 
 /** Encode one recipe (ROM building). Values are clamped by the encoders. */
 export function encodeEnergy(energy: number, v: Partial<EnergyRecipe>, write: (addr: number, byte: number) => void): void {
-  const b = ENERGY_BASE + (energy % ENERGY_COUNT) * ENERGY_STRIDE;
+  const e = energy % ENERGY_COUNT;
+  const b = ENERGY_BASE + e * ENERGY_STRIDE;
   const w = (o: number, byte: number) => write(b + o, byte & 255);
   if (v.move !== undefined) w(EF_.move, v.move);
   if (v.headTau !== undefined) w(EF_.headTau, encExp(v.headTau, 0.02, 1));
@@ -185,7 +198,7 @@ export function encodeEnergy(energy: number, v: Partial<EnergyRecipe>, write: (a
   if (v.detune !== undefined) w(EF_.detune, encSigned(v.detune));
   if (v.attackHarsh !== undefined) w(EF_.attackHarsh, encUnit(v.attackHarsh));
   if (v.contactGain !== undefined) w(EF_.contactGain, encUnit(v.contactGain));
-  if (v.patch) for (let c = 0; c < ENERGY_CHIPS; c++) w(EF_.patch + c, Math.max(0, Math.min(8, Math.round(v.patch[c] ?? -1) + 1)));
+  if (v.patch) for (let c = 0; c < ENERGY_CHIPS; c++) write(energyPatchAddr(e, c), Math.max(0, Math.min(8, Math.round(v.patch[c] ?? -1) + 1)));
 }
 
 /**

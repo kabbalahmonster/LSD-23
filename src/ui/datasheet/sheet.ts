@@ -223,7 +223,9 @@ function soundSheet(d: SoundChipDescriptor, info: ChipInfo): Sheet {
     ...(d.aux.includes('dac') ? [[span(DAC_BASE, DAC_BASE + DAC_PAGES * DAC_PAGE), n(DAC_PAGES * DAC_PAGE), `DAC memory, ${n(DAC_PAGES)} pages × ${n(DAC_PAGE)}`]] : []),
   ];
 
-  const bus = VIDEO_CHIPS.map((v) => ({ v, link: crossBusFor(d.id, v.id) }))
+  // Built chips only: an ANY row (Mnemosyne, Dust) would otherwise list the second row's empty sockets (28).
+  const bus = VIDEO_CHIPS.filter((v) => !!VIDEO_DESCS[v.id])
+    .map((v) => ({ v, link: crossBusFor(d.id, v.id) }))
     .filter((x) => x.link)
     .map(({ v, link }) => [
       `${v.name} ${v.part}`,
@@ -373,7 +375,8 @@ function videoSheet(d: VideoChipDescriptor, info: ChipInfo): Sheet {
     [span(palette[0], palette[1]), n(palette[1] - palette[0]), `Palettes, Shared Zone: ${n(PALETTE_COLOURS)} × ${n(PALETTE_BYTES)} (read only)`],
   ];
 
-  const bus = SOUND_CHIPS.map((s) => ({ s, link: crossBusFor(s.id, d.id) }))
+  const bus = SOUND_CHIPS.filter((s) => !!SOUND_CHIP_DESCS[s.id])
+    .map((s) => ({ s, link: crossBusFor(s.id, d.id) }))
     .filter((x) => x.link)
     .map(({ s, link }) => [`${s.name} ${s.part}`, link!.kind === 'read' ? 'Reads this chip’s memory' : 'Writes for this chip to read', span(link!.start, link!.end), n(link!.amount)]);
   const mirrors = PALETTE_MIRRORS.filter((m) => m.video === d.id).map((m) => {

@@ -12,6 +12,7 @@ import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OfflineRenderer } from '../../src/audio/offline';
 import { installersFor } from '../../tools/crawler/harness';
+import { isSoundChipBuilt } from '../../src/chips/sound';
 import { Limiter } from '../../src/safety/limiter';
 import { Op } from '../../src/core/protocol';
 import { SoundChipId, SOUND_CHIP_KEYS } from '../../src/core/types';
@@ -113,9 +114,10 @@ describe('isolation (24 §Safety tests, rule 10)', () => {
   });
 
   it('no seated sound chip can reach the limiter at run time (object graph), on either socket', () => {
-    for (const chip of Object.values(SoundChipId)) {
+    const built = Object.values(SoundChipId).filter(isSoundChipBuilt);
+    for (const [i, chip] of built.entries()) {
       const o = new OfflineRenderer({ installers: installersFor(chip), host: { chipId: chip } });
-      o.writer.system(0, Op.installChip, -1, 1, (chip + 1) % 7, 12);
+      o.writer.system(0, Op.installChip, -1, 1, built[(i + 1) % built.length], 12);
       o.render(0.1);
       const lim = o.host.limiter;
       expect(lim).toBeInstanceOf(Limiter);

@@ -6,7 +6,7 @@
  * Never stored: Working Memory damage, Corruption state, audio, Safe Light settings, personal data.
  */
 import { Intent } from '../core/protocol';
-import { Kind, LIMITS, ENERGY_COUNT } from '../core/types';
+import { Kind, LIMITS, ENERGY_COUNT, CHIP_ID_COUNT, isSecondRow } from '../core/types';
 import { isChipEditable, isChipKey, isVideoEditable, MAX_CHIP_EDITS, type BenchEdit } from '../memory/chip-edits';
 import { MAX_VIDEO_EDITS } from '../chips/video/controls';
 import { PARK_DEFAULT } from '../memory/tables';
@@ -18,13 +18,21 @@ import { FIELD_TILES, ZOOM_MAX, ZOOM_MIN } from '../core/camera';
  * per-object `energy`. Format 1 Cartridges still open (missing = Plasma); a format 2 one is refused by a
  * format 1 machine ("from a newer machine"), so an energy is never silently dropped.
  */
-export const CARTRIDGE_FORMAT = 3;
+export const CARTRIDGE_FORMAT = 4;
 /**
  * Format 3 (Session 8, 26-navigable-space.md N1): adds an optional `field` (an open field's tiles and where the
  * camera was). Matter's nx/ny stay fractions of the HOME screen, so in an open field they reach ±tiles/2. A Cartridge with a closed field is still written
  * as format 2, so machines without navigation keep opening it; only an open field needs format 3.
  */
 export const FORMAT_CLOSED_FIELD = 2;
+export const FORMAT_OPEN_FIELD = 3;
+/**
+ * Format 4 (Session 8, 28-second-row.md): chip ids reach 0..13, the Bay's second row. Only a Cartridge that names a
+ * second-row chip (seated in any socket, so pinned or in a Daughterboard too, or holding bench edits for one) is
+ * written as format 4, so an older machine refuses it ("from a newer machine") instead of clamping the id onto some
+ * first-row chip. Every other Cartridge is written at the format it always was.
+ */
+export const FORMAT_SECOND_ROW = 4;
 export const APP_VERSION = '0.1.0';
 export const MAX_CARTRIDGE_BYTES = 64 * 1024;
 export const MAX_GHOSTS = 23;
@@ -182,11 +190,11 @@ export function validateCartridge(raw: unknown): Cartridge {
     .slice(0, 2)
     .map((c) => {
       const o = obj(c);
-      return { id: int(o.id, 0, 6, 0), revision: int(o.revision, 0, 255, 1), pinned: bool(o.pinned) };
+      return { id: int(o.id, 0, CHIP_ID_COUNT - 1, 0), revision: int(o.revision, 0, 255, 1), pinned: bool(o.pinned) };
     });
   if (sound.length === 0) sound.push({ id: 0, revision: 1, pinned: false });
   const v = obj(chips.video);
-  const video = { id: int(v.id, 0, 6, 0), revision: int(v.revision, 0, 255, 1), pinned: bool(v.pinned) };
+  const video = { id: int(v.id, 0, CHIP_ID_COUNT - 1, 0), revision: int(v.revision, 0, 255, 1), pinned: bool(v.pinned) };
 
   const dim = obj(r.dimension);
   const overrides: Record<string, number> = {};
@@ -262,7 +270,7 @@ export function validateCartridge(raw: unknown): Cartridge {
   const benchEdits: BenchEdit[] = [];
   for (const e of arr(r.benchEdits).slice(0, MAX_CHIP_EDITS)) {
     const a = arr(e);
-    if (Number.isInteger(a[0]) && (a[0] as number) >= 0 && (a[0] as number) <= 6 && isChipKey(a[1] as number) && Number.isFinite(a[2])) {
+    if (Number.isInteger(a[0]) && (a[0] as number) >= 0 && (a[0] as number) < CHIP_ID_COUNT && isChipKey(a[1] as number) && Number.isFinite(a[2])) {
       benchEdits.push([a[0] as number, a[1] as number, Math.max(0, Math.min(255, Math.round(a[2] as number)))]);
     }
   }
@@ -355,8 +363,18 @@ export function parseCartridge(json: string): Cartridge {
 /** Ghost records in full float precision are most of a Cartridge's bytes; a ten-thousandth is more than the groove needs. */
 const compact = (c: Cartridge): Cartridge => ({ ...c, ghosts: c.ghosts.map((g) => ({ ...g, intents: g.intents.map((v) => Math.round(v * 1e4) / 1e4) })) });
 
+/** Does this Cartridge name a chip from the Bay's second row (28)? Then only a format 4 machine may open it. */
+export function namesSecondRow(c: Pick<Cartridge, 'chips' | 'benchEdits'>): boolean {
+  return c.chips.sound.some((s) => isSecondRow(s.id)) || isSecondRow(c.chips.video.id) || c.benchEdits.some((e) => isSecondRow(e[0]));
+}
+
+/** The lowest format that holds everything in this Cartridge, so older machines keep opening what they can. */
+export function cartridgeFormatFor(c: Pick<Cartridge, 'chips' | 'benchEdits' | 'field'>): number {
+  return namesSecondRow(c) ? FORMAT_SECOND_ROW : c.field ? FORMAT_OPEN_FIELD : FORMAT_CLOSED_FIELD;
+}
+
 export function serializeCartridge(c: Cartridge): string {
-  const s = JSON.stringify({ ...compact(c), format: c.field ? CARTRIDGE_FORMAT : FORMAT_CLOSED_FIELD });
+  const s = JSON.stringify({ ...compact(c), format: cartridgeFormatFor(c) });
   if (new TextEncoder().encode(s).length > MAX_CARTRIDGE_BYTES) throw new CartridgeError('cartridge too large');
   return s;
 }
