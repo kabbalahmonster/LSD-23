@@ -37,6 +37,8 @@ export const PIXEL_ZOOM_STEPS: readonly number[] = [1 / 3, 1 / 2, 1, 2, 3];
 export function wrap(v: number, size: number): number {
   if (!(size > 0)) return v;
   const h = size / 2;
+  // Already inside: unchanged, bit for bit (so opening the field at Home leaves the camera at exactly 0, 0).
+  if (v >= -h && v < h) return v;
   return ((((v + h) % size) + size) % size) - h;
 }
 

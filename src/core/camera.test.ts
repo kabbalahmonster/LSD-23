@@ -213,6 +213,7 @@ describe('closed field (today\'s world)', () => {
     expect([cam.x, cam.y, cam.zoom]).toEqual([0, 0, 1]);
     cam.openField();
     close(cam.fieldW, 6);
+    expect([cam.x, cam.y]).toEqual([0, 0]); // exactly Home, not wrap noise
     cam.panByPx(100, 0);
     expect(cam.x).toBeLessThan(0);
   });
