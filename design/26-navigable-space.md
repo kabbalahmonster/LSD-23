@@ -52,7 +52,7 @@ Every multi-finger gesture is already taken: two fingers make a String, a pinch 
 ### Sound
 
 - **The listener is the camera.** Pan comes from a sound's position relative to the camera, after rotation, not from its screen x. At zoom 1× and at Home, it's identical to today.
-- **Distance:** full level inside the view, fading to −18 dB at two screen-widths beyond it, then silent (but still simulated; Pulsars still fire, units are still claimed). Tunable.
+- **Distance:** full level inside the view, fading to −18 dB at two home-screen long sides beyond it (as built; orientation-free), then silent (but still simulated; Pulsars still fire, units are still claimed). Tunable.
 - **Zooming out** narrows the stereo image slightly, so a whole-field view sounds like a whole field rather than everything hard left and right.
 - The Governor, Leash, Keeper and density gate don't change. Only pan and a distance gain are added, after the Governor, in the socket request.
 
@@ -114,7 +114,11 @@ Details in [BUILD-LOG](BUILD-LOG.md) (Session 8 entries), [20](20-system-spec.md
 | **Rings** reach and fade by the farthest corner of the home-sized tile they're in, so a ring lasts the same in every tile | Keeps rule 6 and ring cost as at Home |
 | **Nebula's fluid** covers the view plus 0.1 of the view each side on the same grid, resampled each frame by pan and zoom; dye fades across the margin | Flat GPU cost at every zoom |
 | **Cathode's** 23 screen-lengths are the view's long side; its afterglow moves with the world. **Copper** keeps 240 lines on the screen at every zoom. **Horizon's** horizon stays put while its floor grid scrolls and scales. **Prism's** sprite limit stays per picture line, so zoomed out a crowd takes turns sooner. **Silt** scrolls its crystal like a hardware scroll register, and new dots arrive through its 23-row refresh. | Each chip's character ([17](17-video-chips.md)) |
-| **Distance fall-off is measured in home-screen widths** (the short side on a portrait screen) | As built; see the note below |
+| **Distance fall-off is measured in home-screen long sides** (max of width and height), not widths (lead, Session 8) | Orientation-free: a portrait phone hears its field as a landscape screen does. In a 3 × 3 field nothing is ever silent: worst case about −10.3 dB at 1× and −13.8 dB at 3× on 16:9, −9.9 and −13.2 dB on 390 × 844 portrait, −17.0 dB at 3× on a square screen |
+| **Zoom changes the view, not the instrument** (lead, Session 8). Only positions go through the camera: radii and throw and fling velocities are not divided by the zoom, so the same gesture makes the same-sized, same-speed matter in world su, with the same pitch, at 1/3× and 3×. On screen a Mass made at 3× looks three times the finger's circle; accepted. | The musical result of a gesture never depends on where the view is |
+| **A desktop right or middle drag pans only once it has moved 12 px** (the recogniser's movement threshold), and only then opens the field. A plain right-click on empty space opens nothing (lead, Session 8). The wheel on empty space still zooms and opens the field. | A stray right-click mustn't change a Law (Edges → Wrap) |
 
-**Note on the fall-off (found in the docs pass):** "nothing in a 3 × 3 field is ever beyond earshot" holds on landscape and square screens (the farthest point is about −10 dB at 1×, −14 dB at 3×, landscape 16:9), but not on a portrait phone: there the field is three tall screens high and the fall-off is two **short** sides, so at 1× the far corners of the field go silent, and at 3× about a quarter of it does. Their units are still claimed and they're still simulated. The Operator's Guide states this. If the owner wants "never silent", measure the fall-off in the home screen's long side, or diagonal.
+**Note on the fall-off:** the first N1 build measured it in home-screen widths, so on a portrait phone the far corners of the field went silent at 1× (and about a quarter of it at 3×). Fixed in Session 8 by measuring in the long side (row above).
+
+**For N2:** a **one-finger zoom** in Map mode (for example double-tap and drag up or down), so One-Finger Mode players can zoom as well as pan. Today zoom needs a pinch or a mouse wheel; HOME always returns to 1×.
 
