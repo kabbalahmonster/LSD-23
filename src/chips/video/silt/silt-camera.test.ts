@@ -3,7 +3,7 @@
  * scrolls with the world, and the controller's latch and the crystal shift with it (the LCD's hardware scroll); the
  * row drivers, the refresh scan and stuck pixels belong to the glass.
  */
-import { cameraSuite } from '../camera-suite';
+import { cameraSuite } from '../camera-suite.testkit';
 import { FrameSignals } from '../signals';
 import { SiltLcd, SILT_PX } from './lcd';
 import { newSiltTable, readSiltTable } from './table';

@@ -46,7 +46,8 @@ function resolveSpec(from: string, spec: string): string | null {
 }
 
 const inside = (f: string, dir: string): boolean => !relative(dir, f).startsWith('..');
-const isTest = (f: string): boolean => /\.test\.ts$/.test(f);
+/** Tests, and test kits (`*.testkit.ts`: helpers only tests may import; checked below). */
+const isTest = (f: string): boolean => /\.(test|testkit)\.ts$/.test(f);
 
 describe('isolation (24 §Safety tests, rule 10)', () => {
   it('nothing src/safety reaches, directly or transitively, is a chip or memory module', () => {
@@ -91,6 +92,17 @@ describe('isolation (24 §Safety tests, rule 10)', () => {
       }
     }
     expect(outside).toEqual([]);
+  });
+
+  it('test kits (*.testkit.ts) are imported only by tests and other test kits, never by the product', () => {
+    const bad: string[] = [];
+    for (const f of walk(SRC).filter((x) => !isTest(x))) {
+      for (const s of specs(f)) {
+        const r = resolveSpec(f, s);
+        if (r && /\.testkit\.ts$/.test(r)) bad.push(`${relative(ROOT, f)} → ${relative(ROOT, r)}`);
+      }
+    }
+    expect(bad).toEqual([]);
   });
 
   it('only the socket host, the render core and the Canvas 2D fallback import Safe Light or the limiter', () => {

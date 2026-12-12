@@ -9,7 +9,7 @@ import { FrameRig, SR, setWorld } from '../frame-rig';
 import { CathodeBeam, BEAM_SCREENS, CH } from './beam';
 import { CathodeRef } from './ref';
 import { CATHODE_DESCRIPTOR } from './index';
-import { rigCamera, viewFrame, panSafety } from '../horizon/camera-rig';
+import { rigCamera, viewFrame, panSafety } from '../horizon/camera-rig.testkit';
 
 function seedRandom(seed: number): void {
   let s = seed >>> 0;

@@ -3,7 +3,7 @@
  * the field tiles and the ring layer's dither scroll with the world; the 23-sprites-a-line limit is per picture line.
  */
 import { describe, it, expect } from 'vitest';
-import { cameraSuite } from '../camera-suite';
+import { cameraSuite } from '../camera-suite.testkit';
 import { camFrame, openCamera } from '../camera-rig';
 import { FrameRig, setWorld } from '../frame-rig';
 import { Kind } from '../../../core/types';

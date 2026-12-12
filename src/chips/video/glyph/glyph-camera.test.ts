@@ -4,7 +4,7 @@
  * output passes place the grid with the same PixelLattice.place (checked below).
  */
 import { describe, it, expect } from 'vitest';
-import { cameraSuite } from '../camera-suite';
+import { cameraSuite } from '../camera-suite.testkit';
 import { camFrame, openCamera } from '../camera-rig';
 import { FrameRig, setWorld } from '../frame-rig';
 import { Kind } from '../../../core/types';

@@ -324,7 +324,7 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Matter made at a zoom: the same size and speed as at 1× (only positions go through the camera) | 5 | `src/core/view.ts` (`intentToWorld`, `PAYLOAD`) | build/s8 |
 | Hearing from the camera: pan, distance fall-off in home-screen long sides (nothing in the field ever silent), narrowing zoomed out, unplaced blips and Bang | 4, 15 | `src/core/camera.ts` (`placeSound`, `distanceGain`, `cameraPan`), `src/governor/camera-requests.ts` | build/s8 |
 | Glints (shape, size by loudness, slew, High contrast, Reduced motion, before Safe Light) | 3, 4, 7, 14 | `src/render/glints.ts`, `src/render/camera-host.ts`. **Never state the glint cap: it's 24.** | build/s8 |
-| Each video chip with the view moved; rings across the seam and the Bang at Home on every chip | 5, 9, 15 | `src/render/camera-host.ts`, `src/chips/video/pixel-camera.ts`, `src/chips/video/view-anchor.ts`, `src/chips/video/nebula/`, `cathode/`, `copper/`, `horizon/` (`chip-camera.ts`), `glyph/`, `prism/`, `silt/` | build/s8 (seam rings and the Bang on every chip: marked `verify: s8-finish` in the guide) |
+| Each video chip with the view moved; rings across the seam and the Bang at Home on every chip | 5, 9, 15 | `src/render/camera-host.ts`, `src/chips/video/pixel-camera.ts`, `src/chips/video/view-anchor.ts`, `src/chips/video/nebula/`, `cathode/`, `copper/`, `horizon/` (`chip-camera.ts`), `glyph/`, `prism/`, `silt/` | build/s8 (seam rings and the Bang on every chip: marked in the guide) |
 | Cartridges and autosave keep an open field and the camera | 11 | `src/storage/cartridge.ts` (`field`, format 3), `src/app/main.ts` | build/s8 |
 
 ## Checking accuracy before a release

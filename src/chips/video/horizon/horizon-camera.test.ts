@@ -12,7 +12,7 @@ import type { VideoFrame } from '../types';
 import { HorizonCamera, FLOOR_CELL } from './camera';
 import { HorizonScene, VERT_FLOATS, SRC } from './scene';
 import { HORIZON_DESCRIPTOR } from './index';
-import { rigCamera, viewFrame, fastCamera } from './camera-rig';
+import { rigCamera, viewFrame, fastCamera } from './camera-rig.testkit';
 
 const same = (a: ArrayLike<number>, b: ArrayLike<number>) => {
   if (a.length !== b.length) return false;

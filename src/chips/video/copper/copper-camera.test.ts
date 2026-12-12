@@ -14,7 +14,7 @@ import { COPPER_DESCRIPTOR, TrailCarry } from './index';
 import { newCopperProgram, readCopperProgram } from './program';
 import { World } from './testkit';
 import { CameraTrack } from '../chip-camera';
-import { rigCamera, viewFrame, fastCamera, panSafety } from '../horizon/camera-rig';
+import { rigCamera, viewFrame, fastCamera, panSafety } from '../horizon/camera-rig.testkit';
 import type { Camera } from '../../../core/camera';
 
 /** Build the list for a frame the way the chip does (camera first, then the signals, then the list) and paint it. */
