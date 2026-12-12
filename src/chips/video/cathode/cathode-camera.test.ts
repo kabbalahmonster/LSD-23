@@ -3,9 +3,9 @@
  * afterglow travels with the world, the 23 screen-lengths still hold zoomed out, Safe Light holds on a fast pan.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { EF, Evt, EVT_SLOT, OF, SNAP_HEADER } from '../../../core/protocol';
-import { Kind } from '../../../core/types';
-import { FrameRig, setWorld } from '../frame-rig';
+import { EF, Evt, EVT_SLOT, OE, OF, SH, SNAP_HEADER } from '../../../core/protocol';
+import { Kind, Flag } from '../../../core/types';
+import { FrameRig, SR, setWorld } from '../frame-rig';
 import { CathodeBeam, BEAM_SCREENS, CH } from './beam';
 import { CathodeRef } from './ref';
 import { CATHODE_DESCRIPTOR } from './index';
@@ -236,6 +236,7 @@ describe('Cathode with the camera (26, N1)', () => {
       ['strobe', { strobe: true }, 3],
       ['annihilate', { annihilateEvery: 0.5, autoBang: false, crowd: 8 }, 6.2],
       ['crowd', { crowd: 40 }, 6.2],
+      ['bang', {}, 8 * ((60 / 124) * 4) - 0.5],
     ] as const) {
       const b = new CathodeBeam();
       const ref = new CathodeRef(213, 120);
@@ -254,4 +255,55 @@ describe('Cathode with the camera (26, N1)', () => {
       expect(res.outOver, `${name}: protected output over the limit (worst ${res.outMax.toFixed(3)})`).toBe(0);
     }
   }, 120000);
+
+  it('Beat Rings and Pulses near the seam are struck across it with the field open, and not while it is closed', () => {
+    // Zoomed right out (the view is the whole field), a Pulsar and a Pulse just inside the right-hand seam: their
+    // copies come in at the left-hand edge of the screen, and only there.
+    const leftStruck = (open: boolean, echo = false) => {
+      const rig = new FrameRig();
+      const b = new CathodeBeam();
+      const cam = rigCamera();
+      cam.zoom = 1 / 3;
+      for (let k = 0; k < 3; k++) {
+        const pulse = { id: 4, kind: Kind.Pulse, x: 2.5, y: -0.6, r: 0.45, flags: Flag.Strikes | (echo ? Flag.Echo : 0), e: { [OE.pulse.strength]: 1 } };
+        const f = setWorld(rig.next(), echo ? [pulse] : [{ id: 3, kind: Kind.Pulsar, x: 2.45, y: 0.3, r: 0.03, flags: Flag.Anchor }, pulse]);
+        f.snap[SH.ringAlpha] = 1;
+        const v = viewFrame(f, cam);
+        if (!open) v.screen = { ...v.screen, fieldW: undefined, fieldH: undefined };
+        b.build(v);
+      }
+      let n = 0;
+      for (let k = 0; k < b.ne; k++) if (b.emit[k * 8 + 4] > 0 && Math.max(b.emit[k * 8], b.emit[k * 8 + 2]) < -1.9 / 3) n++;
+      expect(b.stats.drawn).toBeLessThanOrEqual(BEAM_SCREENS + 1e-6);
+      return n;
+    };
+    expect(leftStruck(true)).toBeGreaterThan(8);
+    expect(leftStruck(false)).toBe(0);
+    // An echo's origin is a mirror image outside the world: it doesn't wrap.
+    expect(leftStruck(true, true)).toBe(0);
+  });
+
+  it('the Bang centres on the world centre (Home) through the camera, at its world size', () => {
+    for (const [zoom, cx, cy] of [
+      [1 / 3, 0.9, 0],
+      [1, -0.5, 0.2],
+    ] as const) {
+      const rig = new FrameRig();
+      const b = new CathodeBeam();
+      const cam = rigCamera();
+      cam.zoom = zoom;
+      cam.x = cx;
+      cam.y = cy;
+      const age = zoom === 1 ? 0.2 : 0.95;
+      const f = setWorld(rig.next(), []);
+      f.snap[SH.bangTime] = f.sample - age * SR;
+      b.build(viewFrame(f, cam));
+      const box = bbox(b, CH.b);
+      const want = cam.worldToSu(0, 0, { x: 0, y: 0 });
+      expect(box.n).toBeGreaterThan(20);
+      expect((box.x0 + box.x1) / 2).toBeCloseTo(want.x, 2);
+      expect((box.y0 + box.y1) / 2).toBeCloseTo(want.y, 2);
+      expect((box.x1 - box.x0) / 2).toBeCloseTo(age * 1.45 * zoom, 2);
+    }
+  });
 });

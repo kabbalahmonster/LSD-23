@@ -10,12 +10,15 @@
  *  - Persistence follows: a trail left on the buffer moves with the world when the camera pans.
  *  - Shock rings, the Bang and Beat Rings still draw zoomed, and the shock ring stays on its world spot.
  *  - No NaNs through a fling, a pinch through in-between zooms and the field seam.
+ *  - Beat Rings and Pulses wrap across the field's seam (copies show with the field open, none while closed).
+ *  - The Bang centres on the world's centre (Home) through the camera, at its world size.
  *  - Safe Light holds on a fast pan and zoom scene (the chip's picture presented at a fixed screen size, through the
  *    real CPU Safe Light, judged from frame 0).
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Kind, Flag } from '../../core/types';
 import { OE, SH, Evt, EF, EVT_SLOT } from '../../core/protocol';
+import { SR } from './frame-rig';
 import type { Camera } from '../../core/camera';
 import { SafeLightCpu } from '../../safety/safelight-cpu';
 import { FlashAnalyser } from '../../safety/flash-analyser';
@@ -273,6 +276,70 @@ export function cameraSuite(name: string, make: () => PixelProbe, density: numbe
       }
       expect(p.lat.home).toBe(true);
     }, 60_000);
+
+    it('Beat Rings and Pulses near the seam show across it with the field open, and not while it is closed', () => {
+      // Zoomed right out (the view is the whole field), a Pulsar and a Pulse just inside the right-hand seam: their
+      // copies come in at the left-hand edge of the view, and only there.
+      const objs: ObjSpec[] = [
+        { id: 3, kind: Kind.Pulsar, x: 2.45, y: 0.3, r: 0.03, flags: Flag.Anchor },
+        { id: 4, kind: Kind.Pulse, x: 2.5, y: -0.6, r: 0.45, flags: Flag.Strikes, e: { [OE.pulse.strength]: 1 } },
+      ];
+      const leftLit = (open: boolean, echo = false) => {
+        const rig = new FrameRig();
+        const cam = setCam(openCamera(), 1 / 3, 0, 0);
+        const p = make();
+        let n = 0;
+        for (let k = 0; k < 4; k++) {
+          const f = setWorld(rig.next(), echo ? [{ ...objs[1], flags: Flag.Strikes | Flag.Echo }] : objs);
+          f.snap[SH.ringAlpha] = 1;
+          const cf = camFrame(f, cam);
+          if (!open) cf.screen = { ...cf.screen, fieldW: undefined, fieldH: undefined };
+          p.frame(cf);
+        }
+        const w = p.w();
+        for (let i = 0; i < w * p.h(); i++) if (p.light(i) > 0 && p.x0() + ((i % w) + 0.5) / p.k() < -1.9) n++;
+        return n;
+      };
+      expect(leftLit(true)).toBeGreaterThan(8);
+      expect(leftLit(false)).toBe(0);
+      // An echo's origin is a mirror image outside the world: it doesn't wrap.
+      expect(leftLit(true, true)).toBe(0);
+    });
+
+    it('the Bang centres on the world centre (Home) through the camera, at its world size', () => {
+      for (const [zoom, cx, cy] of [
+        [1 / 3, 0.9, 0],
+        [1 / 3, -1.1, 0.1],
+      ] as const) {
+        const rig = new FrameRig();
+        const cam = setCam(openCamera(), zoom, cx, cy);
+        const p = make();
+        // One frame a little under a second after the Bang landed (its screen-wide bloom has gone): the ring is
+        // 1.45 su a second out, all of it in view.
+        const f = setWorld(rig.next(), []);
+        f.snap[SH.bangTime] = f.sample - 0.95 * SR;
+        p.frame(camFrame(f, cam));
+        const c = centroid(p);
+        expect(c.n).toBeGreaterThan(20);
+        const at = p.lat.place(1280, 720, { left: 0, top: 0, px: 0 });
+        const want = cam.worldToPx(0, 0, { x: 0, y: 0 });
+        const tol = 0.06 * zoom * 720;
+        expect(Math.abs(at.left + c.c * at.px - want.x)).toBeLessThan(tol);
+        expect(Math.abs(at.top + c.r * at.px - want.y)).toBeLessThan(tol);
+        // Its size is the world's: the outermost lit pixel is about 1.45 × 0.95 su from Home.
+        const v = cam.worldToView(0, 0, { x: 0, y: 0 });
+        let far = 0;
+        const w = p.w();
+        for (let i = 0; i < w * p.h(); i++) {
+          if (!(p.light(i) > 0)) continue;
+          const x = p.x0() + ((i % w) + 0.5) / p.k();
+          const y = p.yTop() - (Math.floor(i / w) + 0.5) / p.k();
+          far = Math.max(far, Math.hypot(x - v.x, y - v.y));
+        }
+        expect(far).toBeGreaterThan(1.45 * 0.95 * 0.9);
+        expect(far).toBeLessThan(1.45 * 0.95 * 1.15);
+      }
+    });
 
     it('Safe Light holds on a fast pan and zoom (protected output judged from frame 0)', () => {
       const TW = 320;

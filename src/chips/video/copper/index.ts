@@ -18,7 +18,7 @@ import { FrameSignals } from '../signals';
 import { CopperList, COPPER_LINES, COPPER_WRITES, LIST_STRIDE } from './list';
 import { COPPER_BASE, COPPER_BYTES, newCopperProgram, readCopperProgram } from './program';
 import { COPPER_LIST_FS, COPPER_TRAIL_FS, COPPER_PRESENT_FS, glowTaps } from './shaders';
-import { zoomOf, type CameraTrack } from '../horizon/chip-camera';
+import { zoomOf, type CameraTrack } from '../chip-camera';
 
 /**
  * The trail with the camera (26, N1): the old light moves by whole low-res pixels with the world (the remainder

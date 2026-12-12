@@ -18,11 +18,14 @@
  *
  * Output: `emit`, the segments actually struck this frame (screen su, after deflection), for the GPU or the CPU reference.
  *
- * The camera (26, N1): the beam works in ANCHORED world su (horizon/chip-camera.ts: the view plus the camera's summed
+ * The camera (26, N1): the beam works in ANCHORED world su (chip-camera.ts: the view plus the camera's summed
  * steps), so sparks, shock rings and the panic sweep stay where they happened while the camera moves; the deflection
  * amplifiers turn that into screen su (minus the anchor, times the zoom). Zoom changes how long the strokes are, never
  * the beam's width (that's the tube's). The budget is still screen-lengths: the view's long side. Things that belong
- * to the screen, not the world (the finger's cross, the scope trace, the Bang, the kick's jump), keep their screen size.
+ * to the screen, not the world (the finger's cross, the scope trace, the kick's jump), keep their screen size. The Bang
+ * is the world's: it centres on Home (world 0, 0), where the World throws matter from, at its world size. Beat Rings and
+ * Pulses near the field's seam are struck again across it (each copy clipped to its own cell); a copy costs beam
+ * like any ring.
  * Pure TypeScript (no GL, no DOM). Allocation-free in steady state.
  */
 import { VState, Visitor } from '../../../visitors/types';
@@ -36,7 +39,8 @@ import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePar
 import { WorldRead, hash01, pitchOctaves } from '../world-read';
 import { VectorRom, SH_, glyphOf, SCOPE_WORLD_DIM } from './rom';
 import { ShockRings } from '../shock';
-import { AnchoredFrame, CameraTrack } from '../horizon/chip-camera';
+import { AnchoredFrame, CameraTrack } from '../chip-camera';
+import { homeInView, seamCell, seamImages } from '../view-anchor';
 
 /** Cathode's 23: screen-lengths of beam per 1/60 s. */
 export const BEAM_SCREENS = 23;
@@ -98,6 +102,17 @@ export class CathodeBeam {
   ax = 0;
   ay = 0;
   zoom = 1;
+  /** The world's centre (Home) in anchored su this frame: where the Bang lands (26 N1, rule 1). */
+  homeX = 0;
+  homeY = 0;
+  private readonly homeV = { x: 0, y: 0 };
+  /** Ring copies across the field's seam (view-anchor.ts): offsets (su), the copy being struck, its cell's half-size. */
+  private readonly seam = new Float64Array(18);
+  private readonly seamHalf: [number, number] = [0, 0];
+  private seamOx = 0;
+  private seamOy = 0;
+  private clipHx = 0;
+  private clipHy = 0;
   private path = new Float32Array(MAX_PATH * PS);
   np = 0;
   private cost = new Float32Array(MAX_PATH);
@@ -231,6 +246,7 @@ export class CathodeBeam {
         const x = cx + Math.cos(a) * R;
         const y = cy + Math.sin(a) * R;
         if (x - this.ax < -this.halfW || x - this.ax > this.halfW || y - this.ay < -this.halfH || y - this.ay > this.halfH) continue;
+        if (this.clipHx > 0 && (Math.abs(x - cx) > this.clipHx || Math.abs(y - cy) > this.clipHy)) continue;
         this.move(x - Math.sin(a) * d, y + Math.cos(a) * d);
         this.draw(x + Math.sin(a) * d, y - Math.cos(a) * d, I, ch);
       }
@@ -249,17 +265,37 @@ export class CathodeBeam {
       if (warp) r += warp(a);
       const x = cx + Math.cos(a) * r;
       const y = cy + Math.sin(a) * r;
-      const inside = x - this.ax > -ex && x - this.ax < ex && y - this.ay > -ey && y - this.ay < ey;
+      // A copy across the field's seam keeps to its own cell, where it's the nearest copy (26 N1): blanked outside it.
+      const inside = x - this.ax > -ex && x - this.ax < ex && y - this.ay > -ey && y - this.ay < ey && (this.clipHx === 0 || (Math.abs(x - cx) <= this.clipHx && Math.abs(y - cy) <= this.clipHy));
       if (k === 0 && inside) this.move(x, y);
       if (k > 0 && (inside || pin)) {
         if (!pin) this.move(px, py);
         if (style === 1 && k % 2 === 1) this.move(x, y);
-        else this.draw(x, y, mod ? I * mod(x, y) : I, ch);
+        else this.draw(x, y, mod ? I * mod(x - this.seamOx, y - this.seamOy) : I, ch);
       }
       px = x;
       py = y;
       pin = inside;
     }
+  }
+
+  /**
+   * Ring copies across the field's seam (26 N1: wavefronts wrap with the field): list the copies of a ring at
+   * anchored (x, y) reaching `reach` su that show in the view. One, at (0, 0) and unclipped, while the field is closed.
+   */
+  private seamBegin(f: VideoFrame, x: number, y: number, reach: number): number {
+    seamCell(f.screen, this.seamHalf);
+    return seamImages(x - this.ax, y - this.ay, reach, f.screen, this.seam);
+  }
+  /** Strike copy `i` next: its offset, and its cell as the clip (none while closed). */
+  private seamAt(i: number): void {
+    this.seamOx = this.seam[2 * i];
+    this.seamOy = this.seam[2 * i + 1];
+    this.clipHx = this.seamHalf[0];
+    this.clipHy = this.seamHalf[1];
+  }
+  private seamEnd(): void {
+    this.seamOx = this.seamOy = this.clipHx = this.clipHy = 0;
   }
 
   /** A shape from the vector ROM, centred, scaled (su per unit) and rotated. */
@@ -325,7 +361,8 @@ export class CathodeBeam {
         this.burst(x, y, 3 + 3 * st, 0.35, ch, 0.3);
         break;
       case Evt.bang:
-        this.burst(this.ax, this.ay, 40, 1.3 / this.zoom, CH.b, 0.9);
+        // From the world's centre (Home), where the World throws matter from (26 N1).
+        this.burst(this.homeX, this.homeY, 40, 1.3, CH.b, 0.9);
         break;
       default:
         break;
@@ -347,6 +384,9 @@ export class CathodeBeam {
     this.ax = tr.ax;
     this.ay = tr.ay;
     this.zoom = tr.zoom;
+    homeInView(f.screen, this.homeV);
+    this.homeX = this.homeV.x + this.ax;
+    this.homeY = this.homeV.y + this.ay;
     const Wd = this.world;
     Wd.update(f, this.sinkBound);
     this.shock.update(f.fired, f.wall, f.reducedMotion);
@@ -404,11 +444,19 @@ export class CathodeBeam {
           if (s[o + OF.kind] !== Kind.Pulsar) continue;
           const anchor = (s[o + OF.flags] & Flag.Anchor) !== 0;
           const kmax = anchor ? 8 : 3;
-          for (let k = 1; k <= kmax; k++) {
-            const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
-            const I = (ringA * (anchor ? 0.5 : 0.35) * (k % bpb === 0 ? 1.4 : 1) * (1 + near * 1.4)) / (1 + k * 0.1);
-            this.circle(s[o + OF.x], s[o + OF.y], k * spacing, I, this.chOf(Kind.Pulsar, false), 2);
+          // Wavefronts wrap with the field: each copy across the seam that reaches the view (one while closed).
+          const qx = s[o + OF.x];
+          const qy = s[o + OF.y];
+          const copies = this.seamBegin(f, qx, qy, kmax * spacing + 0.01);
+          for (let ci = 0; ci < copies; ci++) {
+            this.seamAt(ci);
+            for (let k = 1; k <= kmax; k++) {
+              const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
+              const I = (ringA * (anchor ? 0.5 : 0.35) * (k % bpb === 0 ? 1.4 : 1) * (1 + near * 1.4)) / (1 + k * 0.1);
+              this.circle(qx + this.seamOx, qy + this.seamOy, k * spacing, I, this.chOf(Kind.Pulsar, false), 2);
+            }
           }
+          this.seamEnd();
         }
       }
       interferencePartners(s, n, this.partner);
@@ -430,10 +478,11 @@ export class CathodeBeam {
       const bAge = Wd.bangAge;
       if (bAge >= 0 && bAge < 1.6) {
         const fade = Math.pow(1 - bAge / 1.6, 2) * (f.safeLight ? 1 : 1.4);
-        // The Bang fills the screen at any zoom: screen-sized, round the screen's centre.
-        const R = (bAge * 1.45) / this.zoom;
-        const bx = this.ax;
-        const by = this.ay;
+        // Round the world's centre (Home), where the World throws matter from, at its world size (26 N1, rule 1). Off
+        // screen, the part that reaches the view comes in from Home's direction.
+        const R = bAge * 1.45;
+        const bx = this.homeX;
+        const by = this.homeY;
         this.circle(bx, by, R, 1.2 * fade, CH.b);
         for (let k = 0; k < 24; k++) {
           const a = (k / 24) * Math.PI * 2 + 0.13;
@@ -526,13 +575,22 @@ export class CathodeBeam {
           mod = (px, py) => 0.1 + 0.9 * interferenceFactor(px, py, ax, ay, bx, by, spacing);
         }
         const pch = this.chOf(Kind.Pulse, false);
-        this.circle(x, y, rad, Ip, pch, strikes ? 0 : 1, 0, 0, 0, 0, mod);
-        // A kick ring is struck twice: brighter, and twice the beam.
-        if (kick && strikes) this.circle(x, y, rad + 0.0015, Ip * 0.85, pch, 0, 0, 0, 0, 0, mod);
-        if (snare && strikes) this.circle(x, y, rad - 0.012, Ip * 0.8, pch, 0, 0, 0, 0, 0, mod);
         const echoes = rep ? Math.min(2, rep[RH.echoCount]) : 0;
         const ghosts = echo ? 2 : echoes > 0 && strikes ? 1 : 0;
-        for (let k = 1; k <= ghosts; k++) this.circle(x, y, rad - 0.018 * k, Ip * Math.pow(0.42, k), pch, 1, 0, 0, 0, 0, mod);
+        // Across the seam too (an echo's origin is a mirror image outside the world: it doesn't wrap). Each copy
+        // costs beam like any ring.
+        const copies = echo ? 1 : this.seamBegin(f, x, y, rad + 0.01);
+        for (let ci = 0; ci < copies; ci++) {
+          if (!echo) this.seamAt(ci);
+          const cx = x + this.seamOx;
+          const cy = y + this.seamOy;
+          this.circle(cx, cy, rad, Ip, pch, strikes ? 0 : 1, 0, 0, 0, 0, mod);
+          // A kick ring is struck twice: brighter, and twice the beam.
+          if (kick && strikes) this.circle(cx, cy, rad + 0.0015, Ip * 0.85, pch, 0, 0, 0, 0, 0, mod);
+          if (snare && strikes) this.circle(cx, cy, rad - 0.012, Ip * 0.8, pch, 0, 0, 0, 0, 0, mod);
+          for (let k = 1; k <= ghosts; k++) this.circle(cx, cy, rad - 0.018 * k, Ip * Math.pow(0.42, k), pch, 1, 0, 0, 0, 0, mod);
+        }
+        this.seamEnd();
         break;
       }
       case Kind.Spark: {

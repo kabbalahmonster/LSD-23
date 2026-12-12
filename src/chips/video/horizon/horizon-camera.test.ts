@@ -4,10 +4,10 @@
  * worldToView says and stay there while the camera moves, no NaNs on a fast pan.
  */
 import { describe, it, expect } from 'vitest';
-import { EF, Evt, EVT_SLOT } from '../../../core/protocol';
-import { Kind } from '../../../core/types';
+import { EF, Evt, EVT_SLOT, OE, SH } from '../../../core/protocol';
+import { Kind, Flag } from '../../../core/types';
 import { wrap, type Camera } from '../../../core/camera';
-import { FrameRig, setWorld } from '../frame-rig';
+import { FrameRig, SR, setWorld } from '../frame-rig';
 import type { VideoFrame } from '../types';
 import { HorizonCamera, FLOOR_CELL } from './camera';
 import { HorizonScene, VERT_FLOATS, SRC } from './scene';
@@ -253,4 +253,86 @@ describe('Horizon with the camera (26, N1)', () => {
       expect(bad, `frame ${k}`).toBe(0);
     }
   }, 120_000);
+
+  it("Beat Rings and a Pulse near the seam show across it with the field open (the crest keeps its 23 facets), not while closed", () => {
+    // Zoomed right out (the view is the whole field), a Pulsar and a Pulse just inside the right-hand seam.
+    const run = (open: boolean, echo = false) => {
+      const rig = new FrameRig();
+      const sc = new HorizonScene();
+      const cam = rigCamera();
+      cam.zoom = 1 / 3;
+      for (let k = 0; k < 3; k++) {
+        const pulse = { id: 4, kind: Kind.Pulse, x: 2.5, y: -0.6, r: 0.45, flags: Flag.Strikes | (echo ? Flag.Echo : 0), e: { [OE.pulse.strength]: 1 } };
+        const f = setWorld(rig.next(), echo ? [pulse] : [{ id: 3, kind: Kind.Pulsar, x: 2.45, y: 0.3, r: 0.03, flags: Flag.Anchor }, pulse]);
+        f.snap[SH.ringAlpha] = 1;
+        const v = viewFrame(f, cam);
+        if (!open) v.screen = { ...v.screen, fieldW: undefined, fieldH: undefined };
+        sc.build(v);
+      }
+      // Pulse floor ripples (ring sources at the Pulse's radius) and crest light at the left-hand edge of the screen.
+      const ripples: number[] = [];
+      for (let i = 0; i < sc.sources.n; i++) if (sc.sources.b[i * 4 + 2] === SRC.ring && Math.abs(sc.sources.a[i * 4 + 2] - 0.15) < 1e-6) ripples.push(sc.sources.a[i * 4]);
+      const S = new Float64Array(2);
+      let left = 0;
+      for (let v = 0; v < sc.glow.n; v++) {
+        const o = v * VERT_FLOATS;
+        if (sc.cam.project(sc.glow.data[o], sc.glow.data[o + 1], sc.glow.data[o + 2], S) && S[0] < -0.75) left++;
+      }
+      return { sc, ripples, left };
+    };
+    const z = 1 / 3;
+    const open = run(true);
+    // The Pulsar's Beat Rings (40 of them, out past the field's height): itself first, then its copies across the seam,
+    // one field to the left among them, each clipped to its cell.
+    const P = open.sc.g.pulsars;
+    expect(open.sc.g.pulsarN).toBeGreaterThanOrEqual(2);
+    expect(P[0]).toBeCloseTo(2.45 * z, 6);
+    expect(P[1]).toBeCloseTo(0.3 * z, 6);
+    let leftCopy = 0;
+    for (let k = 1; k < open.sc.g.pulsarN; k++) if (Math.abs(P[k * 4] - (2.45 - 16 / 3) * z) < 1e-6 && Math.abs(P[k * 4 + 1] - 0.3 * z) < 1e-6) leftCopy++;
+    expect(leftCopy).toBe(1);
+    expect(open.sc.g.cellHalf[0]).toBeCloseTo((8 / 3) * z, 9);
+    expect(open.sc.g.cellHalf[1]).toBeCloseTo(1.5 * z, 9);
+    expect(open.ripples.sort((a, b) => a - b).map((x) => +x.toFixed(6))).toEqual([+((2.5 - 16 / 3) * z).toFixed(6), +(2.5 * z).toFixed(6)]);
+    expect(open.left).toBeGreaterThan(4);
+    // Rule 7: the Pulse's crest is still exactly 23 facets (the Pulsar's own are counted too, the same both ways).
+    const closed = run(false);
+    expect(open.sc.objectFacets).toBe(closed.sc.objectFacets);
+    expect(closed.sc.g.pulsarN).toBe(1);
+    expect(closed.sc.g.cellHalf).toEqual([0, 0]);
+    expect(closed.ripples).toEqual([Math.fround(2.5 * z)]);
+    expect(closed.left).toBe(0);
+    // An echo's origin is a mirror image outside the world: it doesn't wrap.
+    const echo = run(true, true);
+    expect(echo.ripples.length).toBe(1);
+    expect(echo.left).toBe(0);
+  });
+
+  it('the Bang centres on the world centre (Home) through the camera, at its world size', () => {
+    for (const [zoom, cx, cy] of [
+      [1 / 3, 0.9, 0],
+      [1, -0.5, 0.2],
+      [2, 0.3, -0.1],
+    ] as const) {
+      const rig = new FrameRig();
+      const sc = new HorizonScene();
+      const cam = rigCamera();
+      cam.zoom = zoom;
+      cam.x = cx;
+      cam.y = cy;
+      const age = 0.4;
+      const f = setWorld(rig.next(), []);
+      f.snap[SH.bangTime] = f.sample - age * SR;
+      sc.build(viewFrame(f, cam));
+      const want = cam.worldToSu(0, 0, { x: 0, y: 0 });
+      let found = 0;
+      for (let i = 0; i < sc.sources.n; i++) {
+        if (sc.sources.b[i * 4 + 2] !== SRC.ring || Math.abs(sc.sources.a[i * 4 + 2] - age * 1.45 * zoom) > 1e-4) continue;
+        found++;
+        expect(sc.sources.a[i * 4]).toBeCloseTo(want.x, 5);
+        expect(sc.sources.a[i * 4 + 1]).toBeCloseTo(want.y, 5);
+      }
+      expect(found).toBe(1);
+    }
+  });
 });

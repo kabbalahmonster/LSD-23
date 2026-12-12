@@ -22,18 +22,26 @@
  * anchored world su. World lengths (Beat Ring spacing, the shock and panic radii) take the zoom; the floor's grid
  * scrolls and scales with the camera (`grid`, read by the floor shader). The horizon itself stays put: it's at
  * infinity, and the camera only translates.
+ *
+ * The seam (26 N1: wavefronts wrap with the field): a Pulsar's Beat Rings are drawn again at each copy across the
+ * field's seam that reaches the view (extra floor-shader entries, each clipped to its cell), and a Pulse's floor
+ * ripple likewise (not clipped: the floor's sources have no room for a cell). A Pulse's crest keeps its 23 facets
+ * (rule 7): each facet stands at the one copy where it's nearest the screen, so a ring crossing the seam shows its
+ * facets on both sides and never more than 23. The Bang centres on Home (world 0, 0), where the World throws matter
+ * from, at its world size; its bloom, flash and RGB split stay screen-wide.
  */
 import { VState, Visitor } from '../../../visitors/types';
 import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE, REPORT_VOICES_BASE, REPORT_VOICE_STRIDE, TS } from '../../../core/protocol';
 import { Kind, Flag, Role } from '../../../core/types';
 import { HDR } from '../../../memory/map';
-import type { VideoFrame } from '../types';
+import type { ScreenInfo, VideoFrame } from '../types';
 import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 import { HorizonCamera, FOCAL, T_OBJ_MAX, T_FLOOR_MAX, FLOOR_CELL } from './camera';
 import { ShockRings, isAnnihilation } from '../shock';
 import { FACETS, MESH, MESH_COUNT, MESH_FLOATS, REST_BODY, readHorizonRom } from './mesh';
-import { CameraTrack, ScreenFrame, zoomOf } from './chip-camera';
+import { CameraTrack, ScreenFrame, zoomOf } from '../chip-camera';
+import { homeInView, seamCell, seamImages } from '../view-anchor';
 
 /** Floats per vertex: x, y, z (view), r, g, b, fog cap, unused. */
 export const VERT_FLOATS = 8;
@@ -51,6 +59,8 @@ export const HORIZON_AMBIENT = 1;
 export const MAX_SOURCES = 24;
 export const MAX_LIGHTS = 16;
 export const MAX_PULSARS = 8;
+/** Floor-shader Beat Ring entries: up to MAX_PULSARS Pulsars, plus their copies across the field's seam. */
+export const MAX_PULSAR_SLOTS = 16;
 /** Source types (floor vertex shader). */
 export const SRC = { ring: 0, standing: 1, sag: 2, disc: 3 } as const;
 /** Facets lost from every body at each Pressure stage (index = stage). */
@@ -240,6 +250,8 @@ export interface HorizonGlobals {
   /** Beat Rings: per Pulsar (x, y, alpha, 1 = anchor), the ring spacing, and the beat within the bar. */
   pulsars: Float32Array;
   pulsarN: number;
+  /** Each Beat Ring entry's cell across the field's seam (half-size, screen su; 0, 0 = no clip: the field is closed). */
+  cellHalf: [number, number];
   spacing: number;
   beatInBar: number;
   beatsPerBar: number;
@@ -367,8 +379,9 @@ export class HorizonScene {
     bloomKeep: 0.6,
     invert: 0,
     split: 0,
-    pulsars: new Float32Array(MAX_PULSARS * 4),
+    pulsars: new Float32Array(MAX_PULSAR_SLOTS * 4),
     pulsarN: 0,
+    cellHalf: [0, 0],
     spacing: 0.25,
     beatInBar: 0,
     beatsPerBar: 4,
@@ -408,6 +421,14 @@ export class HorizonScene {
   private kickX = 0;
   private kickY = 0;
   private bangWall = -10;
+  /** The view's screen info this frame (before ScreenFrame): the seam and Home are read from it. */
+  private viewScreen: ScreenInfo | null = null;
+  /** The world's centre (Home) in this frame's view (su): where the Bang lands (26 N1, rule 1). */
+  private readonly homeV = { x: 0, y: 0 };
+  /** Copies across the field's seam (view su offsets), their cell, and a Pulse copy's centre on screen (x, y, z each). */
+  private readonly seam = new Float64Array(18);
+  private readonly seamHalf: [number, number] = [0, 0];
+  private readonly copyP = new Float64Array(27);
   private panicWall = -10;
   private panicX = 0;
   private panicY = 0;
@@ -461,6 +482,9 @@ export class HorizonScene {
   build(f: VideoFrame): void {
     const tr = this.track.update(f.screen);
     this.zoom = tr.zoom;
+    this.viewScreen = f.screen;
+    homeInView(f.screen, this.homeV);
+    seamCell(f.screen, this.seamHalf);
     f = this.screenFrame.of(f, tr.zoom);
     if (tr.moved) this.carry(tr.k, tr.ox, tr.oy);
     this.solid.clear();
@@ -582,7 +606,9 @@ export class HorizonScene {
     const bAge = f.wall - this.bangWall;
     if (bAge >= 0 && bAge < 2.5) {
       const fade = Math.max(0, 1 - bAge / 1.8);
-      this.sources.push(0, 0, bAge * 1.45, 0.06 + bAge * 0.05, 0.09 * fade * fade * motionK, 1.1 * fade, SRC.ring, Kind.Pulse);
+      // Round the world's centre (Home), at its world size (screen su: × zoom). Off screen, the part that reaches the
+      // view rolls in from Home's direction.
+      this.sources.push(this.homeV.x * tr.zoom, this.homeV.y * tr.zoom, bAge * 1.45 * tr.zoom, 0.06 + bAge * 0.05, 0.09 * fade * fade * motionK, 1.1 * fade, SRC.ring, Kind.Pulse);
       g.bloom = 0.5 + Math.exp(-bAge * 2.2) * (f.safeLight ? 0.6 : 1.8);
       g.invert = bAge < 0.7 ? Math.exp(-bAge * 6) * (f.safeLight ? 0.3 : 0.85) : 0;
       g.split = Math.max(g.split, 0.8 * fade);
@@ -628,16 +654,27 @@ export class HorizonScene {
     g.beatInBar = beat - Math.floor(beat / g.beatsPerBar) * g.beatsPerBar;
     g.pulsarN = 0;
     const ringA = f.hasWorld ? s[SH.ringAlpha] : 0;
+    // Each copy's cell, in screen su (0, 0 while the field is closed: no clip).
+    g.cellHalf[0] = this.seamHalf[0] * tr.zoom;
+    g.cellHalf[1] = this.seamHalf[1] * tr.zoom;
+    let rung = 0;
 
     // ── Matter: 23 facets each ──
     for (let i = 0; i < n; i++) {
       const o = SNAP_HEADER + i * OBJ_STRIDE;
-      if (s[o + OF.kind] === Kind.Pulsar && g.pulsarN < MAX_PULSARS && ringA > 0.001) {
-        const k = g.pulsarN++;
-        g.pulsars[k * 4] = s[o + OF.x];
-        g.pulsars[k * 4 + 1] = s[o + OF.y];
-        g.pulsars[k * 4 + 2] = ringA;
-        g.pulsars[k * 4 + 3] = (s[o + OF.flags] & Flag.Anchor) !== 0 ? 1 : 0;
+      if (s[o + OF.kind] === Kind.Pulsar && rung < MAX_PULSARS && ringA > 0.001) {
+        rung++;
+        // Wavefronts wrap with the field: the copies across the seam that reach the view (one while closed). The
+        // floor shader draws up to 40 rings round each.
+        const z = tr.zoom;
+        const copies = seamImages(s[o + OF.x] / z, s[o + OF.y] / z, (40.5 * g.spacing) / z, this.viewScreen, this.seam);
+        for (let ci = 0; ci < copies && g.pulsarN < MAX_PULSAR_SLOTS; ci++) {
+          const k = g.pulsarN++;
+          g.pulsars[k * 4] = s[o + OF.x] + this.seam[ci * 2] * z;
+          g.pulsars[k * 4 + 1] = s[o + OF.y] + this.seam[ci * 2 + 1] * z;
+          g.pulsars[k * 4 + 2] = ringA;
+          g.pulsars[k * 4 + 3] = (s[o + OF.flags] & Flag.Anchor) !== 0 ? 1 : 0;
+        }
       }
       this.matter(f, i);
     }
@@ -804,18 +841,23 @@ export class HorizonScene {
 
   private bang(f: VideoFrame, at: number): void {
     this.bangWall = at;
+    // From the world's centre (Home), at its world speed (screen su: × zoom).
+    const z = this.zoom;
+    const hx = this.homeV.x * z;
+    const hy = this.homeV.y * z;
     // Every body throws every facet it has, and gathers them back: the biggest throw there is.
     const s = f.snap;
     const n = Math.min(MAX_OBJ, s[SH.objectCount] | 0);
     for (let i = 0; i < n; i++) {
       const st = this.stateOf(s[SNAP_HEADER + i * OBJ_STRIDE + OF.id]);
       if (st) {
-        this.throwFacets(st, FACETS, s[SNAP_HEADER + i * OBJ_STRIDE + OF.x], s[SNAP_HEADER + i * OBJ_STRIDE + OF.y], 0.22);
+        // Outward from Home, where the blast is.
+        this.throwFacets(st, FACETS, s[SNAP_HEADER + i * OBJ_STRIDE + OF.x] - hx, s[SNAP_HEADER + i * OBJ_STRIDE + OF.y] - hy, 0.22);
         st.throwT = this.clock - (this.wall - at);
         st.flash = 1;
       }
     }
-    for (let k = 0; k < 7; k++) this.burst(0, 0, 10, 1.3, k, 1.4, 0, 0);
+    for (let k = 0; k < 7; k++) this.burst(hx, hy, 10, 1.3 * z, k, 1.4, 0, 0);
   }
 
   // ───────────────────────── per-object state ─────────────────────────
@@ -1255,8 +1297,13 @@ export class HorizonScene {
     this.settle(st, Kind.Pulse, FACETS, dt);
     const R = Math.max(0.004, rad);
     const m = this.reduced ? 0.4 : 1;
+    // Across the field's seam too (an echo's origin is a mirror image outside the world: it doesn't wrap).
+    const z = this.zoom;
+    const vs = this.viewScreen;
+    const copies = echo || !vs ? 1 : seamImages(x / z, y / z, (R + 0.02) / z, vs, this.seam);
+    if (copies === 1) this.seam[0] = this.seam[1] = 0;
     // The floor ripples under the ring (17: "Pulses ripple like water").
-    if (I > 0.004) this.sources.push(x, y, R, 0.012 + R * 0.012, I * (kick ? 0.04 : ringKind === 4 ? 0.012 : 0.026) * m, I * 0.55, SRC.ring, Kind.Pulse);
+    if (I > 0.004) for (let ci = 0; ci < copies; ci++) this.sources.push(x + this.seam[ci * 2] * z, y + this.seam[ci * 2 + 1] * z, R, 0.012 + R * 0.012, I * (kick ? 0.04 : ringKind === 4 ? 0.012 : 0.026) * m, I * 0.55, SRC.ring, Kind.Pulse);
     // The crest: 23 facets around the ring, standing on the floor. Kicks stand tall, snares are crenellated.
     const hc = (0.004 + I * (kick ? 0.03 : 0.018)) * m;
     const lean = 0.004 + R * 0.01;
@@ -1266,17 +1313,43 @@ export class HorizonScene {
     const V = this.V;
     const cam = this.cam;
     const P = this.P;
-    cam.point(x, y, cam.objectT(y, 0), P);
-    const cx = P[0], cy = P[1], cz = P[2];
+    const C = this.copyP;
+    for (let ci = 0; ci < copies; ci++) {
+      const qy = y + this.seam[ci * 2 + 1] * z;
+      cam.point(x + this.seam[ci * 2] * z, qy, cam.objectT(qy, 0), P);
+      C[ci * 3] = P[0];
+      C[ci * 3 + 1] = P[1];
+      C[ci * 3 + 2] = P[2];
+    }
+    const hw = f.screen.worldW / 2;
+    const hh = f.screen.worldH / 2;
     for (let k = 0; k < FACETS; k++) {
       const a0 = (k / FACETS) * Math.PI * 2;
       const a1 = ((k + 1) / FACETS) * Math.PI * 2;
       const Rk = snare && k % 2 === 1 ? Math.max(0.002, R - 0.008) : R;
       const hk = snare && k % 2 === 1 ? hc * 0.6 : hc;
-      this.crestPoint(x + Math.cos(a0) * Rk, y + Math.sin(a0) * Rk, 0, V, 0);
-      this.crestPoint(x + Math.cos(a1) * Rk, y + Math.sin(a1) * Rk, 0, V, 3);
-      this.crestPoint(x + Math.cos(a1) * (Rk + lean), y + Math.sin(a1) * (Rk + lean), hk, V, 6);
-      this.crestPoint(x + Math.cos(a0) * (Rk + lean), y + Math.sin(a0) * (Rk + lean), hk, V, 9);
+      // Rule 7 across the seam: this facet stands at the one copy where it's nearest the screen (copy 0 on a tie).
+      let ci = 0;
+      if (copies > 1) {
+        const am = (a0 + a1) / 2;
+        let best = Infinity;
+        for (let c = 0; c < copies; c++) {
+          const mx = Math.abs(x + this.seam[c * 2] * z + Math.cos(am) * Rk);
+          const my = Math.abs(y + this.seam[c * 2 + 1] * z + Math.sin(am) * Rk);
+          const d = Math.hypot(Math.max(0, mx - hw), Math.max(0, my - hh));
+          if (d < best) {
+            best = d;
+            ci = c;
+          }
+        }
+      }
+      const fx = x + this.seam[ci * 2] * z;
+      const fy = y + this.seam[ci * 2 + 1] * z;
+      const cx = C[ci * 3], cy = C[ci * 3 + 1], cz = C[ci * 3 + 2];
+      this.crestPoint(fx + Math.cos(a0) * Rk, fy + Math.sin(a0) * Rk, 0, V, 0);
+      this.crestPoint(fx + Math.cos(a1) * Rk, fy + Math.sin(a1) * Rk, 0, V, 3);
+      this.crestPoint(fx + Math.cos(a1) * (Rk + lean), fy + Math.sin(a1) * (Rk + lean), hk, V, 6);
+      this.crestPoint(fx + Math.cos(a0) * (Rk + lean), fy + Math.sin(a0) * (Rk + lean), hk, V, 9);
       let Ik = I;
       if (interf) {
         const mx = x + Math.cos((a0 + a1) / 2) * Rk;

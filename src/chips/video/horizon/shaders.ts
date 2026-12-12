@@ -13,7 +13,7 @@
  *   - flat shading: the floor's light is per facet (`flat`), the matter's is computed per facet on the CPU;
  *   - fog from depth hides how little can be drawn far away.
  */
-import { MAX_SOURCES, MAX_LIGHTS, MAX_PULSARS } from './scene';
+import { MAX_SOURCES, MAX_LIGHTS, MAX_PULSAR_SLOTS } from './scene';
 
 const PROJECT = `
 uniform vec4 uProj;   // F/(W/2), F/(H/2), depth A, depth B
@@ -197,7 +197,8 @@ in float vFog;
 uniform vec3 uGrid;
 uniform vec3 uFogC;
 uniform float uCell;
-uniform vec4 uPulsar[${MAX_PULSARS}];
+uniform vec4 uPulsar[${MAX_PULSAR_SLOTS}];
+uniform vec2 uCellHalf; // each entry's cell across the field's seam (screen su); 0, 0 = no clip (closed)
 uniform int uPulsarN;
 uniform float uSpacing;
 uniform float uBeatInBar;
@@ -216,9 +217,11 @@ void main() {
   float line = max(l.x, l.y);
   vec3 c = vLit * (0.45 + 0.85 * line) + uGrid * line;
   // Beat Rings: faint circles on the floor, centred under each Pulsar (distance is time).
-  for (int i = 0; i < ${MAX_PULSARS}; i++) {
+  for (int i = 0; i < ${MAX_PULSAR_SLOTS}; i++) {
     if (i >= uPulsarN) break;
     vec4 p = uPulsar[i];
+    // A copy across the seam keeps to its own cell, where it's the nearest copy (26 N1).
+    if (uCellHalf.x > 0.0 && (abs(vS.x - p.x) > uCellHalf.x || abs(vS.y - p.y) > uCellHalf.y)) continue;
     float k = length(vS - p.xy) / uSpacing;
     float n = floor(k + 0.5);
     if (n < 0.5 || n > 40.0) continue;

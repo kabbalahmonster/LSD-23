@@ -7,7 +7,7 @@
  * 1 − e^(−k·E) of each phosphor's colour, and very hot cores burn toward white, as a real tube does.
  */
 import { HOME_HUES, Kind } from '../../../core/types';
-import type { CameraTrack } from '../horizon/chip-camera';
+import type { CameraTrack } from '../chip-camera';
 
 export const P_GREEN = [0.36, 1.0, 0.46] as const;
 export const P_AMBER = [1.0, 0.66, 0.16] as const;

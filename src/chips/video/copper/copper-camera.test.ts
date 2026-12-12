@@ -4,16 +4,16 @@
  * a fast pan.
  */
 import { describe, it, expect } from 'vitest';
-import { RH, Evt } from '../../../core/protocol';
-import { Kind } from '../../../core/types';
+import { RH, Evt, OE, SH } from '../../../core/protocol';
+import { Kind, Flag } from '../../../core/types';
 import { FrameSignals } from '../signals';
 import type { VideoFrame } from '../types';
-import { FrameRig } from '../frame-rig';
+import { FrameRig, SR, setWorld } from '../frame-rig';
 import { CopperList, COPPER_LINES, COPPER_WRITES } from './list';
 import { COPPER_DESCRIPTOR, TrailCarry } from './index';
 import { newCopperProgram, readCopperProgram } from './program';
 import { World } from './testkit';
-import { CameraTrack } from '../horizon/chip-camera';
+import { CameraTrack } from '../chip-camera';
 import { rigCamera, viewFrame, fastCamera, panSafety } from '../horizon/camera-rig';
 import type { Camera } from '../../../core/camera';
 
@@ -268,6 +268,7 @@ describe('Copper with the camera (26, N1)', () => {
       ['strobe', { strobe: true }, 3],
       ['annihilate', { annihilateEvery: 0.5, autoBang: false, crowd: 8 }, 6.2],
       ['crowd', { crowd: 40 }, 6.2],
+      ['bang', {}, 8 * ((60 / 124) * 4) - 0.5],
     ] as const) {
       const c = new Copper();
       const res = panSafety(
@@ -300,5 +301,57 @@ describe('Copper with the camera (26, N1)', () => {
     expect(c.list.track.dx).toBeCloseTo(0.06, 12);
     expect(c.list.ax).toBeCloseTo(0.06, 12);
     fastCamera(cam, 0.1);
+  });
+
+  it('Beat Rings and Pulses near the seam show across it with the field open, and not while it is closed', () => {
+    // Zoomed right out (the view is the whole field), a Pulsar and a Pulse just inside the right-hand seam: their
+    // copies come in at the left-hand edge of the screen, and only there. Still 23 writes a line.
+    const leftLit = (open: boolean, echo = false) => {
+      const rig = new FrameRig();
+      const cam = rigCamera();
+      cam.zoom = 1 / 3;
+      const c = new Copper();
+      for (let k = 0; k < 3; k++) {
+        const pulse = { id: 4, kind: Kind.Pulse, x: 2.5, y: -0.6, r: 0.45, flags: Flag.Strikes | (echo ? Flag.Echo : 0), e: { [OE.pulse.strength]: 1 } };
+        const f = setWorld(rig.next(), echo ? [pulse] : [{ id: 3, kind: Kind.Pulsar, x: 2.45, y: 0.3, r: 0.03, flags: Flag.Anchor }, pulse]);
+        f.snap[SH.ringAlpha] = 1;
+        const v = viewFrame(f, cam);
+        if (!open) v.screen = { ...v.screen, fieldW: undefined, fieldH: undefined };
+        c.frame(v);
+        for (let l = 0; l < c.list.lines; l++) expect(c.list.used[l]).toBeLessThanOrEqual(COPPER_WRITES);
+      }
+      const edge = (-1.9 / 3) * COPPER_LINES + c.list.width / 2;
+      let n = 0;
+      for (let x = 0; x < edge; x++) for (const v of c.column(x)) if (v > 24) n++;
+      return n;
+    };
+    expect(leftLit(true)).toBeGreaterThan(8);
+    expect(leftLit(false)).toBe(0);
+    // An echo's origin is a mirror image outside the world: it doesn't wrap.
+    expect(leftLit(true, true)).toBe(0);
+  });
+
+  it('the Bang centres on the world centre (Home) through the camera, at its world size', () => {
+    // A little under a second after it landed (the screen-wide line flash has gone), zoomed out so all of it shows.
+    for (const [zoom, cx, cy] of [
+      [1 / 3, 0.9, 0],
+      [1 / 3, -1.1, 0.1],
+    ] as const) {
+      const rig = new FrameRig();
+      const cam = rigCamera();
+      cam.zoom = zoom;
+      cam.x = cx;
+      cam.y = cy;
+      const age = 0.95;
+      const f = setWorld(rig.next(), []);
+      f.snap[SH.bangTime] = f.sample - age * SR;
+      const c = new Copper().frame(viewFrame(f, cam));
+      const b = c.box();
+      const want = screenPx(c.list, cam, 0, 0);
+      expect(b.n).toBeGreaterThan(20);
+      expect(Math.abs((b.x0 + b.x1) / 2 - want.x)).toBeLessThan(2);
+      expect(Math.abs((b.l0 + b.l1) / 2 - want.l)).toBeLessThan(2);
+      expect(Math.abs((b.x1 - b.x0) / 2 - age * 1.45 * zoom * COPPER_LINES)).toBeLessThan(3);
+    }
   });
 });

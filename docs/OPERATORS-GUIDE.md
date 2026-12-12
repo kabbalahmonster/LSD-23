@@ -230,7 +230,7 @@ The screen used to be the whole world. It still is, until you go looking. **The 
 Marketing wants it called "Eight Extra Screens of Reality, Absolutely Free". Legal (me) notes they were there all along. Nobody had looked.
 
 - **Opening the field sets Edges to Wrap.** The Laws panel shows it. **Change it back there** if you like. No test Spark falls for this one.
-- **With Wrap, the edges join up.** Off the right, in at the left; off the top, in at the bottom. The join is the **seam**. Matter, Strings, Streams, Voids and rings cross it without noticing, and gravity, Voids, collisions and parking all reach across it the short way round. Rings carry on across the seam on every video chip. <!-- verify: s8-finish -->
+- **With Wrap, the edges join up.** Off the right, in at the left; off the top, in at the bottom. The join is the **seam**. Matter, Strings, Streams, Voids and rings cross it without noticing, and gravity, Voids, collisions and parking all reach across it the short way round. Rings carry on across the seam on every video chip.
 - **With Reflect or Absorb,** things stop at the field's outer edge. The view still goes round the seam. The matter doesn't.
 - **Nothing gets bigger but the room.** The limits are the same (8 Pulsars, 23 Masses and the rest), and so is the 23. A ring still takes one bar to cross half of Home's short side, at any zoom: zooming changes how many bars you can see, never when they land. A ring lasts as long in any screen as it would at Home.
 - **Pitch still goes with height.** The screens above Home carry on up, and the ones below carry on down. Out there, a note that would go below a low E (E1) or above a top C (C8) is moved by whole octaves back inside, so you can still hear it. Within Home's height, nothing has changed. With Wrap, going over the top seam brings you in at the bottom, low.
@@ -306,7 +306,7 @@ Masses have gravity, so **throw a small Mass past a bigger one** and it may go r
 
 Sparks and Pulses don't come back. Some phones claim three-finger gestures for themselves, which is why the Big Crunch key exists.
 
-With the field open, the Crunch and the Bang show centred on Home on every video chip. When Home is off the screen, they come in from its direction. <!-- verify: s8-finish -->
+With the field open, the Bang's shockwave starts from Home on every video chip, at its real size: zoom out and it's smaller; pan away and it rolls in from Home's direction. Its flash still covers the whole screen. On Nebula the Crunch's pull is drawn towards Home too.
 
 ### Hold
 

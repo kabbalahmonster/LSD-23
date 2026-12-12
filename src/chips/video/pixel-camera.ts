@@ -154,11 +154,6 @@ export class PixelLattice {
     this.prevK = k;
   }
 
-  /** The visible world over the Home screen's (1/zoom): Bang rings and other screen-wide effects scale by it. */
-  get viewScale(): number {
-    return 1 / this.zoom;
-  }
-
   /**
    * Where the buffer lands in a target of tw × th px (top-down): its top-left corner and the target px per buffer
    * pixel. Away from Home only (at Home a chip keeps its own centred placement).

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ViewAnchor, fieldOpen, seamImages, seamCell } from './view-anchor';
+import { ViewAnchor, fieldOpen, homeInView, seamImages, seamCell } from './view-anchor';
 import { ShockRings } from './shock';
 import { EF, EVT_SLOT, Evt } from '../../core/protocol';
 import type { ScreenInfo } from './types';
@@ -59,6 +59,24 @@ describe('camera helpers for chips (26 N1)', () => {
     // Zoomed right out, the view is the whole field: copies whose cells meet it (left, below, and both).
     expect(seamImages(0.5, 0.4, 6, open(0, 0, 1 / 3), out)).toBe(4);
     expect(seamCell(s, [0, 0])).toEqual([W * 1.5, 1.5]);
+  });
+
+  it('homeInView: the world centre (the Bang and the Crunch) in the view, the short way round; exactly 0 at Home', () => {
+    const v = { x: 9, y: 9 };
+    expect(homeInView(closed(), v)).toEqual({ x: 0, y: 0 });
+    expect(homeInView({ pxW: 10, pxH: 10, worldW: 1, worldH: 1, pxPerSu: 10, cssPerSu: 10 }, v)).toEqual({ x: 0, y: 0 });
+    // Opening the field leaves the camera ~4e-16 off Home: still exactly 0.
+    expect(homeInView(open(4.4e-16, -2e-16, 1), v)).toEqual({ x: 0, y: 0 });
+    homeInView(open(0.6, -0.25, 0.5), v);
+    expect(v.x).toBeCloseTo(-0.6, 12);
+    expect(v.y).toBeCloseTo(0.25, 12);
+    // Near the field's edge Home is far off screen (a camera given past the seam is taken the short way round).
+    homeInView(open(W * 1.4, 1.4, 1), v);
+    expect(v.x).toBeCloseTo(-W * 1.4, 12);
+    expect(v.y).toBeCloseTo(-1.4, 12);
+    homeInView(open(W * 1.6, 1.6, 1), v);
+    expect(v.x).toBeCloseTo(W * 1.4, 12);
+    expect(v.y).toBeCloseTo(1.4, 12);
   });
 
   it('shock rings stay where they happened in the world while the camera pans', () => {
