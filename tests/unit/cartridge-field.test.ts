@@ -1,6 +1,6 @@
 /** Cartridge format 3 (26-navigable-space.md, N1): an optional open field. */
 import { describe, expect, it } from 'vitest';
-import { CARTRIDGE_FORMAT, CartridgeError, FORMAT_CLOSED_FIELD, parseCartridge, serializeCartridge, validateCartridge } from '../../src/storage/cartridge';
+import { CARTRIDGE_FORMAT, CartridgeError, FORMAT_CLOSED_FIELD, FORMAT_OPEN_FIELD, parseCartridge, serializeCartridge, validateCartridge } from '../../src/storage/cartridge';
 import { FIELD_TILES, ZOOM_MAX, ZOOM_MIN } from '../../src/core/camera';
 
 const base = { format: 2, matter: [], ghosts: [] };
@@ -16,7 +16,7 @@ describe('Cartridges: the field (format 3)', () => {
     const c = validateCartridge({ ...base, format: 3, field: { tiles: 3, camera: { nx: 0.25, ny: -0.1, zoom: 0.5 } } });
     expect(c.field).toEqual({ tiles: FIELD_TILES, camera: { nx: 0.25, ny: -0.1, zoom: 0.5 } });
     const text = serializeCartridge(c);
-    expect(JSON.parse(text).format).toBe(CARTRIDGE_FORMAT);
+    expect(JSON.parse(text).format).toBe(FORMAT_OPEN_FIELD); // 3: format 4 is only for the second row (28)
     expect(parseCartridge(text).field).toEqual(c.field);
   });
   it('junk clamps; tiles of 1 or less mean closed', () => {
