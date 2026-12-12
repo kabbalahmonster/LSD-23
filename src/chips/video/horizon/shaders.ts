@@ -205,10 +205,11 @@ uniform float uBpb;
 uniform vec3 uPulsarCol;
 uniform float uPxSu;
 uniform float uReveal;
+uniform vec4 uGridCam;  // the camera: grid = floor × (x, y) + (z, w); exactly (1, 1, 0, 0) at Home
 out vec4 o;
 void main() {
   if (vS.y > uReveal) discard;
-  vec2 XZ = vAff.xy / vAff.z / uCell;
+  vec2 XZ = (vAff.xy / vAff.z * uGridCam.xy + uGridCam.zw) / uCell;
   vec2 g = abs(fract(XZ + 0.5) - 0.5);
   vec2 fw = max(fwidth(XZ), vec2(1e-4));
   vec2 l = 1.0 - smoothstep(fw * 0.6, fw * 1.4, g);
@@ -273,6 +274,9 @@ uniform sampler2D uSrc;
 uniform sampler2D uPrev;
 uniform vec2 uTexel;
 uniform float uKeep;
+uniform float uMove;  // 1 while the camera moves: last frame's glow is read from where its world was
+uniform float uK;     // last zoom / this zoom
+uniform vec2 uShift;  // the camera's step, in uv at last frame's zoom
 out vec4 o;
 void main() {
   vec3 c = texture(uSrc, vUv).rgb * 0.25;
@@ -280,7 +284,9 @@ void main() {
       + texture(uSrc, vUv + vec2(0.0, uTexel.y * 1.5)).rgb + texture(uSrc, vUv - vec2(0.0, uTexel.y * 1.5)).rgb) * 0.125;
   c += (texture(uSrc, vUv + uTexel * 1.5).rgb + texture(uSrc, vUv - uTexel * 1.5).rgb
       + texture(uSrc, vUv + uTexel * vec2(1.5, -1.5)).rgb + texture(uSrc, vUv + uTexel * vec2(-1.5, 1.5)).rgb) * 0.0625;
-  o = vec4(max(c, texture(uPrev, vUv).rgb * uKeep), 1.0);
+  vec2 pv = uMove > 0.5 ? 0.5 + (vUv - 0.5) * uK + uShift : vUv;
+  vec3 prev = (pv.x < 0.0 || pv.y < 0.0 || pv.x > 1.0 || pv.y > 1.0) ? vec3(0.0) : texture(uPrev, pv).rgb;
+  o = vec4(max(c, prev * uKeep), 1.0);
 }`;
 
 /** Up to the screen: no smoothing, ordered dither to the chip's colour depth, then Safe Light. */

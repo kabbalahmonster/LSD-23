@@ -19,7 +19,7 @@ import { FULLSCREEN_VS, Program } from '../../../render/gl';
 import type { QualityProfile } from '../../../render/quality';
 import type { VideoChip, VideoChipContext, VideoChipDescriptor, VideoFrame, VideoTarget, VideoChipStats } from '../types';
 import { HorizonScene, VERT_FLOATS } from './scene';
-import { FOCAL, CAM_H, NEAR, FAR, T_FLOOR_MAX } from './camera';
+import { FOCAL, CAM_H, NEAR, FAR, T_FLOOR_MAX, FLOOR_CELL } from './camera';
 import { HORIZON_ROM_BASE, HORIZON_ROM_BYTES, FACETS } from './mesh';
 import { OBJ_VS, OBJ_FS, FLOOR_VS, FLOOR_FS, SKY_FS, BRIGHT_FS, BLUR_FS, POST_FS } from './shaders';
 
@@ -51,6 +51,9 @@ export const HORIZON_DESCRIPTOR: VideoChipDescriptor = {
   },
   touchGuides: true,
   gpu: 'medium',
+  // Polygons and a pinhole: any zoom works (the 240-px picture stays 240 px). Its camera tilt is fixed (17); rotating
+  // the view waits for N2.
+  camera: { rotate: false },
 };
 
 /** Per quality level: floor grid density (vertices per su), reflections, bloom, decorative shards. */
@@ -392,7 +395,8 @@ export class HorizonChip implements VideoChip {
       .f1('uCellSu', 1 / Math.max(8, this.tier.floorDensity))
       .f3('uGrid', g.grid[0], g.grid[1], g.grid[2])
       .f3('uFogC', fogC[0], fogC[1], fogC[2])
-      .f1('uCell', 0.125)
+      .f1('uCell', FLOOR_CELL)
+      .f4('uGridCam', S.grid[0], S.grid[1], S.grid[2], S.grid[3])
       .f1('uSpacing', Math.max(0.02, g.spacing))
       .f1('uBeatInBar', g.beatInBar)
       .f1('uBpb', g.beatsPerBar)
@@ -455,14 +459,28 @@ export class HorizonChip implements VideoChip {
     this.pBright!.use().tex('uSrc', 0, low.tex).f2('uTexel', 1 / low.w, 1 / low.h).f1('uThr', 0.32);
     // The low-res picture is nearest-filtered; four taps at ±1 texel still cover the block.
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const keep = this.scene.g.bloomKeep;
+    // The camera: the bloom's persistence moves with the world; a jump drops it (26, N1).
+    const tr = this.scene.track;
+    const cam = this.scene.cam;
+    const move = tr.moved && !tr.cut;
+    const keep = tr.cut ? 0 : this.scene.g.bloomKeep;
+    const kz = tr.prevZoom / tr.zoom;
+    const shx = (tr.dx * tr.prevZoom) / cam.W;
+    const shy = (tr.dy * tr.prevZoom) / cam.H;
     for (let p = 0; p < T.bloomPasses; p++) {
       // A → B with persistence from B's last frame: swap so B always holds the latest.
       const src = p === 0 ? D : this.bloomB!;
       const dst = this.bloomA!;
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
       gl.viewport(0, 0, bw, bh);
-      this.pBlur!.use().tex('uSrc', 0, src.tex).tex('uPrev', 1, this.bloomB!.tex).f2('uTexel', 1 / bw, 1 / bh).f1('uKeep', p === 0 ? keep : 0);
+      this.pBlur!.use()
+        .tex('uSrc', 0, src.tex)
+        .tex('uPrev', 1, this.bloomB!.tex)
+        .f2('uTexel', 1 / bw, 1 / bh)
+        .f1('uKeep', p === 0 ? keep : 0)
+        .f1('uMove', move ? 1 : 0)
+        .f1('uK', kz)
+        .f2('uShift', shx, shy);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       const t = this.bloomA;
       this.bloomA = this.bloomB;

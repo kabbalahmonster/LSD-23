@@ -15,7 +15,7 @@ import type { VideoChip, VideoChipContext, VideoChipDescriptor, VideoFrame, Vide
 import { CathodeBeam, BEAM_SCREENS } from './beam';
 import { CATHODE_ROM_BASE, CATHODE_ROM_BYTES } from './rom';
 import { CATHODE_CONTROLS } from './controls';
-import { phosphorColours, DECAY_EPS } from './phosphor';
+import { phosphorColours, DECAY_EPS, reprojection, type Reprojection } from './phosphor';
 import { DECAY_FS, LINE_VS, LINE_FS, DOWN_FS, OUT_FS } from './shaders';
 
 export const CATHODE_DESCRIPTOR: VideoChipDescriptor = {
@@ -41,6 +41,8 @@ export const CATHODE_DESCRIPTOR: VideoChipDescriptor = {
   touchGuides: false,
   gpu: 'low',
   controls: CATHODE_CONTROLS,
+  // A beam has no pixels: any zoom is as sharp as another (26 "Picture"). Rotation waits for N2.
+  camera: { rotate: false },
 };
 
 function bootLines(romOk: boolean): string[] {
@@ -69,6 +71,7 @@ export class CathodeChip implements VideoChip {
   private blooms: Target[] = [];
   private levels = 3;
   private pc = new Float32Array(9);
+  private readonly rp: Reprojection = { move: false, cut: false, k: 1, sx: 0, sy: 0 };
 
   init(ctx: VideoChipContext, quality: QualityProfile): void {
     const gl = ctx.gl;
@@ -163,8 +166,17 @@ export class CathodeChip implements VideoChip {
     // Decay.
     ph.write.bind();
     gl.bindVertexArray(this.vaoFs);
-    const keep = Math.exp((-Math.max(0, f.dt) * B.decayMul) / Math.max(0.01, B.tau));
-    this.pDecay!.use().tex('uPrev', 0, ph.read.tex).f1('uKeep', keep).f1('uEps', this.floatOk ? DECAY_EPS : 1 / 255);
+    // The camera (26, N1): the afterglow moves with the world; a jump (Home from far away, a new field) drops it.
+    const rp = reprojection(B.track, Math.min(W, H), this.rp);
+    const keep = rp.cut ? 0 : Math.exp((-Math.max(0, f.dt) * B.decayMul) / Math.max(0.01, B.tau));
+    this.pDecay!.use()
+      .tex('uPrev', 0, ph.read.tex)
+      .f1('uKeep', keep)
+      .f1('uEps', this.floatOk ? DECAY_EPS : 1 / 255)
+      .f1('uMove', rp.move ? 1 : 0)
+      .f1('uK', rp.k)
+      .f2('uShift', rp.sx, rp.sy)
+      .f2('uRes', W, H);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // Lines.
     const n = B.ne;

@@ -7,6 +7,7 @@
  * 1 − e^(−k·E) of each phosphor's colour, and very hot cores burn toward white, as a real tube does.
  */
 import { HOME_HUES, Kind } from '../../../core/types';
+import type { CameraTrack } from '../horizon/chip-camera';
 
 export const P_GREEN = [0.36, 1.0, 0.46] as const;
 export const P_AMBER = [1.0, 0.66, 0.16] as const;
@@ -85,4 +86,27 @@ export function tone(ea: number, eb: number, em: number, ph: Float32Array, out: 
   out[o] = Math.min(1, r);
   out[o + 1] = Math.min(1, g);
   out[o + 2] = Math.min(1, b);
+}
+
+/**
+ * Carrying the phosphor with the camera (26, N1). A pixel at p (target px, y up, centre c) this frame shows the piece
+ * of the world that was at c + (p − c)·k + (sx, sy) last frame: k = last zoom ÷ this zoom, s = the camera's step at
+ * last frame's zoom, in px (short side S px). Chosen over fading fast while the camera moves: the afterglow is
+ * Cathode's character, and moving it costs one bilinear read per pixel, only while the camera moves. `cut` (a jump)
+ * drops the old light instead.
+ */
+export interface Reprojection {
+  move: boolean;
+  cut: boolean;
+  k: number;
+  sx: number;
+  sy: number;
+}
+export function reprojection(t: CameraTrack, S: number, out: Reprojection): Reprojection {
+  out.move = t.moved && !t.cut;
+  out.cut = t.cut;
+  out.k = t.prevZoom / t.zoom;
+  out.sx = t.dx * t.prevZoom * S;
+  out.sy = t.dy * t.prevZoom * S;
+  return out;
 }

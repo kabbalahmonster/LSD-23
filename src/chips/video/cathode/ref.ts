@@ -5,7 +5,7 @@
  */
 import type { VideoFrame } from '../types';
 import { CathodeBeam } from './beam';
-import { phosphorColours, tone, DECAY_EPS } from './phosphor';
+import { phosphorColours, tone, DECAY_EPS, reprojection, type Reprojection } from './phosphor';
 
 export class CathodeRef {
   readonly E: Float32Array;
@@ -20,10 +20,15 @@ export class CathodeRef {
     this.rgba = new Uint8Array(W * H * 4);
   }
 
+  private E2: Float32Array | null = null;
+  private readonly rp: Reprojection = { move: false, cut: false, k: 1, sx: 0, sy: 0 };
+
   /** Decay the phosphor, strike this frame's segments, tone to RGBA. */
   frame(beam: CathodeBeam, f: VideoFrame): void {
     const { W, H, E } = this;
-    const keep = Math.exp((-Math.max(0, f.dt) * beam.decayMul) / Math.max(0.01, beam.tau));
+    const rp = reprojection(beam.track, Math.min(W, H), this.rp);
+    if (rp.move) this.carry(rp);
+    const keep = rp.cut ? 0 : Math.exp((-Math.max(0, f.dt) * beam.decayMul) / Math.max(0.01, beam.tau));
     for (let i = 0; i < E.length; i++) {
       const v = E[i] * keep - DECAY_EPS;
       E[i] = v > 0 ? v : 0;
@@ -72,6 +77,44 @@ export class CathodeRef {
       this.rgba[i * 4 + 1] = Math.round(c[1] * 255);
       this.rgba[i * 4 + 2] = Math.round(c[2] * 255);
       this.rgba[i * 4 + 3] = 255;
+    }
+  }
+
+  /** The GPU decay pass's camera read (shaders.ts DECAY_FS), bilinear, black outside. Rows here run downwards. */
+  private carry(rp: Reprojection): void {
+    const { W, H, E } = this;
+    if (!this.E2 || this.E2.length !== E.length) this.E2 = new Float32Array(E.length);
+    const src = this.E2;
+    src.set(E);
+    const cx = W / 2;
+    const cy = H / 2;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        // Pixel centre, y up as on the GPU, then back to rows.
+        const qx = cx + (x + 0.5 - cx) * rp.k + rp.sx;
+        const qyUp = cy + (H - y - 0.5 - cy) * rp.k + rp.sy;
+        const o = (y * W + x) * 3;
+        if (qx < 0 || qyUp < 0 || qx > W || qyUp > H) {
+          E[o] = E[o + 1] = E[o + 2] = 0;
+          continue;
+        }
+        const qy = H - qyUp;
+        const fx = qx - 0.5;
+        const fy = qy - 0.5;
+        const x0 = Math.floor(fx);
+        const y0 = Math.floor(fy);
+        const tx = fx - x0;
+        const ty = fy - y0;
+        const xa = Math.max(0, Math.min(W - 1, x0));
+        const xb = Math.max(0, Math.min(W - 1, x0 + 1));
+        const ya = Math.max(0, Math.min(H - 1, y0));
+        const yb = Math.max(0, Math.min(H - 1, y0 + 1));
+        for (let ch = 0; ch < 3; ch++) {
+          const a = src[(ya * W + xa) * 3 + ch] * (1 - tx) + src[(ya * W + xb) * 3 + ch] * tx;
+          const b = src[(yb * W + xa) * 3 + ch] * (1 - tx) + src[(yb * W + xb) * 3 + ch] * tx;
+          E[o + ch] = a * (1 - ty) + b * ty;
+        }
+      }
     }
   }
 }
