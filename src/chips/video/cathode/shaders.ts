@@ -1,6 +1,8 @@
 /**
  * Cathode's passes (17 "Building the chips": additive lines as thin quads, over a fading phosphor buffer).
- *   decay   the phosphor fades: E × keep − ε (ε returns the void to true black, even in 8-bit buffers)
+ *   decay   the phosphor fades: E × keep − ε (ε returns the void to true black, even in 8-bit buffers). While the
+ *           camera moves, the old light is read from where its piece of the world was last frame, so the afterglow
+ *           travels with the world instead of smearing across the screen (26, N1).
  *   line    one instanced quad per struck segment: a Gaussian beam across it, half-strength end caps (joints don't
  *           bead), and a brighter dot where a stroke starts (the beam dwells there)
  *   down    a 2× box downsample, for the bloom chain
@@ -17,9 +19,21 @@ precision highp float;
 uniform sampler2D uPrev;
 uniform float uKeep;
 uniform float uEps;
+uniform float uMove;   // 1 while the camera moves: the old light is carried with the world
+uniform float uK;      // last zoom / this zoom
+uniform vec2 uShift;   // the camera's step, target px at last frame's zoom
+uniform vec2 uRes;
 out vec4 o;
 void main() {
-  vec4 e = texelFetch(uPrev, ivec2(gl_FragCoord.xy), 0);
+  vec4 e;
+  if (uMove > 0.5) {
+    // Where this pixel's piece of the world was on the tube last frame (phosphor.ts reprojectSource).
+    vec2 c = uRes * 0.5;
+    vec2 q = c + (gl_FragCoord.xy - c) * uK + uShift;
+    e = (q.x < 0.0 || q.y < 0.0 || q.x > uRes.x || q.y > uRes.y) ? vec4(0.0) : texture(uPrev, q / uRes);
+  } else {
+    e = texelFetch(uPrev, ivec2(gl_FragCoord.xy), 0);
+  }
   o = max(e * uKeep - vec4(uEps), vec4(0.0));
 }`;
 

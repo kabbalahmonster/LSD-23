@@ -16,13 +16,19 @@
  * shader), Pressure 3 sharers take the beam in turns, Pressure 4 makes every curve chunky, silence lets the phosphor
  * fade to black. Scope mode (a register in the vector ROM) lets the stereo sound steer the beam itself.
  *
- * Output: `emit`, the segments actually struck this frame (su, after deflection), for the GPU or the CPU reference.
+ * Output: `emit`, the segments actually struck this frame (screen su, after deflection), for the GPU or the CPU reference.
+ *
+ * The camera (26, N1): the beam works in ANCHORED world su (horizon/chip-camera.ts: the view plus the camera's summed
+ * steps), so sparks, shock rings and the panic sweep stay where they happened while the camera moves; the deflection
+ * amplifiers turn that into screen su (minus the anchor, times the zoom). Zoom changes how long the strokes are, never
+ * the beam's width (that's the tube's). The budget is still screen-lengths: the view's long side. Things that belong
+ * to the screen, not the world (the finger's cross, the scope trace, the Bang, the kick's jump), keep their screen size.
  * Pure TypeScript (no GL, no DOM). Allocation-free in steady state.
  */
 import { VState, Visitor } from '../../../visitors/types';
 import { SH, OF, OE, Evt, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE, REPORT_VOICES_BASE, REPORT_VOICE_STRIDE, REPORT_MAX_VOICES } from '../../../core/protocol';
 import { Kind, Flag } from '../../../core/types';
-import { panFromX } from '../../../core/units';
+import { cameraPan } from '../../../core/camera';
 import { HDR } from '../../../memory/map';
 import type { VideoFrame } from '../types';
 import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
@@ -30,6 +36,7 @@ import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePar
 import { WorldRead, hash01, pitchOctaves } from '../world-read';
 import { VectorRom, SH_, glyphOf, SCOPE_WORLD_DIM } from './rom';
 import { ShockRings } from '../shock';
+import { AnchoredFrame, CameraTrack } from '../horizon/chip-camera';
 
 /** Cathode's 23: screen-lengths of beam per 1/60 s. */
 export const BEAM_SCREENS = 23;
@@ -84,6 +91,13 @@ export class CathodeBeam {
   readonly rom = new VectorRom();
   /** Annihilation shock rings (22 §Collisions): a bright beam circle with a crown of ticks. */
   readonly shock = new ShockRings();
+  /** The camera from frame to frame, and the frame moved by its anchor. */
+  readonly track = new CameraTrack();
+  private readonly anchored = new AnchoredFrame();
+  /** The anchor (the view's centre in anchored su) and the zoom this frame. */
+  ax = 0;
+  ay = 0;
+  zoom = 1;
   private path = new Float32Array(MAX_PATH * PS);
   np = 0;
   private cost = new Float32Array(MAX_PATH);
@@ -203,7 +217,9 @@ export class CathodeBeam {
     if (!(R > 0.0005) || I < 0.02) return;
     if (this.tags) this.tag(style === 2 ? 'dots' : style === 1 ? 'dashed' : warp ? 'warped' : 'circle');
     const hw = this.Lscr;
-    if (cx + R < -hw || cx - R > hw || cy + R < -hw || cy - R > hw) return;
+    const vx = cx - this.ax;
+    const vy = cy - this.ay;
+    if (vx + R < -hw || vx - R > hw || vy + R < -hw || vy - R > hw) return;
     let N = this.verts(R + amp);
     if (cycles > 0 && !this.chunky) N = Math.min(this.maxCircle * 2, Math.max(N, cycles * (step >= 2 ? 6 : 10)));
     if (style === 2) {
@@ -214,7 +230,7 @@ export class CathodeBeam {
         const a = (k / n) * Math.PI * 2;
         const x = cx + Math.cos(a) * R;
         const y = cy + Math.sin(a) * R;
-        if (x < -this.halfW || x > this.halfW || y < -this.halfH || y > this.halfH) continue;
+        if (x - this.ax < -this.halfW || x - this.ax > this.halfW || y - this.ay < -this.halfH || y - this.ay > this.halfH) continue;
         this.move(x - Math.sin(a) * d, y + Math.cos(a) * d);
         this.draw(x + Math.sin(a) * d, y - Math.cos(a) * d, I, ch);
       }
@@ -233,7 +249,7 @@ export class CathodeBeam {
       if (warp) r += warp(a);
       const x = cx + Math.cos(a) * r;
       const y = cy + Math.sin(a) * r;
-      const inside = x > -ex && x < ex && y > -ey && y < ey;
+      const inside = x - this.ax > -ex && x - this.ax < ex && y - this.ay > -ey && y - this.ay < ey;
       if (k === 0 && inside) this.move(x, y);
       if (k > 0 && (inside || pin)) {
         if (!pin) this.move(px, py);
@@ -309,7 +325,7 @@ export class CathodeBeam {
         this.burst(x, y, 3 + 3 * st, 0.35, ch, 0.3);
         break;
       case Evt.bang:
-        this.burst(0, 0, 40, 1.3, CH.b, 0.9);
+        this.burst(this.ax, this.ay, 40, 1.3 / this.zoom, CH.b, 0.9);
         break;
       default:
         break;
@@ -326,6 +342,11 @@ export class CathodeBeam {
   // ───────────────────────── one frame ─────────────────────────
 
   build(f: VideoFrame): void {
+    const tr = this.track.update(f.screen);
+    f = this.anchored.of(f, tr);
+    this.ax = tr.ax;
+    this.ay = tr.ay;
+    this.zoom = tr.zoom;
     const Wd = this.world;
     Wd.update(f, this.sinkBound);
     this.shock.update(f.fired, f.wall, f.reducedMotion);
@@ -365,7 +386,7 @@ export class CathodeBeam {
     const started = Wd.started;
     if (!started) {
       const br = 0.5 + 0.5 * Math.sin((f.wall * Math.PI * 2) / 4.2);
-      this.circle(0, 0, 0.004 + 0.002 * br, 0.35 + 0.65 * br, CH.a);
+      this.circle(this.ax, this.ay, (0.004 + 0.002 * br) / this.zoom, 0.35 + 0.65 * br, CH.a);
     }
     this.fixedN = this.np;
     const scopeMode = this.rom.scope;
@@ -409,12 +430,15 @@ export class CathodeBeam {
       const bAge = Wd.bangAge;
       if (bAge >= 0 && bAge < 1.6) {
         const fade = Math.pow(1 - bAge / 1.6, 2) * (f.safeLight ? 1 : 1.4);
-        const R = bAge * 1.45;
-        this.circle(0, 0, R, 1.2 * fade, CH.b);
+        // The Bang fills the screen at any zoom: screen-sized, round the screen's centre.
+        const R = (bAge * 1.45) / this.zoom;
+        const bx = this.ax;
+        const by = this.ay;
+        this.circle(bx, by, R, 1.2 * fade, CH.b);
         for (let k = 0; k < 24; k++) {
           const a = (k / 24) * Math.PI * 2 + 0.13;
-          this.move(Math.cos(a) * R * 0.35, Math.sin(a) * R * 0.35);
-          this.draw(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8, 0.8 * fade, CH.a);
+          this.move(bx + Math.cos(a) * R * 0.35, by + Math.sin(a) * R * 0.35);
+          this.draw(bx + Math.cos(a) * R * 0.8, by + Math.sin(a) * R * 0.8, 0.8 * fade, CH.a);
         }
       }
       // Annihilation: the beam strikes a bright circle that races out, crowned with radial ticks (by shape, not
@@ -810,8 +834,9 @@ export class CathodeBeam {
       const y = t.data[o + 2];
       const state = t.data[o + 4] | 0;
       const charge = state === 2 ? Math.max(0, t.data[o + 6]) : 0;
-      this.shape(SH_.cross, x, y, 0.03, 0, 1.2, CH.b);
-      if (charge > 0.01) this.circle(x, y, charge, 0.8, CH.b, 1);
+      // The finger's cross is finger-sized on the screen; the charge (screen su) is the Mass it would make.
+      this.shape(SH_.cross, x, y, 0.03 / this.zoom, 0, 1.2, CH.b);
+      if (charge > 0.01) this.circle(x, y, charge / this.zoom, 0.8, CH.b, 1);
       let isNew = true;
       for (let j = 0; j < this.lastTouchCount; j++) if (this.lastTouchIds[j] === id) isNew = false;
       if (isNew) this.burst(x, y, 6, 0.3, CH.b, 0.35);
@@ -852,7 +877,8 @@ export class CathodeBeam {
       const id = rep[b + VF.id];
       const oi = Wd.idIndex.get(id);
       const px = oi !== undefined ? s[SNAP_HEADER + oi * OBJ_STRIDE + OF.x] : 0;
-      const pan = panFromX(px, f.screen.worldW, f.screen.worldH);
+      // Where the voice sits in the stereo image, as the audio hears it from the camera (core/camera.ts).
+      const pan = cameraPan(px - this.ax, f.screen.worldW, f.screen.worldW * this.zoom, f.screen.worldH * this.zoom, this.zoom);
       const g = ((pan + 1) * Math.PI) / 4;
       this.vAmp[slot] = a;
       this.vFreq[slot] = rep[b + VF.pitch] > 20 ? rep[b + VF.pitch] : 0;
@@ -878,8 +904,9 @@ export class CathodeBeam {
         L += this.vAmp[v] * this.vGl[v] * w;
         R += this.vAmp[v] * this.vGr[v] * w;
       }
-      const X = sc * Math.tanh(1.1 * (L - R) * Math.SQRT1_2);
-      const Y = sc * Math.tanh(1.1 * (L + R) * Math.SQRT1_2);
+      // The trace is the screen's, not the world's: round the screen's centre, screen-sized.
+      const X = this.ax + (sc * Math.tanh(1.1 * (L - R) * Math.SQRT1_2)) / this.zoom;
+      const Y = this.ay + (sc * Math.tanh(1.1 * (L + R) * Math.SQRT1_2)) / this.zoom;
       if (j === 0) this.move(X, Y);
       else this.draw(X, Y, I, CH.a);
     }
@@ -918,7 +945,7 @@ export class CathodeBeam {
     const c = Math.max(0, Math.min(1, f.crunch));
     const sag = c > 0.4 ? Math.pow((c - 0.4) / 0.6, 2) * (0.002 + 0.01 * Wd.bassEnergy + 0.006 * Math.min(1, st.drawn / BEAM_SCREENS)) * Math.max(0.2, motion) : 0;
     const bits = 10 - Math.round(4 * Math.max(0, (c - 0.35) / 0.65));
-    const q = c > 0.35 ? L / (1 << bits) : 0;
+    const q = c > 0.35 ? (L * this.zoom) / (1 << bits) : 0;
     const glitchP = this.glitch * 0.04 + (this.stage >= 4 ? 0.004 : 0) + (this.stage >= 5 && this.staged ? 0.03 : 0);
     const bucket = Math.floor(f.wall / 0.3);
     const gain = st.dwell * frame;
@@ -978,19 +1005,29 @@ export class CathodeBeam {
     st.segments = this.ne;
   }
 
-  /** One coordinate after the deflection amplifiers: the jump, the sag, the DAC's steps and (damaged) its high bits. */
+  /**
+   * One coordinate after the deflection amplifiers, in screen su: the camera (anchored su → screen), the jump, the sag,
+   * the DAC's steps and (damaged) its high bits. Everything after the camera is the tube's, so it's screen-sized.
+   */
   private deflect(x: number, y: number, axis: number, sag: number, q: number, glitchP: number, k: number, bucket: number): number {
-    let v = axis === 0 ? x + this.jumpX + (sag > 0 ? sag * Math.sin(y * 11 + this.time * 7.3) : 0) : y + this.jumpY + (sag > 0 ? sag * 0.5 * Math.sin(x * 9 + this.time * 5.1) : 0);
+    const z = this.zoom;
+    const sx = (x - this.ax) * z;
+    const sy = (y - this.ay) * z;
+    let v = axis === 0 ? sx + this.jumpX + (sag > 0 ? sag * Math.sin(sy * 11 + this.time * 7.3) : 0) : sy + this.jumpY + (sag > 0 ? sag * 0.5 * Math.sin(sx * 9 + this.time * 5.1) : 0);
     if (q > 0) v = Math.round(v / q) * q;
     if (glitchP > 0) {
       const h = hash01(k * 2 + axis, bucket);
-      if (h < glitchP) v += (hash01(k, bucket + 9) < 0.5 ? 1 : -1) * this.Lscr * (h < glitchP * 0.5 ? 0.5 : 0.25);
+      if (h < glitchP) v += (hash01(k, bucket + 9) < 0.5 ? 1 : -1) * this.Lscr * z * (h < glitchP * 0.5 ? 0.5 : 0.25);
     }
     return v;
   }
 
   /** The boot screen as a display list: a dot, a line, a box, then the self-test in the stroke font. */
   boot(f: VideoFrame, u: number, lines: readonly string[]): void {
+    // The boot screen is the screen's own: no camera. The first real frame starts the camera afresh.
+    this.track.reset();
+    this.ax = this.ay = 0;
+    this.zoom = 1;
     this.rom.read(f.memory);
     this.np = 0;
     this.penSet = false;
