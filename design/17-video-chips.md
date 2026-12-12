@@ -239,6 +239,18 @@ A Mass–Mass annihilation reaches the renderer as the World's collision event w
 
 Shared timing in `src/chips/video/shock.ts`: 0.42 s to 0.17 su (reduced motion 0.6 s to 0.08 su); the level climbs over 60 ms, then fades squared. An outline, never a fill, so Safe Light sees no full-screen flash. The PEAT kit's `annihilate` scene and the Safe Light excursion tests run one every half beat.
 
+### The camera on pixel chips (N1, [26](26-navigable-space.md))
+
+Glyph, Prism and Silt declare `zoomSteps` 1/3, 1/2, 1, 2, 3 and no rotation. Their logical pixel is 1, 2 or 3 times its Home size: zoomed in (2×, 3×) the pixels grow; zoomed out (1/2, 1/3) they keep their Home size and objects get smaller in pixels instead. Mid-pinch the pixel size is the nearest step's and positions stay continuous. Every buffer sits on a lattice fixed to the world, drawn at a sub-pixel offset, so a pan moves the picture smoothly and dither and tiles scroll with the world. Shared code: `src/chips/video/pixel-camera.ts`.
+
+| Chip | Logical pixel | Follows the world | Stays on the screen |
+|---|---|---|---|
+| **Glyph** | The character cell (23 across the short side at 1× and below, 11½ at 2×, 7⅔ at 3×) | Phosphor trails, punctuation particles, the panic sweep, shock rings | Row shifts (kick, bass), the clipping split, scanlines |
+| **Prism** | The picture pixel (224 lines at 1× and below, 112 at 2×, about 75 at 3×). The 23-sprites-a-line limit is per picture line, so zoomed out a crowd shares fewer lines and more sprites take turns | Ring-layer trails, field tiles (shifted a tile at a time), the ring layer's dither, particles, the panic sweep, shock rings | Per-line scroll (kick, bass), tearing, scanlines, the aperture grille |
+| **Silt** | The LCD dot (144 at 1× and below, 72 at 2×, 48 at 3×) | The dither, the controller's latch and the crystal (the LCD's hardware scroll: a pan doesn't smear the glass; newly uncovered dots arrive through the 23-rows-a-tick refresh), specks, the panic sweep, shock rings | Row drivers, the refresh scan, stuck pixels, the pixel grid |
+
+The Bang's shockwave is centred on the screen and sized to it at every zoom. Boot screens are drawn in the Home layout. At Home every chip runs its original layout code, so the picture is unchanged.
+
 ### Rules for all video chips
 
 - **The same position must always mean the same place.** A touch lands where the world says it did, which is why Horizon needs an inverse mapping from touch to floor, and Copper and Horizon show faint touch guides.

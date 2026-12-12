@@ -13,6 +13,7 @@ uniform vec3 uPal[16];
 uniform vec2 uRes;
 uniform vec2 uGrid;
 uniform float uCellPx;
+uniform vec2 uShift;      // camera (26, N1): the grid's offset from centred, px top-down (0 at Home)
 uniform float uPaperTint;
 uniform int uBlinkHue;
 uniform float uGlow;
@@ -39,7 +40,7 @@ vec3 inkColour(int ih, float inkI) {
 
 // Colour at a top-down pixel position; also returns the cell's ink glow contribution.
 vec3 shade(vec2 p, out vec2 qOut, out ivec2 cellOut) {
-  vec2 g0 = (uRes - uGrid * uCellPx) * 0.5;
+  vec2 g0 = (uRes - uGrid * uCellPx) * 0.5 + uShift;
   vec2 q = (p - g0) / uCellPx;
   int r = int(floor(q.y));
   cellOut = ivec2(-99);
