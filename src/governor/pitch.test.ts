@@ -5,7 +5,7 @@ import { midiToHz } from '../core/units';
 import { Role } from '../core/types';
 import { romInstallers } from './rom';
 import { G, encodeMusic, compileProgression } from './tables';
-import { massRegister, pitchFromHeight, snapHz, stringHz, recipeHz, type PitchOpts } from './pitch';
+import { massRegister, pitchFromHeight, pitchInField, snapHz, stringHz, recipeHz, FIELD_LOW_HZ, FIELD_HIGH_HZ, MIN_HZ, type PitchOpts } from './pitch';
 
 // Nursery: A dorian, i7 IV7. A2 = MIDI 45 = 110 Hz.
 const mem = () => WorkingMemory.create([installLawDefaults, ...romInstallers()], false).mem;
@@ -80,5 +80,42 @@ describe('pitch mapping (23 §Pitch)', () => {
     const m = mem();
     m[G.key] = 0; // C
     expect(pitchFromHeight(m, 0, 2, o(0.33))).toBeCloseTo(hz(36), 6);
+  });
+});
+
+describe('pitch across an open field (26, N1)', () => {
+  it('inside the home tile it is exactly pitchFromHeight, even on the clamps', () => {
+    const m = mem();
+    for (const half of [0.5, 1.085]) {
+      for (let y = -half; y <= half + 1e-9; y += 0.037) {
+        for (const oct of [0, 2, 4, 6]) {
+          for (const leash of [0.1, 0.33, 0.8]) expect(pitchInField(m, y, oct, o(leash), oct === 4, half)).toBe(pitchFromHeight(m, y, oct, o(leash), oct === 4));
+        }
+      }
+    }
+    // A big bass Mass on the home floor still sits on the clamp, as today.
+    expect(pitchInField(m, -0.5, 0, o(0.33), false, 0.5)).toBe(MIN_HZ);
+  });
+  it('outside it, notes stay between E1 and C8 (landscape ±1.5 su, tall portrait ±3.25 su), on the scale', () => {
+    const m = mem();
+    for (const [home, field] of [[0.5, 1.5], [1.085, 3.255]]) {
+      for (let y = -field; y <= field + 1e-9; y += 0.05) {
+        if (Math.abs(y) <= home) continue;
+        for (const oct of [0, 1, 2, 3, 4, 5, 6]) {
+          for (const leash of [0.1, 0.33]) {
+            const f = pitchInField(m, y, oct, o(leash), oct >= 4, home);
+            expect(f).toBeGreaterThanOrEqual(FIELD_LOW_HZ);
+            expect(f).toBeLessThanOrEqual(FIELD_HIGH_HZ);
+            // Folded by whole periods: still a note of A dorian (snapping it doesn't move it).
+            expect(snapHz(m, f, o(0.33))).toBeCloseTo(f, 6);
+          }
+        }
+      }
+    }
+  });
+  it('higher is still higher across the tiles while it stays in the band', () => {
+    const m = mem();
+    expect(pitchInField(m, 0.9, 4, o(0.33), false, 0.5)).toBeGreaterThan(pitchInField(m, 0.4, 4, o(0.33), false, 0.5));
+    expect(pitchInField(m, -0.9, 4, o(0.33), false, 0.5)).toBeLessThan(pitchInField(m, -0.4, 4, o(0.33), false, 0.5));
   });
 });
