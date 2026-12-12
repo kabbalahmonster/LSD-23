@@ -100,6 +100,12 @@ export const Intent = {
   visitorControl: 56,
   /** Stream energy (27, D60): objectId (a Stream), energy (Energy code). Inspector ENERGY item. Additive, Session 7. */
   setEnergy: 57,
+  /**
+   * Navigable space (26, D58, N1): the field's tiles per side, 1 (closed, today's world) or FIELD_TILES (open).
+   * Sent by the main thread when the player first navigates, or when a Cartridge with an open field loads. The
+   * World's bounds become tiles × the home screen, centred on it; matter isn't moved. Additive, Session 8.
+   */
+  setField: 58,
 } as const;
 export type IntentCode = (typeof Intent)[keyof typeof Intent];
 

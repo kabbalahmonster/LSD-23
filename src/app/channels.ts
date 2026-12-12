@@ -7,6 +7,7 @@
 import { SpscRing, TripleBuffer, SharedBlock, hasSharedMemory, type RingInit, type TripleInit, type BlockInit } from '../core/channels';
 import { INTENT_SLOT, REQ_SLOT, TOUCH_SLOT, TOUCH_STATE_SIZE, EVT_SLOT, SNAP_SIZE, REPORT_SIZE, CLOCK_I32, CLOCK_F64 } from '../core/protocol';
 import type { MemoryInit } from '../memory/working-memory';
+import { CAM_SIZE } from '../core/camera';
 
 export interface ChannelInits {
   shared: boolean;
@@ -31,6 +32,9 @@ export interface ChannelInits {
   reportRender: TripleInit;
   /** Audio clock + audible-time sync. */
   clock: BlockInit;
+  /** Main → Render / Main → Sim: the camera (CAM record, src/core/camera.ts; 26, N1). Additive, Session 8. */
+  camRender?: TripleInit;
+  camSim?: TripleInit;
   /** Working Memory (filled by the Sim Worker, which owns the ROM and Clean Image). Absent until the Sim creates it. */
   memory?: MemoryInit;
 }
@@ -49,6 +53,8 @@ export interface Channels {
   reportMain: TripleBuffer;
   reportRender: TripleBuffer;
   clock: SharedBlock;
+  camRender: TripleBuffer;
+  camSim: TripleBuffer;
 }
 
 export function createChannels(shared = hasSharedMemory()): Channels {
@@ -66,6 +72,8 @@ export function createChannels(shared = hasSharedMemory()): Channels {
     reportMain: new TripleBuffer(REPORT_SIZE, shared),
     reportRender: new TripleBuffer(REPORT_SIZE, shared),
     clock: new SharedBlock(CLOCK_I32, CLOCK_F64, shared),
+    camRender: new TripleBuffer(CAM_SIZE, shared),
+    camSim: new TripleBuffer(CAM_SIZE, shared),
   };
 }
 
@@ -84,6 +92,8 @@ export function toInits(c: Channels): ChannelInits {
     reportMain: c.reportMain.toInit(),
     reportRender: c.reportRender.toInit(),
     clock: c.clock.toInit(),
+    camRender: c.camRender.toInit(),
+    camSim: c.camSim.toInit(),
   };
 }
 
@@ -102,5 +112,8 @@ export function fromInits(i: ChannelInits): Channels {
     reportMain: TripleBuffer.from(i.reportMain),
     reportRender: TripleBuffer.from(i.reportRender),
     clock: SharedBlock.from(i.clock),
+    // Older inits (labs, tests) have no camera: a local buffer that always reads Home.
+    camRender: i.camRender ? TripleBuffer.from(i.camRender) : new TripleBuffer(CAM_SIZE, false),
+    camSim: i.camSim ? TripleBuffer.from(i.camSim) : new TripleBuffer(CAM_SIZE, false),
   };
 }

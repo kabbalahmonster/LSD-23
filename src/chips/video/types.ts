@@ -60,6 +60,8 @@ export interface VideoChipDescriptor {
    * is what the panel, the Sim's edit check and Cartridges read, so the list exists without loading a chip.
    */
   controls?: ReadonlyArray<ChipParameter>;
+  /** Camera capabilities (26, N1). Omitted: continuous zoom, no rotation. */
+  camera?: VideoCameraCaps;
 }
 
 /** Screen shape for this frame. */
@@ -74,6 +76,28 @@ export interface ScreenInfo {
   pxPerSu: number;
   /** CSS pixels per su (finger-sized things are specified in CSS px). */
   cssPerSu: number;
+  /**
+   * The camera (26, N1; additive, Session 8). The host moves the snapshot, events and touches into the view, so
+   * worldW/worldH above are the VISIBLE world and every position is relative to the camera centre: a chip that
+   * ignores these fields draws the view correctly. They're for what a chip does beyond that: Nebula's fluid follows
+   * camX/camY, pixel chips size their pixels from zoom, floors and backdrops scroll. Absent = Home (0, 0, 1×,
+   * field closed).
+   */
+  zoom?: number;
+  /** Camera centre, world su. */
+  camX?: number;
+  camY?: number;
+  /** Field size in su (worldW × zoom × tiles when open; the home screen when closed). */
+  fieldW?: number;
+  fieldH?: number;
+}
+
+/** What a video chip can do with the camera (26 "Chips declare what they support"). Data, not code paths. */
+export interface VideoCameraCaps {
+  /** Zooms the chip settles on when the player lets go (pixel chips: PIXEL_ZOOM_STEPS). Omitted: continuous. */
+  zoomSteps?: readonly number[];
+  /** Can draw a rotated view (N2). Default false. */
+  rotate?: boolean;
 }
 
 /** Events whose (audible) time was reached this frame: EVT_SLOT records, protocol layout (EF). */
