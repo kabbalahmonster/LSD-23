@@ -21,6 +21,7 @@
   import FaultStrip from './FaultStrip.svelte';
   import PixelText from './font/PixelText.svelte';
   import Inspector from './Inspector.svelte';
+  import NavKeys from './NavKeys.svelte';
   import { degreeName } from './music';
   import { styleVars } from './settings';
 
@@ -40,6 +41,9 @@
     else if (ui.workbench && ui.docked.length) ui.docked = ui.docked.slice(0, -1);
     else if (ui.deckOpen) ui.deckOpen = false;
   }
+
+  /** The MAP / HOME keys sit at the bottom centre: the Undo offer and the X-RAY tag move up over them. */
+  const navUp = $derived((ui.map || ui.camAway) && !ui.deckOpen);
 
   const hoverPos = $derived.by(() => {
     const hv = ui.hover;
@@ -81,8 +85,9 @@
     <Panel corner="br" title="Dimensions" icon={ICON.dimensions} open={panelOpen('dims')} onclose={close('dims')}><DimensionsPanel /></Panel>
     <FaultStrip />
     <BootScreen />
+    <NavKeys />
     {#if ui.undoUntil > 0 && !ui.deckOpen}
-      <button type="button" class="undo" onpointerdown={(e) => e.stopPropagation()} onclick={() => actions.undoRoll()} aria-label="Undo the last roll">
+      <button type="button" class="undo" class:up={navUp} onpointerdown={(e) => e.stopPropagation()} onclick={() => actions.undoRoll()} aria-label="Undo the last roll">
         <PixelText text="UNDO ROLL" size={1} color="var(--gold)" glow decorative />
       </button>
     {/if}
@@ -94,7 +99,7 @@
       </div>
     {/if}
     {#if ui.xray}
-      <div class="xray" aria-live="polite"><PixelText text="X-RAY" size={1} color="#7dffcf" glow /></div>
+      <div class="xray" class:up={navUp} aria-live="polite"><PixelText text="X-RAY" size={1} color="#7dffcf" glow /></div>
     {/if}
   {/if}
   {#if ui.fault}
@@ -164,6 +169,12 @@
     pointer-events: auto;
     cursor: pointer;
     z-index: 24;
+  }
+  .undo.up {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 88px);
+  }
+  .xray.up {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 60px);
   }
   .undo:focus-visible {
     outline: 1px dashed var(--focus);

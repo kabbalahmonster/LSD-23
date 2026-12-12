@@ -2,11 +2,17 @@
  * Writes Intents into the `intents` ring (layout IF) and Contact Ticks into the `touch` ring
  * (layout TF). One instance per page: pointer, keys and UI all share it, so the rings keep a
  * single producer (the main thread).
+ *
+ * Navigable space (26, N1; rule 2): with a `camera` set, every Intent's screen-su payload is moved into world su
+ * through it (src/core/view.ts intentToWorld) here, on the main thread, before it leaves. Senders keep speaking
+ * screen su. While the field is closed the camera is Home and nothing is touched (exact identity).
  */
 import { IF, INTENT_SLOT, TF, CK, Intent } from '../core/protocol';
 import { Source } from '../core/types';
 import type { SpscRing, SharedBlock } from '../core/channels';
 import { panFromX } from '../core/units';
+import type { CameraState } from '../core/camera';
+import { intentToWorld } from '../core/view';
 
 export class IntentWriter {
   /** Records dropped because a ring was full. */
@@ -16,7 +22,10 @@ export class IntentWriter {
    * goes through `write`, which stamps it into p2 unless the sender gave one.
    */
   streamEnergy = 0;
+  /** The live camera (26, N1): payloads leave in world su. Null (labs, tests): screen su = world su, as before. */
+  camera: CameraState | null = null;
   private handle = 0;
+  private camPayload = [0, 0, 0, 0, 0, 0];
 
   constructor(
     private intents: SpscRing,
@@ -56,6 +65,23 @@ export class IntentWriter {
     r[o + IF.handle] = handle;
     const p = o + IF.p0;
     if (code === Intent.beginStream && c === 0) c = this.streamEnergy;
+    const cam = this.camera;
+    if (cam && cam.tiles > 1) {
+      const q = this.camPayload;
+      q[0] = a;
+      q[1] = b;
+      q[2] = c;
+      q[3] = d;
+      q[4] = e;
+      q[5] = f;
+      intentToWorld(code, q, cam);
+      a = q[0];
+      b = q[1];
+      c = q[2];
+      d = q[3];
+      e = q[4];
+      f = q[5];
+    }
     r[p] = a;
     r[p + 1] = b;
     r[p + 2] = c;
