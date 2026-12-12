@@ -6,6 +6,7 @@
  */
 import { SH, OF, OE, SNAP_HEADER, OBJ_STRIDE, SNAP_SIZE, SNAP_POINTS_BASE } from '../core/protocol';
 import { Kind } from '../core/types';
+import { wrap } from '../core/camera';
 
 export const HISTORY = 8;
 
@@ -64,9 +65,10 @@ export class SnapshotHistory {
 
   /**
    * Write the world at sample time `t` into `out`. NaN `t` (no audio clock yet) gives the newest.
-   * Returns false if there is no snapshot at all.
+   * Returns false if there is no snapshot at all. `wrapW`/`wrapH` (an open field, 26 N1): positions are interpolated
+   * the short way round across the field's seam (the view wraps them later); 0 keeps the closed field's rule.
    */
-  interpolate(t: number, out: Float64Array): boolean {
+  interpolate(t: number, out: Float64Array, wrapW = 0, wrapH = 0): boolean {
     if (this.count === 0) return false;
     const newest = this.at(0);
     if (this.count === 1 || Number.isNaN(t) || t >= newest[SH.time]) {
@@ -95,7 +97,7 @@ export class SnapshotHistory {
     const tb = b[SH.time];
     const u = tb > ta ? Math.min(1, Math.max(0, (t - ta) / (tb - ta))) : 1;
     this.alpha = u;
-    lerpSnapshot(a, b, u, out, this.idsFor(a));
+    lerpSnapshot(a, b, u, out, this.idsFor(a), wrapW, wrapH);
     return true;
   }
 
@@ -115,12 +117,19 @@ export class SnapshotHistory {
 }
 
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
+/** Lerp the short way round a field of `size` su. */
+const lerpW = (a: number, b: number, u: number, size: number) => a + wrap(b - a, size) * u;
 
 /**
  * out = b, with positions and continuous fields lerped from a (matched by object id).
  * Objects only in b appear at b; objects only in a are gone (they died).
+ *
+ * Closed field (wrapW = 0): an object that jumped more than half the world (a Wrap-edge teleport) isn't swept across
+ * the screen, it just appears at b. Open field (wrapW, wrapH = the field in su): every position moves the short way
+ * round the seam, so a wrapped object keeps gliding; the result may sit just past the seam, and the camera's view
+ * (viewSnapshot) wraps it into place.
  */
-export function lerpSnapshot(a: Float64Array, b: Float64Array, u: number, out: Float64Array, idsA?: Map<number, number>): void {
+export function lerpSnapshot(a: Float64Array, b: Float64Array, u: number, out: Float64Array, idsA?: Map<number, number>, wrapW = 0, wrapH = 0): void {
   out.set(b);
   out[SH.time] = lerp(a[SH.time], b[SH.time], u);
   out[SH.beat] = lerp(a[SH.beat], b[SH.beat], u);
@@ -141,10 +150,11 @@ export function lerpSnapshot(a: Float64Array, b: Float64Array, u: number, out: F
     if (ia === undefined) continue;
     const oa = SNAP_HEADER + ia * OBJ_STRIDE;
     if (a[oa + OF.kind] !== b[ob + OF.kind]) continue;
-    const dx = b[ob + OF.x] - a[oa + OF.x];
-    const dy = b[ob + OF.y] - a[oa + OF.y];
+    const open = wrapW > 0 && wrapH > 0;
+    const dx = open ? wrap(b[ob + OF.x] - a[oa + OF.x], wrapW) : b[ob + OF.x] - a[oa + OF.x];
+    const dy = open ? wrap(b[ob + OF.y] - a[oa + OF.y], wrapH) : b[ob + OF.y] - a[oa + OF.y];
     // Wrap-edge teleports: don't sweep across the screen.
-    if (Math.abs(dx) > wHalf || Math.abs(dy) > hHalf) continue;
+    if (!open && (Math.abs(dx) > wHalf || Math.abs(dy) > hHalf)) continue;
     out[ob + OF.x] = a[oa + OF.x] + dx * u;
     out[ob + OF.y] = a[oa + OF.y] + dy * u;
     out[ob + OF.vx] = lerp(a[oa + OF.vx], b[ob + OF.vx], u);
@@ -153,8 +163,8 @@ export function lerpSnapshot(a: Float64Array, b: Float64Array, u: number, out: F
     out[ob + OF.temperature] = lerp(a[oa + OF.temperature], b[ob + OF.temperature], u);
     const kind = b[ob + OF.kind];
     if (kind === Kind.String) {
-      out[ob + OE.string.x2] = lerp(a[oa + OE.string.x2], b[ob + OE.string.x2], u);
-      out[ob + OE.string.y2] = lerp(a[oa + OE.string.y2], b[ob + OE.string.y2], u);
+      out[ob + OE.string.x2] = open ? lerpW(a[oa + OE.string.x2], b[ob + OE.string.x2], u, wrapW) : lerp(a[oa + OE.string.x2], b[ob + OE.string.x2], u);
+      out[ob + OE.string.y2] = open ? lerpW(a[oa + OE.string.y2], b[ob + OE.string.y2], u, wrapH) : lerp(a[oa + OE.string.y2], b[ob + OE.string.y2], u);
       out[ob + OE.string.amp] = lerp(a[oa + OE.string.amp], b[ob + OE.string.amp], u);
     } else if (kind === Kind.Mass) {
       out[ob + OE.mass.glow] = lerp(a[oa + OE.mass.glow], b[ob + OE.mass.glow], u);
@@ -173,8 +183,8 @@ export function lerpSnapshot(a: Float64Array, b: Float64Array, u: number, out: F
           const pa = SNAP_POINTS_BASE + (fa + p) * 2;
           const pb = SNAP_POINTS_BASE + (fb + p) * 2;
           if (pb + 1 >= out.length || pa + 1 >= a.length) break;
-          out[pb] = lerp(a[pa], b[pb], u);
-          out[pb + 1] = lerp(a[pa + 1], b[pb + 1], u);
+          out[pb] = open ? lerpW(a[pa], b[pb], u, wrapW) : lerp(a[pa], b[pb], u);
+          out[pb + 1] = open ? lerpW(a[pa + 1], b[pb + 1], u, wrapH) : lerp(a[pa + 1], b[pb + 1], u);
         }
       }
     }

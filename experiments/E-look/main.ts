@@ -12,10 +12,11 @@
  *             swap=<chip>  swapAt=<s> (SH.video changes then: the hot swap and its boot screen)
  *             bang=0 (no automatic Crunch/Bang every 8 bars: a stable scene for the crawler)
  *             crash=<s after start> (a 2-bar Fake Crash from the next downbeat; the crawler stages its own)
+ *             cam=still|pan|zoom|home|tour (26 N1: the field open, a scripted camera; glints at the edges)
  */
 import { createChannels, toInits } from '../../src/app/channels';
 import { createRenderer } from '../../src/render/host';
-import { FakeDriver } from '../../src/render/fake-scene';
+import { FakeDriver, type FakeCamera } from '../../src/render/fake-scene';
 import { TS, TOUCH_STATE_MAX } from '../../src/core/protocol';
 import { pxToSu, worldSize } from '../../src/core/units';
 import { STYLE_PALETTES, writePalette } from '../../src/chips/video/palette';
@@ -111,6 +112,7 @@ const driver = new FakeDriver(channels, {
   corruptionStage: Number(qs.get('corrupt') ?? 0),
   dejaVuEvery: Number(qs.get('dejavu') ?? 0),
   autoBang: qs.get('bang') !== '0',
+  camera: (qs.get('cam') ?? '') as FakeCamera,
 });
 if (qs.get('grey') === '1') canvas.style.filter = 'grayscale(1)';
 (window as unknown as { __driver: unknown }).__driver = driver;
@@ -316,7 +318,7 @@ function loop(): void {
   corrupt();
   if (!channels.shared) {
     // postMessage transport: ship what the producers wrote.
-    for (const name of ['snapRender', 'reportRender', 'touchState'] as const) {
+    for (const name of ['snapRender', 'reportRender', 'touchState', 'camRender'] as const) {
       const d = channels[name].drainOutgoing();
       if (d) renderer.ingest(name, d);
     }

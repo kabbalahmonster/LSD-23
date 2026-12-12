@@ -68,6 +68,11 @@ export class Fallback2D {
   private work: OffscreenCanvas | HTMLCanvasElement;
   private wctx: Ctx2D;
   private cellPx = 16;
+  /**
+   * Drawn into the chip's picture after the chip and before Safe Light (the host's off-screen glints, 26 N1).
+   * Gets the work context and its size in pixels.
+   */
+  overlay: ((ctx: Ctx2D, w: number, h: number) => void) | null = null;
   private w = 1;
   private h = 1;
 
@@ -122,6 +127,7 @@ export class Fallback2D {
       o.fillRect(0, 0, this.w, this.h);
       return;
     }
+    this.overlay?.(this.wctx, ww, wh);
     // Safe Light, on the chip's whole picture: the last thing before present.
     const img = this.wctx.getImageData(0, 0, ww, wh);
     this.light.protect(img.data, ww, wh, dt);

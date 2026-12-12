@@ -251,6 +251,14 @@ Glyph, Prism and Silt declare `zoomSteps` 1/3, 1/2, 1, 2, 3 and no rotation. The
 
 The Bang's shockwave is centred on the screen and sized to it at every zoom. Boot screens are drawn in the Home layout. At Home every chip runs its original layout code, so the picture is unchanged.
 
+### The camera in the host, and on Nebula (N1, [26](26-navigable-space.md))
+
+**The render host** reads the camera every frame. While the field is open it moves the world into the view before any chip sees it: the snapshot (interpolated in world su first, the short way round the seam), the fired events, and the fingers (screen su ÷ zoom). The screen info then says how much world is visible, so a chip that ignores the camera still draws the view. While the field is closed nothing is touched. The host also draws the **off-screen glints** into every chip's picture, before Safe Light: a white arrowhead with a dark outline on the screen edge, pointing at each audible object outside the view, sized by its loudness (5 to 16 CSS px), growing over about 0.1 s and shrinking over 0.5 s (slower with Reduced motion; opaque with a thicker outline in High contrast). Wavefronts aren't places, so Pulses don't glint.
+
+**Nebula's fluid** covers the view plus a margin of a tenth of the view on each side, on the same grid as before, so its cost doesn't grow. Each frame the velocity, the dye and the phosphor trails are resampled from where that point of the world was last frame: light stays on the world when the camera pans, and dye that leaves the margin fades out. Zooming resamples the same way: zooming in magnifies the dye; zooming out shrinks it to the middle with fresh dark round it. Particles, lingering glows, the kick's origin, the panic sweep and the shock rings stay where they happened in the world. The Bang and the Crunch centre on the world's centre (Home), where the World puts them. Beat Rings and Pulses near the seam also show across it, each copy only where it's the nearest one, so rings never cross.
+
+**For chips** (`src/chips/video/view-anchor.ts`): `ViewAnchor` keeps a remembered position in world su (`toWorld*` when it's captured, `toView*` when it's drawn); `seamImages` lists the copies of a ring that reach the view; `seamCell` is the clip for each copy. `ShockRings.update` takes the frame's screen info as an optional fourth argument and then keeps its rings in the world itself.
+
 ### Rules for all video chips
 
 - **The same position must always mean the same place.** A touch lands where the world says it did, which is why Horizon needs an inverse mapping from touch to floor, and Copper and Horizon show faint touch guides.

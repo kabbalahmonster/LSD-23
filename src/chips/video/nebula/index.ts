@@ -9,6 +9,15 @@
  *   4. Scene: dye + phosphor, warped by the kick pump, bass wobble, the Bang's shockwave, Void lensing.
  *   5. Bloom (dual filter), then the final pass: tone map, Bang invert, tint, and Crunch.
  * The image goes into the host's target; Safe Light runs after it (the chip never sees it).
+ *
+ * The camera (26 "Picture", N1). While the field is open the fluid covers the view plus a margin (FLUID_MARGIN of the
+ * view on each side) at the SAME grid size as before, so its GPU cost is flat; it follows the camera: each frame the
+ * velocity (in the forces pass), the dye (in its advection) and the phosphor trails are resampled from where that
+ * point of the world was last frame (an affine remap: pan and zoom alike), so light stays on the world, not on the
+ * glass. Nothing comes in from outside the old extent, and dye in the margin band fades (uEdgeKeep), so dye that
+ * leaves the margin is gone. Zoom resamples the same way: zooming in magnifies the dye, zooming out shrinks it into
+ * the middle with fresh dark around it. No extra passes. While the field is closed every one of these is switched off
+ * (uOpen 0): the picture is exactly the Session 7 one.
  */
 import { RH, SH } from '../../../core/protocol';
 import { VideoChipId } from '../../../core/types';
@@ -18,6 +27,15 @@ import type { QualityProfile } from '../../../render/quality';
 import type { VideoChip, VideoChipContext, VideoChipDescriptor, VideoFrame, VideoTarget, VideoChipStats } from '../types';
 import * as S from './shaders';
 import { NebulaScene, INST_FLOATS, SPLAT_FLOATS, PARTICLE_FLOATS, INJECTORS } from './scene';
+import { ViewAnchor, seamCell } from '../view-anchor';
+
+/** The fluid's margin around the view while the field is open, as a fraction of the view on each side. */
+export const FLUID_MARGIN = 0.1;
+/** Seconds dye lingers at the very edge of the margin before it's gone (it fades in across the band). */
+const EDGE_TAU = 0.12;
+
+const wrapTo = (v: number, size: number) => ((((v + size / 2) % size) + size) % size) - size / 2;
+const IDENTITY = new Float32Array([1, 1, 0, 0]);
 
 export const NEBULA_DESCRIPTOR: VideoChipDescriptor = {
   id: VideoChipId.Nebula,
@@ -57,9 +75,36 @@ export class NebulaChip implements VideoChip {
   private ready = false;
   private w = 1;
   private h = 1;
+  /** The home screen in su (from the pixel size): the grids are sized from these, whatever the zoom. */
+  private baseW = 1;
+  private baseH = 1;
+  /** The visible world this frame (baseW / zoom). */
   private worldW = 1;
   private worldH = 1;
+  /** The fluid's extent this frame (the view, plus the margin while the field is open). */
+  private fW = 1;
+  private fH = 1;
   private fluidOn = true;
+  /** The camera, as of the last frame the fluid ran: centre, the fluid's and the view's extent. */
+  private readonly cam = new ViewAnchor();
+  private camOn = false;
+  private prevOpen = false;
+  private prevX = 0;
+  private prevY = 0;
+  private prevFW = 0;
+  private prevFH = 0;
+  private prevVW = 0;
+  private prevVH = 0;
+  /** This frame's remaps (this uv → last frame's uv): fluid extent and view; dye splat layout; world centre in view. */
+  private readonly remapF = new Float32Array([1, 1, 0, 0]);
+  private readonly remapV = new Float32Array([1, 1, 0, 0]);
+  private splatOffX = 0;
+  private splatOffY = 0;
+  private splatW = 1;
+  private splatH = 1;
+  private homeX = 0;
+  private homeY = 0;
+  private readonly cell: [number, number] = [0, 0];
 
   // GL resources
   private p!: Record<string, Program>;
@@ -226,8 +271,10 @@ export class NebulaChip implements VideoChip {
     this.w = Math.max(1, width | 0);
     this.h = Math.max(1, height | 0);
     const short = Math.min(this.w, this.h);
-    this.worldW = this.w / short;
-    this.worldH = this.h / short;
+    this.baseW = this.w / short;
+    this.baseH = this.h / short;
+    this.worldW = this.fW = this.baseW;
+    this.worldH = this.fH = this.baseH;
     if (this.ready) this.applySizes();
   }
 
@@ -235,12 +282,12 @@ export class NebulaChip implements VideoChip {
     const q = this.q;
     const short = Math.min(this.w, this.h);
     const fs = q.fluidShort;
-    this.vel.resize(Math.round(fs * this.worldW), Math.round(fs * this.worldH));
+    this.vel.resize(Math.round(fs * this.baseW), Math.round(fs * this.baseH));
     this.pressure.resize(this.vel.width, this.vel.height);
     this.div.resize(this.vel.width, this.vel.height);
     this.x0.resize(this.vel.width, this.vel.height);
     const ds = Math.min(q.dyeShort, short);
-    this.dye.resize(Math.round(ds * this.worldW), Math.round(ds * this.worldH));
+    this.dye.resize(Math.round(ds * this.baseW), Math.round(ds * this.baseH));
     this.phos.resize(this.w, this.h);
     this.light.resize(this.w, this.h);
     this.sceneT.resize(this.w, this.h);
@@ -290,6 +337,7 @@ export class NebulaChip implements VideoChip {
     }
     const frame = dtStep !== f.dt ? { ...f, dt: dtStep } : f;
 
+    this.follow(frame);
     this.scene.build(frame);
     const g = this.scene.g;
     gl.disable(gl.DEPTH_TEST);
@@ -305,6 +353,58 @@ export class NebulaChip implements VideoChip {
       this.heldValid = true;
     } else this.heldValid = false;
     void g;
+  }
+
+  /**
+   * The camera for this frame (26 N1): the visible world, the fluid's extent, and the remaps from where the fluid and
+   * the trails were last frame. Called once per drawn frame, before the fluid, so a held (stepped) frame is skipped as
+   * a whole and the next one remaps across the camera's motion since.
+   */
+  private follow(f: VideoFrame): void {
+    const A = this.cam.update(f.screen);
+    const open = A.open;
+    const z = open ? A.zoom : 1;
+    this.worldW = open ? this.baseW / z : this.baseW;
+    this.worldH = open ? this.baseH / z : this.baseH;
+    const m = open ? 1 + 2 * FLUID_MARGIN : 1;
+    this.fW = this.worldW * m;
+    this.fH = this.worldH * m;
+    // Remap whenever the field is open now or was last frame (the frame it opens or closes resamples too).
+    this.camOn = (open || this.prevOpen) && this.prevFW > 0;
+    if (this.camOn) {
+      const dx = open && this.prevOpen ? wrapTo(A.x - this.prevX, A.fieldW) : 0;
+      const dy = open && this.prevOpen ? wrapTo(A.y - this.prevY, A.fieldH) : 0;
+      const set = (r: Float32Array, w1: number, h1: number, w0: number, h0: number) => {
+        r[0] = w1 / w0;
+        r[1] = h1 / h0;
+        r[2] = 0.5 - 0.5 * r[0] + dx / w0;
+        r[3] = 0.5 - 0.5 * r[1] + dy / h0;
+      };
+      set(this.remapF, this.fW, this.fH, this.prevFW, this.prevFH);
+      set(this.remapV, this.worldW, this.worldH, this.prevVW, this.prevVH);
+      // Dye splats land in last frame's layout (the advection then carries them into this frame's).
+      this.splatOffX = dx;
+      this.splatOffY = dy;
+      this.splatW = this.prevFW;
+      this.splatH = this.prevFH;
+    } else {
+      this.remapF.set(IDENTITY);
+      this.remapV.set(IDENTITY);
+      this.splatOffX = this.splatOffY = 0;
+      this.splatW = this.fW;
+      this.splatH = this.fH;
+    }
+    // The world's centre in this frame's view (the Crunch gathers toward it).
+    this.homeX = open ? wrapTo(-A.x, A.fieldW) : 0;
+    this.homeY = open ? wrapTo(-A.y, A.fieldH) : 0;
+    seamCell(f.screen, this.cell);
+    this.prevOpen = open;
+    this.prevX = A.x;
+    this.prevY = A.y;
+    this.prevFW = this.fW;
+    this.prevFH = this.fH;
+    this.prevVW = this.worldW;
+    this.prevVH = this.worldH;
   }
 
   private blit(from: { fbo: WebGLFramebuffer; width: number; height: number }, to: { fbo: WebGLFramebuffer; width: number; height: number }): void {
@@ -336,14 +436,16 @@ export class NebulaChip implements VideoChip {
     const vh = this.vel.height;
     const tx = 1 / vw;
     const ty = 1 / vh;
-    const H = this.worldW / vw;
+    const H = this.fW / vw;
+    const cam = this.camOn ? 1 : 0;
+    const rf = this.remapF;
     gl.bindVertexArray(this.emptyVao);
 
     for (let s = 0; s < steps; s++) {
       // Field forces.
       const pf = this.p.forces.use();
       pf.tex('uVel', 0, this.vel.read.tex)
-        .f2('uWorld', this.worldW, this.worldH)
+        .f2('uWorld', this.fW, this.fH)
         .f1('uDt', dt)
         .f1('uTime', f.wall)
         .f4('uKick', g.kick[0], g.kick[1], g.kick[2], 0)
@@ -353,7 +455,12 @@ export class NebulaChip implements VideoChip {
         .f4('uPanic', g.panic[0], g.panic[1], g.panic[2], g.panic[3])
         .f1('uDamp', Math.pow(g.velocityKeep, 1 / steps))
         .tex('uDye', 1, this.dye.read.tex)
-        .f1('uGlitch', this.glitch);
+        .f1('uGlitch', this.glitch)
+        .i1('uOpen', cam)
+        .f2('uHome', this.homeX, this.homeY);
+      // The camera's remap once per frame (the second sub-step is already in this frame's layout).
+      if (s === 0) pf.f4('uRemap', rf[0], rf[1], rf[2], rf[3]);
+      else pf.f4('uRemap', 1, 1, 0, 0);
       gl.uniform4fv(pf.u('uVoids'), g.voids);
       gl.uniform1i(pf.u('uVoidN'), g.voidCount);
       this.fs(this.vel.write);
@@ -362,7 +469,7 @@ export class NebulaChip implements VideoChip {
       // Velocity splats (once per frame).
       if (s === 0 && this.scene.vel.count > 0) {
         this.vel.read.bind();
-        this.drawSplats(this.scene.vel.data, this.scene.vel.count);
+        this.drawSplats(this.scene.vel.data, this.scene.vel.count, this.fW, this.fH, 0, 0);
         gl.bindVertexArray(this.emptyVao);
       }
 
@@ -405,8 +512,9 @@ export class NebulaChip implements VideoChip {
 
       // Self-advection.
       const pa = this.p.advect.use();
-      pa.tex('uVel', 0, this.vel.read.tex).tex('uSrc', 1, this.vel.read.tex).f1('uDt', dt).f2('uWorld', this.worldW, this.worldH).f1('uDecay', 1);
+      pa.tex('uVel', 0, this.vel.read.tex).tex('uSrc', 1, this.vel.read.tex).f1('uDt', dt).f2('uWorld', this.fW, this.fH).f1('uDecay', 1);
       gl.uniform1i(pa.u('uVoidN'), 0);
+      this.advectCamera(pa, cam, dt, false);
       this.fs(this.vel.write);
       this.vel.swap();
     }
@@ -414,11 +522,12 @@ export class NebulaChip implements VideoChip {
     // Dye.
     if (this.scene.dye.count > 0) {
       this.dye.read.bind();
-      this.drawSplats(this.scene.dye.data, this.scene.dye.count);
+      this.drawSplats(this.scene.dye.data, this.scene.dye.count, this.splatW, this.splatH, this.splatOffX, this.splatOffY);
       gl.bindVertexArray(this.emptyVao);
     }
     const pa = this.p.advect.use();
-    pa.tex('uVel', 0, this.vel.read.tex).tex('uSrc', 1, this.dye.read.tex).f1('uDt', dtAll).f2('uWorld', this.worldW, this.worldH).f1('uDecay', g.dyeKeep);
+    pa.tex('uVel', 0, this.vel.read.tex).tex('uSrc', 1, this.dye.read.tex).f1('uDt', dtAll).f2('uWorld', this.fW, this.fH).f1('uDecay', g.dyeKeep);
+    this.advectCamera(pa, cam, dtAll, true);
     // Voids eat light (w = presence).
     const vv = this.voidTmp;
     vv.fill(0);
@@ -434,11 +543,20 @@ export class NebulaChip implements VideoChip {
     this.dye.swap();
   }
 
-  private drawSplats(data: Float32Array, count: number): void {
+  /** The camera's part of an advection: the remap (dye only: velocity was remapped in the forces pass), the margin fade. */
+  private advectCamera(pa: Program, cam: number, dt: number, dye: boolean): void {
+    const r = dye ? this.remapF : IDENTITY;
+    pa.i1('uOpen', cam)
+      .f4('uRemap', r[0], r[1], r[2], r[3])
+      .f1('uMarginUv', FLUID_MARGIN / (1 + 2 * FLUID_MARGIN))
+      .f1('uEdgeKeep', Math.exp(-Math.max(0, dt) / EDGE_TAU));
+  }
+
+  private drawSplats(data: Float32Array, count: number, w: number, h: number, offX: number, offY: number): void {
     const gl = this.gl;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
-    this.p.splat.use().f2('uWorld', this.worldW, this.worldH);
+    this.p.splat.use().f2('uWorld', w, h).f2('uOff', offX, offY);
     gl.bindVertexArray(this.splatVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.splatInst);
     gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * SPLAT_FLOATS), gl.DYNAMIC_DRAW);
@@ -455,7 +573,7 @@ export class NebulaChip implements VideoChip {
     gl.blendFunc(gl.ONE, gl.ONE);
     const px = this.worldH / this.h;
     const sp = this.p.shape.use();
-    sp.f2('uWorld', this.worldW, this.worldH).f1('uPx', px).f1('uTime', f.wall).f1('uSpacing', g.spacing);
+    sp.f2('uWorld', this.worldW, this.worldH).f1('uPx', px).f1('uTime', f.wall).f1('uSpacing', g.spacing).f2('uCell', this.cell[0], this.cell[1]);
     const sc = this.scene;
     gl.uniform4fv(sp.u('uInterf'), g.interf);
     gl.uniform4fv(sp.u('uVoids'), g.voids);
@@ -475,13 +593,27 @@ export class NebulaChip implements VideoChip {
         gl.bufferSubData(gl.ARRAY_BUFFER, P.dirtyLo * PARTICLE_FLOATS * 4, P.data, P.dirtyLo * PARTICLE_FLOATS, (P.dirtyHi - P.dirtyLo) * PARTICLE_FLOATS);
         P.clean();
       }
-      this.p.particle.use().f2('uWorld', this.worldW, this.worldH).f1('uTime', sc.clock).f1('uPxPerSu', this.h / this.worldH);
+      const A = this.cam;
+      this.p.particle
+        .use()
+        .f2('uWorld', this.worldW, this.worldH)
+        .f1('uTime', sc.clock)
+        .f1('uPxPerSu', this.h / this.worldH)
+        .f2('uCam', A.open ? A.x : 0, A.open ? A.y : 0)
+        .f2('uField', A.open ? A.fieldW : 0, A.open ? A.fieldH : 0);
       gl.bindVertexArray(this.partVao);
       gl.drawArrays(gl.POINTS, 0, this.partCap);
     } else P.clean();
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.emptyVao);
-    this.p.phosphor.use().tex('uPrev', 0, this.phos.read.tex).tex('uLight', 1, this.light.tex).f1('uKeep', g.phosphorKeep);
+    const rv = this.remapV;
+    this.p.phosphor
+      .use()
+      .tex('uPrev', 0, this.phos.read.tex)
+      .tex('uLight', 1, this.light.tex)
+      .f1('uKeep', g.phosphorKeep)
+      .i1('uOpen', this.camOn ? 1 : 0)
+      .f4('uRemap', rv[0], rv[1], rv[2], rv[3]);
     this.fs(this.phos.write);
     this.phos.swap();
   }
@@ -497,6 +629,7 @@ export class NebulaChip implements VideoChip {
       .tex('uPhos', 1, this.phos.read.tex)
       .tex('uVel', 2, this.vel.read.tex)
       .f2('uWorld', this.worldW, this.worldH)
+      .f2('uFluid', this.fW, this.fH)
       .f1('uTime', f.wall)
       .f1('uDyeGain', this.fluidOn ? 1 : 0)
       .f1('uPump', g.pump)
@@ -515,7 +648,7 @@ export class NebulaChip implements VideoChip {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       const sp = this.p.shape.use();
-      sp.f2('uWorld', this.worldW, this.worldH).f1('uPx', this.worldH / this.h).f1('uTime', f.wall).i1('uAnnulus', 1).f1('uSpacing', g.spacing);
+      sp.f2('uWorld', this.worldW, this.worldH).f1('uPx', this.worldH / this.h).f1('uTime', f.wall).i1('uAnnulus', 1).f1('uSpacing', g.spacing).f2('uCell', this.cell[0], this.cell[1]);
       gl.uniform4fv(sp.u('uInterf'), g.interf);
       gl.uniform4fv(sp.u('uVoids'), g.voids);
       gl.uniform1i(sp.u('uVoidN'), g.voidCount);
