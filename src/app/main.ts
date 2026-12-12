@@ -23,6 +23,7 @@ import { CARTRIDGE_FORMAT, validateCartridge, decodeShareFragment, catalogueNumb
 import { saveCartridge, loadCartridge, stashAutosaveForRollback, peekRollback, swapRollback, parkSession, unparkSession, AUTOSAVE_KEY } from '../storage/db';
 import { Gravity } from '../core/types';
 import { ShakeSensor } from './shake';
+import { Camera } from '../core/camera';
 
 const AUTOSAVE_MS = 23_000;
 const RECENT_MS = 4_000;
@@ -186,7 +187,12 @@ async function boot(): Promise<void> {
     (m) => ui && (ui.state.shakePeak = Math.round(m)),
   );
 
+  // ── The camera onto the field (26, N1): one per page. Input moves it, advances it every frame and publishes it
+  // to the Render and Sim workers (camRender, camSim) whenever it changes. Closed (Home, exactly today's world)
+  // until the player first navigates.
+  const camera = new Camera(size.w, size.h);
   const input = attachInput(canvas, channels, {
+    camera,
     oneFinger: settings.oneFinger,
     haptics: settings.haptics,
     firstTouch: () => {
@@ -289,7 +295,13 @@ async function boot(): Promise<void> {
     reducedMotion: () => effectiveReducedMotion(settings),
     chipRevision: (kind, id) => (kind === 'sound' ? soundRevision(id) : videoRevision(id)),
     chipNotes: () => chipNotes,
+    camera: () => camera,
   });
+  /**
+   * Open the field without navigating (a Cartridge saved with an open field, 26 "Data"): sends Intent.setField
+   * first, like the first navigation does. For the lead's Cartridge path; safe to call more than once.
+   */
+  const openField = (): boolean => input.nav?.openField() ?? false;
 
 
   // ── 6. Fallback transport pumps (no cross-origin isolation) ──
@@ -311,6 +323,11 @@ async function boot(): Promise<void> {
       if (ts) renderer.ingest('touchState', ts);
       const rr = channels.reportRender.drainOutgoing();
       if (rr) renderer.ingest('reportRender', rr);
+      // The camera (26, N1): the CAM record to both workers, only when it changed.
+      const cr = channels.camRender.drainOutgoing();
+      if (cr) renderer.ingest('camRender', cr);
+      const cs = channels.camSim.drainOutgoing();
+      if (cs) sim.postMessage({ type: 'camera', data: cs }, [cs.buffer]);
       renderer.ingest('clock', { i32: channels.clock.i32.slice(), f64: channels.clock.f64.slice() });
     }, 4);
   }
@@ -413,7 +430,7 @@ async function boot(): Promise<void> {
   });
 
   // Dev/test hooks (read-only views).
-  (globalThis as { __lsd?: unknown }).__lsd = { channels, renderer, get engine() { return engine; }, sim, ui, input, cartridge: buildCartridge };
+  (globalThis as { __lsd?: unknown }).__lsd = { channels, renderer, get engine() { return engine; }, sim, ui, input, cartridge: buildCartridge, camera, openField };
 }
 
 void boot();
