@@ -41,7 +41,7 @@ This gives genuine self-modification. A Tick Program is just data, so a corrupte
 | `$2000–$3FFF` | 8 KB | Sound chip patches and parameters. With two chips, each gets half. | Flicker |
 | `$4000–$5FFF` | 8 KB | Tick Programs | Rot |
 | `$6000–$6FFF` | 4 KB | **The Shared Zone:** palettes. A sound chip applies any **difference from the Clean Image** here as a timbre offset, so clean memory has no effect on sound, and legitimate palette changes don't either. | Flicker |
-| `$7000–$BFFF` | 20 KB | Video chip tables: character ROM, tiles, the Copper program, meshes, LCD drivers | Slip |
+| `$7000–$BFFF` | 20 KB | Video chip tables, installed on seat in two 10 KB banks (`$7000–$97FF`, `$9800–$BFFF`; [28](28-second-row.md)): the seated chip, or a Threshold crossing's two. Damage reaches only the seated chips' tables | Slip |
 | `$C000–$D6FF` | 5,888 B | DAC memory: 23 pages of 256 bytes. Mnemosyne's pages and Void rim memory. | Rot |
 | `$D700–$FFFF` | ~10 KB | Scratch for chip and Visitor state | Mutiny |
 

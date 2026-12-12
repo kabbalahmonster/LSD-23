@@ -144,6 +144,17 @@ The `echo` flag asks the chip for its echo behaviour ([15](15-hardware-bay.md)).
 | `crunchMap` | What low and high Crunch mean on this chip |
 | `touchGuides` | Whether it needs faint touch guides |
 
+### Working Memory: video banks
+
+The video region (`$7000–$BFFF`, [13](13-corruption.md)) holds only the seated video chip(s), in two 10 KB banks: bank 0 `$7000–$97FF`, bank 1 `$9800–$BFFF` ([28](28-second-row.md), D61). The Master ROM keeps every chip's tables (`src/chips/video/tables.ts`) and installs them on seat, into the ROM image, the Clean Image and Working Memory.
+
+| Address | Meaning |
+|---|---|
+| `$0024`, `$0025` | Bank directory: chip id + 1 in bank 0 and bank 1 (0 = empty). Written by the Sim; no Corruption reaches it |
+| `$0026` | `$B0` (the Sim manages the banks) + a bit per bank whose chip is seated. Corruption reaches only seated banks |
+
+Each chip has a **home address** in its **home bank**, where it sits when seated alone; the first row keeps its old addresses (Glyph `$7000`, Prism `$7800`, Cathode `$8800`, Copper `$9000`, Horizon `$B000`, Silt `$B800`). In a Threshold crossing whose two chips share a home bank, the second sits at the same offset in the other bank. Every chip's tables must fit one bank from their offset. A video control's address (and a Cartridge's `videoEdits`) is its home address.
+
 ## Style
 
 One record per Style. Encyclopedia values are in [14](14-style-encyclopedia.md).
@@ -215,6 +226,7 @@ A Cartridge is the **recipe for a universe**, never its audio or its damage.
 | `dimension` | Slot and overrides |
 | `macros`, `laws`, `levels`, `key`, `tempo` | Current values |
 | `patchEdits` | Changes made in the Chip panel on the seated chips, if any, as [address, byte] |
+| `videoEdits` | Video chip control edits, as [home address, byte]: written into the chip's bank wherever it's seated ([28](28-second-row.md)). Older Cartridges' absolute addresses are those home addresses |
 | `benchEdits` | Changes on chips that aren't seated, as [chip id, half-relative key, byte]. Added within format 1: an older Cartridge has none, and an older reader ignores them |
 | `matter` | Persistent objects only: Pulsars, Masses, Strings, Voids |
 | `ghosts` | Ghost list |
