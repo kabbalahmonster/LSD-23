@@ -109,6 +109,7 @@
 | D59 | **Real physics by default** (owner): a PARK law, **off by default**, so matter moves under gravity, attracts, orbits and collides from the start; Mass–Mass **annihilation** above 2.5 su/s; the Bang is a real blast with a Crunch buzz; throws leave at the finger's speed. Parking ("space is time") stays one tap away. | Owner |
 | D60 | **Stream energies** ([27](27-stream-energies.md)): Plasma (default), Fire, Lightning, Acid change a Stream's movement, its interactions with everything it touches, its sound and its look. Chosen with an ENERGY key (V on desktop) or the Inspector. | Owner |
 | D61 | **A second row of chips** ([28](28-second-row.md)): seven more sound chips (Sinew, Cantor, Moth, Velvet, Spool, Sieve, Bramble) and seven more video chips (Tally, Filament, Hall, Ridge, Strata, Press, Marquee), under the first row in the Hardware Bay. Extends D14 to 14 + 14. Target v1.2, after Navigable Space and the owner's H15 verdicts (defaults; see 28's open questions). | Owner |
+| D62 | **Every chip is a flagship** (owner, 2026-12-12): the second row starts now, alongside N1, without waiting for the H15 verdicts on the first row. Each of the fourteen new chips is built to the flagship bar in [28](28-second-row.md) §"The flagship bar", one specialist per chip. H15 stays the owner's verdict per chip; nothing is marked passed for them. Supersedes D61's timing and 28's open questions 1 and 2. | Owner |
 
 ## Accepted risks
 
