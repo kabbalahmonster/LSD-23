@@ -239,6 +239,7 @@ export class Glyph2D {
   private small: OffscreenCanvas | HTMLCanvasElement;
   private sc: Ctx2D;
   private img: ImageData | null = null;
+  private readonly where = { left: 0, top: 0, px: 0 };
 
   constructor() {
     this.small = makeCanvas(1, 1);
@@ -277,11 +278,21 @@ export class Glyph2D {
       this.sc.putImageData(this.img, 0, 0);
     }
     if (!this.img) return false;
-    const cellPx = Math.min(w, h) / 23;
-    const dw = P.raster.cols * cellPx;
-    const dh = P.raster.rows * cellPx;
-    const dx = (w - dw) / 2;
-    const dy = (h - dh) / 2;
+    let cellPx = Math.min(w, h) / 23;
+    let dw = P.raster.cols * cellPx;
+    let dh = P.raster.rows * cellPx;
+    let dx = (w - dw) / 2;
+    let dy = (h - dh) / 2;
+    const lat = P.raster.lat;
+    if (!lat.home) {
+      // The camera (26, N1): the same placement as the GPU chip (cells 1, 2 or 3 × Home, world-anchored grid).
+      const at = lat.place(w, h, this.where);
+      cellPx = at.px;
+      dw = P.raster.cols * cellPx;
+      dh = P.raster.rows * cellPx;
+      dx = at.left;
+      dy = at.top;
+    }
     o.globalCompositeOperation = 'source-over';
     o.globalAlpha = 1;
     o.fillStyle = '#000';

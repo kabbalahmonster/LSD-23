@@ -29,7 +29,8 @@
 import { VState, Visitor } from '../../../visitors/types';
 import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE } from '../../../core/protocol';
 import { Kind, Flag, Role } from '../../../core/types';
-import type { VideoFrame } from '../types';
+import type { VideoFrame, ScreenInfo } from '../types';
+import { PixelLattice, ShockFollow, followPoints, shiftGrid } from '../pixel-camera';
 import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { ShockRings } from '../shock';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
@@ -164,10 +165,13 @@ export class GlyphRaster {
 
   /** Annihilation shock rings (22 §Collisions): a ring of stars with a dotted wake. */
   readonly shock = new ShockRings();
+  /** The camera (26, N1): cells at whole-number sizes on a world-anchored grid (pixel-camera.ts). */
+  readonly lat = new PixelLattice(GLYPH_CELLS);
+  private readonly shockFollow = new ShockFollow();
   cols = 1;
   rows = 1;
-  /** Cell size in su (1/23), and the world position of the grid's top-left corner. */
-  readonly cell = 1 / GLYPH_CELLS;
+  /** Cell size in view su (1/23 at Home), and the view position of the grid's top-left corner. */
+  cell = 1 / GLYPH_CELLS;
   x0 = 0;
   yTop = 0;
   code = new Uint8Array(1);
@@ -217,9 +221,44 @@ export class GlyphRaster {
   resize(worldW: number, worldH: number): void {
     const cols = Math.max(1, Math.ceil(worldW * GLYPH_CELLS - 1e-6));
     const rows = Math.max(1, Math.ceil(worldH * GLYPH_CELLS - 1e-6));
+    this.cell = 1 / GLYPH_CELLS;
     this.x0 = (-cols * this.cell) / 2;
     this.yTop = (rows * this.cell) / 2;
-    if (cols === this.cols && rows === this.rows) return;
+    this.alloc(cols, rows);
+  }
+
+  /**
+   * Lay the grid for this frame's screen and camera (26, N1). At Home: exactly `resize`. Away from it: cells are
+   * 1, 2 or 3 times their Home size on a grid fixed to the world, and the phosphor, the particles, the panic sweep
+   * and the shock rings move with the world.
+   */
+  place(sc: ScreenInfo): void {
+    const L = this.lat;
+    L.update(sc);
+    followPoints(this.parts, PARTICLE_CAP, PART, L.dx, L.dy);
+    this.panicX -= L.dx;
+    this.panicY -= L.dy;
+    if (L.home) {
+      this.resize(sc.worldW, sc.worldH);
+      return;
+    }
+    this.cell = 1 / L.k;
+    this.x0 = L.x0;
+    this.yTop = L.yTop;
+    if (!this.alloc(L.w, L.h) && L.kept && (L.shiftX !== 0 || L.shiftY !== 0)) {
+      const w = this.cols;
+      const h = this.rows;
+      shiftGrid(this.code, w, h, L.shiftX, L.shiftY, CH.space);
+      shiftGrid(this.ink, w, h, L.shiftX, L.shiftY);
+      shiftGrid(this.paper, w, h, L.shiftX, L.shiftY);
+      shiftGrid(this.inkI, w, h, L.shiftX, L.shiftY);
+      shiftGrid(this.paperI, w, h, L.shiftX, L.shiftY);
+    }
+  }
+
+  /** (Re)allocate the cell arrays for cols × rows; false if they were already that size. */
+  private alloc(cols: number, rows: number): boolean {
+    if (cols === this.cols && rows === this.rows) return false;
     this.cols = cols;
     this.rows = rows;
     const n = cols * rows;
@@ -232,6 +271,7 @@ export class GlyphRaster {
     this.stamp = new Uint32Array(n);
     this.lock = new Uint8Array(n);
     this.rowShift = new Float32Array(rows);
+    return true;
   }
 
   /** Cell column / row of a world position (may be out of range). */
@@ -383,7 +423,7 @@ export class GlyphRaster {
   // ───────────────────────── build ─────────────────────────
 
   build(f: VideoFrame): void {
-    this.resize(f.screen.worldW, f.screen.worldH);
+    this.place(f.screen);
     this.wall = f.wall;
     this.frameNo = (this.frameNo + 1) >>> 0 || 1;
     this.clashes = 0;
@@ -455,6 +495,7 @@ export class GlyphRaster {
     // Events whose sound has landed.
     this.events(f, n);
     this.shock.update(f.fired, f.wall, f.reducedMotion);
+    this.shockFollow.apply(this.shock, this.lat.dx, this.lat.dy);
 
     // Kick → whole rows shift (a speaker-cone shove in text mode), bass → row wobble.
     const kickT = Math.max(rep ? rep[RH.lastKickTime] : -1, f.hasWorld ? s[SH.lastKickTime] : -1);
@@ -522,8 +563,10 @@ export class GlyphRaster {
     // Bang shockwave.
     if (bAge >= 0 && bAge < 1.8) {
       const fade = Math.pow(1 - bAge / 1.8, 2);
-      this.ring(0, 0, bAge * 1.45, GP.white, (f.safeLight ? 0.9 : 1.3) * fade, 'heavy');
-      this.ring(0, 0, bAge * 1.45 * 0.82, GP.kind + Kind.Pulse, 0.7 * fade, 'line');
+      // Centred on the screen and sized to it at any zoom (viewScale is 1 at Home).
+      const vs = this.lat.viewScale;
+      this.ring(0, 0, bAge * 1.45 * vs, GP.white, (f.safeLight ? 0.9 : 1.3) * fade, 'heavy');
+      this.ring(0, 0, bAge * 1.45 * 0.82 * vs, GP.kind + Kind.Pulse, 0.7 * fade, 'line');
       if (g.invert > 0.02) for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) this.paperAt(c, r, GP.accent, g.invert);
     }
 
@@ -1012,7 +1055,7 @@ export class GlyphRaster {
         case Evt.bang:
           if (this.wall > this.bangWall + 0.5) {
             this.bangWall = this.wall;
-            for (let k = 0; k < 7; k++) this.burst(0, 0, 18, 1.2, GP.kind + k, 1.2, 1.3);
+            for (let k = 0; k < 7; k++) this.burst(0, 0, 18, 1.2 * this.lat.viewScale, GP.kind + k, 1.2, 1.3);
           }
           break;
         case Evt.panicSweep:
@@ -1030,7 +1073,7 @@ export class GlyphRaster {
       const age = (f.sample - bt) / (f.sampleRate || 48000);
       if (age >= 0 && age < 2 && this.wall - age > this.bangWall + 0.5) {
         this.bangWall = this.wall - age;
-        for (let k = 0; k < 7; k++) this.burst(0, 0, 18, 1.2, GP.kind + k, 1.2, 1.3);
+        for (let k = 0; k < 7; k++) this.burst(0, 0, 18, 1.2 * this.lat.viewScale, GP.kind + k, 1.2, 1.3);
       }
     }
   }

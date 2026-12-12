@@ -16,6 +16,7 @@ import type { VideoChip, VideoChipContext, VideoChipDescriptor, VideoFrame, Vide
 import { PrismPPU, PRISM_SHORT, SPRITES_PER_LINE } from './ppu';
 import { PRISM_ATLAS_BASE, PRISM_ATLAS_BYTES, atlasDamage } from './patterns';
 import { PRISM_FS } from './shaders';
+import { PIXEL_CAMERA } from '../pixel-camera';
 
 export const PRISM_DESCRIPTOR: VideoChipDescriptor = {
   id: VideoChipId.Prism,
@@ -39,6 +40,7 @@ export const PRISM_DESCRIPTOR: VideoChipDescriptor = {
   },
   touchGuides: false,
   gpu: 'low',
+  camera: PIXEL_CAMERA,
 };
 
 function bootLines(atlasOk: boolean): string[] {
@@ -62,6 +64,7 @@ export class PrismChip implements VideoChip {
   private scan = 0.18;
   private mask = 0;
   private lastStep = -1;
+  private readonly where = { left: 0, top: 0, px: 0 };
 
   init(ctx: VideoChipContext, quality: QualityProfile): void {
     const gl = ctx.gl;
@@ -125,7 +128,7 @@ export class PrismChip implements VideoChip {
     if (!this.ready) return;
     this.ppu.boot(f, u, bootLines(atlasDamage(this.ppu.atlasRaw) === 0));
     this.upload();
-    this.draw(target, this.glow * 0.8);
+    this.draw(target, this.glow * 0.8, false);
   }
 
   private upload(): void {
@@ -144,7 +147,7 @@ export class PrismChip implements VideoChip {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   }
 
-  private draw(target: VideoTarget, glow: number): void {
+  private draw(target: VideoTarget, glow: number, cam = true): void {
     const gl = this.gl;
     const P = this.ppu;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
@@ -152,12 +155,21 @@ export class PrismChip implements VideoChip {
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.vao);
     // Short side = 1 su = 224 picture lines; the picture is centred, so a position always means the same place.
-    const scale = Math.min(target.width, target.height) / PRISM_SHORT;
+    let scale = Math.min(target.width, target.height) / PRISM_SHORT;
+    let offX = (target.width - P.W * scale) / 2;
+    let offY = (target.height - P.H * scale) / 2;
+    if (cam && !P.lat.home) {
+      // The camera (26, N1): picture pixels 1, 2 or 3 times their Home size, on the world-anchored lattice.
+      const w = P.lat.place(target.width, target.height, this.where);
+      scale = w.px;
+      offX = w.left;
+      offY = w.top;
+    }
     const p = this.prog!.use();
     p.tex('uIdx', 0, this.tIdx).tex('uPal', 1, this.tPal);
     p.f2('uRes', target.width, target.height)
       .f2('uSrc', P.W, P.H)
-      .f2('uOff', (target.width - P.W * scale) / 2, (target.height - P.H * scale) / 2)
+      .f2('uOff', offX, offY)
       .f1('uScale', scale)
       .f1('uScan', scale >= 2.5 ? this.scan : this.scan * 0.4)
       .f1('uGlow', glow)
