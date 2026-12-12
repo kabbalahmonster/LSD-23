@@ -11,13 +11,17 @@
  * (17: panels stay readable on all chips).
  */
 import { CHAR_ROM, GLYPH_COUNT } from '../../../ui/font/charrom';
+import { VideoChipId } from '../../../core/types';
+import { claimVideoBank, videoTableAt } from '../../../memory/video-banks';
 
+/** Home address (bank 0; 28 video banks): where the ROM sits when Glyph is seated alone. */
 export const GLYPH_ROM_BASE = 0x7000;
 export const GLYPH_ROM_BYTES = GLYPH_COUNT * 8;
 
-/** ROM installer (register in src/app/rom.ts): copies the character ROM to $7000. */
-export function installGlyphRom(rom: Uint8Array): void {
-  rom.set(CHAR_ROM, GLYPH_ROM_BASE);
+/** Table installer (src/chips/video/tables.ts): copies the character ROM to `at` (its home, $7000) and claims that bank. */
+export function installGlyphRom(rom: Uint8Array, at: number = GLYPH_ROM_BASE): void {
+  rom.set(CHAR_ROM, at);
+  claimVideoBank(rom, VideoChipId.Glyph, at);
 }
 
 /**
@@ -28,12 +32,13 @@ export function installGlyphRom(rom: Uint8Array): void {
 export function readGlyphRom(mem: Uint8Array | null, out: Uint8Array): boolean {
   let src: Uint8Array = CHAR_ROM;
   let o = 0;
-  if (mem && mem.length >= GLYPH_ROM_BASE + GLYPH_ROM_BYTES) {
-    // "Installed" = anything non-zero in the region. Corruption flips bits; it never blanks 2 KB.
-    for (let i = GLYPH_ROM_BASE; i < GLYPH_ROM_BASE + GLYPH_ROM_BYTES; i += 7) {
+  const at = videoTableAt(mem, VideoChipId.Glyph, GLYPH_ROM_BASE);
+  if (mem && at >= 0 && mem.length >= at + GLYPH_ROM_BYTES) {
+    // "Installed" = in a bank, and anything non-zero there. Corruption flips bits; it never blanks 2 KB.
+    for (let i = at; i < at + GLYPH_ROM_BYTES; i += 7) {
       if (mem[i] !== 0) {
         src = mem;
-        o = GLYPH_ROM_BASE;
+        o = at;
         break;
       }
     }

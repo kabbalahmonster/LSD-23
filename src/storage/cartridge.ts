@@ -7,8 +7,8 @@
  */
 import { Intent } from '../core/protocol';
 import { Kind, LIMITS, ENERGY_COUNT } from '../core/types';
-import { isChipEditable, isChipKey, isVideoEditable, MAX_CHIP_EDITS, type BenchEdit } from '../memory/chip-edits';
-import { MAX_VIDEO_EDITS } from '../chips/video/controls';
+import { isChipEditable, isChipKey, MAX_CHIP_EDITS, type BenchEdit } from '../memory/chip-edits';
+import { MAX_VIDEO_EDITS, videoControlFromCartridge } from '../chips/video/controls';
 import { PARK_DEFAULT } from '../memory/tables';
 import { BPM_MIN, BPM_MAX } from '../governor/tables';
 import { FIELD_TILES, ZOOM_MAX, ZOOM_MIN } from '../core/camera';
@@ -121,7 +121,7 @@ export interface Cartridge {
   patchEdits: Array<[number, number]>; // [address, byte] legitimate Chip-panel edits (a sound chip's own tables only: see memory/chip-edits)
   /** Edits on chips that aren't seated, [chip id, half-relative key, byte]. Added within format 1: an older Cartridge has none. */
   benchEdits: BenchEdit[];
-  /** Video chip control edits (D55: Cathode's phosphor and scope), [address, byte]. Added within format 1: an older Cartridge has none. */
+  /** Video chip control edits (D55: Cathode's phosphor and scope), [home address, byte] (28: where the byte sits when the chip is in its home bank). Added within format 1: an older Cartridge has none. */
   videoEdits: Array<[number, number]>;
   matter: CartridgeObject[];
   ghosts: CartridgeGhost[];
@@ -270,10 +270,11 @@ export function validateCartridge(raw: unknown): Cartridge {
   const videoEdits: Array<[number, number]> = [];
   const videoSeen = new Set<number>();
   for (const e of arr(r.videoEdits).slice(0, 64)) {
-    // Only a video control's own byte, once each (the first wins); anything else is dropped.
+    // Only a video control's own byte, once each (the first wins); anything else is dropped. The address is the
+    // control's home address (28 video banks); an older Cartridge's absolute address translates to it.
     const a = arr(e);
-    const addr = a[0] as number;
-    if (videoEdits.length >= MAX_VIDEO_EDITS || !isVideoEditable(addr) || videoSeen.has(addr) || !Number.isFinite(a[1])) continue;
+    const addr = videoControlFromCartridge(a[0] as number);
+    if (videoEdits.length >= MAX_VIDEO_EDITS || addr < 0 || videoSeen.has(addr) || !Number.isFinite(a[1])) continue;
     videoSeen.add(addr);
     videoEdits.push([addr, Math.max(0, Math.min(255, Math.round(a[1] as number)))]);
   }

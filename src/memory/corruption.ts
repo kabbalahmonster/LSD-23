@@ -43,7 +43,7 @@
 import { Evt, RH, SH } from '../core/protocol';
 import type { FlashWriter } from '../core/sim-contract';
 import type { Transport } from '../core/transport';
-import { HDR, MEM_SIZE, PATCH_A, PATCH_B, PALETTE_BASE, PALETTE_BYTES, PALETTE_COLOURS, PROGRAM_BASE, PROGRAM_SLOT_BYTES, STYLE_A, STYLE_B, DAC_BASE, DAC_PAGE, DAC_PAGES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from './map';
+import { HDR, VIDEO_BANKS_MANAGED, MEM_SIZE, PATCH_A, PATCH_B, PALETTE_BASE, PALETTE_BYTES, PALETTE_COLOURS, PROGRAM_BASE, PROGRAM_SLOT_BYTES, STYLE_A, STYLE_B, DAC_BASE, DAC_PAGE, DAC_PAGES, SCRATCH_SHARED_DELTA, SCRATCH_SHARED_DELTA_BYTES } from './map';
 import { L, LAWS_BASE } from './tables';
 import { ENERGY_BASE, ENERGY_END } from './energies';
 import { decUnit } from './decode';
@@ -53,6 +53,7 @@ import { SocketOp } from '../audio/ids';
 import type { RequestWriter } from '../core/sim-contract';
 import { KEEPER_PROGRAM_SLOTS } from './tick-machine';
 import { Effect, FAULT_FOR_EFFECT, SELF_FAULT_ADDR, type EffectId } from './corruption-faults';
+import { videoMemoryIn } from '../data/cross-bus';
 
 export { Effect, EFFECT_NAMES, FAULT_CODES, faultMessage, readFault } from './corruption-faults';
 
@@ -181,6 +182,7 @@ export const Z = { patches: 0, shared: 1, video: 2, clock: 3, dac: 4, programs: 
 export const ZONES: readonly Zone[] = [
   zone('patches', [[PATCH_A, PATCH_B + 0x1000]], 1, LL.Locked, 4),
   zone('shared', [[PALETTE_BASE, PALETTE_BASE + PALETTE_COLOURS * PALETTE_BYTES]], 1, LL.Locked, 2),
+  // The whole video region is its outer bound; damage lands only in the seated chips' tables in their banks (28, `videoReach`).
   zone('video', [[0x7000, 0xc000]], 2, LL.Locked, 1),
   zone('clock', [[HDR.tickDivider, HDR.tickDivider + 1], [HDR.videoGlitch, HDR.videoGlitch + 1]], 2, LL.Groove, 0.25),
   zone('dac', [[DAC_BASE, DAC_BASE + DAC_PAGES * DAC_PAGE]], 3, LL.Locked, 1, false),
@@ -211,6 +213,7 @@ export const NEVER_DAMAGED: readonly (readonly [number, number])[] = [
   [HDR.magic, HDR.magic + 4],
   [HDR.corruptionStage, HDR.corruptionStage + 1],
   [HDR.chipCount, HDR.splitA + 1],
+  [HDR.videoBank, HDR.videoSeated + 1],
   [L.leash, L.strangeness + 1],
   [L.time, L.time + 1],
   [G.beatsPerBar, G.bpm + 1],
@@ -272,6 +275,11 @@ export class CorruptionEngine {
   private healAcc = 0;
   private tableAddr = 0;
   private tableLen = 1;
+  /** The seated video chips' table ranges this hit (28): up to one per bank, from the Clean Image's directory. */
+  private readonly vStart = new Int32Array(2);
+  private readonly vEnd = new Int32Array(2);
+  private vCount = 0;
+  private vSize = 0;
 
   // ── Fake Crash ──
   /** Sample times of the scheduled (or running) Fake Crash, 0 when there is none. */
@@ -547,6 +555,8 @@ export class CorruptionEngine {
   private hit(stage: number, leash: number, t: number): number {
     const zw = this.zoneW;
     for (let i = 0; i < ZONES.length; i++) zw[i] = zoneInReach(ZONES[i], stage, leash) ? ZONES[i].weight : 0;
+    // Video damage reaches only a seated chip's tables (28): no seated tables (Nebula), no video damage.
+    if (zw[Z.video] > 0 && this.videoReach() === 0) zw[Z.video] = 0;
     const ew = this.effW;
     const w = EFFECT_WEIGHTS[Math.min(5, stage)];
     let total = 0;
@@ -710,9 +720,45 @@ export class CorruptionEngine {
     for (let i = 0; i < ZONES.length; i++) {
       if (healing && !ZONES[i].heals) continue;
       r -= zw[i];
-      if (r < 0 && zw[i] > 0) return this.addrIn(ZONES[i], this.int(ZONES[i].size));
+      if (r < 0 && zw[i] > 0) return i === Z.video ? this.videoAddr(this.int(ZONES[i].size)) : this.addrIn(ZONES[i], this.int(ZONES[i].size));
     }
     return -1;
+  }
+
+  /**
+   * The seated video chips' table ranges (28 video banks), read from the Clean Image's bank directory (never live
+   * memory, so damage can't widen its own reach). Returns their total size.
+   */
+  private videoReach(): number {
+    const c = this.clean;
+    // Unmanaged memory (no Sim seating chips: a bare engine in a test) has no seated video tables.
+    const seated = (c[HDR.videoSeated] & 0xf0) === VIDEO_BANKS_MANAGED ? c[HDR.videoSeated] : 0;
+    let n = 0;
+    let size = 0;
+    for (let b = 0 as 0 | 1; b < 2; b = (b + 1) as 0 | 1) {
+      const tag = c[HDR.videoBank + b];
+      if (!(seated & (1 << b)) || tag === 0) continue;
+      const r = videoMemoryIn(tag - 1, b);
+      if (!r) continue;
+      this.vStart[n] = r[0];
+      this.vEnd[n] = r[1];
+      size += r[1] - r[0];
+      n++;
+    }
+    this.vCount = n;
+    this.vSize = size;
+    return size;
+  }
+
+  /** The byte at `off` (any non-negative number, wrapped) across the seated video ranges. Call after `videoReach`. */
+  private videoAddr(off: number): number {
+    let o = off % Math.max(1, this.vSize);
+    for (let k = 0; k < this.vCount; k++) {
+      const len = this.vEnd[k] - this.vStart[k];
+      if (o < len) return this.vStart[k] + o;
+      o -= len;
+    }
+    return this.vStart[0];
   }
 
   /** A table window for Table Scramble: a patch (64 B), a palette (96 B), a video row (64 B), a scale (Feral). */
@@ -734,8 +780,12 @@ export class CorruptionEngine {
       this.tableAddr = PALETTE_BASE + this.int(PALETTE_COLOURS) * PALETTE_BYTES;
       this.tableLen = PALETTE_BYTES;
     } else if (k === 2) {
-      this.tableAddr = 0x7000 + this.int(0x5000 / 64) * 64;
-      this.tableLen = 64;
+      // A 64-byte row of a seated chip's table (28), cut short at the table's end.
+      const a = this.videoAddr(this.int(0x5000 / 64) * 64);
+      let end = a + 64;
+      for (let q = 0; q < this.vCount; q++) if (a >= this.vStart[q] && a < this.vEnd[q]) end = Math.min(end, this.vEnd[q]);
+      this.tableAddr = a;
+      this.tableLen = Math.max(1, end - a);
     } else if (k === 3) {
       this.tableAddr = G.scales + 1 + this.int(9) * SCALE_SLOT;
       this.tableLen = SCALE_SLOT - 1;

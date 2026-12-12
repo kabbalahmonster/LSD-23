@@ -26,7 +26,10 @@
  * Every byte value decodes to something valid, so the decoder is safe for all 256 values.
  */
 import { PAL } from '../palette';
+import { VideoChipId } from '../../../core/types';
+import { claimVideoBank, videoTableAt } from '../../../memory/video-banks';
 
+/** Home address (bank 0; 28 video banks): where the program sits when Copper is seated alone. */
 export const COPPER_BASE = 0x9000;
 export const COPPER_BYTES = 0x500;
 
@@ -157,9 +160,10 @@ export function cleanCopperProgram(): Uint8Array {
 
 const CLEAN = cleanCopperProgram();
 
-/** ROM installer (register in src/app/rom.ts): copies the clean program to $9000. */
-export function installCopperProgram(rom: Uint8Array): void {
-  rom.set(CLEAN, COPPER_BASE);
+/** Table installer (src/chips/video/tables.ts): copies the clean program to `at` (its home, $9000) and claims that bank. */
+export function installCopperProgram(rom: Uint8Array, at: number = COPPER_BASE): void {
+  rom.set(CLEAN, at);
+  claimVideoBank(rom, VideoChipId.Copper, at);
 }
 
 export function newCopperProgram(): CopperProgram {
@@ -192,8 +196,8 @@ export function newCopperProgram(): CopperProgram {
 }
 
 /** True if the program region holds anything (nothing installed = all zero; damage never blanks it). */
-function installed(mem: Uint8Array): boolean {
-  for (let i = COPPER_BASE; i < COPPER_BASE + 0x100; i += 3) if (mem[i] !== 0) return true;
+function installed(mem: Uint8Array, at: number): boolean {
+  for (let i = at; i < at + 0x100; i += 3) if (mem[i] !== 0) return true;
   return false;
 }
 
@@ -202,11 +206,12 @@ function installed(mem: Uint8Array): boolean {
  * exists or while the region is blank). Safe for any bytes. Allocation-free.
  */
 export function readCopperProgram(mem: Uint8Array | null, p: CopperProgram): void {
-  if (mem && mem.length >= COPPER_BASE + COPPER_BYTES && installed(mem)) {
-    decode(mem, COPPER_BASE, p);
+  const at = videoTableAt(mem, VideoChipId.Copper, COPPER_BASE);
+  if (mem && at >= 0 && mem.length >= at + COPPER_BYTES && installed(mem, at)) {
+    decode(mem, at, p);
     p.fromMemory = true;
     let d = 0;
-    for (let i = 0; i < COPPER_BYTES; i++) if (mem[COPPER_BASE + i] !== CLEAN[i]) d++;
+    for (let i = 0; i < COPPER_BYTES; i++) if (mem[at + i] !== CLEAN[i]) d++;
     p.damage = d;
   } else {
     decode(CLEAN, 0, p);
