@@ -2,7 +2,7 @@
 
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
-DOC NO.     LSD-OG-0023               REV   23 (of 11)
+DOC NO.     LSD-OG-0023               REV   23 (of 12)
 MATCHES     build 0.1.0, build/s8    (Phase 4, built)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
@@ -446,7 +446,9 @@ It reads IN FLIGHT STEP n as it goes, or NO PLAN FILED if there isn't one. Swing
 
 Brace yourself. This is my favourite one.
 
-**The Hardware Bay.** Three sockets: **SOUND A, SOUND B, VIDEO.** **Tap a socket, then tap a chip in the tray below.** It seats on the next downbeat (SEATING ON THE DOWNBEAT), with a clunk and a boot screen, and play carries on. The tray lists every chip by three letters. All seven sound chips are in stock: **HAL, SPA, TIN, MNE, MAR, PSA, DST.** All seven video chips are in stock as well: **NEB, PRI, CAT, GLY, COP, HOR, SIL.** That's the whole catalogue. I signed for every one of them (Section 9). A chip can't sit in both sound sockets, so the one that's already in the other reads IN THE OTHER SOCKET.
+**The Hardware Bay.** Three sockets: **SOUND A, SOUND B, VIDEO.** **Tap a socket, then tap a chip in the tray below.** It seats on the next downbeat (SEATING ON THE DOWNBEAT), with a clunk and a boot screen, and play carries on. The tray lists every chip by three letters. All seven sound chips are in stock: **HAL, SPA, TIN, MNE, MAR, PSA, DST.** All seven video chips are in stock as well: **NEB, PRI, CAT, GLY, COP, HOR, SIL.** I signed for every one of them (Section 9). That's row **I** of the tray. A chip can't sit in both sound sockets, so the one that's already in the other reads IN THE OTHER SOCKET.
+
+**Under it is row II: seven more sockets for each kind, with nothing fitted yet.** Sound: **SIN, CAN, MOT, VEL, SPO, SVE, BRA.** Video: **TAL, FIL, HLL, RID, STR, PRS, MRQ.** Each is drawn as an outline. Tap one to read its name and part number. It reads NOT FABRICATED, it won't seat, and it has no datasheet. I found the row in the drawer under the first one. The catalogue page for it is a photocopy, with the part numbers written in by hand. On a narrow phone, each row slides sideways.
 
 **To move the two sound chips between sockets: press Swap, or drag one sound socket's chip onto the other socket.** Swap appears beside Pin once both sound sockets are seated. Both chips change places on the next downbeat, with a clunk and a boot screen. Each chip takes its own share of the 23 and its pin with it, so HAL 16 + SPA 7 becomes SPA 7 + HAL 16. Halfway through a Threshold crossing, the pips carry on walking from where they are. On a touch screen, a drag up or down from a socket scrolls the panel instead.
 
@@ -1634,5 +1636,6 @@ It's enough for a kick.
 | 23 (of 9) | 0.1.0, build/s7 | SPEED OF LIGHT now goes from 20 to 330 BPM (Section 7), in ones up to 219 and twos above. |
 | 23 (of 10) | 0.1.0, build/s7 | Annihilation now has a ring of its own on every video chip, in each chip's own way, gentler with Reduced motion (Section 5). Dust's Bang no longer gets turned down with the clouds: it lands bigger than a downbeat, as on every other chip (Section 9). |
 | 23 (of 11) | 0.1.0, build/s7 | The Inspector's SNAP blip goes up when SNAP comes on and down when it goes off; it used to play the same note both ways (Section 6). |
+| 23 (of 12) | 0.1.0, build/s8 | The Hardware Bay's tray has a second row, II, under the first: seven sound and seven video sockets drawn as outlines, NOT FABRICATED, not seatable, with no datasheet. Each row slides sideways on a narrow phone (Section 7). |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*

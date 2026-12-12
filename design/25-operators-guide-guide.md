@@ -277,6 +277,7 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Halcyon + Prism Cross-Bus | 7, 9 | `src/data/cross-bus.ts` (`PALETTE_MIRRORS`), `src/chips/video/prism/mirror.ts` | 067f89e |
 | X-Ray NOTE row | 7, 11, 15 | `src/storage/chip-versions.ts`, `src/ui/xray/index.ts` | 13cf216 |
 | Hardware Bay video stock (all seven in the tray) | 7, 9 | `src/app/chips.ts` (`BUILT_CHIPS`), `src/ui/bay.ts` (`VIDEO_CHIPS`, `chipAbbr`), `src/ui/panels/ChipPanel.svelte` (NOT FABRICATED) | d8afffa |
+| Hardware Bay row II (28): fourteen outlines, NOT FABRICATED, no datasheet; rows slide sideways on a phone | 7 | `src/ui/bay.ts` (`trayRows`, the second-row catalogue), `src/data/dimensions/index.ts` (`SECOND_ROW_BUILT`), `src/ui/panels/ChipPanel.svelte` (`.trow`, `.unfit`) | build/s8 |
 | Nebula | 9, 15 | `src/chips/video/nebula/`, `src/ui/bay.ts`, [17](17-video-chips.md) | d8afffa |
 | Glyph | 9 | `src/chips/video/glyph/`, `src/ui/bay.ts`, [17](17-video-chips.md) | f7e7edb |
 | Prism | 8, 9, 15, 16 | `src/chips/video/prism/`, `src/ui/bay.ts`, [17](17-video-chips.md) | 067f89e (stock lines d8afffa) |
