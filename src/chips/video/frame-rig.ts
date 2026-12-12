@@ -2,11 +2,16 @@
  * Test and screenshot helper (not shipped: only tests import it): drives a scripted FakeScene into VideoFrames at a
  * fixed frame rate, the same way the render host does (snapshot, report, voices, fired events), and builds frames
  * holding exactly the objects a test asks for.
+ *
+ * With a scripted camera (FakeSceneOptions.camera, 26 N1) it does what the host does with the CAM record: the world
+ * snapshot (kept in `world`) and the fired events go into the camera's view, and the screen info says how much world
+ * is visible. Without one, nothing changes.
  */
 import { SNAP_SIZE, REPORT_SIZE, EVT_SLOT, EF, SH, OF, RH, VF, SNAP_HEADER, OBJ_STRIDE, REPORT_VOICES_BASE, REPORT_VOICE_STRIDE } from '../../core/protocol';
 import { FakeScene, type FakeSceneOptions } from '../../render/fake-scene';
 import { VoiceMap } from '../../render/events';
 import { profileFor } from '../../render/quality';
+import { HostCamera } from '../../render/camera-host';
 import { newPalette } from './palette';
 import type { VideoFrame } from './types';
 
@@ -22,6 +27,9 @@ export class FrameRig {
   palette = newPalette();
   t: number;
   wall = 0;
+  /** The world snapshot (world su) when a camera is scripted; `snap` is then the view. */
+  world = new Float64Array(SNAP_SIZE);
+  readonly cam = new HostCamera();
   constructor(
     opts: Partial<FakeSceneOptions> = {},
     t0 = 6.2,
@@ -36,7 +44,10 @@ export class FrameRig {
     const t0 = this.t;
     this.t += dt * SR;
     this.wall += dt;
-    this.scene.writeSnapshot(this.t, this.snap);
+    const camOn = !!this.scene.o.camera;
+    if (camOn) this.cam.set(this.scene.cameraAt(this.t, { ...this.cam.cam }));
+    this.scene.writeSnapshot(this.t, camOn ? this.world : this.snap);
+    if (camOn) this.cam.snapshot(this.world, this.snap);
     this.scene.writeReport(this.t, this.rep);
     this.voices.update(this.rep);
     let n = 0;
@@ -55,7 +66,10 @@ export class FrameRig {
       d[o + EF.a] = a;
       d[o + EF.b] = b;
     });
+    if (camOn) this.cam.events(this.fired, n);
     const short = this.short;
+    const screen = { pxW: Math.round(short * this.worldW), pxH: Math.round(short * this.worldH), worldW: this.worldW, worldH: this.worldH, pxPerSu: short, cssPerSu: short };
+    if (camOn) this.cam.screen(screen);
     return {
       sample: this.t,
       time: this.t / SR,
@@ -71,7 +85,7 @@ export class FrameRig {
       firstTouch: { active: false, x: 0, y: 0, age: 0 },
       touched: true,
       palette: this.palette,
-      screen: { pxW: Math.round(short * this.worldW), pxH: Math.round(short * this.worldH), worldW: this.worldW, worldH: this.worldH, pxPerSu: short, cssPerSu: short },
+      screen,
       crunch: 0.3,
       quality: profileFor(1),
       safeLight: true,

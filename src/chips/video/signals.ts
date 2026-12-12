@@ -12,7 +12,6 @@ import { HDR } from '../../memory/map';
 import type { VideoFrame } from './types';
 import { holdLook, sharingIds, sharingTurn } from './shared';
 import { ShockRings } from './shock';
-import { ViewAnchor } from './view-anchor';
 
 /** Collisions remembered for their short flash. */
 export const SIGNAL_HITS = 16;
@@ -76,19 +75,12 @@ export class FrameSignals {
   private bangWall = -10;
   private panicWall = -10;
   private holdSince = -1;
-  /** The camera (26 N1): remembered positions are kept in world su and handed out in this frame's view. */
-  private readonly anchor = new ViewAnchor();
-  private readonly hitsW = new Float64Array(SIGNAL_HITS * 2);
-  private panicWX = 0;
-  private panicWY = 0;
-  private kickWY = 0;
 
   update(f: VideoFrame): void {
     const s = f.snap;
     const rep = f.report;
     const dt = Math.max(0, Math.min(0.1, f.dt));
     this.wall = f.wall;
-    const A = this.anchor.update(f.screen);
     const n = f.hasWorld ? Math.max(0, Math.min(256, s[SH.objectCount] | 0)) : 0;
     this.n = n;
     this.started = f.touched || (f.hasWorld && s[SH.started] > 0);
@@ -135,7 +127,7 @@ export class FrameSignals {
     this.turn = sharingTurn(f.time, f.wall, this.tickRate, f.safeLight ? 2.5 : 6, this.shareN);
 
     this.events(f);
-    this.shock.update(f.fired, f.wall, f.reducedMotion, f.screen);
+    this.shock.update(f.fired, f.wall, f.reducedMotion);
 
     // Kick: from the Governor's schedule (snapshot) and the chip's own transient (report).
     const sr = f.sampleRate > 0 ? f.sampleRate : 48000;
@@ -147,17 +139,8 @@ export class FrameSignals {
         this.kickWall = f.wall - age;
         this.kickLevel = rep && rep[RH.kickLevel] > 0 ? Math.min(1, rep[RH.kickLevel]) : 0.8;
         const ai = this.idIndex.get(s[SH.anchorId]);
-        this.kickWY = A.toWorldY(ai !== undefined ? s[SNAP_HEADER + ai * OBJ_STRIDE + OF.y] : 0);
+        this.kickY = ai !== undefined ? s[SNAP_HEADER + ai * OBJ_STRIDE + OF.y] : 0;
       }
-    }
-    // Remembered positions, in this frame's view (exactly as captured while the field is closed).
-    this.kickY = A.toViewY(this.kickWY);
-    this.panicX = A.toViewX(this.panicWX);
-    this.panicY = A.toViewY(this.panicWY);
-    for (let h = 0; h < SIGNAL_HITS; h++) {
-      if (this.hits[h * 4 + 3] < 0) continue;
-      this.hits[h * 4] = A.toViewX(this.hitsW[h * 2]);
-      this.hits[h * 4 + 1] = A.toViewY(this.hitsW[h * 2 + 1]);
     }
     this.kickAge = f.wall - this.kickWall;
     this.kickEnv = this.kickAge >= 0 && this.kickAge < 0.45 ? this.kickLevel * Math.exp(-this.kickAge / 0.07) : 0;
@@ -185,16 +168,14 @@ export class FrameSignals {
         this.hitCursor = (h + 1) % SIGNAL_HITS;
         this.hits[h * 4] = type === Evt.collision || oi === undefined ? d[o + EF.x] : s[SNAP_HEADER + oi * OBJ_STRIDE + OF.x];
         this.hits[h * 4 + 1] = type === Evt.collision || oi === undefined ? d[o + EF.y] : s[SNAP_HEADER + oi * OBJ_STRIDE + OF.y];
-        this.hitsW[h * 2] = this.anchor.toWorldX(this.hits[h * 4]);
-        this.hitsW[h * 2 + 1] = this.anchor.toWorldY(this.hits[h * 4 + 1]);
         this.hits[h * 4 + 2] = type === Evt.fuse || type === Evt.split ? 0.8 : st;
         this.hits[h * 4 + 3] = f.wall;
       } else if (type === Evt.bang) {
         if (f.wall > this.bangWall + 0.5) this.bangWall = f.wall;
       } else if (type === Evt.panicSweep) {
         this.panicWall = f.wall;
-        this.panicWX = this.anchor.toWorldX(d[o + EF.x] || 0);
-        this.panicWY = this.anchor.toWorldY(d[o + EF.y] || 0);
+        this.panicX = d[o + EF.x] || 0;
+        this.panicY = d[o + EF.y] || 0;
       }
     }
     // The Bang from the snapshot too (the event can be missed across a chip swap).

@@ -14,6 +14,7 @@ import type { VideoFrame } from '../types';
 import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { SHAPE } from './shaders';
 import { ShockRings, isAnnihilation } from '../shock';
+import { ViewAnchor, seamImages } from '../view-anchor';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
 
 export const INJECTORS = 23;
@@ -49,6 +50,12 @@ export class Particles {
   dirtyHi = 0;
   /** Multiplier from the quality level (0 = off). */
   scale = 1;
+  /**
+   * The camera centre (26 N1): particles are born in world su (view + this), and the particle shader draws them
+   * relative to the camera, so a burst stays where it happened while the camera moves. 0 while the field is closed.
+   */
+  originX = 0;
+  originY = 0;
   constructor(cap: number) {
     this.cap = Math.max(1, cap);
     this.data = new Float32Array(this.cap * PARTICLE_FLOATS);
@@ -67,8 +74,8 @@ export class Particles {
     this.cursor = (this.cursor + 1) % this.cap;
     const o = i * PARTICLE_FLOATS;
     const d = this.data;
-    d[o] = x;
-    d[o + 1] = y;
+    d[o] = x + this.originX;
+    d[o + 1] = y + this.originY;
     d[o + 2] = vx;
     d[o + 3] = vy;
     d[o + 4] = birth;
@@ -172,7 +179,8 @@ export class NebulaScene {
   /** Annihilation shock rings (22 §Collisions): a radial shove of the fluid and a glowing double ring. */
   readonly shock = new ShockRings();
   readonly quads = new InstanceList(4096);
-  readonly rings = new InstanceList(1024);
+  /** Zoomed out with the field open, Beat Rings of several Pulsars and their copies across the seam add up (26 N1). */
+  readonly rings = new InstanceList(4096);
   readonly dye = new InstanceList(1536, SPLAT_FLOATS);
   readonly vel = new InstanceList(768, SPLAT_FLOATS);
   readonly particles: Particles;
@@ -228,6 +236,9 @@ export class NebulaScene {
   private lastKickSample = -1;
   private kickWall = -10;
   private kickLevel = 0;
+  /** Remembered positions are in WORLD su (26 N1: `view` hands them out in this frame's view; identity when closed). */
+  private readonly view = new ViewAnchor();
+  private readonly seam = new Float64Array(18);
   private kickX = 0;
   private kickY = 0;
   private bangWall = -10;
@@ -306,8 +317,8 @@ export class NebulaScene {
     } else this.glowCount++;
     const o = k * GLOW_FLOATS;
     const G = this.glows;
-    G[o] = x;
-    G[o + 1] = y;
+    G[o] = this.view.toWorldX(x);
+    G[o + 1] = this.view.toWorldY(y);
     G[o + 2] = r;
     G[o + 3] = g;
     G[o + 4] = b;
@@ -341,6 +352,9 @@ export class NebulaScene {
     this.rings.clear();
     this.dye.clear();
     this.vel.clear();
+    const V = this.view.update(f.screen);
+    this.particles.originX = V.open ? V.x : 0;
+    this.particles.originY = V.open ? V.y : 0;
     const g = this.g;
     // Hold: the World is frozen and the light hangs (decays nearly stop); a full stop settles to dark.
     const holdState = f.hasWorld ? f.snap[SH.hold] | 0 : 0;
@@ -402,16 +416,16 @@ export class NebulaScene {
         this.kickLevel = rep && rep[RH.kickLevel] > 0 ? rep[RH.kickLevel] : 0.8;
         const ai = this.idIndex.get(s[SH.anchorId]);
         if (ai !== undefined) {
-          this.kickX = s[SNAP_HEADER + ai * OBJ_STRIDE + OF.x];
-          this.kickY = s[SNAP_HEADER + ai * OBJ_STRIDE + OF.y];
+          this.kickX = V.toWorldX(s[SNAP_HEADER + ai * OBJ_STRIDE + OF.x]);
+          this.kickY = V.toWorldY(s[SNAP_HEADER + ai * OBJ_STRIDE + OF.y]);
         }
       }
     }
     const kAge = f.wall - this.kickWall;
     const kEnv = kAge >= 0 && kAge < 0.5 ? this.kickLevel * Math.exp(-kAge / 0.085) : 0;
     const motion = rm ? 0.25 : 1;
-    g.kick[0] = this.kickX;
-    g.kick[1] = this.kickY;
+    g.kick[0] = V.toViewX(this.kickX);
+    g.kick[1] = V.toViewY(this.kickY);
     g.kick[2] = kEnv * 7 * motion;
     g.pump = kEnv * 0.011 * motion;
     const bass = rep ? rep[RH.bassEnergy] : 0;
@@ -455,8 +469,8 @@ export class NebulaScene {
     const bAge = f.wall - this.bangWall;
     if (bAge >= 0 && bAge < 2.5) {
       const fade = Math.max(0, 1 - bAge / 1.6);
-      g.bang[0] = this.bangX;
-      g.bang[1] = this.bangY;
+      g.bang[0] = V.toViewX(this.bangX);
+      g.bang[1] = V.toViewY(this.bangY);
       g.bang[2] = bAge * 1.45;
       g.bang[3] = 0.03 * fade * fade * (rm ? 0.3 : 1);
       g.bangForce = 9 * fade * motion;
@@ -498,12 +512,12 @@ export class NebulaScene {
     const pAge = f.wall - this.panicWall;
     if (pAge >= 0 && pAge < 2.2) {
       const fade = 1 - pAge / 2.2;
-      g.panic[0] = this.panicX;
-      g.panic[1] = this.panicY;
+      g.panic[0] = V.toViewX(this.panicX);
+      g.panic[1] = V.toViewY(this.panicY);
       g.panic[2] = pAge * PANIC_SPEED;
       g.panic[3] = fade * motion;
       const a = f.palette.accent;
-      this.quad(SHAPE.ring, this.panicX, this.panicY, 0, a[0] * 0.6 + 0.4, a[1] * 0.6 + 0.4, a[2] * 0.6 + 0.4, 1.1 * fade, g.panic[2], 0.006, 0.004, 3, 0.03, 0, 1);
+      this.quad(SHAPE.ring, g.panic[0], g.panic[1], 0, a[0] * 0.6 + 0.4, a[1] * 0.6 + 0.4, a[2] * 0.6 + 0.4, 1.1 * fade, g.panic[2], 0.006, 0.004, 3, 0.03, 0, 1);
     } else g.panic[3] = 0;
 
     // ── Injector assignment (the 23) ──
@@ -523,13 +537,19 @@ export class NebulaScene {
         const anchor = (s[o + OF.flags] & Flag.Anchor) !== 0;
         const c = Kind.Pulsar * 3;
         const fb = s[SH.beat] - Math.floor(s[SH.beat] / bpb) * bpb; // beat within bar
-        for (let k = 1; k * spacing < maxR && k < 40; k++) {
-          const R = k * spacing;
-          // The ring for the beat that's about to land glows a little: distance is time.
-          const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
-          const bar = k % bpb === 0 ? 1.6 : 1;
-          const a = (ringA * (anchor ? 0.2 : 0.12) * bar * (1 + near * 0.6)) / (1 + k * 0.22);
-          this.quad(SHAPE.beatRing, x, y, 0, kc[c], kc[c + 1], kc[c + 2], 1, R, a, Math.round((R * 2 * Math.PI) / 0.018), k * 0.3, 0, 0, 0, this.interfSlot[i]);
+        // Wavefronts wrap with the field: the copies across the seam that reach the view (one while closed).
+        const copies = seamImages(x, y, maxR, f.screen, this.seam);
+        for (let ci = 0; ci < copies; ci++) {
+          const cx = x + this.seam[ci * 2];
+          const cy = y + this.seam[ci * 2 + 1];
+          for (let k = 1; k * spacing < maxR && k < 40; k++) {
+            const R = k * spacing;
+            // The ring for the beat that's about to land glows a little: distance is time.
+            const near = Math.max(0, 1 - Math.abs(((fb + 1e-6) % bpb) - (k % bpb)) * 1.5);
+            const bar = k % bpb === 0 ? 1.6 : 1;
+            const a = (ringA * (anchor ? 0.2 : 0.12) * bar * (1 + near * 0.6)) / (1 + k * 0.22);
+            this.quad(SHAPE.beatRing, cx, cy, 0, kc[c], kc[c + 1], kc[c + 2], 1, R, a, Math.round((R * 2 * Math.PI) / 0.018), k * 0.3, 0, 0, 0, this.interfSlot[i]);
+          }
         }
       }
     }
@@ -539,8 +559,8 @@ export class NebulaScene {
       const a = f.palette.accent;
       const fade = Math.pow(1 - bAge / 2, 2);
       const R = g.bang[2];
-      this.quad(SHAPE.ring, this.bangX, this.bangY, 0, a[0] * 0.5 + 0.5, a[1] * 0.5 + 0.5, a[2] * 0.5 + 0.5, (f.safeLight ? 1.3 : 2.2) * fade, R, 0.006 + bAge * 0.01, 0.006 * fade, 2, 0.035, 0, 1);
-      this.quad(SHAPE.ring, this.bangX, this.bangY, 0, kc[0], kc[1], kc[2], 0.8 * fade, R * 0.82, 0.004, 0.004, 0, 0, 0, 0);
+      this.quad(SHAPE.ring, g.bang[0], g.bang[1], 0, a[0] * 0.5 + 0.5, a[1] * 0.5 + 0.5, a[2] * 0.5 + 0.5, (f.safeLight ? 1.3 : 2.2) * fade, R, 0.006 + bAge * 0.01, 0.006 * fade, 2, 0.035, 0, 1);
+      this.quad(SHAPE.ring, g.bang[0], g.bang[1], 0, kc[0], kc[1], kc[2], 0.8 * fade, R * 0.82, 0.004, 0.004, 0, 0, 0, 0);
     }
 
     // ── Annihilation shock rings: a glowing double ring with a fringe, racing out and fading (by shape: the only
@@ -574,7 +594,7 @@ export class NebulaScene {
       const u = Math.max(0, age) / G[q + 8];
       const I = G[q + 5] * Math.pow(1 - u, 2) * (age < 0.016 ? 1.25 : 1);
       const R = G[q + 6] * (1 + u * 0.8);
-      this.quad(SHAPE.dot, G[q], G[q + 1], R * 4, G[q + 2], G[q + 3], G[q + 4], I, R, 0.35);
+      this.quad(SHAPE.dot, V.toViewX(G[q]), V.toViewY(G[q + 1]), R * 4, G[q + 2], G[q + 3], G[q + 4], I, R, 0.35);
     }
     this.glowCount = w;
 
@@ -703,13 +723,13 @@ export class NebulaScene {
           }
           break;
         case Evt.kickShove:
-          this.kickX = x;
-          this.kickY = y;
+          this.kickX = this.view.toWorldX(x);
+          this.kickY = this.view.toWorldY(y);
           break;
         case Evt.panicSweep:
           this.panicWall = f.wall;
-          this.panicX = x || 0;
-          this.panicY = y || 0;
+          this.panicX = this.view.toWorldX(x || 0);
+          this.panicY = this.view.toWorldY(y || 0);
           break;
         default:
           break;
@@ -729,14 +749,17 @@ export class NebulaScene {
   private bangBurst(f: VideoFrame): void {
     const a = f.palette.accent;
     const kc = f.palette.kinds;
+    // The Bang's centre is the world's (0, 0): in this frame's view.
+    const bx = this.view.toViewX(this.bangX);
+    const by = this.view.toViewY(this.bangY);
     // Every kind's light flies out at once; the fluid gets a modest flash (a bloom, not a white-out).
     for (let k = 0; k < 7; k++) {
       const c = k * 3;
-      this.burst(this.bangX, this.bangY, 110, 1.4, kc[c] * 1.5, kc[c + 1] * 1.5, kc[c + 2] * 1.5, 1.6, 0.005);
+      this.burst(bx, by, 110, 1.4, kc[c] * 1.5, kc[c + 1] * 1.5, kc[c + 2] * 1.5, 1.6, 0.005);
     }
     const d = f.safeLight ? 0.3 : 0.6;
-    this.splat(this.dye, this.bangX, this.bangY, 0.07, a[0] * d, a[1] * d, a[2] * d);
-    this.ringShove(this.bangX, this.bangY, 1.1, 0.1);
+    this.splat(this.dye, bx, by, 0.07, a[0] * d, a[1] * d, a[2] * d);
+    this.ringShove(bx, by, 1.1, 0.1);
   }
 
   private assignInjectors(f: VideoFrame, n: number): void {
@@ -933,7 +956,10 @@ export class NebulaScene {
         const dbl = ringKind === 2 || ringKind === 3 ? 0.0055 : 0;
         const si = this.idIndex.get(s[o + OE.pulse.source]);
         const slot = si !== undefined ? this.interfSlot[si] : 0;
-        this.quad(SHAPE.ring, x, y, 0, r, g, b, I * (muted ? 0.3 : 1), rad, Math.max(thick, px * 1.2), fringe + (echo ? 0.0015 : 0), ghosts, 0.016 + rad * 0.02, dbl, strikes ? 1 : 0, slot);
+        // Across the seam too (a mirror Pulse's origin is outside the world: it doesn't wrap).
+        const copies = echo ? 1 : seamImages(x, y, rad + 0.05, f.screen, this.seam);
+        for (let ci = 0; ci < copies; ci++)
+          this.quad(SHAPE.ring, x + this.seam[ci * 2], y + this.seam[ci * 2 + 1], 0, r, g, b, I * (muted ? 0.3 : 1), rad, Math.max(thick, px * 1.2), fringe + (echo ? 0.0015 : 0), ghosts, 0.016 + rad * 0.02, dbl, strikes ? 1 : 0, slot);
         break;
       }
       case Kind.Spark: {

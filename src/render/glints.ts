@@ -330,3 +330,38 @@ export class GlintGl {
     this.lost();
   }
 }
+
+/**
+ * Paint the tracker's glints into an RGBA buffer (sRGB bytes, `scale` px per CSS px), "over", outline then fill.
+ * The CPU twin of GlintGl / drawGlints2d, for tests that judge the protected picture without a GPU or a canvas.
+ */
+export function paintGlintsRGBA(t: GlintTracker, rgba: Uint8Array | Uint8ClampedArray, w: number, h: number, scale: number, highContrast: boolean): void {
+  const tri = TRI2D;
+  for (let i = 0; i < t.count; i++) {
+    const o = i * GLINT_FLOATS;
+    const a = t.out[o + 4];
+    for (let pass = 0; pass < 2; pass++) {
+      glintTriangle(t.out[o] * scale, t.out[o + 1] * scale, t.out[o + 2], t.out[o + 3] * scale, (pass === 0 ? outlinePx(highContrast) : 0) * scale, tri, 0);
+      const c = pass === 0 ? LINE : FILL;
+      const al = a * (pass === 0 ? 0.9 : fillAlpha(highContrast));
+      const x0 = Math.max(0, Math.floor(Math.min(tri[0], tri[2], tri[4])));
+      const x1 = Math.min(w - 1, Math.ceil(Math.max(tri[0], tri[2], tri[4])));
+      const y0 = Math.max(0, Math.floor(Math.min(tri[1], tri[3], tri[5])));
+      const y1 = Math.min(h - 1, Math.ceil(Math.max(tri[1], tri[3], tri[5])));
+      const edge = (ax: number, ay: number, bx: number, by: number, px: number, py: number) => (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+      const area = edge(tri[0], tri[1], tri[2], tri[3], tri[4], tri[5]);
+      if (area === 0) continue;
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+          const px = x + 0.5;
+          const py = y + 0.5;
+          const e0 = edge(tri[0], tri[1], tri[2], tri[3], px, py) / area;
+          const e1 = edge(tri[2], tri[3], tri[4], tri[5], px, py) / area;
+          const e2 = edge(tri[4], tri[5], tri[0], tri[1], px, py) / area;
+          if (e0 < 0 || e1 < 0 || e2 < 0) continue;
+          const k = (y * w + x) * 4;
+          for (let ch = 0; ch < 3; ch++) rgba[k + ch] = Math.round(rgba[k + ch] * (1 - al) + c[ch] * 255 * al);
+        }
+    }
+  }
+}
