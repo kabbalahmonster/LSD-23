@@ -398,6 +398,7 @@ export class HorizonChip implements VideoChip {
       .f1('uCell', FLOOR_CELL)
       .f4('uGridCam', S.grid[0], S.grid[1], S.grid[2], S.grid[3])
       .f1('uSpacing', Math.max(0.02, g.spacing))
+      .f2('uCellHalf', g.cellHalf[0], g.cellHalf[1])
       .f1('uBeatInBar', g.beatInBar)
       .f1('uBpb', g.beatsPerBar)
       .f3('uPulsarCol', pc[Kind.Pulsar * 3], pc[Kind.Pulsar * 3 + 1], pc[Kind.Pulsar * 3 + 2])
