@@ -80,8 +80,17 @@ export class World implements WorldAccess {
   readonly transport: Transport;
   readonly laws: LawsView = newLaws();
   readonly macros: MacrosView = newMacros();
+  /** The home screen in su (short side 1): what the player sees at Home, and "the screen" for everything that means it. */
   w: number;
   h: number;
+  /**
+   * Navigable space (26, N1): tiles per side of the field. 1 = closed (the field is the home screen: today's world).
+   * Open, the field is tiles × the home screen, centred on it (the home screen is the centre tile).
+   */
+  tiles = 1;
+  /** The field in su: where the Edges law applies. Equal to w × h while the field is closed. */
+  fieldW: number;
+  fieldH: number;
   hooks: WorldHooks;
   readonly events = new EventQueue();
   readonly rng: Rng;
@@ -176,6 +185,8 @@ export class World implements WorldAccess {
     this.mem = o.mem;
     this.w = o.w ?? 1;
     this.h = o.h ?? 1;
+    this.fieldW = this.w;
+    this.fieldH = this.h;
     this.rng = new Rng(o.seed ?? 23);
     this.hooks = o.hooks ?? new NullGovernor();
     for (let i = 0; i < MAX_QUEUED; i++) this.queued.push(new Float64Array(INTENT_SLOT));
@@ -268,7 +279,7 @@ export class World implements WorldAccess {
     for (const v of this.bodies) {
       if (v.gone || v.kind !== Kind.Void) continue;
       const reach = v.radius * T.voidDuckMul;
-      const d = hyp(x - v.x, y - v.y);
+      const d = hyp(this.sdx(x - v.x), this.sdy(y - v.y));
       if (d >= reach) continue;
       const k = d <= v.coreRadius ? 1 : 1 - (d - v.coreRadius) / Math.max(1e-6, reach - v.coreRadius);
       db = Math.min(db, -T.voidDuckDb * k);
@@ -446,7 +457,7 @@ export class World implements WorldAccess {
     b.sourceId = sourceId;
     b.ringKind = ringKind;
     b.reflectionsLeft = this.laws.reflections;
-    b.rMax = Math.max(1e-3, farthestCorner(x, y, this.w, this.h));
+    b.rMax = Math.max(1e-3, this.reach(x, y));
     b.rStart = 0;
     b.tStart = time;
     b.pslot = slot;
@@ -525,6 +536,7 @@ export class World implements WorldAccess {
     b.y = y1;
     b.x2 = x2;
     b.y2 = y2;
+    if (this.seam) this.wrapString(b); // drawn across the seam: the short way round, not across the whole field
     b.radius = 0.004;
     b.tension = 0.5;
     b.lastPluck = time;
@@ -599,7 +611,7 @@ export class World implements WorldAccess {
     if (!force && b.pointCount > 0) {
       const hx = pts[b.head * 2];
       const hy = pts[b.head * 2 + 1];
-      if (hyp(x - hx, y - hy) < T.streamMinStep) {
+      if (hyp(this.sdx(x - hx), this.sdy(y - hy)) < T.streamMinStep) {
         pts[b.head * 2] = x;
         pts[b.head * 2 + 1] = y;
         this.setHead(b, x, y, time);
@@ -628,7 +640,7 @@ export class World implements WorldAccess {
    */
   layPoint(b: Body, x: number, y: number, time: number): void {
     const pts = b.points!;
-    if (b.pointCount > 0 && hyp(x - pts[b.head * 2], y - pts[b.head * 2 + 1]) < T.streamMinStep) {
+    if (b.pointCount > 0 && hyp(this.sdx(x - pts[b.head * 2]), this.sdy(y - pts[b.head * 2 + 1])) < T.streamMinStep) {
       pts[b.head * 2] = x;
       pts[b.head * 2 + 1] = y;
       return;
@@ -644,8 +656,8 @@ export class World implements WorldAccess {
   private setHead(b: Body, x: number, y: number, time: number): void {
     const dts = b.moveTime >= 0 ? (time - b.moveTime) / this.transport.sampleRate : 0;
     if (dts > 1e-4) {
-      b.vx = (x - b.x) / dts;
-      b.vy = (y - b.y) / dts;
+      b.vx = this.sdx(x - b.x) / dts;
+      b.vy = this.sdy(y - b.y) / dts;
     }
     b.moveTime = time;
     b.x = x;
@@ -692,7 +704,7 @@ export class World implements WorldAccess {
     let bd = Infinity;
     for (const p of this.bodies) {
       if (p.gone || p.kind !== Kind.Pulsar || p === except || p.flags & Flag.Dying) continue;
-      const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+      const d = this.sdx(p.x - x) ** 2 + this.sdy(p.y - y) ** 2;
       if (d < bd) {
         bd = d;
         best = p;
@@ -709,8 +721,8 @@ export class World implements WorldAccess {
       b.parkTarget = 0;
       return;
     }
-    const dx = this.tmp.x - p.x;
-    const dy = this.tmp.y - p.y;
+    const dx = this.sdx(this.tmp.x - p.x);
+    const dy = this.sdy(this.tmp.y - p.y);
     const d = hyp(dx, dy);
     b.anchorId = p.id;
     b.parkDist = d;
@@ -857,8 +869,9 @@ export class World implements WorldAccess {
       const v = rec[p + i];
       return Number.isFinite(v) ? v : 0;
     };
-    const fx = (i: number) => clamp(f(i), -this.w, this.w);
-    const fy = (i: number) => clamp(f(i), -this.h, this.h);
+    // Positions are world su anywhere in the field (the main thread moved them through the camera).
+    const fx = (i: number) => clamp(f(i), -this.fieldW, this.fieldW);
+    const fy = (i: number) => clamp(f(i), -this.fieldH, this.fieldH);
     const fv = (i: number) => clamp(f(i), -T.maxSpeed, T.maxSpeed);
 
     // Global controls (always handled, even in Hold or Crunch).
@@ -951,8 +964,9 @@ export class World implements WorldAccess {
           // Plasma follows the finger; the other energies chase it with their own movement (27).
           if (this.energy.recipe(b).move === Move.Follow) this.addStreamPoint(b, fx(0), fy(1), tp);
           else {
-            b.tx = fx(0);
-            b.ty = fy(1);
+            // Round the seam the short way (an open field with Wrap; plain otherwise).
+            b.tx = b.x + this.sdx(fx(0) - b.x);
+            b.ty = b.y + this.sdy(fy(1) - b.y);
           }
           if (code === Intent.endStream) {
             b.flags &= ~Flag.Drawing;
@@ -1120,20 +1134,22 @@ export class World implements WorldAccess {
       } else {
         cx = (b.x + b.x2) / 2;
         cy = (b.y + b.y2) / 2;
-        const dx = x - cx;
-        const dy = y - cy;
+        const dx = this.sdx(x - cx);
+        const dy = this.sdy(y - cy);
         b.x += dx;
         b.y += dy;
         b.x2 += dx;
         b.y2 += dy;
       }
+      if (this.seam) this.wrapString(b);
     } else {
       b.x = x;
       b.y = y;
     }
     if (dts > 1e-4 && part === 0) {
-      b.vx = (x - cx) / dts;
-      b.vy = (y - cy) / dts;
+      // Dragged across the seam: the speed is the short way round, not a leap across the field.
+      b.vx = this.sdx(x - cx) / dts;
+      b.vy = this.sdy(y - cy) / dts;
     }
     b.moveTime = time;
     b.flags |= Flag.Held;
@@ -1269,6 +1285,56 @@ export class World implements WorldAccess {
     if (!(w > 0 && h > 0) || !Number.isFinite(w + h)) return;
     this.w = w;
     this.h = h;
+    // The home screen changed shape: the field is tiles × the new home, and today's reflow applies at its bounds.
+    this.fieldW = w * this.tiles;
+    this.fieldH = h * this.tiles;
+    this.reflow(time);
+  }
+
+  /**
+   * Navigable space (26, N1): open (tiles > 1) or close (1) the field. Its bounds become tiles × the home screen,
+   * centred on it; matter isn't moved, except that closing pushes what's outside back in (the resize reflow).
+   * Tiles are odd (the home screen is the centre tile), 1 to 5. Returns true if the field changed.
+   */
+  setField(tiles: number, time = this.t1): boolean {
+    let t = Number.isFinite(tiles) ? Math.round(tiles) : 1;
+    t = clamp(t, 1, 5);
+    if (t % 2 === 0) t -= 1;
+    if (t === this.tiles) return false;
+    const shrink = t < this.tiles;
+    this.tiles = t;
+    this.fieldW = this.w * t;
+    this.fieldH = this.h * t;
+    if (shrink) this.reflow(time);
+    return true;
+  }
+
+  /** True while the field is open with Wrap on: distances between things are taken the short way round the seam. */
+  get seam(): boolean {
+    return this.tiles > 1 && this.laws.edges === Edges.Wrap;
+  }
+  /** A difference in x (y) the short way round the field's seam when it wraps; plain otherwise (today). */
+  sdx(dx: number): number {
+    return this.tiles > 1 && this.laws.edges === Edges.Wrap ? dx - this.fieldW * Math.round(dx / this.fieldW) : dx;
+  }
+  sdy(dy: number): number {
+    return this.tiles > 1 && this.laws.edges === Edges.Wrap ? dy - this.fieldH * Math.round(dy / this.fieldH) : dy;
+  }
+
+  /**
+   * How far a ring from (x, y) reaches before it's spent: the farthest corner of the screen (22). In an open field,
+   * the farthest corner of the home-sized tile it's in, so a ring sounds and lasts the same in every tile as at Home
+   * (a bigger field doesn't make rings louder or longer; 26 "The world").
+   */
+  private reach(x: number, y: number): number {
+    if (this.tiles === 1) return farthestCorner(x, y, this.w, this.h);
+    return farthestCorner(x - this.w * Math.round(x / this.w), y - this.h * Math.round(y / this.h), this.w, this.h);
+  }
+
+  /** The resize reflow (22 §Screen changes) at the field's bounds. */
+  private reflow(time: number): void {
+    const w = this.fieldW;
+    const h = this.fieldH;
     const hx = w / 2;
     const hy = h / 2;
     // Pulsars first (anchored objects depend on them).
@@ -1280,7 +1346,7 @@ export class World implements WorldAccess {
     for (const b of this.bodies) {
       if (b.gone) continue;
       if (b.kind === Kind.Pulse) {
-        b.rMax = Math.max(b.rMax, farthestCorner(b.x, b.y, w, h));
+        b.rMax = Math.max(b.rMax, this.reach(b.x, b.y));
         continue;
       }
       if (b.kind === Kind.Pulsar) continue;
@@ -1320,18 +1386,41 @@ export class World implements WorldAccess {
   }
 
   private clampString(b: Body): void {
-    const hx = this.w / 2;
-    const hy = this.h / 2;
+    const hx = this.fieldW / 2;
+    const hy = this.fieldH / 2;
+    if (this.seam) {
+      // Wrap in an open field: a String may lie across the seam (one end past the edge); keep its middle inside.
+      this.wrapString(b);
+      return;
+    }
     b.x = clamp(b.x, -hx, hx);
     b.y = clamp(b.y, -hy, hy);
     b.x2 = clamp(b.x2, -hx, hx);
     b.y2 = clamp(b.y2, -hy, hy);
   }
 
+  /** Seam: the far end the short way round from the near one, then the whole String shifted so its middle is in the field. */
+  private wrapString(b: Body): void {
+    b.x2 = b.x + this.sdx(b.x2 - b.x);
+    b.y2 = b.y + this.sdy(b.y2 - b.y);
+    const mx = (b.x + b.x2) / 2;
+    const my = (b.y + b.y2) / 2;
+    const sx = mx - this.sdx(mx);
+    const sy = my - this.sdy(my);
+    if (sx !== 0) {
+      b.x -= sx;
+      b.x2 -= sx;
+    }
+    if (sy !== 0) {
+      b.y -= sy;
+      b.y2 -= sy;
+    }
+  }
+
   /** Place a parked body at (dist, angle) from its anchor using the reflow steps. */
   private reflowAnchored(b: Body, anchor: Body, dist: number, angle: number): void {
     const margin = b.kind === Kind.String ? 0 : b.radius;
-    const pl = placeAnchored(anchor.x, anchor.y, dist, angle, this.w, this.h, margin, this.place);
+    const pl = placeAnchored(anchor.x, anchor.y, dist, angle, this.fieldW, this.fieldH, margin, this.place);
     const changed = pl.dist !== b.parkDist;
     b.parkDist = pl.dist;
     b.parkAngle = pl.angle;
@@ -1341,17 +1430,24 @@ export class World implements WorldAccess {
   }
 
   private placeParked(b: Body, anchor: Body): void {
-    const nx = anchor.x + Math.cos(b.parkAngle) * b.parkDist;
-    const ny = anchor.y + Math.sin(b.parkAngle) * b.parkDist;
+    let nx = anchor.x + Math.cos(b.parkAngle) * b.parkDist;
+    let ny = anchor.y + Math.sin(b.parkAngle) * b.parkDist;
+    const seam = this.seam;
+    if (seam) {
+      // Parked across the seam: the place, wrapped into the field.
+      nx = this.sdx(nx);
+      ny = this.sdy(ny);
+    }
     if (b.kind === Kind.String) {
       const mx = (b.x + b.x2) / 2;
       const my = (b.y + b.y2) / 2;
-      const dx = nx - mx;
-      const dy = ny - my;
+      const dx = seam ? this.sdx(nx - mx) : nx - mx;
+      const dy = seam ? this.sdy(ny - my) : ny - my;
       b.x += dx;
       b.y += dy;
       b.x2 += dx;
       b.y2 += dy;
+      if (seam) this.wrapString(b);
     } else {
       b.x = nx;
       b.y = ny;
@@ -1573,8 +1669,8 @@ export class World implements WorldAccess {
       for (let j = 0; j < bs.length; j++) {
         const m = bs[j];
         if (m === b || m.gone || m.kind !== Kind.Mass) continue;
-        const dx = m.x - b.x;
-        const dy = m.y - b.y;
+        const dx = this.sdx(m.x - b.x);
+        const dy = this.sdy(m.y - b.y);
         const d = Math.max(soft, hyp(dx, dy));
         const g = G * m.mass * (b.orbitParent === m.id ? b.orbitGScale : 1);
         const k = g / (d * d * d);
@@ -1585,8 +1681,8 @@ export class World implements WorldAccess {
       for (let j = 0; j < bs.length; j++) {
         const v = bs[j];
         if (v.gone || v.kind !== Kind.Void) continue;
-        const dx = v.x - b.x;
-        const dy = v.y - b.y;
+        const dx = this.sdx(v.x - b.x);
+        const dy = this.sdy(v.y - b.y);
         const d = hyp(dx, dy);
         if (d >= v.pullRadius || d < 1e-9) continue;
         const dd = Math.max(v.coreRadius, d);
@@ -1638,8 +1734,8 @@ export class World implements WorldAccess {
   }
 
   private shoveDv(x: number, y: number, i: number, out: { x: number; y: number }): void {
-    const dx = x - this.shoveX[i];
-    const dy = y - this.shoveY[i];
+    const dx = this.sdx(x - this.shoveX[i]);
+    const dy = this.sdy(y - this.shoveY[i]);
     const d = hyp(dx, dy);
     out.x = 0;
     out.y = 0;
@@ -1827,7 +1923,7 @@ export class World implements WorldAccess {
       let best = 0;
       for (const m of this.bodies) {
         if (m === b || m.gone || m.kind !== Kind.Mass || m.mass <= b.mass) continue;
-        const d2 = (m.x - b.x) ** 2 + (m.y - b.y) ** 2;
+        const d2 = this.sdx(m.x - b.x) ** 2 + this.sdy(m.y - b.y) ** 2;
         const g = m.mass / Math.max(T.soften * T.soften, d2);
         if (g > best) {
           best = g;
@@ -1840,7 +1936,7 @@ export class World implements WorldAccess {
         b.orbitGScale = 1;
         continue;
       }
-      const ang = Math.atan2(b.y - parent.y, b.x - parent.x);
+      const ang = Math.atan2(this.sdy(b.y - parent.y), this.sdx(b.x - parent.x));
       if (b.orbitParent !== parent.id) {
         b.orbitParent = parent.id;
         b.orbitAngle = ang;
@@ -1882,8 +1978,8 @@ export class World implements WorldAccess {
   private contactTime(b: Body, m: Body): number {
     const mvx = this.isMovable(m) ? m.vx : 0;
     const mvy = this.isMovable(m) ? m.vy : 0;
-    const px = m.x - b.x;
-    const py = m.y - b.y;
+    const px = this.sdx(m.x - b.x);
+    const py = this.sdy(m.y - b.y);
     const vx = mvx - b.vx;
     const vy = mvy - b.vy;
     const R = b.radius + m.radius;
@@ -1907,8 +2003,8 @@ export class World implements WorldAccess {
     const tm = Math.max(1e-6, this.laws.timeMul);
     const look = T.steerLookahead * tm;
     const reflect = this.laws.edges !== Edges.Wrap;
-    const hw = this.w / 2;
-    const hh = this.h / 2;
+    const hw = this.fieldW / 2;
+    const hh = this.fieldH / 2;
     for (const b of this.bodies) {
       if (b.gone || b.kind !== Kind.Mass || !this.isMovable(b)) continue;
       if (b.steerUntil < this.t0) b.steerScale = 1; // previous approach is over
@@ -1982,8 +2078,8 @@ export class World implements WorldAccess {
 
   /** Image-source reflection: one mirror Pulse per edge per Pulse, at strength × 0.6. */
   private reflectPulse(p: Body, r0: number, r1: number, ts: number, t1: number): void {
-    const hw = this.w / 2;
-    const hh = this.h / 2;
+    const hw = this.fieldW / 2;
+    const hh = this.fieldH / 2;
     for (let e = 0; e < 4; e++) {
       if (p.edgesDone & (1 << e) || p.reflectionsLeft <= 0) continue;
       const de = e === 0 ? p.x + hw : e === 1 ? hw - p.x : e === 2 ? p.y + hh : hh - p.y;
@@ -1992,15 +2088,15 @@ export class World implements WorldAccess {
       const tc = ts + ((de - r0) / (r1 - r0)) * (t1 - ts);
       const sNow = this.pulseStrengthAt(p, de) * T.reflectGain;
       if (sNow < T.pulseMinStrength) continue;
-      const mx = e === 0 ? -this.w - p.x : e === 1 ? this.w - p.x : p.x;
-      const my = e === 2 ? -this.h - p.y : e === 3 ? this.h - p.y : p.y;
+      const mx = e === 0 ? -this.fieldW - p.x : e === 1 ? this.fieldW - p.x : p.x;
+      const my = e === 2 ? -this.fieldH - p.y : e === 3 ? this.fieldH - p.y : p.y;
       if (!this.admit(Kind.Pulse, mx, my, p.owner, tc, sNow)) continue;
       const slot = this.takePulseSlot();
       if (slot < 0) continue;
       const m = this.alloc(Kind.Pulse, tc, p.owner);
       m.x = mx;
       m.y = my;
-      m.rMax = Math.max(de + 1e-3, farthestCorner(mx, my, this.w, this.h));
+      m.rMax = Math.max(de + 1e-3, this.mirrorReach(mx, my, e, p));
       const fall = Math.max(1e-3, 1 - (1 - T.pulseFarStrength) * (de / m.rMax));
       m.s0 = sNow / fall;
       m.strength = sNow;
@@ -2020,13 +2116,26 @@ export class World implements WorldAccess {
     }
   }
 
-  /** Toroidal distance when Wrap is on (strike calcs include the wrapped images). */
+  /**
+   * A mirror Pulse's reach: today, the farthest corner of the screen seen from the mirror point. In an open field,
+   * of the home-sized tile at the wall it was reflected from, so an echo carries as it does at Home.
+   */
+  private mirrorReach(mx: number, my: number, e: number, p: Body): number {
+    if (this.tiles === 1) return farthestCorner(mx, my, this.w, this.h);
+    const ex = (this.fieldW - this.w) / 2;
+    const ey = (this.fieldH - this.h) / 2;
+    const cx = e === 0 ? -ex : e === 1 ? ex : clamp(this.w * Math.round(p.x / this.w), -ex, ex);
+    const cy = e === 2 ? -ey : e === 3 ? ey : clamp(this.h * Math.round(p.y / this.h), -ey, ey);
+    return farthestCorner(mx - cx, my - cy, this.w, this.h);
+  }
+
+  /** Toroidal distance when Wrap is on (strike calcs include the wrapped images): round the field. */
   private dist(ox: number, oy: number, x: number, y: number, wrap: boolean): number {
     let dx = x - ox;
     let dy = y - oy;
     if (wrap) {
-      dx -= this.w * Math.round(dx / this.w);
-      dy -= this.h * Math.round(dy / this.h);
+      dx -= this.fieldW * Math.round(dx / this.fieldW);
+      dy -= this.fieldH * Math.round(dy / this.fieldH);
     }
     return hyp(dx, dy);
   }
@@ -2078,12 +2187,12 @@ export class World implements WorldAccess {
     const src = this.byId.get(sourceId);
     if (!src || src.kind !== Kind.Pulsar) return 1;
     const rate = this.strikeRate(src);
-    const d1 = hyp(x - src.x, y - src.y);
+    const d1 = hyp(this.sdx(x - src.x), this.sdy(y - src.y));
     let best: Body | null = null;
     let bd = Infinity;
     for (const q of this.bodies) {
       if (q === src || q.gone || q.kind !== Kind.Pulsar || this.strikeRate(q) !== rate) continue;
-      const d = hyp(x - q.x, y - q.y);
+      const d = hyp(this.sdx(x - q.x), this.sdy(y - q.y));
       if (d < bd) {
         bd = d;
         best = q;
@@ -2240,8 +2349,8 @@ export class World implements WorldAccess {
   }
 
   private collide(a: Body, b: Body): void {
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
+    const dx = this.sdx(b.x - a.x);
+    const dy = this.sdy(b.y - a.y);
     const rs = a.radius + b.radius;
     const d2 = dx * dx + dy * dy;
     if (d2 >= rs * rs) return;
@@ -2441,7 +2550,7 @@ export class World implements WorldAccess {
       }
       for (const b of this.bodies) {
         if (b.gone || !((this.isMovable(b) && !this.crunchLoose(b)) || (b.kind === Kind.Visitor && b.trappable))) continue; // parked Masses aren't swallowed mid-Crunch; Visitors hook: a trapped Visitor's sound is captured
-        const d = hyp(b.x - v.x, b.y - v.y);
+        const d = hyp(this.sdx(b.x - v.x), this.sdy(b.y - v.y));
         if (d > v.coreRadius + b.radius * 0.5) continue;
         const start = this.rimCaptureStart(v, T.rimPagesPerSwallow, this.t1);
         this.events.push(Evt.swallow, this.t1, b.id, v.id, b.x, b.y, b.temperature, b.kind, start, T.rimPagesPerSwallow);
@@ -2463,12 +2572,18 @@ export class World implements WorldAccess {
       for (const b of this.bodies) {
         if (b.gone || !(b.kind === Kind.Mass || (b.kind === Kind.Spark && b.flags & Flag.Audible))) continue;
         if (b.flags & Flag.Parked && b.px === b.x && b.py === b.y) continue;
-        const s0 = ex * (b.py - ay) - ey * (b.px - ax);
-        const s1 = ex * (b.y - ay) - ey * (b.x - ax);
+        // Relative to the String's first end (the short way round the seam in an open field with Wrap).
+        const seam = this.seam;
+        const qx = seam ? this.sdx(b.px - ax) : b.px - ax;
+        const qy = seam ? this.sdy(b.py - ay) : b.py - ay;
+        const rx = seam ? qx + this.sdx(b.x - b.px) : b.x - ax;
+        const ry = seam ? qy + this.sdy(b.y - b.py) : b.y - ay;
+        const s0 = ex * qy - ey * qx;
+        const s1 = ex * ry - ey * rx;
         if (!(s0 * s1 < 0)) continue;
         const f = s0 / (s0 - s1);
-        const ix = b.px + (b.x - b.px) * f;
-        const iy = b.py + (b.y - b.py) * f;
+        const ix = seam ? ax + qx + (rx - qx) * f : b.px + (b.x - b.px) * f;
+        const iy = seam ? ay + qy + (ry - qy) * f : b.py + (b.y - b.py) * f;
         const u = ((ix - ax) * ex + (iy - ay) * ey) / len2;
         if (u < 0 || u > 1) continue;
         const speed = hyp(b.vx, b.vy);
@@ -2483,8 +2598,9 @@ export class World implements WorldAccess {
 
   private edges(): void {
     const mode = this.laws.edges;
-    const hw = this.w / 2;
-    const hh = this.h / 2;
+    // The Edges law applies at the field's bounds (the home screen while the field is closed).
+    const hw = this.fieldW / 2;
+    const hh = this.fieldH / 2;
     // Walls are lively (owner, 2026-12-10: thrown matter keeps moving): at least edgeRestitution, whatever the Elasticity.
     const e = Math.max(this.laws.elasticity, this.laws.restitutionFloor, T.edgeRestitution);
     for (const b of this.bodies) {
@@ -2496,10 +2612,10 @@ export class World implements WorldAccess {
       if (!this.isMovable(b)) continue;
       const r = b.radius;
       if (mode === Edges.Wrap) {
-        if (b.x > hw) b.x -= this.w;
-        else if (b.x < -hw) b.x += this.w;
-        if (b.y > hh) b.y -= this.h;
-        else if (b.y < -hh) b.y += this.h;
+        if (b.x > hw) b.x -= this.fieldW;
+        else if (b.x < -hw) b.x += this.fieldW;
+        if (b.y > hh) b.y -= this.fieldH;
+        else if (b.y < -hh) b.y += this.fieldH;
         // Re-base the previous position so crossing tests don't see a jump.
         if (Math.abs(b.x - b.px) > hw || Math.abs(b.y - b.py) > hh) {
           b.px = b.x;
@@ -2551,10 +2667,10 @@ export class World implements WorldAccess {
       let x = pts[i * 2];
       let y = pts[i * 2 + 1];
       if (mode === Edges.Wrap) {
-        if (x > hw) x -= this.w;
-        else if (x < -hw) x += this.w;
-        if (y > hh) y -= this.h;
-        else if (y < -hh) y += this.h;
+        if (x > hw) x -= this.fieldW;
+        else if (x < -hw) x += this.fieldW;
+        if (y > hh) y -= this.fieldH;
+        else if (y < -hh) y += this.fieldH;
       } else {
         if (x > hw || x < -hw) {
           x = clamp(x, -hw, hw);
@@ -2573,10 +2689,15 @@ export class World implements WorldAccess {
       let x = b.x;
       let y = b.y;
       if (mode === Edges.Wrap) {
-        if (x > hw) x -= this.w;
-        else if (x < -hw) x += this.w;
-        if (y > hh) y -= this.h;
-        else if (y < -hh) y += this.h;
+        if (x > hw) x -= this.fieldW;
+        else if (x < -hw) x += this.fieldW;
+        if (y > hh) y -= this.fieldH;
+        else if (y < -hh) y += this.fieldH;
+        if (this.tiles > 1) {
+          // Open field: the target the head chases crosses the seam with it (it may lie just past the edge).
+          b.tx += x - b.x;
+          b.ty += y - b.y;
+        }
       } else {
         const e = mode === Edges.Absorb ? 0 : T.edgeRestitution;
         if (x > hw || x < -hw) {
@@ -2590,8 +2711,10 @@ export class World implements WorldAccess {
       }
       b.x = x;
       b.y = y;
-      b.tx = clamp(b.tx, -hw, hw);
-      b.ty = clamp(b.ty, -hh, hh);
+      if (!(mode === Edges.Wrap && this.tiles > 1)) {
+        b.tx = clamp(b.tx, -hw, hw);
+        b.ty = clamp(b.ty, -hh, hh);
+      }
       if (b.pointCount > 0) {
         pts[b.head * 2] = x;
         pts[b.head * 2 + 1] = y;
@@ -2764,12 +2887,14 @@ export class World implements WorldAccess {
     list.forEach((b, i) => index.set(b.id, i));
     const w = this.w;
     const h = this.h;
+    // Positions are fractions of the home screen; an open field reaches ±tiles / 2 of them (±0.5 closed, as today).
+    const lim = this.tiles / 2;
     const matter: CartridgeObject[] = list.map((b) => {
       const anchored = b.flags & Flag.Parked && b.anchorId >= 0 && index.has(b.anchorId);
       return {
         kind: b.kind,
-        nx: clamp(b.x / w, -0.5, 0.5),
-        ny: clamp(b.y / h, -0.5, 0.5),
+        nx: clamp(b.x / w, -lim, lim),
+        ny: clamp(b.y / h, -lim, lim),
         anchor: anchored ? index.get(b.anchorId)! : -1,
         // Reflow always uses Normal-time distances: parkDist is stored in su, which is Normal-time space.
         dist: anchored ? b.parkTarget : 0,
@@ -2777,8 +2902,8 @@ export class World implements WorldAccess {
         radius: b.kind === Kind.String ? 0.004 : b.radius,
         rate: b.kind === Kind.Pulsar ? b.rate : 0,
         trim: b.kind === Kind.Pulsar ? b.rateTrim : 0,
-        nx2: b.kind === Kind.String ? clamp(b.x2 / w, -0.5, 0.5) : 0,
-        ny2: b.kind === Kind.String ? clamp(b.y2 / h, -0.5, 0.5) : 0,
+        nx2: b.kind === Kind.String ? clamp(b.x2 / w, -lim, lim) : 0,
+        ny2: b.kind === Kind.String ? clamp(b.y2 / h, -lim, lim) : 0,
         tension: b.kind === Kind.String ? b.tension : 0.5,
         flags: b.flags & (Flag.Immortal | Flag.PitchLocked | Flag.Muted | Flag.Parked | Flag.Free | Flag.Anchor),
         // Never the Saucer's altered slot: that's damage (rule 9), so the slot it heals back to.
@@ -2798,13 +2923,14 @@ export class World implements WorldAccess {
     const src = sizeFromShape(shape);
     const w = this.w;
     const h = this.h;
+    const lim = this.tiles / 2; // an open field (set before the restore) takes matter outside the home tile
     const made: (Body | null)[] = new Array(list.length).fill(null);
     // 1. Pulsars: scaled by x / width, y / height.
     list.forEach((o, i) => {
       if (o.kind !== Kind.Pulsar) return;
       const b = this.alloc(Kind.Pulsar, time + i * 1e-6, 0);
-      b.x = clamp(o.nx, -0.5, 0.5) * w;
-      b.y = clamp(o.ny, -0.5, 0.5) * h;
+      b.x = clamp(o.nx, -lim, lim) * w;
+      b.y = clamp(o.ny, -lim, lim) * h;
       b.radius = T.pulsarCore;
       b.rate = clamp(Math.round(o.rate), 0, 7);
       b.rateTrim = clamp(o.trim, -0.01, 0.01);

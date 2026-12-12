@@ -15,7 +15,7 @@
 import { Transport } from '../core/transport';
 import { SIM_HZ, clamp, worldSize } from '../core/units';
 import { Intent, IF, INTENT_SLOT, Evt, SH, SNAP_HEADER, REPORT_SIZE, RH, Op } from '../core/protocol';
-import { Law, Macro, Kind, ROLE_COUNT, Source } from '../core/types';
+import { Edges, Law, Macro, Kind, ROLE_COUNT, Source } from '../core/types';
 import type { RequestWriter, FlashWriter, WorldEvent } from '../core/sim-contract';
 import type { SpscRing, TripleBuffer } from '../core/channels';
 import type { WorkingMemory } from '../memory/working-memory';
@@ -368,6 +368,11 @@ export class SimCore {
       if (source === 0) this.chipEdits.edit(rec[p], rec[p + 1]); // the player's own hand: Ghosts and Visitors don't edit chips
       return;
     }
+    // Navigable space (26, N1): the field opens (or closes). Not a touch: it doesn't start the music.
+    if (code === Intent.setField) {
+      this.setField(num(0), time);
+      return;
+    }
 
     if (!this.started) {
       const startsIt = (code === Intent.contact && num(2) > 0) || (this.isMatter(code) && code !== Intent.cancelGesture) || code === Intent.createPulsar;
@@ -380,7 +385,7 @@ export class SimCore {
         }
         return;
       }
-      this.start(time, clamp(num(0), -this.world.w, this.world.w), clamp(num(1), -this.world.h, this.world.h));
+      this.start(time, clamp(num(0), -this.world.fieldW, this.world.fieldW), clamp(num(1), -this.world.fieldH, this.world.fieldH));
     }
 
     // Always-On Capture (player matter only), with what each Intent refers to (Ghost references).
@@ -470,7 +475,7 @@ export class SimCore {
   }
 
   /** setMacro / setLaw → legitimate Working Memory writes (healing keeps them). */
-  private controlIntent(code: number, rec: Float64Array, off: number, time: number): void {
+  private controlIntent(code: number, rec: Float64Array, off: number, time: number, demo = true): void {
     const p = off + IF.p0;
     const id = rec[p] | 0;
     const v = Number.isFinite(rec[p + 1]) ? rec[p + 1] : 0;
@@ -522,7 +527,7 @@ export class SimCore {
           break;
       }
       encodeLaws(l, this.writeLegit);
-      if (demoAddr >= 0 && mem[demoAddr] !== before && this.started && (rec[off + IF.source] | 0) === Source.Player) {
+      if (demo && demoAddr >= 0 && mem[demoAddr] !== before && this.started && (rec[off + IF.source] | 0) === Source.Player) {
         this.world.refreshTables();
         this.world.demoSpark(Math.min(this.simTime + this.stepSamples, Math.max(this.simTime, time)));
       }
@@ -748,6 +753,30 @@ export class SimCore {
     this.world.setScreen(w, h, this.simTime);
   }
 
+  /**
+   * Navigable space (26, N1): tiles per side of the field (1 closed, FIELD_TILES open). The World's bounds become
+   * tiles × the home screen, centred on it; matter isn't moved. Opening sets the Edges law to Wrap (owner decision 1
+   * in 26) through the player's own path (a legitimate Working Memory write, so the Laws panel and SH.edges show it
+   * and the player can change it back), but without the self-demonstrating test Spark: opening the field is a
+   * camera act, and a Spark dropping at Home while the player looks elsewhere would be noise (BUILD-LOG, Session 8).
+   */
+  setField(tiles: number, time = this.simTime): void {
+    const was = this.world.tiles;
+    const t = Number.isFinite(time) ? Math.min(this.simTime + this.stepSamples, Math.max(this.simTime, time)) : this.simTime;
+    if (!this.world.setField(tiles, t)) return;
+    if (was === 1 && this.world.tiles > 1) {
+      const r = this.fieldRec;
+      r.fill(0);
+      r[IF.type] = Intent.setLaw;
+      r[IF.time] = t;
+      r[IF.source] = Source.Player;
+      r[IF.p0] = Law.Edges;
+      r[IF.p0 + 1] = Edges.Wrap;
+      this.controlIntent(Intent.setLaw, r, 0, t, false);
+    }
+  }
+  private fieldRec = new Float64Array(INTENT_SLOT);
+
   /** Screen size in CSS px → su. */
   setScreenPx(cssW: number, cssH: number): void {
     const s = worldSize(cssW, cssH);
@@ -901,8 +930,9 @@ export class SimCore {
     h[SH.beat] = this.started ? tr.beatAt(this.simTime) : 0;
     h[SH.bpm] = tr.bpm;
     h[SH.beatsPerBar] = tr.beatsPerBar;
-    h[SH.worldW] = w.w;
-    h[SH.worldH] = w.h;
+    // The field (the home screen while it's closed); tiles = SH.worldW ÷ the home width (26, N1).
+    h[SH.worldW] = w.fieldW;
+    h[SH.worldH] = w.fieldH;
     h[SH.timeMul] = L.timeMul;
     h[SH.leash] = M.leash;
     h[SH.crunch] = M.crunch;
