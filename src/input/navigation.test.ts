@@ -373,7 +373,7 @@ function key(code: string, t = 0, extra: Record<string, unknown> = {}) {
 
 describe('attachInput with a camera', () => {
   let ch: Channels;
-  let canvas: FakeTarget & Record<string, unknown>;
+  let canvas: FakeTarget;
   let keys: FakeTarget;
   let cam: Camera;
   let input: InputController;
