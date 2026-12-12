@@ -83,6 +83,29 @@ describe('Navigator: Map mode and the field', () => {
     expect(nav.wantsDown(true, 2, false)).toBe(false);
   });
 
+  it('desktop: a right/middle press opens nothing until it drags past the threshold, then pans from the press', () => {
+    const cam = new Camera(W, H);
+    const w = recWriter();
+    const nav = new Navigator(cam, w);
+    // A plain click: owned, but nothing opens or moves.
+    nav.down(1, 400, 300, 0);
+    expect(nav.owns(1)).toBe(true);
+    nav.move(1, 400 + NAV.dragPx - 1, 300, 20);
+    expect(nav.up(1, 400 + NAV.dragPx - 1, 300, 40)).toBe(true);
+    expect(nav.open).toBe(false);
+    expect(w.log).toEqual([]);
+    expect([cam.x, cam.y, cam.vx, cam.dragging]).toEqual([0, 0, 0, false]);
+    // A real drag: opens the field once it passes the threshold, and the world follows the cursor from the press.
+    nav.down(2, 400, 300, 100);
+    nav.move(2, 405, 300, 110);
+    expect(nav.open).toBe(false);
+    nav.move(2, 460, 300, 130);
+    expect(w.log).toEqual([[Intent.setField, 3]]);
+    expect(cam.x).toBeCloseTo(-60 / SHORT, 9);
+    nav.up(2, 460, 300, 900);
+    expect(cam.dragging).toBe(false);
+  });
+
   it('one finger pans: the world moves with the finger', () => {
     const cam = new Camera(W, H);
     const nav = new Navigator(cam, recWriter());
@@ -269,7 +292,7 @@ describe('IntentWriter through the camera', () => {
     ]);
   });
 
-  it('open field: points through the camera, lengths and velocities ÷ zoom, other fields untouched', () => {
+  it('open field: points through the camera; lengths and velocities unchanged at any zoom; other fields untouched', () => {
     const ch = createChannels(false);
     const w = new IntentWriter(ch.intents, ch.touch, ch.clock);
     const cam = new Camera(W, H);
@@ -288,7 +311,7 @@ describe('IntentWriter through the camera', () => {
     expect(r[0][1]).toBeCloseTo(1.1, 12);
     expect(r[0][2]).toBeCloseTo(-0.45, 12);
     expect(r[0][3]).toBe(1);
-    expect(r[1].slice(1)).toEqual([1.1, -0.45, 0.04, 0.5, -1, 1].map((v, i) => (i < 2 ? expect.closeTo(v, 12) : v)));
+    expect(r[1].slice(1)).toEqual([1.1, -0.45, 0.08, 1, -2, 1].map((v, i) => (i < 2 ? expect.closeTo(v, 12) : v)));
     expect(r[2][1]).toBe(42);
     expect(r[2][2]).toBeCloseTo(1.2, 12);
     expect(r[2][4]).toBe(2);
@@ -485,6 +508,18 @@ describe('attachInput with a camera', () => {
     const pulse = r.find((x) => x[0] === Intent.createPulse)!;
     expect(r.indexOf(pulse)).toBeGreaterThan(0);
     expect(pulse[1]).toBeCloseTo(-60 / SHORT, 9);
+  });
+
+  it('desktop: a plain right-click or middle-click on empty space opens no field and makes nothing', () => {
+    canvas.emit('pointerdown', ptr(9, 400, 300, 0, { type: 'mouse', button: 2, buttons: 2 }));
+    canvas.emit('pointermove', ptr(9, 405, 303, 20, { type: 'mouse', buttons: 2 }));
+    canvas.emit('pointerup', ptr(9, 405, 303, 60, { type: 'mouse', button: 2 }));
+    canvas.emit('pointerdown', ptr(10, 300, 200, 100, { type: 'mouse', button: 1, buttons: 4 }));
+    canvas.emit('pointerup', ptr(10, 300, 200, 150, { type: 'mouse', button: 1 }));
+    expect(input.nav!.open).toBe(false);
+    expect(cam.tiles).toBe(1);
+    const r = intents().filter((x) => x[0] !== Intent.contact);
+    expect(r).toEqual([]);
   });
 
   it('desktop: right-drag starting on an object still makes a String; the wheel on it keeps its meaning; on empty space it zooms', () => {

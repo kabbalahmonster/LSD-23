@@ -12,6 +12,8 @@
  *  - **Home:** back to the centre at 1× over half a second (camera.ts HOME_S).
  *  - **The field opens on first navigation** (BUILD-LOG, Session 8): the first Map mode, desktop pan or wheel zoom
  *    opens the 3 × 3 field and sends Intent.setField before any Intent in world coordinates from the new field.
+ *    A desktop pan only counts once the drag has moved `NAV.dragPx` (the recogniser's movement threshold): a plain
+ *    right or middle click on empty space opens nothing and moves nothing (lead, Session 8).
  *
  * Gesture thresholds are in px and ms, the same at every zoom (26 "Rule 2").
  */
@@ -35,6 +37,8 @@ export const NAV = {
   wheelIdleMs: 180,
   /** Pinch distances under this (px) don't zoom (two fingers landing on top of each other). */
   pinchMinPx: 10,
+  /** A desktop right/middle drag pans (and first opens the field) only once it has moved this far (px). */
+  dragPx: G.movePx,
 } as const;
 
 /** What navigation needs from the Intent writer: setField goes out through the same ring, ahead of what follows. */
@@ -58,6 +62,8 @@ interface NavPtr {
   t0: number;
   /** [t, x, y] ring of recent samples for the fling. */
   samples: Array<[number, number, number]>;
+  /** A desktop right/middle press that hasn't yet moved NAV.dragPx: it owns the pointer but moves nothing. */
+  pending: boolean;
 }
 
 /** Minimal frame target: a TripleBuffer (camRender, camSim). */
@@ -157,11 +163,14 @@ export class Navigator {
   }
 
   down(id: number, x: number, y: number, t: number): void {
-    // A desktop pan opens the field (Map mode already did).
-    this.openField();
-    const c = this.camera;
     if (this.ptrs.size === 0) this.multi = false;
-    this.ptrs.set(id, { x, y, x0: x, y0: y, t0: t, samples: [[t, x, y]] });
+    if (!this.map) {
+      // A desktop right/middle press: nothing happens until it moves past NAV.dragPx (a plain click opens no field).
+      this.ptrs.set(id, { x, y, x0: x, y0: y, t0: t, samples: [[t, x, y]], pending: true });
+      return;
+    }
+    const c = this.camera;
+    this.ptrs.set(id, { x, y, x0: x, y0: y, t0: t, samples: [[t, x, y]], pending: false });
     c.vx = c.vy = 0;
     c.dragging = true;
     if (this.ptrs.size >= 2) {
@@ -176,6 +185,14 @@ export class Navigator {
     const p = this.ptrs.get(id);
     if (!p) return false;
     const c = this.camera;
+    if (p.pending) {
+      if (Math.hypot(x - p.x0, y - p.y0) < NAV.dragPx) return true;
+      // A real drag: open the field (the first time) and pan from the press, so the world stays under the cursor.
+      p.pending = false;
+      this.openField();
+      c.vx = c.vy = 0;
+      c.dragging = true;
+    }
     if (this.ptrs.size >= 2 && this.pinch) {
       p.x = x;
       p.y = y;
@@ -199,6 +216,11 @@ export class Navigator {
     if (!p) return false;
     this.ptrs.delete(id);
     const c = this.camera;
+    if (p.pending) {
+      // A click that never became a drag: nothing moved, nothing opened, no fling, no tap.
+      if (this.ptrs.size === 0) c.dragging = false;
+      return true;
+    }
     if (this.ptrs.size === 1) {
       // Pinch → one finger: carry on panning from where that finger is, no jump.
       this.pinch = null;

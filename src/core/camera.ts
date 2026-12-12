@@ -27,7 +27,11 @@ export const ZOOM_MAX = 3;
 export const ZOOM_SNAP = 1.12;
 /** Home: back to centre, 1×, over this many seconds. */
 export const HOME_S = 0.5;
-/** Distance fall-off: −18 dB at this many home-screen widths beyond the view (26 "Sound"). */
+/**
+ * Distance fall-off: −18 dB at this many home-screen LONG sides beyond the view (26 "Sound"). The long side, not the
+ * width, so the fall-off doesn't depend on how the screen is held (lead, Session 8: a portrait phone hears its 3 × 3
+ * field as a landscape one does).
+ */
 export const FALL_WIDTHS = 2;
 export const FALL_DB = -18;
 /** Pixel chips (Glyph, Prism, Silt) settle on these zooms so pixels stay square (26 "Camera"). */
@@ -77,7 +81,7 @@ export interface CameraState {
   /** World visible on screen, su. */
   visW: number;
   visH: number;
-  /** Home-screen widths beyond the view to reach −18 dB. */
+  /** Home-screen long sides beyond the view to reach −18 dB. */
   fall: number;
 }
 
@@ -379,12 +383,13 @@ export function outsideDistance(vx: number, vy: number, visW: number, visH: numb
 }
 
 /**
- * Distance gain (26 "Sound"): 1 inside the view, falling linearly in dB to −18 dB at `fallWidths` home-screen
- * widths beyond it, then a short fade (a tenth of the distance again) to silence.
+ * Distance gain (26 "Sound"): 1 inside the view, falling linearly in dB to −18 dB at `fallWidths` × `span` beyond
+ * it, then a short fade (a tenth of the distance again) to silence. `span` is the home screen's long side
+ * (placeSound passes max(screenW, screenH)), so the fall-off is the same however the screen is held.
  */
-export function distanceGain(dOut: number, screenW: number, fallWidths = FALL_WIDTHS): number {
+export function distanceGain(dOut: number, span: number, fallWidths = FALL_WIDTHS): number {
   if (dOut <= 0) return 1;
-  const d = dOut / (screenW * fallWidths);
+  const d = dOut / (span * fallWidths);
   if (d <= 1) return Math.pow(10, (FALL_DB * d) / 20);
   const tail = 1 - (d - 1) / 0.1;
   return tail <= 0 ? 0 : Math.pow(10, FALL_DB / 20) * tail;
@@ -405,7 +410,7 @@ export function placeSound(wx: number, wy: number, c: CameraState, out: [number,
   const vy = c.tiles > 1 ? wrap(wy - c.y, c.fieldH) : wy - c.y;
   out[0] = cameraPan(vx, c.visW, c.screenW, c.screenH, c.zoom);
   // A closed field is today's world: nothing is turned down, even just past the edge.
-  out[1] = c.tiles > 1 ? distanceGain(outsideDistance(vx, vy, c.visW, c.visH), c.screenW, c.fall) : 1;
+  out[1] = c.tiles > 1 ? distanceGain(outsideDistance(vx, vy, c.visW, c.visH), Math.max(c.screenW, c.screenH), c.fall) : 1;
   return out;
 }
 

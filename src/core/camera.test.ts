@@ -67,7 +67,7 @@ describe('screen → world', () => {
       close(P.y, wrap(wy, 3), 1e-9);
     }
   });
-  it('rewrites Intent payloads into world su (points move, lengths scale)', () => {
+  it('rewrites Intent payloads into world su (points move; lengths and velocities stay: the same instrument at every zoom)', () => {
     cam.x = 2;
     cam.y = -1;
     cam.zoom = 2;
@@ -75,9 +75,9 @@ describe('screen → world', () => {
     intentToWorld(Intent.releaseMass, f, cam);
     close(f[0], 2.25);
     close(f[1], -0.875);
-    close(f[2], 0.05); // radius
-    close(f[3], 0.5); // vx
-    close(f[4], -0.5); // vy
+    expect(f[2]).toBe(0.1); // radius: not ÷ zoom
+    expect(f[3]).toBe(1); // vx
+    expect(f[4]).toBe(-1); // vy
     close(f[5], 1); // parkNoSnap untouched
     const g = [7, 0.5, 0.5, 0, 0, 0];
     intentToWorld(Intent.moveObject, g, cam);
@@ -87,6 +87,21 @@ describe('screen → world', () => {
     const h = [1, 2, 3, 4, 5, 6];
     expect(intentToWorld(Intent.setMacro, h, cam)).toBe(false);
     expect(h).toEqual([1, 2, 3, 4, 5, 6]);
+    // The fling that deletes keeps its velocity too; nothing to move.
+    const d = [9, 3, -2];
+    expect(intentToWorld(Intent.deleteObject, d, cam)).toBe(false);
+    expect(d).toEqual([9, 3, -2]);
+  });
+  it('the same gesture makes the same matter at 1/3× and 3× (radius and throw in world su)', () => {
+    const at = (z: number): number[] => {
+      const c = new Camera(800, 400, 3);
+      c.zoom = z;
+      const f = [0, 0, 0.12, 0.8, 0.3, 0];
+      intentToWorld(Intent.releaseMass, f, c);
+      return f.slice(2, 5);
+    };
+    expect(at(ZOOM_MIN)).toEqual(at(1));
+    expect(at(ZOOM_MAX)).toEqual(at(1));
   });
 });
 
@@ -144,13 +159,44 @@ describe('sound through the camera', () => {
   it('pans exactly as today at Home, 1×', () => {
     for (const x of [-1, -0.3, 0, 0.42, 1]) close(cameraPan(x, 2, 2, 1, 1), panFromX(x, 2, 1));
   });
-  it('is full level in view, −18 dB at two screen-widths beyond, then silent', () => {
+  it('is full level in view, −18 dB at two long sides beyond, then silent', () => {
     expect(outsideDistance(0.9, 0.4, 2, 1)).toBe(0);
     expect(distanceGain(0, 2)).toBe(1);
     close(20 * Math.log10(distanceGain(4, 2)), -18, 1e-9);
     close(20 * Math.log10(distanceGain(2, 2)), -9, 1e-9);
     expect(distanceGain(4.4, 2)).toBe(0);
     expect(distanceGain(10, 2)).toBe(0);
+  });
+  it('measures the fall-off in the long side: portrait and landscape hear a 3 × 3 field alike, never silent', () => {
+    const worst = (w: number, h: number, z: number): number => {
+      const c = new Camera(w, h, 3);
+      c.zoom = z;
+      const out: [number, number] = [0, 0];
+      let min = 1;
+      for (let i = 0; i <= 120; i++)
+        for (let j = 0; j <= 120; j++) {
+          placeSound((i / 120 - 0.5) * c.fieldW, (j / 120 - 0.5) * c.fieldH, c, out);
+          min = Math.min(min, out[1]);
+        }
+      return 20 * Math.log10(min);
+    };
+    // Worst case in the field (dB): 16:9 about −10.3 at 1×, −13.8 at 3×; 390 × 844 about −9.9 and −13.2.
+    for (const [w, h] of [[1920, 1080], [390, 844], [844, 390], [1080, 1080]])
+      for (const z of [ZOOM_MIN, 1, ZOOM_MAX]) {
+        const db = worst(w, h, z);
+        expect(db).toBeGreaterThan(-18);
+        expect(Number.isFinite(db)).toBe(true);
+      }
+    close(worst(390, 844, 1), worst(844, 390, 1), 1e-9);
+    close(worst(1920, 1080, 1), -10.3, 0.1);
+    close(worst(1920, 1080, 3), -13.8, 0.1);
+    close(worst(390, 844, 1), -9.9, 0.1);
+    close(worst(390, 844, 3), -13.2, 0.1);
+    // Portrait: the far corner straight above, at 1×, is the same distance in long sides as landscape's to the side.
+    const p = new Camera(390, 844, 3);
+    const out: [number, number] = [0, 0];
+    placeSound(0, p.fieldH / 2 - 1e-9, p, out);
+    expect(out[1]).toBeGreaterThan(0);
   });
   it('narrows the image a little when zoomed out', () => {
     expect(Math.abs(cameraPan(1, 2, 2, 1, ZOOM_MIN))).toBeLessThan(Math.abs(cameraPan(1, 2, 2, 1, 1)));
