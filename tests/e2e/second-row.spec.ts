@@ -33,7 +33,7 @@ async function openChip(page: Page) {
 }
 
 for (const socket of ['Sound A', 'Video'] as const) {
-  test(`${socket}: two rows of seven, the second all outlines`, async ({ page }) => {
+  test(`${socket}: two rows of seven; every unbuilt second-row package is an outline`, async ({ page }) => {
     await boot(page);
     const dialog = await openChip(page);
     await dialog.getByRole('button', { name: new RegExp(`^${socket} socket`) }).click();
@@ -42,12 +42,19 @@ for (const socket of ['Sound A', 'Video'] as const) {
     await expect(rows.nth(0).locator('button.chip')).toHaveCount(7);
     await expect(rows.nth(1).locator('button.chip')).toHaveCount(7);
     await expect(rows.nth(0).locator('button.chip.unfit')).toHaveCount(0);
-    await expect(rows.nth(1).locator('button.chip.unfit')).toHaveCount(7);
-    await expect(rows.nth(1).locator('button.chip.built')).toHaveCount(0);
-    for (const b of await rows.nth(1).locator('button.chip').all()) {
-      await expect(b).toHaveAttribute('aria-disabled', 'true');
-      await expect(b).toHaveAttribute('aria-label', /not fabricated/);
+    // Session 8: all seven are outlines. As chips are built (SECOND_ROW_BUILT) they turn into ordinary packages.
+    const pkgs = await rows.nth(1).locator('button.chip').all();
+    let outlines = 0;
+    for (const b of pkgs) {
+      const cls = (await b.getAttribute('class')) ?? '';
+      if (/\bunfit\b/.test(cls)) {
+        outlines++;
+        expect(cls).not.toMatch(/\bbuilt\b/);
+        await expect(b).toHaveAttribute('aria-disabled', 'true');
+        await expect(b).toHaveAttribute('aria-label', /not fabricated/);
+      }
     }
+    expect(outlines).toBeGreaterThan(0);
   });
 }
 
@@ -56,10 +63,13 @@ test('tapping a second-row package shows its part and NOT FABRICATED, and seats 
   const dialog = await openChip(page);
   await dialog.getByRole('button', { name: /^Sound A socket/ }).click();
   const before = await page.evaluate(() => (globalThis as any).__lsd.ui.state.chipA);
-  await dialog.getByRole('button', { name: /^Cantor/ }).click();
-  await expect(dialog.locator('.detail')).toContainText('LSD-AD23');
+  const outline = dialog.locator('.tray .trow').nth(1).locator('button.chip.unfit').first();
+  const name = ((await outline.getAttribute('aria-label')) ?? '').split(':')[0];
+  await outline.click();
+  await expect(dialog.locator('.detail')).toContainText(name.toUpperCase());
+  await expect(dialog.locator('.detail')).toContainText(/LSD-[A-Z0-9]{2}23/);
   await expect(dialog.locator('.detail')).toContainText('NOT FABRICATED');
-  await expect(dialog.getByRole('button', { name: 'Datasheet for Cantor' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: `Datasheet for ${name}` })).toHaveCount(0);
   await page.waitForTimeout(3000); // longer than a bar: nothing lands
   expect(await page.evaluate(() => (globalThis as any).__lsd.ui.state.chipA)).toBe(before);
   expect(await page.evaluate(() => (globalThis as any).__lsd.ui.state.swapPending[0])).toBe(-1);
