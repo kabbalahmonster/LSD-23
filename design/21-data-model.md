@@ -64,8 +64,9 @@ The four energies ([27](27-stream-energies.md), D60) are a table in Working Memo
 | `loadDimension`, `setThresholdPair` | ids |
 | `roll` | scope: all, scale, kit, laws or chip |
 | `captureBars` | number of bars, or `past` for Always-On Capture |
+| `setField` | tiles per side: 1 (closed) or 3 (open). Session 8, [26](26-navigable-space.md). The World accepts odd 1 to 5. Opening sets Edges to Wrap; it's routed before the first-touch gate, so a Cartridge can open the field before play. |
 
-Each Intent also carries its **musical timestamp** and a **source** (player, Ghost id or Visitor id). Positions are stored in su.
+Each Intent also carries its **musical timestamp** and a **source** (player, Ghost id or Visitor id). Positions are stored in su. With the field open (Session 8) they're **world** su: every adapter converts screen positions through the live camera before writing.
 
 ## World Events
 
@@ -143,6 +144,7 @@ The `echo` flag asks the chip for its echo behaviour ([15](15-hardware-bay.md)).
 | `reportMap` | How it shows pitch, loudness, harshness, kick and over-budget |
 | `crunchMap` | What low and high Crunch mean on this chip |
 | `touchGuides` | Whether it needs faint touch guides |
+| `camera` | Optional (Session 8): `zoomSteps` (the zooms it settles on; Glyph, Prism and Silt use 1/3, 1/2, 1, 2, 3; missing = continuous with a 1× snap) and `rotate` (false on all seven until N2) |
 
 ## Style
 
@@ -208,7 +210,7 @@ A Cartridge is the **recipe for a universe**, never its audio or its damage.
 
 | Field | Meaning |
 |---|---|
-| `format` | Format version. **2** since Session 7 (Stream energies): a format 1 Cartridge opens with everything on Plasma; a format 2 Cartridge on a format 1 machine is refused ("from a newer machine") so an energy is never silently dropped. |
+| `format` | Format version. **2** since Session 7 (Stream energies): a format 1 Cartridge opens with everything on Plasma; a format 2 Cartridge on a format 1 machine is refused ("from a newer machine") so an energy is never silently dropped. **3** since Session 8 (navigable space), **only when the field is open**: a Cartridge with a closed field is still written as format 2, so machines without navigation keep opening it. |
 | `app` | App version that wrote it |
 | `chips` | Sound (1 or 2) and video chip ids, **with revisions**, and which are pinned |
 | `split` | Daughterboard split, if used |
@@ -216,7 +218,8 @@ A Cartridge is the **recipe for a universe**, never its audio or its damage.
 | `macros`, `laws`, `levels`, `key`, `tempo` | Current values |
 | `patchEdits` | Changes made in the Chip panel on the seated chips, if any, as [address, byte] |
 | `benchEdits` | Changes on chips that aren't seated, as [chip id, half-relative key, byte]. Added within format 1: an older Cartridge has none, and an older reader ignores them |
-| `matter` | Persistent objects only: Pulsars, Masses, Strings, Voids |
+| `matter` | Persistent objects only: Pulsars, Masses, Strings, Voids. Positions are fractions of the **home screen**: ±0.5 with a closed field, up to ±tiles/2 with an open one. |
+| `field` | Optional, format 3: `{ tiles, camera: { nx, ny, zoom } }`. An open field's tiles (only 3 is legal; any other count above 1 becomes 3) and where the camera was, as fractions of the field (−0.5 to 0.5) and a zoom (1/3 to 3). Missing = closed. Loading opens the field before the matter is restored, and puts the camera back. The camera itself is never in Working Memory. |
 | `ghosts` | Ghost list |
 | `flightPlan` | If any |
 | `kit`, `threshold`, `kindPatch` | The chip's kit, the Threshold pair, and the Chip panel's patch per matter kind |
