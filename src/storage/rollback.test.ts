@@ -1,6 +1,7 @@
 /** The rollback slot (ticket #0184): a shared link stashes the autosave; swapping it back is one clean transaction. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { validateCartridge, type Cartridge } from './cartridge';
+import { BPM_MAX } from '../governor/tables';
 import { AUTOSAVE_KEY, ROLLBACK_KEY, loadCartridge, peekRollback, saveCartridge, stashAutosaveForRollback, swapRollback } from './db';
 
 /** Enough IndexedDB for db.ts, with all-or-nothing commits: `refuse` aborts the next transactions at commit. */
@@ -102,6 +103,6 @@ describe('the rollback slot', () => {
   it('re-validates what it reads: a tampered slot comes back clamped, never raw', async () => {
     idb.data.set(ROLLBACK_KEY, JSON.stringify({ format: 1, tempo: { bpm: 1e9, swing: 50 } }));
     const back = await swapRollback(null);
-    expect(back?.tempo.bpm).toBeLessThanOrEqual(300);
+    expect(back?.tempo.bpm).toBe(BPM_MAX); // clamped to the slider's top (330 since Session 7), never 9999
   });
 });
