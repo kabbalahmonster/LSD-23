@@ -15,6 +15,13 @@
  *   harshness → polygon jitter
  *   kick      → the floor heaves
  *   over budget → objects lose polygons
+ *
+ * The camera (26, N1): the scene works in SCREEN su, because the play plane is the image plane (camera.ts), so a
+ * frame is first scaled by the zoom (chip-camera.ts ScreenFrame). What it keeps between frames in screen su (ripples,
+ * debris, the kick's and the panic sweep's origins) is carried with the camera each frame; shock rings are kept in
+ * anchored world su. World lengths (Beat Ring spacing, the shock and panic radii) take the zoom; the floor's grid
+ * scrolls and scales with the camera (`grid`, read by the floor shader). The horizon itself stays put: it's at
+ * infinity, and the camera only translates.
  */
 import { VState, Visitor } from '../../../visitors/types';
 import { SH, OF, OE, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, SNAP_POINTS_BASE, REPORT_VOICES_BASE, REPORT_VOICE_STRIDE, TS } from '../../../core/protocol';
@@ -23,9 +30,10 @@ import { HDR } from '../../../memory/map';
 import type { VideoFrame } from '../types';
 import { drawStreamEnergy, drawEnergyFx, type EnergySink } from '../energy-shapes';
 import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePartners, interferenceFactor, snapSpacing, holdLook, PANIC_SPEED, hiveLive, hiveCellPos, swarmMote } from '../shared';
-import { HorizonCamera, FOCAL, T_OBJ_MAX, T_FLOOR_MAX } from './camera';
+import { HorizonCamera, FOCAL, T_OBJ_MAX, T_FLOOR_MAX, FLOOR_CELL } from './camera';
 import { ShockRings, isAnnihilation } from '../shock';
 import { FACETS, MESH, MESH_COUNT, MESH_FLOATS, REST_BODY, readHorizonRom } from './mesh';
+import { CameraTrack, ScreenFrame, zoomOf } from './chip-camera';
 
 /** Floats per vertex: x, y, z (view), r, g, b, fog cap, unused. */
 export const VERT_FLOATS = 8;
@@ -333,6 +341,15 @@ export class HorizonScene {
   /** Annihilation shock rings (22 §Collisions): a shockwave across the floor and a ring of shards. */
   readonly shock = new ShockRings();
   readonly cam = new HorizonCamera();
+  /** The camera from frame to frame, the frame in screen su, and the zoom this frame. */
+  readonly track = new CameraTrack();
+  private readonly screenFrame = new ScreenFrame();
+  zoom = 1;
+  /** The floor grid's camera transform for the shader: scale X, scale Z, offset X, offset Z (floor su). */
+  readonly grid = new Float64Array([1, 1, 0, 0]);
+  /** Annihilations in anchored world su (the rings outlive the frame they start in; the camera moves meanwhile). */
+  private shockEv = new Float64Array(EVT_SLOT * 16);
+  private readonly shockFired = { count: 0, data: this.shockEv };
   readonly solid = new TriBuffer(9000);
   readonly glow = new TriBuffer(7000);
   readonly sources = new SourceList();
@@ -442,6 +459,10 @@ export class HorizonScene {
   // ───────────────────────── build ─────────────────────────
 
   build(f: VideoFrame): void {
+    const tr = this.track.update(f.screen);
+    this.zoom = tr.zoom;
+    f = this.screenFrame.of(f, tr.zoom);
+    if (tr.moved) this.carry(tr.k, tr.ox, tr.oy);
     this.solid.clear();
     this.glow.clear();
     this.sources.clear();
@@ -455,6 +476,7 @@ export class HorizonScene {
     const s = f.snap;
     const cam = this.cam;
     cam.setWorld(f.screen.worldW, f.screen.worldH);
+    cam.gridTransform(tr.zoom, tr.ax, tr.ay, FLOOR_CELL, this.grid);
     readHorizonRom(f.memory, this.meshes);
     g.glitch = f.memory ? Math.min(1, (f.memory[HDR.videoGlitch] ?? 0) / 255) : 0;
     this.reduced = f.reducedMotion;
@@ -572,19 +594,24 @@ export class HorizonScene {
     const pAge = f.wall - this.panicWall;
     if (pAge >= 0 && pAge < 2.2) {
       const fade = 1 - pAge / 2.2;
-      this.sources.push(this.panicX, this.panicY, pAge * PANIC_SPEED, 0.04, 0.05 * fade * motionK, 0.9 * fade, SRC.ring, Kind.Pulse);
+      this.sources.push(this.panicX, this.panicY, pAge * PANIC_SPEED * this.zoom, 0.04, 0.05 * fade * motionK, 0.9 * fade, SRC.ring, Kind.Pulse);
     }
 
     // ── Events whose sound has landed ──
     this.events(f);
     // ── Annihilation: a floor shockwave. A tall, bright ring heaves out across the floor with a trough behind it
     //    (by shape: the only wave with a trough), ramped and faded for Safe Light. ──
-    this.shock.update(f.fired, f.wall, f.reducedMotion);
+    //    Kept in anchored world su, drawn where the camera says now, at the zoomed radius.
+    this.shock.update(this.anchoredShocks(f, tr.zoom, tr.ax, tr.ay), f.wall, f.reducedMotion);
     for (let si = 0; si < this.shock.count; si++) {
       const sk = this.shock.list[si];
       if (sk.level < 0.01) continue;
-      this.sources.push(sk.x, sk.y, sk.r, 0.018 + 0.02 * sk.p, 0.07 * sk.level * motionK, 1.0 * sk.level, SRC.ring, Kind.Mass);
-      if (sk.r > 0.04) this.sources.push(sk.x, sk.y, sk.r * 0.7, 0.02, -0.035 * sk.level * motionK, 0.25 * sk.level, SRC.ring, Kind.Mass);
+      const z = tr.zoom;
+      const sx = (sk.x - tr.ax) * z;
+      const sy = (sk.y - tr.ay) * z;
+      const r = sk.r * z;
+      this.sources.push(sx, sy, r, 0.018 + 0.02 * sk.p, 0.07 * sk.level * motionK, 1.0 * sk.level, SRC.ring, Kind.Mass);
+      if (r > 0.04) this.sources.push(sx, sy, r * 0.7, 0.02, -0.035 * sk.level * motionK, 0.25 * sk.level, SRC.ring, Kind.Mass);
     }
 
     // ── Interference and time-sharing ──
@@ -594,7 +621,8 @@ export class HorizonScene {
     this.shareTurn = sharingTurn(f.time, f.wall, tickRate, f.safeLight ? 2.5 : 6, this.shareN);
 
     // ── Beat Rings (faint floor circles: distance is time) ──
-    g.spacing = f.hasWorld ? snapSpacing(s) : 0.25;
+    // Distance is time in the world: the rings' spacing on screen takes the zoom.
+    g.spacing = (f.hasWorld ? snapSpacing(s) : 0.25) * tr.zoom;
     g.beatsPerBar = f.hasWorld ? s[SH.beatsPerBar] || 4 : 4;
     const beat = f.hasWorld ? s[SH.beat] : 0;
     g.beatInBar = beat - Math.floor(beat / g.beatsPerBar) * g.beatsPerBar;
@@ -1744,6 +1772,50 @@ export class HorizonScene {
     }
   }
 
+  // ───────────────────────── the camera ─────────────────────────
+
+  /** Carry what the scene keeps in screen su into this frame's screen: p → p·k + o (k the zoom ratio, o the pan). */
+  private carry(k: number, ox: number, oy: number): void {
+    const R = this.ripples;
+    for (let i = 0; i < this.rippleN; i++) {
+      const o = i * 9;
+      R[o] = R[o] * k + ox;
+      R[o + 1] = R[o + 1] * k + oy;
+      R[o + 3] *= k;
+    }
+    const d = this.debris;
+    for (let i = 0; i < this.debrisCap; i++) {
+      const o = i * DEBRIS_FLOATS;
+      if (d[o + 10] <= 0) continue;
+      d[o] = d[o] * k + ox;
+      d[o + 1] = d[o + 1] * k + oy;
+      d[o + 2] *= k;
+      d[o + 3] *= k;
+      d[o + 6] *= k;
+    }
+    this.kickX = this.kickX * k + ox;
+    this.kickY = this.kickY * k + oy;
+    this.panicX = this.panicX * k + ox;
+    this.panicY = this.panicY * k + oy;
+  }
+
+  /** This frame's annihilations, moved from screen su into anchored world su (allocation-free). */
+  private anchoredShocks(f: VideoFrame, z: number, ax: number, ay: number): { count: number; data: Float64Array } {
+    const src = f.fired.data;
+    let n = 0;
+    for (let e = 0; e < f.fired.count; e++) {
+      const o = e * EVT_SLOT;
+      if (!isAnnihilation(src as Float64Array, o)) continue;
+      if ((n + 1) * EVT_SLOT > this.shockEv.length) break;
+      const q = n++ * EVT_SLOT;
+      for (let j = 0; j < EVT_SLOT; j++) this.shockEv[q + j] = src[o + j];
+      this.shockEv[q + EF.x] = src[o + EF.x] / z + ax;
+      this.shockEv[q + EF.y] = src[o + EF.y] / z + ay;
+    }
+    this.shockFired.count = n;
+    return this.shockFired;
+  }
+
   // ───────────────────────── decoration ─────────────────────────
 
   private ripple(x: number, y: number, speed: number, hAmp: number, lAmp: number, w: number, kind: number, life: number): void {
@@ -1905,6 +1977,11 @@ export class HorizonScene {
    * lock together as `u` goes 0 → 1.
    */
   buildBoot(f: VideoFrame, u: number): void {
+    // The boot screen is the screen's own: screen su, no camera; the first real frame starts the camera afresh.
+    f = this.screenFrame.of(f, zoomOf(f.screen));
+    this.track.reset();
+    this.zoom = 1;
+    this.grid.set([1, 1, 0, 0]);
     this.solid.clear();
     this.glow.clear();
     this.sources.clear();

@@ -33,6 +33,8 @@ export function zoomOf(s: ScreenInfo): number {
 }
 
 const finite = (v: number | undefined): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+/** A step the short way round a field of `size` (exact when it's already short: core wrap(0) isn't exactly 0). */
+const shortWay = (d: number, size: number): number => (size > 0 && Math.abs(d) > size / 2 ? wrap(d, size) : d);
 
 export class CameraTrack {
   /** Zoom this frame and last frame. */
@@ -70,8 +72,8 @@ export class CameraTrack {
       this.ax = x;
       this.ay = y;
     } else {
-      this.dx = fw > 0 ? wrap(x - this.camX, fw) : x - this.camX;
-      this.dy = fh > 0 ? wrap(y - this.camY, fh) : y - this.camY;
+      this.dx = shortWay(x - this.camX, fw);
+      this.dy = shortWay(y - this.camY, fh);
     }
     const newField = this.seen && (fw !== this.fieldW || fh !== this.fieldH) && this.fieldW > 0;
     this.camX = x;
