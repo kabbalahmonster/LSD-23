@@ -199,6 +199,8 @@ describe('Safe Light with the camera moving (26 N1), judged from frame 0', () =>
         for (let k = 0; k < FRAMES; k++) {
           const dt = 1 / 60 + r() * (1 / 8 - 1 / 60);
           const f = rig.next({}, dt);
+          t.zoomMin = Math.min(t.zoomMin, rig.cam.cam.zoom);
+          t.zoomMax = Math.max(t.zoomMax, rig.cam.cam.zoom);
           const pic = paint(f);
           const n = pic.width * pic.height * 4;
           if (out.length !== n) {

@@ -184,3 +184,42 @@ for (const [name, q] of [
     await ctx.close();
   });
 }
+
+/**
+ * Safe Light with the camera moving (26 N1 gate: "Safe Light tests at 0 from frame 0 with camera motion"): fast pans
+ * across the seams, zoom 1/3× ↔ 3×, flights out and the Home ease, and all three over the 8 Hz strobe; the field open,
+ * off-screen glints drawn into the picture before Safe Light. Nebula (GPU only: its fluid follows the camera) and the
+ * Canvas 2D fallback; the CPU chips are judged in Node (src/render/safelight-camera.test.ts). Judged from the first
+ * recorded frame; the camera never stops, so every recording is mid-motion.
+ */
+for (const chip of CHIPS.filter((c) => c.key === 'nebula' || c.key === 'glyph2d')) {
+  for (const [cam, extra] of [
+    ['pan', ''],
+    ['zoom', ''],
+    ['home', ''],
+    ['tour', '&strobe=1'],
+  ] as const) {
+    test(`${chip.key}: Safe Light holds with the camera moving (${cam}${extra ? ', strobe' : ''})`, async ({ browser }, info) => {
+      test.skip(info.project.name !== 'desktop', 'runs once');
+      test.setTimeout(240_000);
+      const frames = chip.key === 'nebula' ? 60 : 90;
+      const ctx = await browser.newContext({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1, ignoreHTTPSErrors: true });
+      const page = await ctx.newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(String(e)));
+      await page.goto(`${BASE}/experiments/E-look/index.html?${chip.q}&${SCENE}&cam=${cam}${extra}`);
+      await page.waitForFunction(() => (globalThis as { __stats?: unknown }).__stats !== undefined, null, { timeout: 30_000 });
+      await page.waitForTimeout(1500);
+      const r = (await page.evaluate((n) => (globalThis as unknown as { __flashTest: (n: number) => Promise<unknown> }).__flashTest(n), frames)) as {
+        frames: number;
+        output: { flaggedFrames: number; maxFraction: number };
+      };
+      console.log(`${chip.key} camera ${cam}${extra}`, JSON.stringify(r));
+      await page.screenshot({ path: `${OUT}/${chip.key}-camera-${cam}.png`, timeout: 60_000 });
+      expect(r.frames).toBe(frames);
+      expect(r.output.flaggedFrames, 'no output frame over the flash limit').toBe(0);
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  }
+}
