@@ -12,6 +12,7 @@ import { degreeFromY, ringSpacing } from '../core/units';
 import { G } from './params';
 import { Ptr, TouchVis } from './recognizer';
 import { type Hit, type HitTest, newHit, isGrabbable, findObject } from './hittest';
+import { wrap, type CameraState } from '../core/camera';
 
 export interface KeySink {
   intent(code: number, handle: number, a?: number, b?: number, c?: number, d?: number, e?: number, f?: number): void;
@@ -26,6 +27,8 @@ export interface KeyEnv {
   nextHandle: () => number;
   /** Bars for Capture Next (C held). */
   captureBars?: () => number;
+  /** The live camera (26, N1): the hover preview reads pitch and beat from the WORLD under the cursor. */
+  camera?: () => CameraState | null;
 }
 
 export interface KeyCallbacks {
@@ -51,9 +54,10 @@ export interface KeyCallbacks {
 
 /** What the cursor is over (desktop hover preview). */
 export interface HoverInfo {
+  /** The cursor in screen su (where the preview is drawn). */
   xSu: number;
   ySu: number;
-  /** Scale degree from height (20 §1). */
+  /** Scale degree from the WORLD height under the cursor (20 §1; 26: pitch stays with world height). */
   degree: number;
   /** Beat position in the bar (0 ≤ beat < beatsPerBar) from the nearest Pulsar, or −1. */
   beat: number;
@@ -373,7 +377,7 @@ export class KeyController {
         break;
       case Kind.Mass:
       case Kind.Void: {
-        const r0 = o >= 0 ? snap![o + OF.radius] : hit.radiusPx / this.short();
+        const r0 = o >= 0 ? snap![o + OF.radius] : hit.radiusPx / (this.short() * (this.env.camera?.()?.zoom ?? 1));
         const r = Math.min(G.massR1, Math.max(G.massR0, r0 * (1 + up * KEY_PARAMS.massWheelStep)));
         this.emit(Intent.setObjectValue, h, hit.id, 2, r);
         break;
@@ -454,7 +458,7 @@ export class KeyController {
   /** Hover preview at the current cursor. */
   hover(): HoverInfo {
     const snap = this.env.snapshot?.() ?? null;
-    return hoverInfo(snap, this.cx, this.cy, this.env.width, this.env.height, this.env.hitTest);
+    return hoverInfo(snap, this.cx, this.cy, this.env.width, this.env.height, this.env.hitTest, this.env.camera?.() ?? null);
   }
 
   /** Held keys that should glow like fingers (for touch state). */
@@ -483,12 +487,22 @@ export function grabbableInCreationOrder(snap: Float64Array): number[] {
 
 const hoverHit = newHit();
 
-/** Pitch degree and beat position under a point (desktop hover preview). */
-export function hoverInfo(snap: Float64Array | null, xPx: number, yPx: number, w: number, h: number, hitTest?: HitTest): HoverInfo {
+/**
+ * Pitch degree and beat position under a point (desktop hover preview). `snap` is the World snapshot (world su);
+ * with an open-field `cam`, the point is moved into the world first and distances go the short way round.
+ */
+export function hoverInfo(snap: Float64Array | null, xPx: number, yPx: number, w: number, h: number, hitTest?: HitTest, cam: CameraState | null = null): HoverInfo {
   const short = Math.max(1, Math.min(w, h));
   const xSu = (xPx - w / 2) / short;
   const ySu = (h / 2 - yPx) / short;
-  const info: HoverInfo = { xSu, ySu, degree: degreeFromY(ySu), beat: -1, bars: 0, pulsarId: -1, objectId: -1, objectKind: -1 };
+  const open = !!cam && cam.tiles > 1;
+  const fw = open ? cam!.fieldW : 0;
+  const fh = open ? cam!.fieldH : 0;
+  // World point under the cursor (identity while the field is closed).
+  const wx = open ? wrap(cam!.x + xSu / cam!.zoom, fw) : xSu;
+  const wy = open ? wrap(cam!.y + ySu / cam!.zoom, fh) : ySu;
+  const dxy = (ax: number, ay: number): number => (open ? Math.hypot(wrap(ax - wx, fw), wrap(ay - wy, fh)) : Math.hypot(ax - wx, ay - wy));
+  const info: HoverInfo = { xSu, ySu, degree: degreeFromY(wy), beat: -1, bars: 0, pulsarId: -1, objectId: -1, objectKind: -1 };
   if (hitTest && hitTest(xPx, yPx, hoverHit) && !hoverHit.dial) {
     info.objectId = hoverHit.id;
     info.objectKind = hoverHit.kind;
@@ -504,7 +518,7 @@ export function hoverInfo(snap: Float64Array | null, xPx: number, yPx: number, w
   for (let i = 0; i < n; i++) {
     const o = SNAP_HEADER + i * OBJ_STRIDE;
     if (snap[o + OF.kind] !== Kind.Pulsar) continue;
-    const d = Math.hypot(snap[o + OF.x] - xSu, snap[o + OF.y] - ySu) - (snap[o + OF.id] === anchor ? 1e-6 : 0);
+    const d = dxy(snap[o + OF.x], snap[o + OF.y]) - (snap[o + OF.id] === anchor ? 1e-6 : 0);
     if (d < best) {
       best = d;
       info.pulsarId = snap[o + OF.id];
@@ -513,7 +527,7 @@ export function hoverInfo(snap: Float64Array | null, xPx: number, yPx: number, w
     }
   }
   if (info.pulsarId >= 0) {
-    const d = Math.hypot(bx - xSu, by - ySu);
+    const d = dxy(bx, by);
     const beats = d / spacing;
     info.beat = beats % bpb;
     info.bars = beats / bpb;
