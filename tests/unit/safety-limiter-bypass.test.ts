@@ -21,9 +21,11 @@ import { SocketOp } from '../../src/audio/ids';
 import { HDR, PROGRAM_BASE, PROGRAM_SLOTS, PROGRAM_SLOT_BYTES } from '../../src/memory/map';
 import { Role, ROLE_COUNT, SoundChipId, SOUND_CHIP_KEYS, Tier } from '../../src/core/types';
 import '../../src/app/chips';
+import { isSoundChipBuilt } from '../../src/chips/sound';
 
 const SR = 48000;
-const CHIPS = Object.values(SoundChipId);
+/** Every built sound chip, both rows (28): a second-row chip joins this test the moment it's registered. */
+const CHIPS = Object.values(SoundChipId).filter(isSoundChipBuilt);
 const NASTY = [NaN, Infinity, -Infinity, 1e30, -1e30, 0, -1, 1e9];
 
 function lcg(seed: number): () => number {

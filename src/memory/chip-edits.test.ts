@@ -145,7 +145,8 @@ describe('edits on a chip that is not seated (benchEdits)', () => {
   it('an older Cartridge has none; a bad row is dropped, never guessed at', () => {
     expect(validateCartridge({ format: 1 }).benchEdits).toEqual([]);
     const good = [2, 5, 9];
-    const rows = [good, [7, 5, 9], [-1, 5, 9], [1.5, 5, 9], [2, -1, 9], [2, 5.5, 9], [2, 0x1000 + 2560, 9], [2, 5, 'x'], 'nope', null];
+    // Chip ids reach 13 since the second row (28); 14 is past the end.
+    const rows = [good, [14, 5, 9], [-1, 5, 9], [1.5, 5, 9], [2, -1, 9], [2, 5.5, 9], [2, 0x1000 + 2560, 9], [2, 5, 'x'], 'nope', null];
     expect(validateCartridge({ format: 1, benchEdits: rows }).benchEdits).toEqual([good]);
     expect(validateCartridge({ format: 1, benchEdits: [[2, 5, 999]] }).benchEdits).toEqual([[2, 5, 255]]);
   });

@@ -4,7 +4,11 @@
 import { describe, expect, it } from 'vitest';
 import { SOUND_CHIP_DESCS, soundChipRanges } from '../../chips/sound';
 import { hasVideoChip } from '../../chips/video/registry';
-import { SoundChipId, VideoChipId } from '../../core/types';
+import { SoundChipId, VideoChipId, CHIPS_PER_ROW } from '../../core/types';
+
+/** Built chips (both rows, 28): a sheet exists for each, and only for them. */
+const builtSound: number[] = Object.values(SoundChipId).filter((id) => !!SOUND_CHIP_DESCS[id]);
+const builtVideo: number[] = Object.values(VideoChipId).filter((id) => !!VIDEO_DESCS[id]);
 import { UNITS } from '../../core/units';
 import { CONSOLES } from '../../data/consoles';
 import { PALETTE_MIRRORS, VIDEO_MEMORY, crossBusFor } from '../../data/cross-bus';
@@ -50,7 +54,10 @@ describe('datasheets', () => {
       ...VIDEO_CHIPS.filter((c) => hasVideoChip(c.id)).map((c) => `video:${c.id}`),
     ];
     expect(builtSheets().map((r) => `${r.kind}:${r.id}`)).toEqual(built);
-    expect(built.length).toBe(Object.keys(SoundChipId).length + Object.keys(VideoChipId).length);
+    // The whole first row, and no catalogued chip that isn't built (28: the second row's empty sockets have no sheet).
+    expect(built.length).toBeGreaterThanOrEqual(2 * CHIPS_PER_ROW);
+    expect(built.length).toBe(builtSound.length + builtVideo.length);
+    for (const id of Object.values(SoundChipId)) if (!SOUND_CHIP_DESCS[id]) expect(buildSheet('sound', id), `sound ${id}`).toBeNull();
     for (const s of all()) {
       expect(s, `${s.kind} ${s.id}`).toBeTruthy();
       const info = (s.kind === 'sound' ? SOUND_CHIPS : VIDEO_CHIPS).find((c) => c.id === s.id)!;
@@ -61,7 +68,7 @@ describe('datasheets', () => {
   });
 
   it('video descriptors are the ones the chips carry', () => {
-    for (const c of VIDEO_CHIPS) {
+    for (const c of VIDEO_CHIPS.filter((v) => hasVideoChip(v.id))) {
       const d = VIDEO_DESCS[c.id];
       expect(d.id).toBe(c.id);
       expect(d.name).toBe(c.name);
@@ -114,7 +121,7 @@ describe('datasheets', () => {
   });
 
   it('memory map: the layout’s tables fit their half, in order, and agree with the descriptor’s patch table', () => {
-    for (const id of Object.values(SoundChipId)) {
+    for (const id of builtSound) {
       const regions = HALF_REGIONS[id]!;
       expect(regions.length, `chip ${id}`).toBeGreaterThan(2);
       let end = 0;
@@ -134,7 +141,7 @@ describe('datasheets', () => {
       const mem = table(s, 'Working Memory').rows.map((row) => row[0]);
       for (const [a, b] of [...soundChipRanges(0), ...soundChipRanges(1)]) expect(mem).toContain(`${hx(a)}–${hx(b - 1)}`);
     }
-    for (const id of Object.values(VideoChipId)) {
+    for (const id of builtVideo) {
       const s = buildSheet('video', id)!;
       const mem = table(s, 'Working Memory').rows.map((row) => row[0]);
       for (const t of VIDEO_DESCS[id].tables) expect(mem).toContain(`${hx(t.start)}–${hx(t.end - 1)}`);
@@ -148,8 +155,8 @@ describe('datasheets', () => {
       const bus = table(s, 'Cross-Bus').rows;
       const links =
         s.kind === 'sound'
-          ? VIDEO_CHIPS.filter((v) => crossBusFor(s.id, v.id)).length + PALETTE_MIRRORS.filter((m) => m.sound === s.id).length
-          : SOUND_CHIPS.filter((c) => crossBusFor(c.id, s.id)).length + PALETTE_MIRRORS.filter((m) => m.video === s.id).length;
+          ? VIDEO_CHIPS.filter((v) => builtVideo.includes(v.id) && crossBusFor(s.id, v.id)).length + PALETTE_MIRRORS.filter((m) => m.sound === s.id).length
+          : SOUND_CHIPS.filter((c) => builtSound.includes(c.id) && crossBusFor(c.id, s.id)).length + PALETTE_MIRRORS.filter((m) => m.video === s.id).length;
       expect(bus.length, s.name).toBe(links);
       const consoles = CONSOLES.filter((c) => (s.kind === 'sound' ? c.sound : c.video) === s.id).map((c) => c.name);
       expect(table(s, 'Consoles').rows.map((row) => row[0])).toEqual(consoles);

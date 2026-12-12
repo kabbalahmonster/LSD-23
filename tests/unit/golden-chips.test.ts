@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { OfflineRenderer, hashRender, scan } from '../../src/audio/offline';
 import { newLoopState, scheduleLoop } from '../../src/audio/kit-loop';
 import { installersFor } from '../../tools/crawler/harness';
+import { isSoundChipBuilt } from '../../src/chips/sound';
 import { LIMITER_CEILING } from '../../src/safety/limiter';
 import { SoundChipId, SOUND_CHIP_KEYS } from '../../src/core/types';
 import '../../src/app/chips';
@@ -24,7 +25,9 @@ const FILE = join(dirname(fileURLToPath(import.meta.url)), 'golden-chips.json');
 describe('golden renders, every sound chip (24 §Audio render tests)', () => {
   const golden: Record<string, string> = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {};
   let dirty = false;
-  for (const chip of Object.values(SoundChipId)) {
+  // Every built chip, both rows (28): a second-row chip gets its golden render the first time it's registered.
+  const built = Object.values(SoundChipId).filter(isSoundChipBuilt);
+  for (const chip of built) {
     const key = `${SOUND_CHIP_KEYS[chip]}-kit-loop-4s`;
     it(`${SOUND_CHIP_KEYS[chip]}: output matches its golden render`, () => {
       const run = () => {
@@ -48,8 +51,8 @@ describe('golden renders, every sound chip (24 §Audio render tests)', () => {
       expect(h, `${SOUND_CHIP_KEYS[chip]} output changed: if deliberate, rerun with UPDATE_GOLDEN=1`).toBe(golden[key]);
     }, 60_000);
   }
-  it('the seven renders are different chips (no chip silently fell back to Halcyon)', () => {
-    const hashes = Object.values(SoundChipId).map((c) => golden[`${SOUND_CHIP_KEYS[c]}-kit-loop-4s`]);
+  it('every chip’s render is its own (no chip silently fell back to Halcyon)', () => {
+    const hashes = built.map((c) => golden[`${SOUND_CHIP_KEYS[c]}-kit-loop-4s`]);
     expect(new Set(hashes).size).toBe(hashes.length);
     void dirty;
   });

@@ -33,15 +33,16 @@
  *  +24 laws[13]   same encodings and order as $1000–$100C (memory/tables.ts L), so encodeLaws/readLaws apply
  *  +34 macros[5]  same encodings and order as $1010–$1014 (Leash, Crunch, Heat, Threshold, Strangeness)
  *  +3A epoch (b % 4)   +3B visitors[2] (9-bit mask)   +3C (cont.)   +3D maxCorruption (b % 6)
- *  +3E healDiv: healing multiplier = 1 / (1 + (b & 15))   +3F soundA (b % 7)   +40 soundB (b % 8; 7 = none)
- *  +41 video (b % 7)   +42 splitA 1 + (b % 22)   +43 kit (b % 3)
+ *  +3E healDiv: healing multiplier = 1 / (1 + (b & 15))   +3F soundA (b % 14)   +40 soundB (b % 16: 0..6 row one,
+ *  7 none, 8..14 row two (id + 1), 15 none)   +41 video (b % 14)   +42 splitA 1 + (b % 22)   +43 kit (b % 3)
+ *  (The second row, 28: soundB keeps 7 as "none" so every first-row byte decodes as it always has.)
  * Fields with the same meaning as the live table use the same byte encoding.
  */
 import { decRange, decUnit, encRange, encUnit } from '../memory/decode';
 import { L, LAWS_BASE, encodeLaws, encodeMacros, readLaws, readMacros, newLaws, newMacros, type LawsView, type MacrosView } from '../memory/tables';
 import { STYLE_A, STYLE_B } from '../memory/map';
 import type { RomInstaller } from '../memory/working-memory';
-import { ROLE_NAMES, ROLE_COUNT } from '../core/types';
+import { ROLE_NAMES, ROLE_COUNT, CHIP_ID_COUNT } from '../core/types';
 import { SCALE_INTERVALS, SCALE_NAMES, SCALE_COUNT, scaleIndex, tabooMask, Visitor, ALL_VISITORS_MASK } from './vocab';
 import type { StyleDef } from '../data/styles/types';
 
@@ -139,12 +140,14 @@ export const decStyleId = (b: number): number => (b & 255) % 23;
 export const decMaxCorruption = (b: number): number => (b & 255) % 6;
 export const decHealMul = (b: number): number => 1 / (1 + (b & 15));
 export const encHealMul = (m: number): number => clampInt(Math.round(1 / Math.max(1 / 16, Math.min(1, m))) - 1, 0, 15);
-export const decSoundChip = (b: number): number => (b & 255) % 7;
+export const decSoundChip = (b: number): number => (b & 255) % CHIP_ID_COUNT;
+/** Sound B: 7 (and 15) is "none", so a first-row byte reads as it always has; 8..14 are the second row, id + 1. */
 export const decSoundChipB = (b: number): number => {
-  const v = (b & 255) % 8;
-  return v === 7 ? -1 : v;
+  const v = (b & 255) % 16;
+  return v === 7 || v === 15 ? -1 : v > 7 ? v - 1 : v;
 };
-export const decVideoChip = (b: number): number => (b & 255) % 7;
+export const encSoundChipB = (id: number): number => (id < 0 || id >= CHIP_ID_COUNT ? 7 : id >= 7 ? id + 1 : id);
+export const decVideoChip = (b: number): number => (b & 255) % CHIP_ID_COUNT;
 export const decSplit = (b: number): number => 1 + ((b & 255) % 22);
 export const decKit = (b: number): number => (b & 255) % 3;
 export const decVisitors = (lo: number, hi: number): number => ((lo & 255) | ((hi & 255) << 8)) & ALL_VISITORS_MASK;
@@ -440,7 +443,7 @@ export function encodeStyle(s: StyleDef, base: number, write: Write): void {
   w(SR.maxCorruption, clampInt(s.maxCorruption, 0, 5));
   w(SR.healDiv, encHealMul(s.healMul));
   w(SR.soundA, s.chips.soundA);
-  w(SR.soundB, s.chips.soundB < 0 ? 7 : s.chips.soundB);
+  w(SR.soundB, encSoundChipB(s.chips.soundB));
   w(SR.video, s.chips.video);
   w(SR.splitA, clampInt(s.chips.splitA, 1, 22) - 1);
   w(SR.kit, s.kit);

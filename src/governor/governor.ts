@@ -8,7 +8,7 @@
 import { Evt, EnergyAct, IF, Intent, Op } from '../core/protocol';
 import { installSoundChipClean, installSoundChipTables } from '../chips/sound';
 import type { FlashWriter, Matter, RequestWriter, WorldAccess, WorldEvent } from '../core/sim-contract';
-import { Flag, Kind, PulsarRate, Role, ROLE_COUNT, SettingId, Source, Tier, Leash as LeashPoint } from '../core/types';
+import { Flag, Kind, PulsarRate, Role, ROLE_COUNT, SettingId, Source, Tier, Leash as LeashPoint, VideoChipId } from '../core/types';
 import { dbToGain, panFromX } from '../core/units';
 import { decUnit } from '../memory/decode';
 import { HDR, PALETTE_BASE, PALETTE_BYTES, STYLE_A, STYLE_B } from '../memory/map';
@@ -446,10 +446,14 @@ export class Governor {
   }
   /** The pair's video chips (−1 none), for the snapshot. From the Clean Image, so damage can't redirect the dissolve (rule 9). */
   get thresholdVideoA(): number {
-    return this.pairA > 0 && this.pairB > 0 ? decVideoChip(this.cleanMem[STYLE_A + SR.video]) : -1;
+    return this.pairA > 0 && this.pairB > 0 ? this.builtVideo(decVideoChip(this.cleanMem[STYLE_A + SR.video])) : -1;
   }
   get thresholdVideoB(): number {
-    return this.pairA > 0 && this.pairB > 0 ? decVideoChip(this.cleanMem[STYLE_B + SR.video]) : -1;
+    return this.pairA > 0 && this.pairB > 0 ? this.builtVideo(decVideoChip(this.cleanMem[STYLE_B + SR.video])) : -1;
+  }
+  /** A video chip id this build can show: an unbuilt one (a Cartridge's override byte naming the second row) is Nebula, as resolveChips does. */
+  private builtVideo(id: number): number {
+    return this.avail('video', id) ? id : VideoChipId.Nebula;
   }
   /** Flight Plan step playing, or −1. */
   get flightStep(): number {
@@ -610,6 +614,8 @@ export class Governor {
         // Hot-swap: lands on the next downbeat (15 §Hot-swap). A swap doesn't pin; Intent.pinChip does.
         const socket = Math.round(p(0));
         const id = Math.round(p(1));
+        // Only a built chip can be seated (28: the second row is catalogued before it's built). Anything else is ignored.
+        if (id >= 0 && !this.avail(socket === 2 ? 'video' : 'sound', id)) return true;
         const c = this.pendingChips ?? { ...this.chips };
         // Socket A given the chip in B is the Bay's SWAP (the panel offers no other way to ask): each chip takes its pips and its pin with it.
         if (socket === 0 && id >= 0 && id === c.soundB) this.pendingSwap = true;
@@ -760,7 +766,9 @@ export class Governor {
     const b = sound[1];
     this.installChips({ soundA: a ? a.id : this.chips.soundA, soundB: b ? b.id : -1, video: video.id, splitA: b ? split : 23 }, time);
     this.pins.chips = false;
-    this.pinMask = (a?.pinned ? PIN.soundA : 0) | (b?.pinned ? PIN.soundB : 0) | (video.pinned ? PIN.video : 0);
+    // A chip this build hasn't got falls back (resolveChips), and its pin isn't moved onto the stand-in: the player pinned that chip, not this one.
+    const ok = (kind: 'sound' | 'video', id: number): boolean => this.avail(kind, id);
+    this.pinMask = (a?.pinned && ok('sound', a.id) ? PIN.soundA : 0) | (b?.pinned && ok('sound', b.id) ? PIN.soundB : 0) | (video.pinned && ok('video', video.id) ? PIN.video : 0);
   }
 
   /** Undo the last Dice roll (once). */
