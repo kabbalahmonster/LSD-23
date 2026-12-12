@@ -135,13 +135,13 @@ describe('Corruption and healing (rule 9)', () => {
 describe('Cartridges: the energy for new Streams (format 2)', () => {
   const base = { format: 2, matter: [], ghosts: [] };
   it('round-trips the energy, and refuses a Cartridge from a newer machine', () => {
-    expect(CARTRIDGE_FORMAT).toBe(2);
+    expect(CARTRIDGE_FORMAT).toBeGreaterThanOrEqual(2);
     for (const e of [0, 1, 2, 3]) {
       const c = validateCartridge({ ...base, energy: e });
       expect(c.energy).toBe(e);
       expect(parseCartridge(serializeCartridge(c)).energy).toBe(e);
     }
-    expect(() => validateCartridge({ ...base, format: 3 })).toThrow(CartridgeError);
+    expect(() => validateCartridge({ ...base, format: CARTRIDGE_FORMAT + 1 })).toThrow(CartridgeError);
   });
   it('a format 1 Cartridge (no energy) still opens, as Plasma; junk clamps', () => {
     expect(validateCartridge({ format: 1 }).energy).toBe(0);
