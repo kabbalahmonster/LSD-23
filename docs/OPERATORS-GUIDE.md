@@ -2,8 +2,8 @@
 
 ```
 LIMINAL SONIC DEVICES                 REALITY MAINTENANCE & SUNDRY
-DOC NO.     LSD-OG-0023               REV   23 (of 10)
-MATCHES     build 0.1.0, build/s7    (Phase 4, built)
+DOC NO.     LSD-OG-0023               REV   23 (of 11)
+MATCHES     build 0.1.0, build/s8    (Phase 4, built)
 PREPARED BY Intern                    REVIEWED BY Intern
 APPROVED BY Acting Head of Docs (Intern)
 DISTRIBUTION  Licensee. Also the kitchen noticeboard.
@@ -395,7 +395,7 @@ Nothing here is required. No object needs configuring.
 | **TENSION** | String | 0 to 100, in 5s. Tightens the pitch. |
 | **SIZE** | Mass, Void | Its radius, in small steps. A Mass goes from 2 to 14, or down from whatever it fused to. A Void goes from 2 to 10. Bigger is lower. |
 | **ENERGY** | Stream | PLS, FIR, BLT or ACD. That Stream's energy (Section 4), from now. **Let go of the Stream, then hold its head** to get here. |
-| **SNAP** | Mass, String | On: it springs onto a nearby Beat Ring when you let go. Off: it stays exactly where you put it. |
+| **SNAP** | Mass, String | On: it springs onto a nearby Beat Ring when you let go. Off: it stays exactly where you put it. Its blip goes up when SNAP comes on and down when it goes off, like every other switch. |
 | **PATCH** | All but Void, Visitors and the anchor | Its timbre: OWN, then eight names from the chip voicing it (Section 9). With two chips, routing decides which chip that is (Section 7). The anchor hasn't got one: its kick, snare and hat are the Kit's, each its own sound. **To change how the anchor sounds, change the Kit** (Chip panel). |
 | **LOCK** | All but Void and Visitors | Pitch lock: it ignores its height |
 | **MUTE** | All but Void and Visitors | Silences it. On the anchor, it passes the job to the next oldest Pulsar. |
@@ -1633,5 +1633,6 @@ It's enough for a kick.
 | 23 (of 8) | 0.1.0, build/s7 | **Pause** arrived: a key in the Action Row, and **P**. Everything stops, sound included, and a tap carries on (Section 6, Section 12). SERVICE MENU: a **Full screen** switch, and **INSTALL THIS UNIT** is always there now, saying how to install where it can't do it itself (Section 7). The corner glyphs no longer fade out completely (Section 6). |
 | 23 (of 9) | 0.1.0, build/s7 | SPEED OF LIGHT now goes from 20 to 330 BPM (Section 7), in ones up to 219 and twos above. |
 | 23 (of 10) | 0.1.0, build/s7 | Annihilation now has a ring of its own on every video chip, in each chip's own way, gentler with Reduced motion (Section 5). Dust's Bang no longer gets turned down with the clouds: it lands bigger than a downbeat, as on every other chip (Section 9). |
+| 23 (of 11) | 0.1.0, build/s7 | The Inspector's SNAP blip goes up when SNAP comes on and down when it goes off; it used to play the same note both ways (Section 6). |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*

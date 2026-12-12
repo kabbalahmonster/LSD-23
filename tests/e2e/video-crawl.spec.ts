@@ -5,7 +5,9 @@
  * Drives lab E (experiments/E-look) with the scripted FakeScene, so no audio or Sim is needed.
  * Screenshots: test-results/video-crawl/<chip>-<shape>.png (look at them: the contact sheet is the
  * point). Each must show light (not a black screen), and every chip's protected output must pass the
- * flash analyser with an 8 Hz full-screen strobe scene.
+ * flash analyser with an 8 Hz full-screen strobe scene. Nebula and Horizon, which draw only on the GPU (so the
+ * CPU Safe Light suite, src/render/safelight-excursion.test.ts, can't reach them), are also judged through the
+ * Bang and a Fake Crash.
  *
  * Runs once (desktop project). LSD_BASE overrides the server (e.g. https://localhost:5291).
  * SwiftShader is slow: quality is fixed at level 3 and the device scale factor at 1 to stay brief.
@@ -108,6 +110,57 @@ for (const chip of CHIPS) {
     expect(r.output.flaggedFrames, 'no output frame over the flash limit').toBe(0);
     await ctx.close();
   });
+}
+
+/**
+ * Rule 10 for the GPU-only chips (audit F4): the Bang and a Fake Crash, judged from the first recorded frame, which is
+ * taken the moment the event is staged. Enough frames are recorded (from the measured frame rate) to run past it,
+ * and the test checks the event really fell inside the recording.
+ */
+for (const chip of CHIPS.filter((c) => c.key === 'nebula' || c.key === 'horizon')) {
+  for (const [label, kind, extra] of [
+    ['the Bang', 'bang', ''],
+    ['a Fake Crash', 'crash', '&corrupt=5'],
+  ] as const) {
+    test(`${chip.key}: Safe Light holds ${label}`, async ({ browser }, info) => {
+      test.skip(info.project.name !== 'desktop', 'runs once');
+      test.setTimeout(300_000);
+      const ctx = await browser.newContext({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1, ignoreHTTPSErrors: true });
+      const page = await ctx.newPage();
+      await page.goto(`${BASE}/experiments/E-look/index.html?${chip.q}&${SCENE}${extra}`);
+      await page.waitForFunction(() => (globalThis as { __stats?: unknown }).__stats !== undefined, null, { timeout: 30_000 });
+      await page.waitForTimeout(1500);
+      const r = (await page.evaluate(async (kind) => {
+        type Scene = { spBar: number; o: { sampleRate: number }; bangSoon(t: number): number; crashSoon(t: number, bars: number): number };
+        const g = globalThis as unknown as {
+          __driver: { audible(): number; scene: Scene };
+          __stats: { fps: number };
+          __flashTest: (n: number) => Promise<Record<string, unknown>>;
+        };
+        const d = g.__driver;
+        const sr = d.scene.o.sampleRate;
+        const now = d.audible();
+        // The Bang lands on the next-but-one downbeat and flashes for about half a second; the crash holds 2 bars.
+        const at = kind === 'bang' ? d.scene.bangSoon(now) : d.scene.crashSoon(now, 2);
+        const until = kind === 'bang' ? at + 0.75 * sr : at + 2 * d.scene.spBar + 0.25 * sr;
+        const n = Math.max(48, Math.min(400, Math.ceil(Math.max(5, g.__stats.fps) * ((until - now) / sr) * 1.25)));
+        const res = await g.__flashTest(n);
+        return { ...res, n, startS: now / sr, atS: at / sr, untilS: until / sr, endS: d.audible() / sr };
+      }, kind)) as unknown as {
+        frames: number;
+        n: number;
+        atS: number;
+        endS: number;
+        input: { flaggedFrames: number; maxFraction: number };
+        output: { flaggedFrames: number; maxFraction: number; maxMeanLumStep: number };
+      };
+      console.log(`${chip.key} ${kind}`, JSON.stringify(r));
+      expect(r.frames).toBe(r.n);
+      expect(r.endS, `the ${kind} happened while recording`).toBeGreaterThan(r.atS + 0.1);
+      expect(r.output.flaggedFrames, 'no output frame over the flash limit').toBe(0);
+      await ctx.close();
+    });
+  }
 }
 
 /** The Threshold dissolve and the Déjà vu ghost (two chips / two instances at once). */

@@ -43,11 +43,13 @@ import {
 import { Edges, Kind, Law, VideoChipId } from '../../src/core/types';
 import { Camera, cameraPan, distanceGain, glintAt, outsideDistance, ZOOM_MAX, ZOOM_MIN } from './camera';
 import { intentToWorld, transformEvents, transformSnap } from './transform';
+import { drawAfterChip, GlintLayer } from './glint-layer';
 
 const qs = new URLSearchParams(location.search);
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('void');
-const glints = $<HTMLCanvasElement>('glints');
+// Never shown: it's laid into each chip's picture, before Safe Light (glint-layer.ts).
+const glints = document.createElement('canvas');
 const readout = $('readout');
 const mapBtn = $<HTMLButtonElement>('map');
 const homeBtn = $<HTMLButtonElement>('home');
@@ -432,6 +434,19 @@ placeScene();
 // ───────────────────────── Glints, readout, camera to the Sim ─────────────────────────
 
 const gctx = glints.getContext('2d')!;
+// The glints go into the chip's own picture, so Safe Light (which runs last, on the target) judges them too.
+let glintLayer: GlintLayer | null = null;
+let glintsDrawn = false;
+function wrapChips(): void {
+  const gl = (core as unknown as { gl: WebGL2RenderingContext | null }).gl;
+  if (!gl) return;
+  const layer = (glintLayer ??= new GlintLayer(gl, glints));
+  for (const e of pc.chips.values()) {
+    drawAfterChip(e.chip as { render(f: unknown, t: { fbo: WebGLFramebuffer | null; width: number; height: number }): void }, (t) => {
+      if (glintsDrawn) layer.drawOver(t);
+    });
+  }
+}
 const glintLevel = new Map<number, number>();
 const objPos = new Map<number, { x: number; y: number; kind: number }>();
 const tmp = { x: 0, y: 0 };
@@ -505,6 +520,7 @@ function drawGlints(dt: number): void {
     gctx.fill();
     gctx.restore();
   }
+  glintsDrawn = audibleOff > 0;
 }
 
 function frame(): void {
@@ -513,6 +529,7 @@ function frame(): void {
   lastT = now;
   cam.update(dt);
   sendCamera();
+  wrapChips();
   drawGlints(dt);
   // The lab's field is a torus: if a Dimension load put the Edges law back, put Wrap back.
   const s = rawSnap();
@@ -531,7 +548,7 @@ function frame(): void {
       `cam x ${cam.x.toFixed(2)}  y ${cam.y.toFixed(2)}  zoom ${cam.zoom.toFixed(2)}×\n` +
       `field ${cam.fieldW.toFixed(2)} × ${cam.fieldH.toFixed(2)} su  wrap  ${mapMode ? 'MAP' : 'play'}\n` +
       `top-left cluster: ${g > 0 ? (20 * Math.log10(g)).toFixed(1) + ' dB' : 'silent'}  pan ${pan.toFixed(2)}\n` +
-      `off-screen glints ${audibleOff}  matter in Map mode ${accidental}\n` +
+      `off-screen glints ${glintLayer ? audibleOff : 'off (no WebGL2)'}  matter in Map mode ${accidental}\n` +
       `${engine ? engine.context.state : 'audio …'}  fps ${st.fps.toFixed(0)}  q ${st.quality}${qs.get('sl') === '1' ? `  safe ${(st.safeLightFraction * 100).toFixed(0)}%` : ''}`;
   }
   requestAnimationFrame(frame);

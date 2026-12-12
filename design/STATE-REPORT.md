@@ -41,9 +41,9 @@ One index of every open checkpoint is in [docs/CHECKPOINTS-SESSION-6.md](../docs
 2. ~~Annihilation shock ring~~ (closed, Session 7).
 3. ~~Dust's Bang~~ (closed, Session 7: louder than a downbeat by 2+ LU).
 4. **The crawl's reference performance pins PARK on**; since Session 7 every combination also plays it with PARK off (the shipped default) and gets the same standard checks, in the same crawl.
-5. **`--bars 8` crawls fail "leak"** at short lengths (pre-existing; 23 bars pass).
+5. ~~**`--bars 8` crawls fail "leak"** at short lengths.~~ Closed in Session 7: a short crawl now plays its bars, then the Panic and the 23-bar run's 3 quiet bars (`quietEnd`); `--bars 8 --quick` passes 46/46 on Halcyon and Dust.
 6. **The "only a click" report** couldn't be reproduced (Session 5).
-7. **Smaller gaps:** fallback recording still allocates a small view per returned block; the SNAP toggle blip ignores its state; the N0 lab's glints are drawn after Safe Light (lab only).
+7. ~~**Smaller gaps:** fallback recording still allocates a small view per returned block; the SNAP toggle blip ignores its state; the N0 lab's glints are drawn after Safe Light (lab only).~~ All three closed in Session 7 (BUILD-LOG, "small fixes and test gaps").
 
 ## Operator's Guide
 

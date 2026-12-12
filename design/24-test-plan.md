@@ -21,6 +21,8 @@
 | **Parking** | A parked Mass keeps its beat distance through gravity and kick shoves, at every Leash except Feral |
 | **Collisions** | A range of ordinary collisions reaches all three impulse bands |
 
+**Where the Working Memory sweeps live,** so a new table gets its own next to them: the shared decoders, every law and every macro in `tests/unit/working-memory-decode.test.ts`; the live Governor table and the Style records in `src/governor/tables.test.ts`; the Stream energy records in `tests/unit/stream-energies-data.test.ts`; the PARK law in `src/world/park.test.ts`; Tick Programs in `src/memory/tick-machine.test.ts`; the laws again in `tests/unit/core.test.ts`; and each chip's own tables in that chip's suite (Sparrow, Dust, Marrow, Psalm, Mnemosyne, Tin Whisker, Glyph, Cathode, Copper, Silt and Horizon each have a sweep, by every byte value or by random bytes). Halcyon has no sweep of its own: its patches are covered by the fuzzed-memory test in `src/audio/render.test.ts`. Nebula keeps only its palette in Working Memory, covered in `src/chips/video/video.test.ts`; Prism's tiles and palettes are damaged on purpose in `src/chips/video/prism/prism.test.ts`, but not swept byte by byte.
+
 ### Audio render tests
 
 Run chips offline, faster than real time, without a browser audio device.
@@ -73,7 +75,7 @@ Runs after every video chip, on the final image.
 - **Limit:** if over **25% of the screen's cells** have reached **3 flashes per second**, the final pass blends the frame with the previous one, using a strength that keeps the luminance change per frame under 10%. That turns flashes into slower fades.
 - **Output guard (Session 5):** Safe Light also tracks its own output with the same definition. The blend is per cell and in linear light. While more than 60% of the area limit is one transition short of the flash limit, those cells may not make that transition: each gets the largest of w, w/2, w/4 or w/8 that can't make it, and is otherwise held. Limiting on the input alone let the frame that crossed the limit through, both from cold and after a release. With the guard, the output can't exceed the limit by construction.
 - **Canvas 2D fallback:** applies the same logic in JavaScript.
-- **Testing:** recorded frames from test scenes get replayed offline through a reference analyser in JavaScript, using the same definition.
+- **Testing:** recorded frames from test scenes get replayed offline through a reference analyser in JavaScript, using the same definition, judged from the first frame. Chips with a CPU picture run the strobe, the Bang, a crowd, the Panic sweep, a Lightning storm and the Fake Crash in `src/render/safelight-excursion.test.ts`. Nebula and Horizon draw only on the GPU, so the browser judges them (`tests/e2e/video-crawl.spec.ts`): the strobe, the strobe under Corruption, the Bang and a Fake Crash.
 - **Off switch:** only in settings, with a clear warning. Never changed by Cartridge, Dimension or Dice.
 - **Reduced motion:** when the system preference is set, reduce field shoves and fast flicker (there is no global screen shake; if one is ever added, reduced motion removes it).
 - **Before public release:** run recorded video of worst-case scenes through a dedicated analyser, such as PEAT. Automated checks are a safeguard, not a certificate.

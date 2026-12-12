@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Camera, cameraPan, distanceGain, glintAt, outsideDistance, wrap, ZOOM_MAX, ZOOM_MIN } from './camera';
 import { intentToWorld, transformSnap } from './transform';
+import { drawAfterChip } from './glint-layer';
 import { pxToSu, panFromX } from '../../src/core/units';
 import { Intent, OF, OE, SH, SNAP_HEADER, SNAP_SIZE, OBJ_STRIDE } from '../../src/core/protocol';
 import { Kind } from '../../src/core/types';
@@ -198,5 +199,17 @@ describe('snapshot → view', () => {
     transformSnap(s, d, cam, cam.zoom);
     close(d[SNAP_HEADER + OF.x], 1.2);
     close(d[SNAP_HEADER + OF.radius], 0.1);
+  });
+});
+
+describe('glints before Safe Light', () => {
+  it('draws them straight after the chip, into the same target, once however often it is wrapped', () => {
+    const order: string[] = [];
+    const chip = { render: (_f: unknown, t: string) => void order.push(`chip→${t}`) };
+    expect(drawAfterChip(chip, (t) => order.push(`glints→${t}`))).toBe(true);
+    expect(drawAfterChip(chip, (t) => order.push(`again→${t}`))).toBe(false);
+    chip.render(null, 'target');
+    // The render core runs Safe Light on that target only after render returns.
+    expect(order).toEqual(['chip→target', 'glints→target']);
   });
 });
