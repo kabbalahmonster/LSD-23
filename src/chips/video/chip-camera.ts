@@ -1,6 +1,6 @@
 /**
  * The camera, as Cathode, Copper and Horizon see it (26 "Picture", phase N1). Pure TypeScript, allocation-free in
- * steady state. (Lives here because Horizon was first to need it; nothing in it is Horizon's own.)
+ * steady state. (Shared by the three; it began in horizon/.)
  *
  * The render host hands every chip the VIEW: positions relative to the camera centre, `screen.worldW/H` the visible
  * world, `screen.zoom/camX/camY/fieldW/fieldH` the rest (types.ts ScreenInfo). Three tools on top of that:
@@ -20,10 +20,10 @@
  * The touch-state radius (TS.radius, a Mass's charge) is SCREEN su: the recogniser speaks screen su and the host
  * only moves touch positions into the view. ScreenFrame leaves it alone; the anchored chips divide it by the zoom.
  */
-import { EVT_SLOT, SNAP_SIZE, TS } from '../../../core/protocol';
-import { wrap, ZOOM_MIN, ZOOM_MAX, type CameraState } from '../../../core/camera';
-import { viewEvents, viewSnapshot } from '../../../core/view';
-import type { FiredEvents, ScreenInfo, TouchView, VideoFrame } from '../types';
+import { EVT_SLOT, SNAP_SIZE, TS } from '../../core/protocol';
+import { wrap, ZOOM_MIN, ZOOM_MAX, type CameraState } from '../../core/camera';
+import { viewEvents, viewSnapshot } from '../../core/view';
+import type { FiredEvents, ScreenInfo, TouchView, VideoFrame } from './types';
 
 /** The frame's zoom: finite and in range, else 1 (absent = Home). */
 export function zoomOf(s: ScreenInfo): number {

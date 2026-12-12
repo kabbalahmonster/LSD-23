@@ -19,7 +19,7 @@
  * program's wire mask on its lit writes (wire.ts). The writes themselves, and so the 23, are unchanged.
  *
  * The camera (26, N1): the list is always about 240 lines along the screen's short side, whatever the zoom; the
- * world is drawn into it at `k` = 240 × zoom low-res pixels per su, in ANCHORED world su (horizon/chip-camera.ts), so
+ * world is drawn into it at `k` = 240 × zoom low-res pixels per su, in ANCHORED world su (chip-camera.ts), so
  * event lights, shock rings and the panic sweep stay where they happened while the camera moves. World-anchored
  * light scrolls and scales with the camera: matter, the raster bars at their voices' heights (their spacing × zoom),
  * the bass wobble and the plasma (phases taken from world height and position). The raster stays the screen's: the
@@ -37,7 +37,7 @@ import { harshStep, sharingLit, rankOf, interferencePartners, interferenceFactor
 import { FrameSignals, hash01, SIGNAL_HITS } from '../signals';
 import { CP_LINE_SLOTS, CP_PROFILE, progSine, type CopperProgram } from './program';
 import { CopperWire } from './wire';
-import { AnchoredFrame, CameraTrack } from '../horizon/chip-camera';
+import { AnchoredFrame, CameraTrack } from '../chip-camera';
 
 /** Lines along the short side (17: about 240). */
 export const COPPER_LINES = 240;

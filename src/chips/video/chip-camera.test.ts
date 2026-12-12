@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { EF, OF, SH, SNAP_HEADER, TS } from '../../../core/protocol';
-import { Kind } from '../../../core/types';
-import { FrameRig, setWorld } from '../frame-rig';
-import type { ScreenInfo, VideoFrame } from '../types';
+import { EF, OF, SH, SNAP_HEADER, TS } from '../../core/protocol';
+import { Kind } from '../../core/types';
+import { FrameRig, setWorld } from './frame-rig';
+import type { ScreenInfo, VideoFrame } from './types';
 import { AnchoredFrame, CameraTrack, ScreenFrame, zoomOf } from './chip-camera';
 
 const scr = (o: Partial<ScreenInfo> = {}): ScreenInfo => ({ pxW: 1280, pxH: 720, worldW: 16 / 9, worldH: 1, pxPerSu: 720, cssPerSu: 720, ...o });

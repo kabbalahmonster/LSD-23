@@ -13,7 +13,7 @@ import { CopperList, COPPER_LINES, COPPER_WRITES } from './list';
 import { COPPER_DESCRIPTOR, TrailCarry } from './index';
 import { newCopperProgram, readCopperProgram } from './program';
 import { World } from './testkit';
-import { CameraTrack } from '../horizon/chip-camera';
+import { CameraTrack } from '../chip-camera';
 import { rigCamera, viewFrame, fastCamera, panSafety } from '../horizon/camera-rig';
 import type { Camera } from '../../../core/camera';
 

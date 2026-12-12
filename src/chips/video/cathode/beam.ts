@@ -18,7 +18,7 @@
  *
  * Output: `emit`, the segments actually struck this frame (screen su, after deflection), for the GPU or the CPU reference.
  *
- * The camera (26, N1): the beam works in ANCHORED world su (horizon/chip-camera.ts: the view plus the camera's summed
+ * The camera (26, N1): the beam works in ANCHORED world su (chip-camera.ts: the view plus the camera's summed
  * steps), so sparks, shock rings and the panic sweep stay where they happened while the camera moves; the deflection
  * amplifiers turn that into screen su (minus the anchor, times the zoom). Zoom changes how long the strokes are, never
  * the beam's width (that's the tube's). The budget is still screen-lengths: the view's long side. Things that belong
@@ -36,7 +36,7 @@ import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePar
 import { WorldRead, hash01, pitchOctaves } from '../world-read';
 import { VectorRom, SH_, glyphOf, SCOPE_WORLD_DIM } from './rom';
 import { ShockRings } from '../shock';
-import { AnchoredFrame, CameraTrack } from '../horizon/chip-camera';
+import { AnchoredFrame, CameraTrack } from '../chip-camera';
 
 /** Cathode's 23: screen-lengths of beam per 1/60 s. */
 export const BEAM_SCREENS = 23;

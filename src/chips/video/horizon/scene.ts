@@ -33,7 +33,7 @@ import { harshStep, sharingIds, sharingTurn, sharingLit, rankOf, interferencePar
 import { HorizonCamera, FOCAL, T_OBJ_MAX, T_FLOOR_MAX, FLOOR_CELL } from './camera';
 import { ShockRings, isAnnihilation } from '../shock';
 import { FACETS, MESH, MESH_COUNT, MESH_FLOATS, REST_BODY, readHorizonRom } from './mesh';
-import { CameraTrack, ScreenFrame, zoomOf } from './chip-camera';
+import { CameraTrack, ScreenFrame, zoomOf } from '../chip-camera';
 
 /** Floats per vertex: x, y, z (view), r, g, b, fog cap, unused. */
 export const VERT_FLOATS = 8;
