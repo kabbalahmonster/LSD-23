@@ -687,7 +687,7 @@ Any two chips from either row can share the 23 (15 §Daughterboard). Natural pai
 
 ## Build order
 
-1. **Video memory banks** on the first row (above), with its tests. No change a player can see.
+1. **Video memory banks** on the first row (above), with its tests. No change a player can see. **Built (Session 8, branch `s8-banks`):** home addresses unchanged, directory at `$0024–$0026`, see the build log and [21](21-data-model.md) §Working Memory: video banks.
 2. **Proving pair: Cantor and Marquee.** The cheapest, most different two, as Sparrow and Glyph were for the first row: they prove the second row's Bay, ids, Cartridges and banks.
 3. **Then one at a time, each to its H15:** Sinew, Velvet, Spool, Moth, Sieve, Bramble; Tally, Filament, Press, Ridge, Strata, Hall. Hall last, because of Safe Light.
 4. **Consoles, Cross-Bus, datasheets** after the chips involved pass H15.

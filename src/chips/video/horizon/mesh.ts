@@ -14,6 +14,10 @@
  * Every byte value decodes to a finite vertex, so the decoder is safe for all 256 values.
  */
 
+import { VideoChipId } from '../../../core/types';
+import { claimVideoBank, videoTableAt } from '../../../memory/video-banks';
+
+/** Home address (bank 1; 28 video banks): where the table sits when Horizon is seated alone. */
 export const HORIZON_ROM_BASE = 0xb000;
 export const FACETS = 23;
 export const MESH_BYTES = 1 + FACETS * 9;
@@ -133,11 +137,12 @@ export const REST_BODY = [20, 23, 23, 23, 7, 8] as const;
 
 const clampByte = (v: number): number => Math.max(-127, Math.min(127, Math.round(v * 100)));
 
-/** ROM installer (register in src/app/rom.ts): writes the six templates to $B000. */
-export function installHorizonRom(rom: Uint8Array): void {
+/** Table installer (src/chips/video/tables.ts): writes the six templates at `at` (its home, $B000) and claims that bank. */
+export function installHorizonRom(rom: Uint8Array, at: number = HORIZON_ROM_BASE): void {
   const T = templates();
+  claimVideoBank(rom, VideoChipId.Horizon, at);
   for (let m = 0; m < MESH_COUNT; m++) {
-    const base = HORIZON_ROM_BASE + m * MESH_BYTES;
+    const base = at + m * MESH_BYTES;
     rom[base] = 64;
     for (let f = 0; f < FACETS; f++) {
       const tri = T[m][f];
@@ -165,11 +170,12 @@ export function cleanHorizonRom(): Uint8Array {
 export function readHorizonRom(mem: Uint8Array | null, out: Float32Array): boolean {
   let src: Uint8Array = cleanHorizonRom();
   let o = 0;
-  if (mem && mem.length >= HORIZON_ROM_BASE + HORIZON_ROM_BYTES) {
-    for (let i = HORIZON_ROM_BASE; i < HORIZON_ROM_BASE + HORIZON_ROM_BYTES; i += 5) {
+  const at = videoTableAt(mem, VideoChipId.Horizon, HORIZON_ROM_BASE);
+  if (mem && at >= 0 && mem.length >= at + HORIZON_ROM_BYTES) {
+    for (let i = at; i < at + HORIZON_ROM_BYTES; i += 5) {
       if (mem[i] !== 0) {
         src = mem;
-        o = HORIZON_ROM_BASE;
+        o = at;
         break;
       }
     }
@@ -194,9 +200,10 @@ export function readHorizonRom(mem: Uint8Array | null, out: Float32Array): boole
 
 /** Bytes of the live table that differ from the clean one (diagnostic, tests). */
 export function horizonRomDamage(mem: Uint8Array | null): number {
-  if (!mem || mem.length < HORIZON_ROM_BASE + HORIZON_ROM_BYTES) return 0;
+  const at = videoTableAt(mem, VideoChipId.Horizon, HORIZON_ROM_BASE);
+  if (!mem || at < 0 || mem.length < at + HORIZON_ROM_BYTES) return 0;
   const c = cleanHorizonRom();
   let n = 0;
-  for (let i = 0; i < HORIZON_ROM_BYTES; i++) if (mem[HORIZON_ROM_BASE + i] !== c[i]) n++;
+  for (let i = 0; i < HORIZON_ROM_BYTES; i++) if (mem[at + i] !== c[i]) n++;
   return n;
 }

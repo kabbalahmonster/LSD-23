@@ -13,7 +13,7 @@
  * and the video chip never writes Working Memory at all (rule 5). Sound writes, the picture reads; nothing comes back.
  */
 import { SoundChipId, VideoChipId } from '../core/types';
-import { PALETTE_BASE, PALETTE_BYTES, PALETTE_COLOURS, R } from '../memory/map';
+import { PALETTE_BASE, PALETTE_BYTES, PALETTE_COLOURS, R, VIDEO_BANKS, VIDEO_BANK_BYTES, videoAddrIn, videoBankOf } from '../memory/map';
 
 /** Any chip of that kind. */
 export const ANY = -1;
@@ -75,8 +75,12 @@ export const CROSS_BUS: readonly CrossBusRow[] = [
 ];
 
 /**
- * Where each video chip's picture lives in Working Memory. Nebula's fluid is on the GPU and holds no tables (rule 5), so
- * what a sound chip can read of it is its palettes. Add a row per video chip as it's built; until then the whole region.
+ * Where each video chip's picture lives in Working Memory, at its HOME address: where its tables sit in its home bank
+ * (28, D61: the video region holds only the seated chip(s), in two 10 KB banks, `VIDEO_BANKS`). A chip seated alone is
+ * always in its home bank; in a Threshold crossing whose two chips share a home bank, the second sits at the same
+ * offset in the other bank (`videoMemoryIn`). Nebula's fluid is on the GPU and holds no tables (rule 5), so what a
+ * sound chip can read of it is its palettes. Add a row per video chip as it's built; until then the whole region.
+ * Every table range must fit inside one bank from its offset (src/app/video-rom-ranges.test.ts).
  */
 export const VIDEO_MEMORY: Partial<Record<number, readonly [number, number]>> = {
   [VideoChipId.Nebula]: [PALETTE_BASE, PALETTE_BASE + PALETTE_COLOURS * PALETTE_BYTES],
@@ -92,6 +96,25 @@ export const VIDEO_MEMORY: Partial<Record<number, readonly [number, number]>> = 
   /** Silt's tints, dither patterns and row drivers (silt/table.ts). */
   [VideoChipId.Silt]: [0xb800, 0xba00],
 };
+
+export { VIDEO_BANKS, VIDEO_BANK_BYTES };
+
+/** True if this chip's VIDEO_MEMORY row is tables in a video bank (Nebula's palettes aren't). */
+export const hasVideoTables = (id: number): boolean => {
+  const r = VIDEO_MEMORY[id];
+  return !!r && r[0] >= R.video.start && r[1] <= R.video.end;
+};
+
+/** The home bank of a chip with tables, or −1. */
+export const videoHomeBank = (id: number): -1 | 0 | 1 => (hasVideoTables(id) ? videoBankOf(VIDEO_MEMORY[id]![0]) : -1);
+
+/** Chip `id`'s table range when it sits in `bank` (the same offset as at home), or null for a chip with no tables. */
+export function videoMemoryIn(id: number, bank: 0 | 1): readonly [number, number] | null {
+  if (!hasVideoTables(id)) return null;
+  const [s, e] = VIDEO_MEMORY[id]!;
+  const at = videoAddrIn(s, bank);
+  return [at, at + (e - s)];
+}
 
 /**
  * A video chip whose colour RAM mirrors a sound chip's table (incomplete address decoding: the colour words see the

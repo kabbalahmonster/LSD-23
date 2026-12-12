@@ -688,9 +688,12 @@ export class SimCore {
 
   /** Whichever sound chips are in the sockets now get their edits back (with no Governor to ask, socket A is chip 0). */
   private syncChipEdits(): void {
-    const c = (this.governor as GovernorLike & GovernorExtras).soundChips;
-    if (c) this.chipEdits.sync(c.soundA, c.soundB, (this.governor as GovernorLike & GovernorExtras).soundSwapAt ?? this.simTime, this.started);
+    const gx = this.governor as GovernorLike & GovernorExtras;
+    const c = gx.soundChips;
+    if (c) this.chipEdits.sync(c.soundA, c.soundB, gx.soundSwapAt ?? this.simTime, this.started);
     else this.chipEdits.sync(0, -1);
+    // Video tables are installed on seat (28): the seated chip, or a crossing's two, in the video banks.
+    this.chipEdits.syncVideo(c ? c.video : this.videoChip, gx.thresholdVideoA ?? -1, gx.thresholdVideoB ?? -1);
   }
 
   /**
