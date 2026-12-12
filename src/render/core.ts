@@ -24,12 +24,16 @@ import { DejaVuRing } from './dejavu';
 import { FakeCrashLayer, CRASH_CELLS_SHORT } from './fake-crash';
 import { COMPOSE_FS } from './compose';
 import { GpuPacer } from './pacer';
+import { HostCamera } from './camera-host';
+import { GlintTracker, GlintGl, drawGlints2d } from './glints';
 
 export type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 
 export interface RenderSettings {
   safeLight: boolean;
   reducedMotion: boolean;
+  /** The High contrast setting (off-screen glints get opaque, with a thicker outline). Optional: absent = off. */
+  highContrast?: boolean;
 }
 
 export interface CoreOptions {
@@ -196,6 +200,11 @@ export class RenderCore {
   private hasReport = false;
   /** Back-pressure: frames are skipped while the GPU is behind. */
   private pacer = new GpuPacer();
+  /** The camera (26, N1): moves the world into the view while the field is open; an identity while it's closed. */
+  private cam = new HostCamera();
+  /** Off-screen glints (26 "Picture"): drawn into the chip's picture, before Safe Light. */
+  private glints = new GlintTracker();
+  private glintGl: GlintGl | null = null;
   private skipped = 0;
   private skippedTotal = 0;
   private prevLong = false;
@@ -255,6 +264,8 @@ export class RenderCore {
     if (ctx) {
       this.fallback = new Fallback2D(ctx);
       this.fallback.chip.px.crash = this.crash;
+      // Glints go into the chip's picture, before the fallback's Safe Light.
+      this.fallback.overlay = (c, ww) => drawGlints2d(c, this.glints, ww / this.cssW, this.settings.highContrast === true);
       this.fallback.setQuality(this.profile);
       this.fallback.setSettings(this.settings);
       this.mode = '2d';
@@ -289,6 +300,7 @@ export class RenderCore {
     this.bootProg = new Program(gl, FULLSCREEN_VS, BOOT_FS, 'boot');
     this.composeProg = new Program(gl, FULLSCREEN_VS, COMPOSE_FS, 'compose');
     this.crash.initGl(gl);
+    this.glintGl = new GlintGl(gl);
     this.bootVao = gl.createVertexArray();
     this.chips.clear();
     this.chip = null;
@@ -364,6 +376,8 @@ export class RenderCore {
     this.tA = this.tB = this.tG = null;
     this.composeProg = null;
     this.crash.lost();
+    this.glintGl?.lost();
+    this.glintGl = null;
     this.safe = null;
     this.target = null;
     this.bootProg = null;
@@ -577,8 +591,13 @@ export class RenderCore {
     if (rawDt > 0) this.fps += (1 / rawDt - this.fps) * 0.08;
     const nowAbs = perfAbsNow();
 
+    // The camera (Main → Render), before anything is moved into its view.
+    const cam = this.cam;
+    cam.read(this.ch.camRender.read());
+
     // Touch state: read first, so the glow is on THIS frame (rule 2), before audio or the Sim exist.
-    const ts = this.ch.touchState.read();
+    // Fingers arrive in screen su; the chips get them in view su (the same array while the field is closed).
+    const ts = cam.touches(this.ch.touchState.read());
     const count = Math.max(0, Math.min(10, ts[TS.count] | 0));
     this.touchView.count = count;
     this.touchView.data = ts;
@@ -608,7 +627,8 @@ export class RenderCore {
     // Snapshots → the world at the audible time.
     const snap = this.ch.snapRender.read();
     if (this.ch.snapRender.fresh || this.history.length === 0) this.history.push(snap);
-    const hasWorld = this.history.interpolate(sample, this.interp);
+    // Interpolated in world su (the short way round the seam when the field is open), then viewed once below.
+    const hasWorld = this.history.interpolate(sample, this.interp, cam.wrapW, cam.wrapH);
     if (hasWorld && this.interp[SH.started] > 0) this.touched = true;
 
     // Events and Deferred Flashes whose sound has landed.
@@ -644,6 +664,16 @@ export class RenderCore {
       this.dejaVu.record(this.interp, sample);
       this.dejaVu.recordEvents(fired.data, fired.count);
     }
+    // Déjà vu keeps the world in world su (it's replayed through the camera as it is then); the chips get the view.
+    cam.events(fired.data, fired.count);
+    // Off-screen glints: audible matter outside the view (world su, the Chip Report's voices). Nothing while closed.
+    this.glints.update(this.interp, hasWorld, report, this.voices, cam.cam, this.cssW, this.cssH, dt, {
+      reducedMotion: this.settings.reducedMotion,
+      highContrast: this.settings.highContrast === true,
+    });
+
+    // The Fake Crash punches its holes on the glass: view su × zoom (Glyph 2D calls it with the same frame).
+    this.crash.holeScale = cam.open ? cam.cam.zoom : 1;
 
     // Palette (decoded every frame: Corruption of the Shared Zone shows at once).
     readPalette(this.memory, this.palette);
@@ -655,7 +685,7 @@ export class RenderCore {
       dt,
       wall,
       hasWorld,
-      snap: this.interp,
+      snap: cam.snapshot(this.interp),
       report,
       voices: this.voices,
       fired,
@@ -663,7 +693,7 @@ export class RenderCore {
       firstTouch: this.firstTouch,
       touched: this.touched,
       palette: this.palette,
-      screen: this.screen(),
+      screen: cam.screen(this.screen()),
       crunch: hasWorld ? this.interp[SH.crunch] : 0.3,
       quality: this.profile,
       safeLight: this.settings.safeLight,
@@ -744,7 +774,10 @@ export class RenderCore {
   /** This frame as the ghost sees it: the world one bar ago, no fingers on it. */
   private ghostFrame(f: VideoFrame): VideoFrame {
     const gt = this.ghostSnap[SH.time];
-    return { ...f, sample: gt, time: gt / (f.sampleRate || 48000), snap: this.ghostSnap, fired: this.dejaVu.fired, touches: NO_TOUCHES, firstTouch: NO_FIRST };
+    // The ghost was recorded in world su: it's seen through the camera as it is now.
+    this.cam.events(this.dejaVu.fired.data, this.dejaVu.fired.count);
+    const snap = this.cam.snapshot(this.ghostSnap, this.cam.ghostView);
+    return { ...f, sample: gt, time: gt / (f.sampleRate || 48000), snap, fired: this.dejaVu.fired, touches: NO_TOUCHES, firstTouch: NO_FIRST };
   }
 
   /** The ghost runs on the cheapest settings of its chip: it is only ever seen half-transparent. */
@@ -824,6 +857,8 @@ export class RenderCore {
         }
         this.compose(target, dissolve, ghostOn ? gs : 0);
       }
+      // Off-screen glints, into the chip's picture (26 "Picture"): every chip gets them, and Safe Light judges them.
+      if (this.glints.count > 0 && this.glintGl) this.glintGl.draw(this.glints, asTarget(target), this.cssW, this.cssH, this.settings.highContrast === true);
     }
     // Fake Crash (13, stage 5): garbage tiles over everything the chip drew, holes where fingers are. Before Safe Light.
     const short = Math.max(1, Math.min(target.width, target.height));

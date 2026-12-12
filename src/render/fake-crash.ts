@@ -143,6 +143,11 @@ export class FakeCrashLayer {
   img: Uint8Array = new Uint8Array(0);
   /** Holes this frame: x, y, r (su). */
   readonly holes = new Float32Array(MAX_HOLES * 3);
+  /**
+   * Fingers arrive in view su (26, N1: the host moves them into the camera's view); the holes are on the glass, in
+   * screen su = view su × zoom. Set by the render host each frame (1 while the field is closed).
+   */
+  holeScale = 1;
   holeCount = 0;
   alpha = 0;
   private prog: Program | null = null;
@@ -192,8 +197,8 @@ export class FakeCrashLayer {
       for (let i = 0; i < count; i++) {
         const o = TS.base + i * TS.stride;
         const age = (t.nowMs - d[o + TS.downMs]) / 1000;
-        this.holes[n * 3] = d[o + TS.x];
-        this.holes[n * 3 + 1] = d[o + TS.y];
+        this.holes[n * 3] = d[o + TS.x] * this.holeScale;
+        this.holes[n * 3 + 1] = d[o + TS.y] * this.holeScale;
         this.holes[n * 3 + 2] = holeRadius(Number.isFinite(age) ? age : 0);
         n++;
       }
