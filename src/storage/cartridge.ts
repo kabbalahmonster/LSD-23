@@ -11,13 +11,20 @@ import { isChipEditable, isChipKey, isVideoEditable, MAX_CHIP_EDITS, type BenchE
 import { MAX_VIDEO_EDITS } from '../chips/video/controls';
 import { PARK_DEFAULT } from '../memory/tables';
 import { BPM_MIN, BPM_MAX } from '../governor/tables';
+import { FIELD_TILES, ZOOM_MAX, ZOOM_MIN } from '../core/camera';
 
 /**
  * Format 2 (Session 7, 27-stream-energies.md): adds `energy` (the energy for new Streams) and an optional
  * per-object `energy`. Format 1 Cartridges still open (missing = Plasma); a format 2 one is refused by a
  * format 1 machine ("from a newer machine"), so an energy is never silently dropped.
  */
-export const CARTRIDGE_FORMAT = 2;
+export const CARTRIDGE_FORMAT = 3;
+/**
+ * Format 3 (Session 8, 26-navigable-space.md N1): adds an optional `field` (an open field's tiles and where the
+ * camera was). Matter's nx/ny stay fractions of the HOME screen, so in an open field they reach ±tiles/2. A Cartridge with a closed field is still written
+ * as format 2, so machines without navigation keep opening it; only an open field needs format 3.
+ */
+export const FORMAT_CLOSED_FIELD = 2;
 export const APP_VERSION = '0.1.0';
 export const MAX_CARTRIDGE_BYTES = 64 * 1024;
 export const MAX_GHOSTS = 23;
@@ -126,6 +133,12 @@ export interface Cartridge {
   kindPatch: number[];
   /** The energy new Streams get (27: ENERGY key, V). Format 2; missing = Plasma (0). */
   energy: number;
+  /**
+   * An open field (26, N1; format 3): tiles per side, and the camera as fractions of the field (−0.5..0.5) plus
+   * zoom. Absent = closed (one screen, as before Session 8). Matter's nx/ny are fractions of the home screen,
+   * up to ±tiles/2 when the field is open (src/world/world.ts).
+   */
+  field?: { tiles: number; camera: { nx: number; ny: number; zoom: number } };
   seed: number;
   shape: number; // aspect ratio it was made on (w / h)
   label: { title: string; catalogue: string };
@@ -186,6 +199,9 @@ export function validateCartridge(raw: unknown): Cartridge {
   const m = obj(r.macros);
   const l = obj(r.laws);
 
+  // Matter positions are fractions of the home screen: up to ±tiles/2 in an open field.
+  const fieldPart = readField(r.field);
+  const lim = (fieldPart.field?.tiles ?? 1) / 2;
   const matter: CartridgeObject[] = [];
   for (const it of arr(r.matter).slice(0, MAX_MATTER)) {
     const o = obj(it);
@@ -193,16 +209,16 @@ export function validateCartridge(raw: unknown): Cartridge {
     if (!PERSISTENT.has(kind)) continue;
     matter.push({
       kind,
-      nx: num(o.nx, -0.5, 0.5, 0),
-      ny: num(o.ny, -0.5, 0.5, 0),
+      nx: num(o.nx, -lim, lim, 0),
+      ny: num(o.ny, -lim, lim, 0),
       anchor: int(o.anchor, -1, MAX_MATTER - 1, -1),
       dist: num(o.dist, 0, 4, 0),
       angle: num(o.angle, -Math.PI * 4, Math.PI * 4, 0),
       radius: num(o.radius, 0, 0.5, 0.05),
       rate: int(o.rate, 0, 7, 0),
       trim: num(o.trim, -0.01, 0.01, 0),
-      nx2: num(o.nx2, -0.5, 0.5, 0),
-      ny2: num(o.ny2, -0.5, 0.5, 0),
+      nx2: num(o.nx2, -lim, lim, 0),
+      ny2: num(o.ny2, -lim, lim, 0),
       tension: num(o.tension, 0, 1, 0.5),
       flags: int(o.flags, 0, 0xffff, 0),
       patch: int(o.patch, -1, 7, -1),
@@ -307,10 +323,20 @@ export function validateCartridge(raw: unknown): Cartridge {
     threshold: { a: int(threshold.a, 0, 23, 0), b: int(threshold.b, 0, 23, 0) },
     kindPatch: Array.from({ length: 8 }, (_, i) => int(kindPatch[i], -1, 7, -1)),
     energy: int(r.energy, 0, ENERGY_COUNT - 1, 0),
+    ...fieldPart,
     seed: int(r.seed, 0, 0x7fffffff, 23),
     shape: num(r.shape, 0.1, 10, 1),
     label: { title: text(label.title, 48), catalogue: text(label.catalogue, 24) },
   };
+}
+
+/** An open field, or nothing. Only FIELD_TILES is legal today; any other tile count above 1 becomes it. */
+function readField(v: unknown): { field?: Cartridge['field'] } {
+  if (v === null || v === undefined) return {};
+  const f = obj(v);
+  if (int(f.tiles, 1, 9, 1) <= 1) return {};
+  const cam = obj(f.camera);
+  return { field: { tiles: FIELD_TILES, camera: { nx: num(cam.nx, -0.5, 0.5, 0), ny: num(cam.ny, -0.5, 0.5, 0), zoom: num(cam.zoom, ZOOM_MIN, ZOOM_MAX, 1) } } };
 }
 
 /** Parse JSON text into a validated Cartridge. Enforces the 64 KB limit before parsing. */
@@ -330,7 +356,7 @@ export function parseCartridge(json: string): Cartridge {
 const compact = (c: Cartridge): Cartridge => ({ ...c, ghosts: c.ghosts.map((g) => ({ ...g, intents: g.intents.map((v) => Math.round(v * 1e4) / 1e4) })) });
 
 export function serializeCartridge(c: Cartridge): string {
-  const s = JSON.stringify(compact(c));
+  const s = JSON.stringify({ ...compact(c), format: c.field ? CARTRIDGE_FORMAT : FORMAT_CLOSED_FIELD });
   if (new TextEncoder().encode(s).length > MAX_CARTRIDGE_BYTES) throw new CartridgeError('cartridge too large');
   return s;
 }

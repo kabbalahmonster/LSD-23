@@ -23,6 +23,11 @@
  *   { type: 'intents', data: Float64Array }                  Intent records (16 f64 each) for the intent ring
  *   { type: 'report', data: Float64Array }                   latest Chip Report frame (reportSim)
  *   { type: 'clock', frame: number, running: 0 | 1 }         audio frame counter + running flag
+ *   { type: 'camera', data: Float64Array }                   latest CAM record (camSim; src/core/camera.ts)
+ *
+ * The camera (26, N1) arrives on channels.camSim (a CAM record, Main → Sim). Socket requests pass through
+ * CameraRequests (src/governor/camera-requests.ts): Strikes and Sustains are panned and faded relative to the
+ * camera; held voices follow it when it moves. Closed field at Home: an exact identity.
  *
  * ── Messages OUT (worker → main) ──
  *   { type: 'memory', init: MemoryInit }                     once, right after init (put it in ChannelInits.memory)
@@ -43,6 +48,8 @@ import { CK } from '../core/protocol';
 import { LOOKAHEAD_S } from '../core/units';
 import type { CartridgeObject } from '../storage/cartridge';
 import { Governor } from '../governor/governor';
+import { CameraRequests } from '../governor/camera-requests';
+import { readCamera } from '../core/camera';
 import { SimCore, type CartridgeState } from './sim-core';
 
 export interface SimSettings {
@@ -58,6 +65,8 @@ export interface SimSettings {
   reducedMotion?: boolean;
   videoChip?: number;
   restore?: { matter: CartridgeObject[]; shape: number } | null;
+  /** Field tiles from a Cartridge saved with an open field (26, N1); applied before the restore. */
+  tiles?: number;
   /** First-visit Saucer persistence (12): already passed, and total seconds played so far. */
   firstSaucerDone?: boolean;
   playedS?: number;
@@ -77,7 +86,8 @@ type InMsg =
   | { type: 'capture'; bars?: number }
   | { type: 'intents'; data: Float64Array }
   | { type: 'report'; data: Float64Array }
-  | { type: 'clock'; frame: number; running: number };
+  | { type: 'clock'; frame: number; running: number }
+  | { type: 'camera'; data: Float64Array };
 
 interface WorkerScope {
   postMessage(m: unknown, transfer?: Transferable[]): void;
@@ -97,6 +107,16 @@ export function startSimWorker(ctx: WorkerScope): void {
   let audioWasRunning = false;
   let clockSeeded = false;
   let steps = 0;
+  let reqs: CameraRequests | null = null;
+
+  /** Take the latest camera (allocation-free); held voices follow it if it moved. */
+  function readCam(): void {
+    if (!ch || !reqs || !core) return;
+    const f = ch.camSim.read();
+    if (!ch.camSim.fresh) return;
+    readCamera(f, 0, reqs.cam);
+    if (reqs.moved) reqs.refresh(core.simTime);
+  }
 
   const post = (m: unknown, t?: Transferable[]) => ctx.postMessage(m, t);
 
@@ -142,6 +162,7 @@ export function startSimWorker(ctx: WorkerScope): void {
     const target = frame + LOOKAHEAD_S * sr;
     // Far behind (a stall): skip ahead rather than simulate the gap.
     if (target - core.simTime > 0.5 * sr) core.simTime = target - core.stepSamples;
+    readCam();
     for (let n = 0; n < MAX_STEPS_PER_WAKE && core.simTime < target; n++) {
       core.step();
       steps++;
@@ -160,10 +181,12 @@ export function startSimWorker(ctx: WorkerScope): void {
           post({ type: 'memory', init: wm.toInit() });
           const s = m.settings ?? {};
           const memory = wm;
+          // The listener is the camera: requests are placed after the Governor (body positions from the World).
+          reqs = new CameraRequests(new RingRequestWriter(ch.notes), (id) => core?.world.get(id));
           core = new SimCore({
             sampleRate: sr,
             wm: memory,
-            requests: new RingRequestWriter(ch.notes),
+            requests: reqs,
             flash: new RingFlashWriter([ch.eventsRender, ch.eventsMain]),
             intents: ch.intents,
             snapshots: [ch.snapRender, ch.snapMain],
@@ -176,6 +199,7 @@ export function startSimWorker(ctx: WorkerScope): void {
             heartbeatIfEmpty: true,
             bpm: s.bpm,
             restore: s.restore ?? null,
+            tiles: s.tiles,
             videoChip: s.videoChip,
             firstSaucerDone: s.firstSaucerDone,
             playedS: s.playedS,
@@ -227,6 +251,9 @@ export function startSimWorker(ctx: WorkerScope): void {
           break;
         case 'report':
           ch?.reportSim.ingest(m.data);
+          break;
+        case 'camera':
+          if (ch && !ch.shared) ch.camSim.ingest(m.data);
           break;
         case 'clock':
           if (ch && !ch.shared) {

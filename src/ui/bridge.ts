@@ -46,6 +46,7 @@ import { createBlipper } from './blip';
 import { readTarget, Field, type InspectTarget } from './inspector';
 import { loadSeen, saveSeen, meet } from './visitor-seen';
 import { oracleUndoCount } from './visitor-slots';
+import { zoomStepsFor } from './navigation';
 
 export interface UIDeps {
   channels: Channels;
@@ -256,6 +257,21 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
     wake();
   };
 
+  // Navigable space (26, N1): Map mode and Home. The Navigator (input) holds the truth; the UI mirrors it.
+  const nav = deps.input?.nav ?? null;
+  actions.setMap = (on) => nav?.setMap(on);
+  actions.home = () => {
+    if (nav?.home()) wake();
+  };
+  const mapChanged = (on: boolean): void => {
+    ui.map = on;
+    ui.fieldOpen = !!nav?.open;
+    // Like the other toggles, it sounds; and the Deck gets out of the way of the world you're about to move.
+    actions.blip('map-key', on ? 0.79 : 0.5, 0, { force: true });
+    if (on) ui.deckOpen = false;
+    wake();
+  };
+
   actions.crunchHeld = (held) => {
     if (deps.input) deps.input.setCrunchHeld(held);
     else send(held ? Intent.beginCrunch : Intent.releaseCrunch);
@@ -288,6 +304,8 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       ui.undoUntil = performance.now() + UNDO_OFFER_MS;
     },
     hover: (i) => (ui.hover = i),
+    map: mapChanged,
+    fieldOpened: () => (ui.fieldOpen = true),
     inspect: (id, kind, x, y) => {
       if (id < 0 || ui.inspect?.id === id) actions.closeInspector();
       else openInspector(id, kind, x, y);
@@ -435,6 +453,7 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
   };
 
   const tgt = {} as InspectTarget;
+  const camPt = { x: 0, y: 0 };
   const followInspector = (snap: Float64Array): void => {
     const cur = ui.inspect;
     if (!cur) return;
@@ -443,12 +462,20 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
       actions.closeInspector();
       return;
     }
-    // Follow the object (CSS px), and adopt live values; only touch what changed.
-    const w = innerWidth;
-    const h = innerHeight;
-    const short = Math.max(1, Math.min(w, h));
-    const px = Math.round(t.x * short + w / 2);
-    const py = Math.round(h / 2 - t.y * short);
+    // Follow the object (CSS px, through the camera), and adopt live values; only touch what changed.
+    let px: number;
+    let py: number;
+    if (nav?.open) {
+      nav.camera.worldToPx(t.x, t.y, camPt);
+      px = Math.round(camPt.x);
+      py = Math.round(camPt.y);
+    } else {
+      const w = innerWidth;
+      const h = innerHeight;
+      const short = Math.max(1, Math.min(w, h));
+      px = Math.round(t.x * short + w / 2);
+      py = Math.round(h / 2 - t.y * short);
+    }
     if (Math.abs(px - cur.px) >= 1) cur.px = px;
     if (Math.abs(py - cur.py) >= 1) cur.py = py;
     if (cur.flags !== t.flags) cur.flags = t.flags;
@@ -516,7 +543,11 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
         prev[SH.ghostMuteMask] = snap[SH.ghostMuteMask];
         ui.ghosts = ghostsFromMasks(snap[SH.ghostMask], snap[SH.ghostMuteMask], ui.ghosts, ghostMeta);
       }
-      edge(SH.video, snap, (v) => seated(2, (ui.video = Number.isFinite(v) && v >= 0 ? v : 0), now));
+      edge(SH.video, snap, (v) => {
+        seated(2, (ui.video = Number.isFinite(v) && v >= 0 ? v : 0), now);
+        // Pixel chips settle on whole-number zooms so their pixels stay square (26 "Camera").
+        if (nav) nav.camera.zoomSteps = zoomStepsFor(ui.video);
+      });
       // The grid position, in 16ths (Time panel), only while someone can see it.
       if (panelOpen('time')) {
         const sixteenth = Math.floor(snap[SH.beat] * 4) / 4;
@@ -532,6 +563,16 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
         lastBeat = beat;
       }
       if (ui.inspect) followInspector(snap);
+    } else if (ui.inspect && nav?.open && snap[SH.seq] > 0) followInspector(snap); // the camera moved, the world didn't
+
+    // Navigation (26, N1): mirror the camera for the HOME key, the Inspector's ring size and Map mode.
+    if (nav) {
+      if (ui.map !== nav.map) ui.map = nav.map;
+      if (ui.fieldOpen !== nav.open) ui.fieldOpen = nav.open;
+      const away = nav.away;
+      if (ui.camAway !== away) ui.camAway = away;
+      const z = Math.round(nav.camera.zoom * 100) / 100;
+      if (ui.zoom !== z) ui.zoom = z;
     }
 
     // Chip Report → Operator Strip.
@@ -585,9 +626,11 @@ export function mountUI(target: HTMLElement, deps: UIDeps): UIHandle {
           ui.hold = d[off + EF.a];
           break;
         case Evt.refused: {
-          // Population limit: a dull tick instead of the object.
+          // Population limit: a dull tick instead of the object, panned from where it is on screen (the event is
+          // in world su; the Contact Tick speaks screen su).
           const ws = worldSize(innerWidth, innerHeight);
-          writer.tick(0.5, d[off + EF.x], ws.w, ws.h, 1);
+          const xs = nav?.open ? nav.camera.worldToSu(d[off + EF.x], d[off + EF.y], camPt).x : d[off + EF.x];
+          writer.tick(0.5, xs, ws.w, ws.h, 1);
           break;
         }
         case Evt.fault: {

@@ -37,7 +37,7 @@
   const R = $derived.by(() => {
     if (!t) return 76;
     const short = Math.min(w, h);
-    const objPx = (t.radius || 0.02) * short;
+    const objPx = (t.radius || 0.02) * short * ui.zoom; // world su, seen through the camera (26)
     const g = 1 + (ui.settings.glyphScale - 1) * 0.35;
     // Room for every petal and its label around the circumference (~84 px each).
     const fit = (items.length * 84) / (Math.PI * 2);

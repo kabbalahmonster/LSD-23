@@ -23,6 +23,7 @@ import { CARTRIDGE_FORMAT, validateCartridge, decodeShareFragment, catalogueNumb
 import { saveCartridge, loadCartridge, stashAutosaveForRollback, peekRollback, swapRollback, parkSession, unparkSession, AUTOSAVE_KEY } from '../storage/db';
 import { Gravity } from '../core/types';
 import { ShakeSensor } from './shake';
+import { Camera } from '../core/camera';
 
 const AUTOSAVE_MS = 23_000;
 const RECENT_MS = 4_000;
@@ -107,7 +108,7 @@ async function boot(): Promise<void> {
     type: 'init',
     channels: inits,
     sampleRate: context?.sampleRate ?? 48000,
-    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, reducedMotion: effectiveReducedMotion(settings), restore, firstSaucerDone: vstate.firstSaucerDone, playedS: vstate.playedS, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo, ghosts: cart.ghosts, flightPlan: cart.flightPlan, chips: cart.chips, patchEdits: cart.patchEdits, benchEdits: cart.benchEdits, videoEdits: cart.videoEdits, threshold: cart.threshold } : undefined },
+    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, tiles: cart?.field?.tiles, reducedMotion: effectiveReducedMotion(settings), restore, firstSaucerDone: vstate.firstSaucerDone, playedS: vstate.playedS, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo, ghosts: cart.ghosts, flightPlan: cart.flightPlan, chips: cart.chips, patchEdits: cart.patchEdits, benchEdits: cart.benchEdits, videoEdits: cart.videoEdits, threshold: cart.threshold } : undefined },
   });
 
   type Saved = { matter: CartridgeObject[]; shape: number; state: Record<string, unknown> };
@@ -186,7 +187,12 @@ async function boot(): Promise<void> {
     (m) => ui && (ui.state.shakePeak = Math.round(m)),
   );
 
+  // ── The camera onto the field (26, N1): one per page. Input moves it, advances it every frame and publishes it
+  // to the Render and Sim workers (camRender, camSim) whenever it changes. Closed (Home, exactly today's world)
+  // until the player first navigates.
+  const camera = new Camera(size.w, size.h);
   const input = attachInput(canvas, channels, {
+    camera,
     oneFinger: settings.oneFinger,
     haptics: settings.haptics,
     firstTouch: () => {
@@ -289,7 +295,20 @@ async function boot(): Promise<void> {
     reducedMotion: () => effectiveReducedMotion(settings),
     chipRevision: (kind, id) => (kind === 'sound' ? soundRevision(id) : videoRevision(id)),
     chipNotes: () => chipNotes,
+    camera: () => camera,
   });
+  /**
+   * Open the field without navigating (a Cartridge saved with an open field, 26 "Data"): sends Intent.setField
+   * first, like the first navigation does. For the lead's Cartridge path; safe to call more than once.
+   */
+  const openField = (): boolean => input.nav?.openField() ?? false;
+  // A Cartridge saved with an open field comes back open, with the camera where it was (the Sim opened its field
+  // before restoring the matter; this keeps the main thread's camera and Map-mode state in step).
+  if (cart?.field && openField()) {
+    camera.x = cart.field.camera.nx * camera.fieldW;
+    camera.y = cart.field.camera.ny * camera.fieldH;
+    camera.zoom = cart.field.camera.zoom;
+  }
 
 
   // ── 6. Fallback transport pumps (no cross-origin isolation) ──
@@ -311,6 +330,11 @@ async function boot(): Promise<void> {
       if (ts) renderer.ingest('touchState', ts);
       const rr = channels.reportRender.drainOutgoing();
       if (rr) renderer.ingest('reportRender', rr);
+      // The camera (26, N1): the CAM record to both workers, only when it changed.
+      const cr = channels.camRender.drainOutgoing();
+      if (cr) renderer.ingest('camRender', cr);
+      const cs = channels.camSim.drainOutgoing();
+      if (cs) sim.postMessage({ type: 'camera', data: cs }, [cs.buffer]);
       renderer.ingest('clock', { i32: channels.clock.i32.slice(), f64: channels.clock.f64.slice() });
     }, 4);
   }
@@ -351,6 +375,7 @@ async function boot(): Promise<void> {
       kit: snap[SH.kit],
       kindPatch: ui?.state.kindPatch,
       energy: ui?.state.energy ?? 0,
+      ...(camera.open ? { field: { tiles: camera.tiles, camera: { nx: camera.x / camera.fieldW, ny: camera.y / camera.fieldH, zoom: camera.zoom } } } : {}),
       matter,
       seed: cart?.seed ?? 23,
       shape,
@@ -413,7 +438,7 @@ async function boot(): Promise<void> {
   });
 
   // Dev/test hooks (read-only views).
-  (globalThis as { __lsd?: unknown }).__lsd = { channels, renderer, get engine() { return engine; }, sim, ui, input, cartridge: buildCartridge };
+  (globalThis as { __lsd?: unknown }).__lsd = { channels, renderer, get engine() { return engine; }, sim, ui, input, cartridge: buildCartridge, camera, openField };
 }
 
 void boot();

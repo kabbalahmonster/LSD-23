@@ -44,6 +44,7 @@ import { MemMap, MAP_SIDE } from './memmap';
 import { Boundary } from './boundary';
 import { XRAY_LORE_ROWS } from '../../data/lore';
 import { attractOn } from '../visitor-slots';
+import { wrap, type CameraState } from '../../core/camera';
 
 const CLEAN_MS = 2000;
 
@@ -65,6 +66,8 @@ export interface XRayDeps {
   chipNotes?: () => readonly string[];
   /** Where fingers are counted for the 24th pip (default: window). */
   touchTarget?: EventTarget;
+  /** The live camera (26, N1): positions in the snapshot are world su, drawn through it. Default: Home. */
+  camera?: () => CameraState | null;
 }
 
 export interface XRayHandle {
@@ -292,10 +295,21 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
     p24y = Math.round(lr.top + lr.height / 2 - p24h / 2 - tr.top);
   };
 
+  /** CSS px per world su: the short side at 1×, times the camera's zoom. */
+  const pxPerSu = (): number => {
+    const cam = deps.camera?.() ?? null;
+    return Math.min(cssW, cssH) * (cam && cam.tiles > 1 ? cam.zoom : 1);
+  };
+  /** World su → CSS px through the camera (the short way round when the field is open). */
   const toScreen = (x: number, y: number, out: { x: number; y: number }): void => {
-    const short = Math.min(cssW, cssH);
-    out.x = x * short + cssW / 2;
-    out.y = cssH / 2 - y * short;
+    const cam = deps.camera?.() ?? null;
+    const s = pxPerSu();
+    if (cam && cam.tiles > 1) {
+      x = wrap(x - cam.x, cam.fieldW);
+      y = wrap(y - cam.y, cam.fieldH);
+    }
+    out.x = x * s + cssW / 2;
+    out.y = cssH / 2 - y * s;
   };
   const pt = { x: 0, y: 0 };
 
@@ -391,10 +405,10 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
   const rg = rings.getContext('2d')!;
   let ringKey = NaN;
   const drawRings = (snap: Float64Array, n: number): void => {
-    const short = Math.min(cssW, cssH);
+    const short = pxPerSu();
     const bpb = snap[SH.beatsPerBar] > 0 ? snap[SH.beatsPerBar] : 4;
     const band = snap[SH.captureBand] > 0 ? snap[SH.captureBand] * short : 0;
-    let key = cssW * 7 + cssH * 13 + bpb * 101 + Math.round(band) * 17 + dpr * 3;
+    let key = cssW * 7 + cssH * 13 + bpb * 101 + Math.round(band) * 17 + dpr * 3 + Math.round(short * 10) * 19;
     for (let i = 0; i < n; i++) {
       const o = SNAP_HEADER + i * OBJ_STRIDE;
       if (snap[o + OF.kind] !== Kind.Pulsar) continue;
@@ -492,7 +506,7 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
   };
 
   const drawObjectLabels = (snap: Float64Array, n: number): void => {
-    const short = Math.min(cssW, cssH);
+    const short = pxPerSu();
     let labels = 0;
     for (let i = 0; i < n && labels < 40; i++) {
       const o = SNAP_HEADER + i * OBJ_STRIDE;
@@ -563,7 +577,7 @@ export function mountXRay(target: HTMLElement, deps: XRayDeps): XRayHandle {
       shown++;
       toScreen(f.x, f.y, pt);
       const oi = f.id >= 0 ? idIndex.get(f.id) : undefined;
-      const rad = oi !== undefined ? Math.max(3, lastSnap[SNAP_HEADER + oi * OBJ_STRIDE + OF.radius] * Math.min(cssW, cssH)) : 6;
+      const rad = oi !== undefined ? Math.max(3, lastSnap[SNAP_HEADER + oi * OBJ_STRIDE + OF.radius] * pxPerSu()) : 6;
       const off = Number.isNaN(f.offMs) ? '' : ` ${f.offMs >= 0 ? '+' : '-'}${Math.round(Math.abs(f.offMs))}MS`;
       const s = `${(ROLE_NAMES[f.role] ?? '?').toUpperCase()}${off}`;
       const rise = rm ? 0 : k * 8;

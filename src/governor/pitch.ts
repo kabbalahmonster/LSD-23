@@ -164,6 +164,34 @@ export function pitchFromHeight(mem: Uint8Array, y: number, octave: number, o: P
   return clampHz(midiToHz(leashPitch(allowed, free, chordTone, o.leash, pull)));
 }
 
+/**
+ * Navigable space (26, N1): the open field is one keyboard, so height keeps rising across the tiles above and below
+ * Home (owner/lead decision, Session 8). Three home screens tall that's ±15 degrees in landscape (±26 in a tall
+ * portrait field), which would push big bass Masses onto the 27.5 Hz clamp (inaudible on a phone) and Bells to the
+ * 12 kHz clamp. So OUTSIDE the home tile only, a note that would fall below FIELD_LOW_HZ or above FIELD_HIGH_HZ is
+ * moved by whole scale periods (the same degree one period up or down) until it's inside. Inside the home tile
+ * (|y| ≤ homeHalfH) it's exactly pitchFromHeight: the closed field, and Home, sound as today.
+ */
+export const FIELD_LOW_HZ = 41.2; // E1: the bottom of a bass guitar
+export const FIELD_HIGH_HZ = 4186; // C8: the top of a piano
+
+export function pitchInField(mem: Uint8Array, y: number, octave: number, o: PitchOpts, lead: boolean, homeHalfH: number): number {
+  let hz = pitchFromHeight(mem, y, octave, o, lead);
+  if (!(Math.abs(y) > homeHalfH)) return hz;
+  SV.load(mem, decScale(mem[G.scale]));
+  const step = SV.n * 0.1; // one scale period of height
+  let yy = y;
+  for (let i = 0; i < 16 && hz < FIELD_LOW_HZ; i++) {
+    yy += step;
+    hz = pitchFromHeight(mem, yy, octave, o, lead);
+  }
+  for (let i = 0; i < 16 && hz > FIELD_HIGH_HZ; i++) {
+    yy -= step;
+    hz = pitchFromHeight(mem, yy, octave, o, lead);
+  }
+  return hz;
+}
+
 /** Snap a free frequency (Strings: from length and tension) the same way. */
 export function snapHz(mem: Uint8Array, hz: number, o: PitchOpts): number {
   const f = clampHz(hz);

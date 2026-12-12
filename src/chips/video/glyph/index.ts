@@ -17,6 +17,7 @@ import { GlyphCells } from './cells';
 import { GP, CH, GLYPH_CELLS } from './raster';
 import { GLYPH_ROM_BASE, romDamage } from './rom';
 import { GLYPH_FS } from './shaders';
+import { PIXEL_CAMERA } from '../pixel-camera';
 
 export const GLYPH_DESCRIPTOR: VideoChipDescriptor = {
   id: VideoChipId.Glyph,
@@ -40,6 +41,7 @@ export const GLYPH_DESCRIPTOR: VideoChipDescriptor = {
   },
   touchGuides: false,
   gpu: 'very-low',
+  camera: PIXEL_CAMERA,
 };
 
 /** Boot screen text (18: boot screens on chip swaps; dry service-manual voice, nothing explained). */
@@ -66,6 +68,7 @@ export class GlyphChip implements VideoChip {
   private scan = 0.12;
   private ready = false;
   private pal16 = new Float32Array(48);
+  private readonly where = { left: 0, top: 0, px: 0 };
   // Boot screen scratch (not the live cells).
   private bootCode = new Uint8Array(1);
   private bootInk = new Uint8Array(1);
@@ -117,7 +120,9 @@ export class GlyphChip implements VideoChip {
     if (!this.ready) return;
     const C = this.cells;
     const R = C.raster;
-    R.resize(f.screen.worldW, f.screen.worldH);
+    // Boot text is screen space: the Home layout over the whole screen at any zoom.
+    const z = f.screen.zoom ?? 1;
+    R.resize(f.screen.worldW * z, f.screen.worldH * z);
     C.readRom(f.memory);
     // The raster's palette is only rebuilt by build(); make sure it is current for the boot text.
     const P = f.palette;
@@ -163,7 +168,7 @@ export class GlyphChip implements VideoChip {
       this.bootI[cursorAt] = 0.6;
     }
     this.pack(this.bootCode, this.bootInk, this.bootInk, this.bootI, this.bootPaperI, true);
-    this.draw(f, target, 0, -1, 0, this.glowK * 0.7);
+    this.draw(f, target, 0, -1, 0, this.glowK * 0.7, false);
   }
 
   /** Cells → textures (cells, row shifts, and the ROM when it changed). */
@@ -212,7 +217,7 @@ export class GlyphChip implements VideoChip {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   }
 
-  private draw(f: VideoFrame, target: VideoTarget, paperTint: number, blinkHue: number, split: number, glow: number): void {
+  private draw(f: VideoFrame, target: VideoTarget, paperTint: number, blinkHue: number, split: number, glow: number, cam = true): void {
     const gl = this.gl;
     const R = this.cells.raster;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
@@ -223,12 +228,22 @@ export class GlyphChip implements VideoChip {
     const p = this.prog!.use();
     p.tex('uCells', 0, this.tCells).tex('uRows', 1, this.tRows).tex('uRom', 2, this.tRom);
     // Short side = 1 su = 23 cells; the grid is centred, so a position always means the same place.
-    const cellPx = short / GLYPH_CELLS;
+    let cellPx = short / GLYPH_CELLS;
+    let shX = 0;
+    let shY = 0;
+    if (cam && !R.lat.home) {
+      // The camera (26, N1): cells 1, 2 or 3 times their Home size, on the world-anchored grid.
+      const w = R.lat.place(target.width, target.height, this.where);
+      cellPx = w.px;
+      shX = w.left - (target.width - R.cols * cellPx) / 2;
+      shY = w.top - (target.height - R.rows * cellPx) / 2;
+    }
     this.pal16.set(R.pal.subarray(0, 48));
     gl.uniform3fv(p.u('uPal'), this.pal16);
     p.f2('uRes', target.width, target.height)
       .f2('uGrid', R.cols, R.rows)
       .f1('uCellPx', cellPx)
+      .f2('uShift', shX, shY)
       .f1('uPaperTint', paperTint)
       .i1('uBlinkHue', blinkHue)
       .f1('uGlow', f.reducedMotion ? glow * 0.6 : glow)
