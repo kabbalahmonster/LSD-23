@@ -372,7 +372,7 @@ export class NebulaScene {
 
     // ── Events whose sound has landed ──
     this.events(f);
-    this.shock.update(f.fired, f.wall, f.reducedMotion);
+    this.shock.update(f.fired, f.wall, f.reducedMotion, f.screen);
 
     // ── Sound back to world: master signals ──
     const peak = rep ? rep[RH.peak] : 0;

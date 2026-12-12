@@ -10,6 +10,7 @@ import { SH, OF, EF, Evt, EVT_SLOT, RH, VF, SNAP_HEADER, OBJ_STRIDE, REPORT_VOIC
 import { Kind } from '../../core/types';
 import type { VideoFrame } from './types';
 import { holdLook } from './shared';
+import { ViewAnchor } from './view-anchor';
 
 /** A fired event, already resolved to the object's interpolated position (for chip-specific bursts). */
 export type EventSink = (type: number, x: number, y: number, strength: number, id: number, kind: number) => void;
@@ -48,6 +49,12 @@ export class WorldRead {
   tau = 0.1;
   private holdSince = -1;
   private lastKickSample = -1;
+  /** The camera (26 N1): remembered positions are kept in world su and handed out in this frame's view. */
+  private readonly anchor = new ViewAnchor();
+  private kickWX = 0;
+  private kickWY = 0;
+  private panicWX = 0;
+  private panicWY = 0;
   private flashId = new Float64Array(FLASHES).fill(-1);
   private flashAt = new Float64Array(FLASHES);
   private flashS = new Float32Array(FLASHES);
@@ -59,6 +66,7 @@ export class WorldRead {
    * interpolated object where it still exists).
    */
   update(f: VideoFrame, sink?: EventSink): void {
+    const A = this.anchor.update(f.screen);
     const s = f.snap;
     const rep = f.report;
     const dt = f.dt;
@@ -115,8 +123,8 @@ export class WorldRead {
         this.kickWall = f.wall - age;
         this.kickLevel = rep && rep[RH.kickLevel] > 0 ? Math.min(1, rep[RH.kickLevel]) : 0.8;
         const ai = this.idIndex.get(s[SH.anchorId]);
-        this.kickX = ai !== undefined ? s[SNAP_HEADER + ai * OBJ_STRIDE + OF.x] : 0;
-        this.kickY = ai !== undefined ? s[SNAP_HEADER + ai * OBJ_STRIDE + OF.y] : 0;
+        this.kickWX = A.toWorldX(ai !== undefined ? s[SNAP_HEADER + ai * OBJ_STRIDE + OF.x] : 0);
+        this.kickWY = A.toWorldY(ai !== undefined ? s[SNAP_HEADER + ai * OBJ_STRIDE + OF.y] : 0);
       }
     }
 
@@ -148,8 +156,8 @@ export class WorldRead {
         continue;
       } else if (type === Evt.panicSweep) {
         this.panicWall = f.wall;
-        this.panicX = d[o + EF.x] || 0;
-        this.panicY = d[o + EF.y] || 0;
+        this.panicWX = A.toWorldX(d[o + EF.x] || 0);
+        this.panicWY = A.toWorldY(d[o + EF.y] || 0);
       }
       // Collisions happen where they happened, not where the object has gone since.
       if (type === Evt.collision) sink?.(type, d[o + EF.x], d[o + EF.y], st, id, kind | 0);
@@ -164,6 +172,11 @@ export class WorldRead {
         sink?.(Evt.bang, 0, 0, 1, -1, Kind.Pulse);
       }
     }
+    // Remembered positions, in this frame's view (exactly as captured while the field is closed).
+    this.kickX = A.toViewX(this.kickWX);
+    this.kickY = A.toViewY(this.kickWY);
+    this.panicX = A.toViewX(this.panicWX);
+    this.panicY = A.toViewY(this.panicWY);
   }
 
   /** The kick's envelope now: level × fast decay (0 when no kick is ringing). */
