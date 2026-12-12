@@ -2,7 +2,7 @@
  * Hardware Bay data for the Chip panel, boot screens and fault display (15, 16, 17, 18).
  * Pure tables and text in the voice of the Service Manual: deadpan, part numbers, never explains.
  */
-import { SoundChipId, VideoChipId } from '../core/types';
+import { SoundChipId, VideoChipId, isSecondRow } from '../core/types';
 import { consoleFor } from '../data/consoles';
 import { FAULT_CODES, FICTIONAL_FAULT_BASE, faultAside, faultMessage } from '../memory/corruption-faults';
 
@@ -32,6 +32,14 @@ export const SOUND_CHIPS: readonly ChipInfo[] = [
   { id: SoundChipId.Marrow, kind: 'sound', name: 'Marrow', part: 'LSD-SB23', units: 'circuit units', note: 'Warm, unstable, liquid', boot: 'CHARGING THE FILTER' },
   { id: SoundChipId.Psalm, kind: 'sound', name: 'Psalm', part: 'LSD-FR23', units: 'formant resonators', note: 'It almost speaks', boot: 'CLEARING ITS THROAT' },
   { id: SoundChipId.Dust, kind: 'sound', name: 'Dust', part: 'LSD-GR23', units: 'grain generators', note: 'Clouds of small things', boot: 'SETTLING GRAINS', abbr: 'DST' },
+  // The second row (28, D61): catalogued, and not seatable until BUILT_CHIPS says so. Notes and boot lines are starting copy for each chip's specialist.
+  { id: SoundChipId.Sinew, kind: 'sound', name: 'Sinew', part: 'LSD-WG23', units: 'delay lines', note: 'Strings, skins and pipes', boot: 'TUNING THE STRINGS' },
+  { id: SoundChipId.Cantor, kind: 'sound', name: 'Cantor', part: 'LSD-AD23', units: 'partials', note: 'An organ in a box', boot: 'PULLING THE DRAWBARS' },
+  { id: SoundChipId.Moth, kind: 'sound', name: 'Moth', part: 'LSD-LG23', units: 'light cells', note: 'Wakes up when it is hit', boot: 'WAITING FOR THE LIGHT' },
+  { id: SoundChipId.Velvet, kind: 'sound', name: 'Velvet', part: 'LSD-DD23', units: 'divider stages', note: 'Everyone breathes at once', boot: 'DIVIDING THE OCTAVE' },
+  { id: SoundChipId.Spool, kind: 'sound', name: 'Spool', part: 'LSD-TP23', units: 'tape heads', note: 'One bar of tape, going round', boot: 'THREADING THE TAPE' },
+  { id: SoundChipId.Sieve, kind: 'sound', name: 'Sieve', part: 'LSD-BK23', units: 'frequency bands', note: 'Holds a sound still', boot: 'SETTING THE BANDS', abbr: 'SVE' },
+  { id: SoundChipId.Bramble, kind: 'sound', name: 'Bramble', part: 'LSD-CF23', units: 'feedback nodes', note: 'Wired into itself', boot: 'UNTANGLING THE NODES' },
 ];
 
 export const VIDEO_CHIPS: readonly ChipInfo[] = [
@@ -42,7 +50,23 @@ export const VIDEO_CHIPS: readonly ChipInfo[] = [
   { id: VideoChipId.Copper, kind: 'video', name: 'Copper', part: 'LSD-RL23', units: 'register writes per line', note: 'Raster bars', boot: 'WRITING THE COPPER LIST' },
   { id: VideoChipId.Horizon, kind: 'video', name: 'Horizon', part: 'LSD-PG23', units: 'polygons per object', note: 'Flat-shaded depth', boot: 'RAISING THE HORIZON' },
   { id: VideoChipId.Silt, kind: 'video', name: 'Silt', part: 'LSD-LC23', units: 'rows refreshed per tick', note: 'Green, slow, haunted', boot: 'WAKING THE ROWS' },
+  // The second row (28, D61).
+  { id: VideoChipId.Tally, kind: 'video', name: 'Tally', part: 'LSD-TH23', units: 'heat banks per line', note: 'A till roll that never ends', boot: 'FEEDING THE ROLL' },
+  { id: VideoChipId.Filament, kind: 'video', name: 'Filament', part: 'LSD-VF23', units: 'grid drives per refresh', note: 'Glowing behind a mesh', boot: 'HEATING THE FILAMENT' },
+  { id: VideoChipId.Hall, kind: 'video', name: 'Hall', part: 'LSD-FB23', units: 'feedback taps', note: 'A camera at its own monitor', boot: 'POINTING THE CAMERA', abbr: 'HLL' },
+  { id: VideoChipId.Ridge, kind: 'video', name: 'Ridge', part: 'LSD-VX23', units: 'height bands', note: 'The world as land', boot: 'RAISING THE LAND' },
+  { id: VideoChipId.Strata, kind: 'video', name: 'Strata', part: 'LSD-SS23', units: 'slits', note: 'Time on the screen', boot: 'OPENING THE SLITS' },
+  { id: VideoChipId.Press, kind: 'video', name: 'Press', part: 'LSD-HT23', units: 'ink loads per bar', note: 'Spot inks, out of register', boot: 'INKING THE DRUM', abbr: 'PRS' },
+  { id: VideoChipId.Marquee, kind: 'video', name: 'Marquee', part: 'LSD-BL23', units: 'amps', note: 'A fairground sign', boot: 'CHECKING THE BULBS', abbr: 'MRQ' },
 ];
+
+/** One row of the tray (28 "The Bay with two rows"): 1 for ids 0..6, 2 for 7..13. */
+export const chipRow = (c: ChipInfo): 1 | 2 => (isSecondRow(c.id) ? 2 : 1);
+/** The tray's rows for a socket kind, in order: seven packages each. */
+export function trayRows(kind: ChipKind): ChipInfo[][] {
+  const list = kind === 'sound' ? SOUND_CHIPS : VIDEO_CHIPS;
+  return [list.filter((c) => chipRow(c) === 1), list.filter((c) => chipRow(c) === 2)];
+}
 
 /** The three letters on the package. */
 export const chipAbbr = (c: ChipInfo): string => c.abbr ?? c.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();

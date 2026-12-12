@@ -19,7 +19,7 @@
   import SplitControl from './SplitControl.svelte';
   import { verdict } from '../controls/axis-drag';
   import DatasheetButton from '../datasheet/DatasheetButton.svelte';
-  import { SOUND_CHIPS, VIDEO_CHIPS, chipAbbr as abbr, chipInfo, consoleName, dropSocket, hackLibrary, kitChip, kitNames, swapIntents, type ChipInfo } from '../bay';
+  import { chipAbbr as abbr, chipInfo, chipRow, consoleName, dropSocket, hackLibrary, kitChip, kitNames, swapIntents, trayRows, type ChipInfo } from '../bay';
   import { chipDesc, chipForObject, patchNamesOf } from '../chip-controls';
 
   const STAGES = ['', 'Abundant', 'Thin', 'Share', 'Crush'];
@@ -53,7 +53,9 @@
 
   const installed = (socket: number): number => (socket === 0 ? ui.chipA : socket === 1 ? ui.chipB : ui.video);
   const cur = $derived(SOCKETS[sel]);
-  const list = $derived(cur.kind === 'sound' ? SOUND_CHIPS : VIDEO_CHIPS);
+  /** The tray: two rows of seven (28), the second in the drawer under the first. */
+  const rows = $derived(trayRows(cur.kind));
+  const ROW_LABEL = ['I', 'II'];
   const curChip = $derived(chipInfo(cur.kind, installed(sel)));
   const pending = $derived(ui.swapPending[sel]);
   let focusChip = $state<number | null>(null);
@@ -90,7 +92,7 @@
     setTimeout(() => ui.swapPending[socket] === c.id && (ui.swapPending[socket] = -1), SWAP_GIVE_UP_MS);
     actions.send(Intent.installChip, socket, c.id);
     const r = el.getBoundingClientRect();
-    actions.blip(el, c.id / 6, ((r.left + r.width / 2) / innerWidth) * 2 - 1, { steps: 7, force: true });
+    actions.blip(el, (c.id % 7) / 6, ((r.left + r.width / 2) / innerWidth) * 2 - 1, { steps: 7, force: true });
   }
   function eject(): void {
     if (sel !== 1 || ui.chipB < 0) return;
@@ -208,27 +210,36 @@
 </div>
 
 <div class="tray" role="group" aria-label="{cur.label} chips">
-  {#each list as c (c.id)}
-    {@const built = canSeat(c)}
-    {@const isIn = installed(sel) === c.id}
-    <button
-      type="button"
-      class="chip"
-      class:built
-      class:in={isIn}
-      class:pend={pending === c.id}
-      style="--hue:{hex(cur.hue)}"
-      aria-disabled={!built}
-      aria-pressed={isIn}
-      aria-label="{c.name}{inOther(c) ? ': in the other socket' : built ? '' : ': not fabricated'}{isIn ? ', seated' : ''}"
-      onclick={(e) => install(c, e.currentTarget)}
-      onpointerenter={() => (focusChip = c.id)}
-      onpointerleave={() => (focusChip = null)}
-      onfocus={() => (focusChip = c.id)}
-      onblur={() => (focusChip = null)}
-    >
-      <PixelText text={abbr(c)} size={1} color={!built ? 'var(--line)' : isIn ? hex(cur.hue) : 'var(--ink)'} glow={isIn} decorative />
-    </button>
+  {#each rows as row, ri (ri)}
+    <div class="trow" role="group" aria-label="Row {ri + 1}">
+      <span class="rlabel" aria-hidden="true"><PixelText text={ROW_LABEL[ri]} size={1} color="var(--faint)" decorative /></span>
+      <div class="rchips">
+        {#each row as c (c.id)}
+          {@const built = canSeat(c)}
+          {@const isIn = installed(sel) === c.id}
+          {@const unfit = chipRow(c) === 2 && !actions.chipAvailable(c.kind, c.id)}
+          <button
+            type="button"
+            class="chip"
+            class:built
+            class:unfit
+            class:in={isIn}
+            class:pend={pending === c.id}
+            style="--hue:{hex(cur.hue)}"
+            aria-disabled={!built}
+            aria-pressed={isIn}
+            aria-label="{c.name}{inOther(c) ? ': in the other socket' : built ? '' : ': not fabricated'}{isIn ? ', seated' : ''}"
+            onclick={(e) => install(c, e.currentTarget)}
+            onpointerenter={() => (focusChip = c.id)}
+            onpointerleave={() => (focusChip = null)}
+            onfocus={() => (focusChip = c.id)}
+            onblur={() => (focusChip = null)}
+          >
+            <PixelText text={abbr(c)} size={1} color={!built ? 'var(--line)' : isIn ? hex(cur.hue) : 'var(--ink)'} glow={isIn} decorative />
+          </button>
+        {/each}
+      </div>
+    </div>
   {/each}
 </div>
 
@@ -263,7 +274,7 @@
     {#if sel === 1 && ui.chipB >= 0}
       <PadButton label="Eject" aria="Eject Sound B" hue={cur.hue} ontap={eject} />
     {/if}
-    {#if shown}<DatasheetButton kind={shown.kind} id={shown.id} name={shown.name} hue={cur.hue} />{/if}
+    {#if shown && actions.chipAvailable(shown.kind, shown.id)}<DatasheetButton kind={shown.kind} id={shown.id} name={shown.name} hue={cur.hue} />{/if}
   </div>
 </div>
 
@@ -548,10 +559,40 @@
     background: var(--hue);
     box-shadow: 0 0 5px var(--hue);
   }
+  /* Two rows of seven (28): the row label (I, II) at the left, then the packages. Where seven won't fit at their
+     smallest, a row scrolls sideways and snaps to a package; it never widens the panel. */
   .tray {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 4px;
+    --pkg-min: 28px;
+  }
+  .trow {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+  }
+  .rlabel {
+    display: grid;
+    place-items: center;
+  }
+  .rchips {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(var(--pkg-min), 1fr);
+    gap: 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    /* Room for the packages' 1 px outlines and the focus ring inside the scroller. */
+    padding: 2px 1px;
+  }
+  .rchips::-webkit-scrollbar {
+    display: none;
+  }
+  .rchips > .chip {
+    scroll-snap-align: start;
   }
   .chip {
     all: unset;
@@ -573,6 +614,14 @@
   }
   .chip.built:active {
     transform: translateY(2px);
+  }
+  /* A second-row socket nothing has been fitted to yet (28): just its outline, drawn in the line colour, with its
+     three letters. Not seatable; it can still be focused to read its part number. */
+  .chip.unfit {
+    background: transparent;
+    box-shadow: none;
+    outline: 1px dashed var(--line);
+    outline-offset: -1px;
   }
   .chip.in {
     box-shadow:
@@ -830,7 +879,7 @@
       height: 44px;
     }
     .tray {
-      gap: clamp(0px, calc((100% - 308px) / 6), 4px);
+      --pkg-min: 44px;
     }
     .mix {
       grid-template-columns: 46px 1fr 44px;

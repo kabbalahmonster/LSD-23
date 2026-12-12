@@ -10,6 +10,7 @@ import { FAULT_ASIDES, FAULT_CODES, ASIDE_ONE_IN, faultAside, faultMessage, take
 import { bootText, faultText, SOUND_CHIPS, VIDEO_CHIPS } from '../ui/bay';
 import { WARRANTY, WARRANTY_RARE, warrantyLine } from '../ui/label';
 import { CONSOLES } from './consoles';
+import { builtChips } from './dimensions';
 import { validateCartridge } from '../storage/cartridge';
 import { Kind, SoundChipId, VideoChipId } from '../core/types';
 import { PROGRAM_BASE } from '../memory/map';
@@ -147,8 +148,9 @@ describe('Service Manual (D29)', () => {
       expect(body, shown).toContain(shown);
     }
   });
-  it('lists every chip by its real part number', () => {
-    for (const c of [...SOUND_CHIPS, ...VIDEO_CHIPS]) expect(body, c.name).toContain(`${c.part} | ${c.name}`);
+  it('lists every built chip by its real part number', () => {
+    // A second-row chip (28) goes into the manual when it's built (design/SECOND-ROW-CHECKLIST.md).
+    for (const c of [...SOUND_CHIPS, ...VIDEO_CHIPS].filter((c) => builtChips(c.kind, c.id))) expect(body, c.name).toContain(`${c.part} | ${c.name}`);
   });
   it('is plainly fiction, and names no real company, console or game', () => {
     expect(text(manual)).toMatch(/is a piece of fiction/);
