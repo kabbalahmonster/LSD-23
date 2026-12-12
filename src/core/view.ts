@@ -123,33 +123,36 @@ export function viewEvents(data: Float64Array, count: number, stride: number, ca
 }
 
 /**
- * Which payload slots (after the handle) hold a point, and which hold a length or a velocity, per Intent.
- * p = [x, y] index pairs (moved through the camera), l = lengths / velocities (÷ zoom only).
+ * Which payload slots (after the handle) hold a point, per Intent: [x, y] index pairs, moved through the camera.
+ * Only positions go through the camera. Lengths and velocities (radii, throw and fling velocities) are NOT divided
+ * by the zoom (lead, Session 8): zoom changes the view, not the instrument, so the same gesture makes the same-sized,
+ * same-speed matter in world su, with the same pitch and musical result, at 0.33× and at 3×. On screen, a Mass made
+ * at 3× looks three times the finger's circle; that's accepted.
  */
-const PAYLOAD: Partial<Record<number, { p: readonly (readonly [number, number])[]; l: readonly number[] }>> = {
-  [Intent.createPulse]: { p: [[0, 1]], l: [] },
-  [Intent.createSparks]: { p: [[0, 1]], l: [2, 3] },
-  [Intent.beginMass]: { p: [[0, 1]], l: [2] },
-  [Intent.growMass]: { p: [[0, 1]], l: [2] },
-  [Intent.releaseMass]: { p: [[0, 1]], l: [2, 3, 4] },
-  [Intent.beginStream]: { p: [[0, 1]], l: [] },
-  [Intent.extendStream]: { p: [[0, 1]], l: [] },
-  [Intent.endStream]: { p: [[0, 1]], l: [] },
-  [Intent.createPulsar]: { p: [[0, 1]], l: [] },
-  [Intent.createString]: { p: [[0, 1], [2, 3]], l: [] },
-  [Intent.beginVoid]: { p: [[0, 1]], l: [2] },
-  [Intent.growVoid]: { p: [[0, 1]], l: [2] },
-  [Intent.endVoid]: { p: [[0, 1]], l: [2] },
-  [Intent.moveObject]: { p: [[1, 2]], l: [] },
-  [Intent.releaseObject]: { p: [[1, 2]], l: [3, 4] },
-  [Intent.deleteObject]: { p: [], l: [1, 2] },
-  [Intent.contact]: { p: [[0, 1]], l: [] },
+const PAYLOAD: Partial<Record<number, readonly (readonly [number, number])[]>> = {
+  [Intent.createPulse]: [[0, 1]],
+  [Intent.createSparks]: [[0, 1]],
+  [Intent.beginMass]: [[0, 1]],
+  [Intent.growMass]: [[0, 1]],
+  [Intent.releaseMass]: [[0, 1]],
+  [Intent.beginStream]: [[0, 1]],
+  [Intent.extendStream]: [[0, 1]],
+  [Intent.endStream]: [[0, 1]],
+  [Intent.createPulsar]: [[0, 1]],
+  [Intent.createString]: [[0, 1], [2, 3]],
+  [Intent.beginVoid]: [[0, 1]],
+  [Intent.growVoid]: [[0, 1]],
+  [Intent.endVoid]: [[0, 1]],
+  [Intent.moveObject]: [[1, 2]],
+  [Intent.releaseObject]: [[1, 2]],
+  [Intent.contact]: [[0, 1]],
 };
 
 const tmp = { x: 0, y: 0 };
 
 /**
- * Rewrite an Intent payload (the fields after the handle) from screen su to world su, in place.
+ * Rewrite an Intent payload's positions (the fields after the handle) from screen su to world su, in place.
+ * Lengths and velocities pass through unchanged (see PAYLOAD).
  * visitorControl op 3 (Surveyor marker drop: step, x, y) is handled here too. Returns true if anything changed.
  */
 export function intentToWorld(code: number, f: number[], cam: CameraState): boolean {
@@ -160,8 +163,7 @@ export function intentToWorld(code: number, f: number[], cam: CameraState): bool
   }
   const spec = PAYLOAD[code];
   if (!spec) return false;
-  for (const [ix, iy] of spec.p) toWorld(f, ix, iy, cam);
-  for (const i of spec.l) f[i] /= cam.zoom;
+  for (const [ix, iy] of spec) toWorld(f, ix, iy, cam);
   return true;
 }
 

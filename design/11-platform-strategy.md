@@ -39,8 +39,8 @@ The mouse works just like a finger for tap, flick, hold, throw, drag and double-
 
 | Input | Action |
 |---|---|
-| **Right-drag** | From an object: stretch a String from press to release. On empty space: pan the view (Session 8, [26](26-navigable-space.md); it used to make a String anywhere). W and two fingers still make a String anywhere. |
-| **Middle-drag** on empty space | Pan the view |
+| **Right-drag** | From an object: stretch a String from press to release. On empty space: pan the view once it has moved 12 px (Session 8, [26](26-navigable-space.md); it used to make a String anywhere). A plain right-click there opens nothing. W and two fingers still make a String anywhere. |
+| **Middle-drag** on empty space | Pan the view, once it has moved 12 px |
 | **Trackpad pinch** | Void, the same gesture as touch. In Map mode it zooms instead. |
 | **A** | Pulse at the cursor |
 | **S** | Spray of Sparks at the cursor, thrown along mouse movement |

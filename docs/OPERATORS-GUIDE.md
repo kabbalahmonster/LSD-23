@@ -236,7 +236,7 @@ Marketing wants it called "Eight Extra Screens of Reality, Absolutely Free". Leg
 - **Pitch still goes with height.** The screens above Home carry on up, and the ones below carry on down. Out there, a note that would go below a low E (E1) or above a top C (C8) is moved by whole octaves back inside, so you can still hear it. Within Home's height, nothing has changed. With Wrap, going over the top seam brings you in at the bottom, low.
 - **Some things live at Home, wherever you're looking.** The Big Crunch pulls everything toward the middle of Home, and the Bang goes off there. Visitors arrive, wander and leave at Home. Panic sweeps outward from the middle of Home, so the far screens go last. The Gravity test Spark falls at Home, and a Dimension's anchor starts there.
 
-**You hear from where you're looking.** Left and right follow where things are on the screen. Things off the screen get quieter the further away they are, down to about −18 dB two Home-widths past the edge of the view. On a wide screen nothing in the field is ever that far away, so you can always hear all of it. **On a phone held upright, the far corners of the field can go silent,** and zoomed right in, more of it can. Those things are still there, still playing, and still holding their pips. They're just out of earshot. Zoomed out, left and right narrow a little, so the whole field doesn't sit hard in your ears. Control blips and the Bang's crash stay at full level, in the middle, wherever you look.
+**You hear from where you're looking.** Left and right follow where things are on the screen. Things off the screen get quieter the further away they are, reaching −18 dB two Home-lengths (Home's long side, twice) past the edge of the view. Nothing in the field is ever that far away, however you hold the phone, so **you can always hear all of it:** the far side of the field is about 10 dB down at 1×, and no more than about 17 dB down zoomed right in. Zoomed out, left and right narrow a little, so the whole field doesn't sit hard in your ears. Control blips and the Bang's crash stay at full level, in the middle, wherever you look.
 
 **Glints.** With the field open, anything you can hear that's off the screen shows as a **glint**: a small white arrowhead with a dark outline, just inside the edge of the screen, pointing at it. Louder is bigger. They grow and shrink smoothly and never flash, and a glint goes away when its thing comes on screen. **Follow a glint to find what's playing.** A Pulse doesn't get one, being a ring rather than a place. A String's glint points at its middle. With **High contrast** on they're solid, with a thicker outline. With **Reduced motion** on they change size more slowly.
 
@@ -333,10 +333,10 @@ Every gesture on the glass is already something, so moving the view gets a mode 
 
 - **The zoom settles.** Let go near 1× and it eases to exactly 1×. On Glyph, Prism and Silt it settles on 1/3, 1/2, 1, 2 or 3×, so their pixels stay square (Section 9).
 - **Touch works the same at every zoom.** Every distance and time in this section and in the tables above is in pixels and milliseconds on the glass, whatever the zoom.
-- **What you make is the size it looks.** Out of Map mode you can play at any zoom, and matter lands under your finger. Zoomed in, a Mass or Void comes out smaller in the world (so a Mass is higher); zoomed out, it reaches full size sooner. Throws go at the speed they look, so a flick zoomed out is faster in the world, and hits harder.
+- **The same gesture makes the same thing at any zoom.** Out of Map mode you can play at any zoom, and matter lands under your finger. A Mass or Void grows to the same size, and a throw goes at the same speed, as it would at 1×, so it sounds the same. Zoom changes the view, not the instrument. So zoomed in, a Mass looks bigger than the circle under your finger, and zoomed out, smaller.
 - **In Map mode, a press can't grab anything or open the Inspector.** Leave Map mode first. The corners, the Strip and the Deck all still work.
 - **Pause** keeps Map mode as it was, but nothing moves until you carry on.
-- **On a mouse,** Map mode makes a drag with any button pan, and the wheel zoom anywhere. Without Map mode, see Section 12: **right-drag or middle-drag on empty space** pans, and **the wheel on empty space** zooms. Either one opens the field, the first time.
+- **On a mouse,** Map mode makes a drag with any button pan, and the wheel zoom anywhere. Without Map mode, see Section 12: **right-drag or middle-drag on empty space** pans, once it has moved 12 px, and **the wheel on empty space** zooms. Either one opens the field, the first time. A plain right-click that doesn't drag does nothing new.
 
 The firm's position is that you aren't moving. The universe is. Marketing has asked to use that.
 
@@ -1341,7 +1341,7 @@ Opening a link replaces your session, and the old autosave goes into a rollback 
 | Mouse | Action |
 |---|---|
 | **Left button** | Same as a finger: tap, flick, hold, throw, drag, double-tap. In Map mode: drag to pan. |
-| **Right-drag** | **From an object:** String, from press to release. **From empty space:** pans the view. It used to make a String anywhere. For a String from empty space, **use W**, or two fingers. |
+| **Right-drag** | **From an object:** String, from press to release. **From empty space:** pans the view, once it has moved 12 px. A plain right-click there does nothing. It used to make a String anywhere. For a String from empty space, **use W**, or two fingers. |
 | **Middle-drag** on empty space | Pans the view |
 | **Wheel over an object** | Pulsar: rate. Mass or Void: size. String: tension. |
 | **Wheel on empty space** | Zooms the view, about the cursor. In Map mode, the wheel zooms anywhere. |
@@ -1449,10 +1449,6 @@ I'm a bit less funny here too, because these matter and they ought to be easy to
 ### Right-drag doesn't make a String any more
 
 It does, **from an object.** From empty space it now moves the view. **Use W, or two fingers,** for a String that starts in empty space.
-
-### Things out in the field have gone quiet
-
-You hear from where you're looking (Section 4). **On a phone held upright, the far corners of the field are out of earshot,** and more of it is when you're zoomed in. **Move the view toward them, or zoom out.** They were playing all along.
 
 ### The phone can't reach it
 
@@ -1744,6 +1740,6 @@ It's enough for a kick.
 | 23 (of 9) | 0.1.0, build/s7 | SPEED OF LIGHT now goes from 20 to 330 BPM (Section 7), in ones up to 219 and twos above. |
 | 23 (of 10) | 0.1.0, build/s7 | Annihilation now has a ring of its own on every video chip, in each chip's own way, gentler with Reduced motion (Section 5). Dust's Bang no longer gets turned down with the clouds: it lands bigger than a downbeat, as on every other chip (Section 9). |
 | 23 (of 11) | 0.1.0, build/s7 | The Inspector's SNAP blip goes up when SNAP comes on and down when it goes off; it used to play the same note both ways (Section 6). |
-| 23 (of 12) | 0.1.0, build/s8 | Navigable space (pan and zoom) arrived. The field, the seam, Edges going to Wrap when it opens, pitch out in the field, what stays at Home, hearing from where you're looking, and glints: new subsection in Section 4. Map mode, Home and zoom: new subsection in Section 5, with the Crunch and Bang at Home. MAP in the Action Row and the bottom-centre MAP and HOME keys (Sections 1, 6). Safe Light and moving the view (Section 3). Edges, High contrast (Section 7). Each video chip with the view moved (Section 9). Cartridges keep an open field (Section 11). Keys M and Home; right-drag on empty space now pans instead of making a String; middle-drag; the wheel on empty space zooms; trackpad pinch zooms in Map mode; the pad can't navigate; MIDI notes land where you're looking (Section 12). Accessibility (Section 14). Troubleshooting: I can't make anything, Everything's gone, right-drag, far things gone quiet; Prism and Cathode zoomed out (Section 15). Glossary: Field, Glint, Home, Map mode, Seam; Action Row and su reworded. Hover reads the note from the world. |
+| 23 (of 12) | 0.1.0, build/s8 | Navigable space (pan and zoom) arrived. The field, the seam, Edges going to Wrap when it opens, pitch out in the field, what stays at Home, hearing from where you're looking, and glints: new subsection in Section 4. Map mode, Home and zoom: new subsection in Section 5, with the Crunch and Bang at Home. MAP in the Action Row and the bottom-centre MAP and HOME keys (Sections 1, 6). Safe Light and moving the view (Section 3). Edges, High contrast (Section 7). Each video chip with the view moved (Section 9). Cartridges keep an open field (Section 11). Keys M and Home; right-drag on empty space now pans (once it moves 12 px) instead of making a String, and a plain right-click opens nothing; middle-drag; the wheel on empty space zooms; trackpad pinch zooms in Map mode; the pad can't navigate; MIDI notes land where you're looking (Section 12). Accessibility (Section 14). Troubleshooting: I can't make anything, Everything's gone, right-drag; Prism and Cathode zoomed out (Section 15). Everything in the field stays audible however the screen is held, and the same gesture makes the same matter at any zoom (Sections 4, 5). Glossary: Field, Glint, Home, Map mode, Seam; Action Row and su reworded. Hover reads the note from the world. |
 
 *Rules for keeping this guide true are in `design/25-operators-guide-guide.md`. The firm, the staff and the coffee machine are fiction. The numbers aren't.*
