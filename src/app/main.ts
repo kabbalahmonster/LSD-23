@@ -44,7 +44,7 @@ async function boot(): Promise<void> {
   const renderer: Renderer = createRenderer(canvas, inits, {
     cssW: size.w,
     cssH: size.h,
-    settings: { safeLight: settings.safeLight, reducedMotion: effectiveReducedMotion(settings) },
+    settings: { safeLight: settings.safeLight, reducedMotion: effectiveReducedMotion(settings), highContrast: settings.highContrast },
     onError: () => ui?.showFault('video'),
   });
 
@@ -272,7 +272,7 @@ async function boot(): Promise<void> {
         if (s.shakeReseat) shake.request(); // inside the toggle's tap, so iOS may ask
         else shake.want(false);
       }
-      if ('safeLight' in changed || 'reducedMotion' in changed) renderer.setSettings({ safeLight: s.safeLight, reducedMotion: effectiveReducedMotion(s) });
+      if ('safeLight' in changed || 'reducedMotion' in changed || 'highContrast' in changed) renderer.setSettings({ safeLight: s.safeLight, reducedMotion: effectiveReducedMotion(s), highContrast: s.highContrast });
     },
   });
   if (cartError) ui.showFault('cartridge');
