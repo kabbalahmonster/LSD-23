@@ -249,7 +249,7 @@ Glyph, Prism and Silt declare `zoomSteps` 1/3, 1/2, 1, 2, 3 and no rotation. The
 | **Prism** | The picture pixel (224 lines at 1× and below, 112 at 2×, about 75 at 3×). The 23-sprites-a-line limit is per picture line, so zoomed out a crowd shares fewer lines and more sprites take turns | Ring-layer trails, field tiles (shifted a tile at a time), the ring layer's dither, particles, the panic sweep, shock rings | Per-line scroll (kick, bass), tearing, scanlines, the aperture grille |
 | **Silt** | The LCD dot (144 at 1× and below, 72 at 2×, 48 at 3×) | The dither, the controller's latch and the crystal (the LCD's hardware scroll: a pan doesn't smear the glass; newly uncovered dots arrive through the 23-rows-a-tick refresh), specks, the panic sweep, shock rings | Row drivers, the refresh scan, stuck pixels, the pixel grid |
 
-The Bang's shockwave is centred on the screen and sized to it at every zoom. Boot screens are drawn in the Home layout. At Home every chip runs its original layout code, so the picture is unchanged.
+The Bang's shockwave is centred on Home (the world's centre), as on every chip, and comes in from Home's direction when Home is off screen (the lead's pick, Session 8; the first N1 pass centred it on the screen). <!-- verify: s8-finish --> Boot screens are drawn in the Home layout. At Home every chip runs its original layout code, so the picture is unchanged.
 
 ### The camera in the host, and on Nebula (N1, [26](26-navigable-space.md))
 

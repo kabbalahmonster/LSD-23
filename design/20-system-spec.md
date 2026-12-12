@@ -20,6 +20,8 @@ Every default number in the specs (20 to 24) is a **starting value**. Tune by ea
 
 ![The same geometry on three screens](images/16-screen-geometry.svg)
 
+**Navigable space (Session 8, N1 of [26](26-navigable-space.md)).** The table above defines the **home screen**. Once the player navigates, the world is a **field** of 3 × 3 home screens centred on it, and the screen is a **camera** onto the field (`src/core/camera.ts`). The su doesn't change: 1 su is the home screen's short side at 1×. Spaces: CSS px; **screen su** (what the recogniser speaks); **world su** (the field, centre origin, what the Sim speaks); **view su** (world su relative to the camera, the short way round). Screen su = view su × zoom. Zoom runs 1/3× to 3×. While the field is closed (one tile, camera fixed at Home), every conversion is an exact identity.
+
 ### Time
 
 | Term | Default | Definition |
@@ -46,6 +48,7 @@ Every default number in the specs (20 to 24) is a **starting value**. Tune by ea
 | **Height to scale degree** | `degree = round(y / 0.1)`. Centre is the root, and each 0.1 su is one scale degree. A taller screen therefore spans more notes. |
 | **Size to octave** | Set by radius ([23](23-music-and-audio-spec.md)) |
 | **x to pan** | `pan = (2x / width) × stereoWidth`. `stereoWidth` depends on width ÷ height: it's 0.6 at 1 or below, rising linearly to 1.0 at 1.8. |
+| **The listener is the camera** (Session 8) | With the field open, pan uses the sound's x in view su over the visible width, the same formula (identical at Home, 1×), narrowed when zoomed out (to 75% at 1/3×). A distance gain is added: 1 inside the view, falling linearly in dB to −18 dB at 2 home-screen **widths** beyond the view, then to silence over a tenth of that again (`placeSound`, `distanceGain`). Applied in the Sim Worker after the Governor (`src/governor/camera-requests.ts`): a Strike's strength, a Sustain's level; a Strike at gain 0 is dropped but its unit stays claimed. Bodiless voices (UI blips, Wake Chord, Bang hits) keep the Governor's pan and level. Height to degree uses **world** height; outside the home tile's height a note is folded into E1–C8 ([22](22-input-and-physics-spec.md) "The field"). |
 
 ## 2. Threads
 
@@ -73,11 +76,17 @@ Shared memory wherever possible. All are lock-free.
 | **Report buffer** | Audio → Sim, Main and Render | Triple buffer, latest wins | Chip Report, per tick. Physics never reads it: the Sim only mirrors it for unit ownership. |
 | **World snapshot** | Sim → Render | Triple buffer, latest wins | Object positions and events |
 | **UI state** | Sim → Main | Triple buffer, latest wins | Operator Strip, Leash, Ghost state |
+| **camRender** | Main → Render | Triple buffer, latest wins | The CAM record (camera centre, zoom, rotation, tiles, home and field size, visible size, fall-off), written only on frames the camera changed. Optional: missing means Home. Session 8. |
+| **camSim** | Main → Sim | Triple buffer, latest wins | The same CAM record, for the audio listener. Physics never reads it (rule 5). Session 8. |
 | **Working Memory** | Shared by all | One shared byte array, with a **Clean Image** the Sim Worker keeps for healing | Tables ([13](13-corruption.md)). The Sim Worker writes. The audio thread may also write `$4000–$5FFF` (`POKE`) and `$C000–$D6FF` (capture), one byte at a time, without blocking. On a sound chip swap it also writes the incoming chip's tables, and the player's edits to them, on the swap's own sample; the Sim Worker updates the Clean Image. Races here are acceptable: they're fiction. |
 | **Poked bitmap** | Audio → Sim | Shared bitmap | Marks bytes a Tick Program has changed on purpose, so that healing leaves them until that voice ends |
 | **Commands** | Main → all | `postMessage` | Rare, non-real-time setup, such as loading a chip's module after an `installChip` Intent |
 
 **Without shared memory:** if the page isn't cross-origin isolated, the same channels must fall back to `postMessage` transport, with the audio thread keeping a local copy of Working Memory and receiving changes as they happen. This is slower, but the app has to run. Which transport is live gets reported in X-Ray view.
+
+**The camera in the render host** (Session 8, `src/render/camera-host.ts`). While the field is open, the host reads the CAM record each frame and moves the interpolated snapshot, the fired events and the fingers into the view, then fills `ScreenInfo` (visible world size, px per su × zoom, `zoom`, `camX/camY`, `fieldW/fieldH`). Each video chip declares `descriptor.camera` (`zoomSteps`, `rotate`); the main thread's camera settles on the installed chip's zoom steps. A chip that ignores the camera still draws the view. Interpolation goes the short way round the seam. **Off-screen glints** (`src/render/glints.ts`) are drawn into the chip's target right after the chip (and Threshold / Déjà vu compose), **before** the Fake Crash and **Safe Light**, so Safe Light judges them with everything else; on the Canvas 2D fallback into the work canvas before its Safe Light. While the field is closed the host touches nothing and frames are pixel-identical. Without shared memory, main drains `camRender` / `camSim` in its pump (the Sim takes a `{ type: 'camera', data }` message).
+
+**`Intent.setField`** (Main → Sim, Session 8): tiles per side, 1 or 3. Written by the Navigator before the camera first moves, so it leaves ahead of any Intent in the new field's world coordinates ([21](21-data-model.md) Intents, [22](22-input-and-physics-spec.md) "The field").
 
 ### Timing
 

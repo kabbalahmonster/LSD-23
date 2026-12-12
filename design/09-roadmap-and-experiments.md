@@ -177,6 +177,13 @@ Every v1 feature, where it's specified and when it's built. If it's not here, it
 | Operator's Guide | 3, then every phase | [25](25-operators-guide-guide.md) |
 | Chip datasheets and explorer (low priority) | 4, near the end | [10](10-decisions.md) D54, [15](15-hardware-bay.md), [16](16-sound-chips.md), [17](17-video-chips.md) |
 
+## After v1.0
+
+| Release | Feature | Phases and status | Spec |
+|---|---|---|---|
+| v1.1 | **Navigable Space** (D58) | **N0** lab built (owner checkpoint pending). **N1** pan and zoom **built** (Session 8, on `build/s8`): field, camera, Map mode, Home, audio listener, glints, all seven video chips with zoom (pixel chips on whole steps), Cartridge format 3. Owner checkpoint pending; browser Safe Light camera tests to run on a capable machine. **N2** rotate and Follow, **N3** minimap: not started. | [26](26-navigable-space.md) |
+| v1.2 | Second row of chips (D61) | Not started | [28](28-second-row.md) |
+
 ## Backlog
 
 Everything else in [19 Brainstorm](19-brainstorm.md) and [Wild Ideas](wild-ideas.md). **Out of scope, unless the owner asks.**

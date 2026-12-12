@@ -68,6 +68,17 @@ An object being moved is **physically held**: gravity and collisions don't move 
 
 Canonical in [11](11-platform-strategy.md). All adapters produce Intents.
 
+### Navigation (Session 8, N1 of [26](26-navigable-space.md))
+
+Navigation sees each press before the recogniser (`src/input/navigation.ts`, `src/input/pointer.ts`). Thresholds are in px and ms, the same at every zoom.
+
+- **Map mode** (the MAP key, **M**): every press is navigation's, so nothing reaches the recogniser: no matter, no Contact Tick (the world moving under the finger is the instant response). One finger pans the world with the finger. On release it slides on with the finger's velocity (measured over the last 90 ms, only if the last sample is under 60 ms old), capped at 3 visible widths a second, decaying as e^(−3.5 t) until under 1% of a visible width a second. Two fingers zoom about their midpoint by the ratio of their spacing (ignored under 10 px apart) and pan with the midpoint; lifting one carries on panning without a jump. A tap is a lift within 300 ms having moved under 12 px; a second tap within 350 ms and 40 px of the first goes Home. Map mode survives Pause; while paused nothing navigates and momentum stops (a Home ease already running finishes).
+- **Desktop, without Map mode:** a right or middle press on **empty space** pans, with the same momentum on release. On an object (its hit area, including a Pulsar's dial) a right-drag still makes a String; **right-drag no longer makes a String from empty space** (trade logged in the build log). The plain wheel on empty space zooms about the cursor, factor e^(−0.0015 × deltaY px), about 14% a 100 px notch; on an object it keeps its meaning. Ctrl+wheel (a trackpad pinch) still grows a Void outside Map mode; in Map mode the wheel and ctrl+wheel zoom anywhere (ctrl+wheel at 6× the rate). In Map mode the matter keys A S D F G W E are swallowed; strikes, Hold, Dice and the rest work.
+- **Zoom:** 1/3× to 3×. With continuous chips it eases to exactly 1× when let go within a ratio of 1.12 of it; pixel chips (Glyph, Prism, Silt) settle on 1/3, 1/2, 1, 2 or 3× ([17](17-video-chips.md)).
+- **Home** (Home key, HOME key, Map-mode double-tap): centre, 1×, over 0.5 s, eased in and out, the zoom in log space.
+- **Intents leave in world su:** every adapter's Intent is converted through the live camera before it's written (exact identity while the field is closed). Hit tests run on the snapshot moved into the view; pads and reaches stay in px. The gamepad has no navigation and its fingers still play in Map mode; MIDI notes land relative to the camera.
+- **The field opens on the first navigation** (Map mode on, a desktop pan or a wheel zoom on empty space): `Intent.setField` (3) is written before the camera can move, so it always arrives ahead of any Intent in the new field's coordinates. A Cartridge saved with an open field opens it at load.
+
 ### Haptics
 
 Using the Vibration API when available, and only if enabled in settings. All values are starting points.
@@ -222,7 +233,7 @@ Temperature falls exponentially. Half-life depends on the kind and on Heat:
 | Law | Options and default | Effect |
 |---|---|---|
 | **Gravity** | None, Down, Well, Wind, Tilt | Down: −0.5 su/s² × Style multiplier. Well: toward centre, `a = s × d / 0.5`, where `s` is the Style's strength and `d` is the distance from centre. Wind: constant sideways 0.1 su/s². Tilt: from device orientation, in Phase 4. |
-| **Edges** | Reflect, Wrap, Absorb | Applies to free matter and Pulses |
+| **Edges** | Reflect, Wrap, Absorb | Applies to free matter and Pulses, at the field's bounds (the screen's while the field is closed). Opening the field sets it to Wrap. |
 | **Reflections** | 0 to 8 | Pulse bounces permitted |
 | **Viscosity** | 0 to 1 | Velocity damping, 0.6/s at 1; also sets portamento |
 | **Park** | Off (default), On | See Parking. Reflect edges return at least 0.85 of the speed. |
@@ -250,6 +261,16 @@ Physics freezes, and sustained voices keep sounding (decays still run). Pulses s
 ### Panic
 
 All matter except Pulsars cools instantly with a sweep from the centre outward, and one bar later, Pulsars go too. Ghosts are muted but not deleted. There's no undo: it's a clean slate. Visitors leave at once and take their planted matter with them, their alterations heal, and until the sweep is done (one bar, or the time the sweep needs to cross the screen if that's longer) no Visitor arrives, plants, strikes or changes a Law.
+
+### The field (Session 8, N1 of [26](26-navigable-space.md))
+
+- **Closed** (from start until the first navigation): one tile, the home screen, exactly the world above. **Open:** `tiles` × `tiles` home screens (3, from `Intent.setField`; the World accepts odd 1 to 5), centred on the home screen. `World.w/h` stay the home screen; `fieldW/fieldH` carry the Edges law, ring wrap distance, reflections, beat-steering walls, reflow and Intent clamps. Opening doesn't move matter; closing reflows it back inside. The field stays open for the session and is saved.
+- **Opening sets Edges to Wrap** through the player's own path (a Working Memory write the Laws panel shows; the player can change it back), **without** the Gravity test Spark. Closing leaves the law as it is.
+- **The seam** (open, with Wrap): gravity, Void pull and swallow, collisions and contact prediction, kick shoves, orbit tuning, nearest Pulsar and parking, Interference and ducking take the short way round. Strings lie the short way (one end may sit past the edge) and are plucked there; Stream heads chase a finger the short way. Rings strike across the seam on time. With Reflect or Absorb, the camera still pans round the seam (the view wraps; matter doesn't).
+- **Rings** in an open field reach and fade by the farthest corner of the home-sized tile they're in, so a ring lasts the same in every tile. Echoes likewise, from the tile at the wall.
+- **Stays at Home:** the test Spark, the Dimension's anchor, the Big Crunch centre and the Bang, Visitors (entry, bounds, leaving), Panic's sweep centre and Visitor hush, Ghost normalisation. **Uses the field:** the first-touch clamp, Stream-energy drops and pools, Cartridge matter (±tiles/2 of the home screen).
+- **Pitch stays with world height:** higher tiles are higher. Outside the home tile's height only, a note below E1 (41.2 Hz) or above C8 (4186 Hz) moves by whole scale periods into that band (`pitchInField`, `src/governor/pitch.ts`). With Wrap, crossing the top seam drops to the bottom.
+- **The listener is the camera:** see [20](20-system-spec.md) §1 "Pitch, register and pan".
 
 ### Screen changes and reflow
 

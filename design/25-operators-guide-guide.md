@@ -246,16 +246,16 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Annihilation shock ring, per video chip | 5 | `src/chips/video/shock.ts`, each chip's renderer (`nebula/scene.ts`, `prism/ppu.ts`, `cathode/beam.ts`, `glyph/raster.ts`, `copper/list.ts`, `horizon/scene.ts`, `silt/lcd.ts`) | build/s7 |
 | Operator Strip | 6 | `src/ui/OperatorStrip.svelte` | 13cf216 |
 | Corner glyphs, Workbench | 6 | `src/ui/CornerGlyphs.svelte`, `src/ui/Panel.svelte`, `src/ui/groove.ts` | f7e7edb |
-| Macro Deck, macros, Action Row | 6 | `src/ui/MacroDeck.svelte`, `src/ui/controls/ActionKey.svelte`, `src/ui/controls/PhysSlider.svelte` | 13cf216 |
+| Macro Deck, macros, Action Row (MAP key included) | 6 | `src/ui/MacroDeck.svelte`, `src/ui/controls/ActionKey.svelte`, `src/ui/controls/PhysSlider.svelte` | build/s8 (MAP row; rest 13cf216) |
 | Inspector, all items (no PATCH on the anchor) | 6, 10 | `src/ui/inspector.ts` (`ringItems`), `src/ui/Inspector.svelte`, `src/governor/governor.ts` (`sendPatch`) | build/s5 |
 | Time panel, Capture, Ghost list, Flight Plan | 7 | `src/ui/panels/TimePanel.svelte`, `src/ui/groove.ts`, `src/world/ghosts.ts` | 13cf216 |
 | Chip panel, Hardware Bay, kits (the selected socket's names), Mix, Stress, Hack Library | 7 | `src/ui/panels/ChipPanel.svelte`, `src/ui/bay.ts` (`kitChip`) | build/s5 |
 | Swap and drag between sound sockets | 7, 11 | `src/ui/bay.ts` (`swapIntents`, `dropSocket`), `src/ui/panels/ChipPanel.svelte`, `src/governor/governor.ts` (`pendingSwap`, `installChips`) | build/s5 |
 | ADJUSTMENTS, BENCH WORK, FACTORY SETTINGS | 7, 9 | `src/ui/panels/ChipControls.svelte`, `src/ui/chip-controls.ts`, `src/chips/sound/*/panel.ts` | 13cf216 |
-| Laws panel | 7 | `src/ui/panels/LawsPanel.svelte` | f7e7edb |
+| Laws panel (Edges goes to Wrap when the field opens) | 4, 7 | `src/ui/panels/LawsPanel.svelte`, `src/world/sim-core.ts` (`setField`) | build/s8 (Edges row; rest f7e7edb) |
 | Dimensions panel, Threshold pair, cast, To file, WAV | 7, 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/governor/threshold.ts`, `src/governor/governor.ts` | 13cf216 |
 | Dice (CHIP keeps the Bay's shape) | 6, 7 | `src/governor/dice.ts` (`rollChips`), `src/ui/MacroDeck.svelte`, `src/ui/groove.ts` | build/s5 |
-| SERVICE MENU | 7, 14 | `src/ui/SettingsSheet.svelte`, `src/ui/settings.ts` | f7e7edb |
+| SERVICE MENU (High contrast reaches the glints) | 7, 14 | `src/ui/SettingsSheet.svelte`, `src/ui/settings.ts` | f7e7edb (High contrast row build/s8) |
 | Bare view | 7 | `src/ui/UIRoot.svelte`, `src/ui/bridge.ts` | f7e7edb |
 | X-Ray view, 24th pip | 6, 7 | `src/ui/xray/index.ts`. **Hard limit 1 applies.** Never mention the OP 24 row or Socket 24 (D53). | 13cf216 |
 | Leash values | 8 | `src/core/types.ts`, `src/governor/governor.ts`, [23](23-music-and-audio-spec.md) | f7e7edb |
@@ -306,8 +306,8 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Cartridges, share links, files | 11 | `src/ui/cartridges.ts`, `src/storage/cartridge.ts`, `src/storage/db.ts` | 13cf216 |
 | Autosave, returning-visit heartbeat | 2, 11 | `src/app/main.ts`, `src/storage/db.ts`, `src/world/sim-core.ts` (`heartbeatIfEmpty`), `src/world/sim-worker.ts` | 067f89e |
 | Messages and fault screens | 11 | `src/ui/panels/DimensionsPanel.svelte`, `src/ui/FaultScreen.svelte`, `src/app/main.ts` | 13cf216 |
-| Desktop keys, hover, wheel | 4, 12 | `src/input/keys.ts`, `src/input/pointer.ts`, `src/ui/UIRoot.svelte` | 13cf216 |
-| Gamepad | 12 | `src/input/gamepad.ts` | 067f89e |
+| Desktop keys, hover, wheel (M, Home, right-drag String only from an object, middle-drag, wheel zoom on empty space, trackpad pinch in Map mode) | 4, 12 | `src/input/keys.ts`, `src/input/pointer.ts` (`navKey`, `onDown`, `onWheel`), `src/input/navigation.ts`, `src/ui/UIRoot.svelte` | build/s8 |
+| Gamepad (no navigation; plays in Map mode) | 12 | `src/input/gamepad.ts` | build/s8 |
 | MIDI in, SERVICE MENU toggle | 7, 12, 15 | `src/input/midi.ts`, `src/ui/SettingsSheet.svelte`, `src/ui/settings.ts` | 067f89e |
 | Tilt gravity | 7, 15 | `src/input/tilt.ts`, `src/ui/panels/LawsPanel.svelte`, `src/world/world.ts` (`setTilt`) | 067f89e |
 | Service Manual link | 7, 16 | `public/service-manual.html`, `src/ui/SettingsSheet.svelte`, `src/data/lore.ts`. **Never quote or describe Appendix Z.** | 067f89e |
@@ -318,6 +318,13 @@ Add a row to the messages table in Section 11. State the exact text, what it mea
 | Adaptive quality | 15 | `src/render/quality.ts` | 13cf216 |
 | Stream energies: energy key (PLS, FIR, BLT, ACD) and V, Inspector ENERGY, let-go Stream head held for the Inspector, movement, interactions, pools, arcs, cooling, drawing by shape | 1, 4, 5, 6, 11, 12, 14, 16 | `src/world/energy.ts`, `src/memory/energies.ts`, `src/ui/energy.ts`, `src/ui/inspector.ts`, `src/chips/video/energy-shapes.ts` (also `src/input/hittest.ts`, `src/input/keys.ts`, `src/ui/MacroDeck.svelte`) | build/s7 |
 | Pause (Action Row, P, veil), Full screen switch, INSTALL THIS UNIT always present with directions, corner glyphs never fully fade | 6, 7, 12, 16 | `src/ui/PauseVeil.svelte`, `src/ui/install.ts`, `src/ui/SettingsSheet.svelte`, `src/ui/CornerGlyphs.svelte`, `src/ui/bridge.ts` (`actions.pause`, `actions.fullscreen`), `src/app/main.ts` (`onPause`), `src/input/keys.ts` (P) | build/s7 |
+| The field: opening on first navigation, Edges to Wrap, the seam, rings per tile, pitch folded into E1–C8 outside Home's height, what stays at Home | 4, 5, 7 | `src/core/camera.ts` (`FIELD_TILES`), `src/world/world.ts` (`setField`, `seam`), `src/world/sim-core.ts` (`setField`), `src/governor/pitch.ts` (`pitchInField`) | build/s8 |
+| Map mode, MAP and HOME keys, the frame, pan with momentum, pinch zoom 0.33×–3×, 1× settle and pixel-chip steps, double-tap Home, Pause, matter keys swallowed | 1, 5, 6, 12, 15 | `src/input/navigation.ts` (`NAV`, `Navigator`), `src/input/pointer.ts`, `src/core/camera.ts` (`ZOOM_*`, `HOME_S`, `PIXEL_ZOOM_STEPS`), `src/ui/NavKeys.svelte`, `src/ui/navigation.ts`, `src/ui/bridge.ts` (`mapChanged`) | build/s8 |
+| Matter made at a zoom: size and throw speed as they look | 5 | `src/core/view.ts` (`intentToWorld`, `PAYLOAD`), `src/world/tuning.ts` (`massMaxR`) | build/s8 |
+| Hearing from the camera: pan, distance fall-off (portrait corners out of earshot), narrowing zoomed out, unplaced blips and Bang | 4, 15 | `src/core/camera.ts` (`placeSound`, `distanceGain`, `cameraPan`), `src/governor/camera-requests.ts` | build/s8 |
+| Glints (shape, size by loudness, slew, High contrast, Reduced motion, before Safe Light) | 3, 4, 7, 14 | `src/render/glints.ts`, `src/render/camera-host.ts`. **Never state the glint cap: it's 24.** | build/s8 |
+| Each video chip with the view moved; rings across the seam and the Bang at Home on every chip | 5, 9, 15 | `src/render/camera-host.ts`, `src/chips/video/pixel-camera.ts`, `src/chips/video/view-anchor.ts`, `src/chips/video/nebula/`, `cathode/`, `copper/`, `horizon/` (`chip-camera.ts`), `glyph/`, `prism/`, `silt/` | build/s8 (seam rings and the Bang on every chip: marked `verify: s8-finish` in the guide) |
+| Cartridges and autosave keep an open field and the camera | 11 | `src/storage/cartridge.ts` (`field`, format 3), `src/app/main.ts` | build/s8 |
 
 ## Checking accuracy before a release
 

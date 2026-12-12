@@ -1,6 +1,6 @@
 # 26: Navigable Space (proposal)
 
-**Status: approved for v1.1 (owner, 2026-12-10; D58).** Written 2026-12-10 at the owner's request. The N0 lab runs alongside v1.0 release prep; N1 onward starts after v1.0 ships. Numbers are starting points; the N0 checkpoint decides the feel.
+**Status: approved for v1.1 (owner, 2026-12-10; D58). N1 (pan and zoom) built in Session 8 on `build/s8`, 2026-12-12; owner checkpoint pending** (the owner asked for N1 to proceed as if N0 were approved; the N0 verdicts are still pending). N2 and N3 not started. Written 2026-12-10 at the owner's request. Numbers are starting points; the checkpoints decide the feel. What was built, and the decisions made where this page was silent, are under "N1 as built" at the end.
 
 ## The idea
 
@@ -96,3 +96,25 @@ Every multi-finger gesture is already taken: two fingers make a String, a pinch 
 3. **Off-screen sound:** keeps sounding, fading with distance, with edge glints. Fallback (only on-screen matter sounds) if the N0 checkpoint finds it confusing.
 4. **Rotation:** later, in N2.
 5. **Timing:** v1.1. The **N0 lab** is built in parallel with release prep, after the current Session 6 merge.
+
+## N1 as built (Session 8, 2026-12-12)
+
+Details in [BUILD-LOG](BUILD-LOG.md) (Session 8 entries), [20](20-system-spec.md), [21](21-data-model.md), [22](22-input-and-physics-spec.md) and [17](17-video-chips.md); the player's view in the [Operator's Guide](../docs/OPERATORS-GUIDE.md). Decisions where this page was silent, small and reversible, flagged to the owner:
+
+| Decision | Why |
+|---|---|
+| **The field opens on the first navigation** (Map mode, a desktop pan or a wheel zoom on empty space, or loading a Cartridge saved open). Until then it's closed: one tile, camera fixed at Home, exactly the old world. Once open it stays open for the session and is saved (Cartridge format 3; a closed field is still written as format 2). | Rule 12 and the N1 gate: a newcomer's first throw mustn't fly off into a field they can't see |
+| **Opening sets Edges to Wrap** (owner decision 1), as a normal Law change the Laws panel shows and the player can undo, **without** the Gravity test Spark | Opening is a camera act; a Spark at Home while the player looks elsewhere is noise |
+| **Pitch stays with world height** (higher tiles are higher; with Wrap the top seam drops to the bottom). **Outside the home tile's height**, notes below E1 (41.2 Hz) or above C8 (4186 Hz) fold by whole scale periods into that band. Inside the home tile pitch is exactly as before. | Unfolded, a 3 × 3 field reaches the 27.5 Hz and 12 kHz clamps |
+| **Bodiless voices are unplaced:** UI blips, the Wake Chord and the Bang's hits keep the Governor's pan and level wherever the camera is | They belong to the screen, not a place; the lab's "at Home" faded a UI blip |
+| **The Bang, the Big Crunch, Visitors, Panic's sweep centre, the test Spark and the Dimension's anchor stay at Home** (the world's centre). The pixel chips first drew the Bang centred on the screen; the lead chose Home for every chip (being finished in Session 8). | They're whole-world events, and the World puts them there <!-- verify: s8-finish --> |
+| **Off-screen glints**: a white arrowhead with a dark outline, 14 CSS px in from the edge, 5–16 CSS px by loudness, slewed (0.12 s up, 0.5 s down; 0.35 / 0.9 s with Reduced motion), only while the field is open, drawn before Safe Light. High contrast: opaque, thicker outline, at least 7 px. Pulses don't glint; a String glints from its middle. | Rule 1, without anything that can flash |
+| **Desktop right-drag on empty space pans**, so it no longer makes a String there; from an object it still does, and W and two fingers still do anywhere | Owner decision 2 (right-drag pans without Map mode) |
+| **Map mode swallows the matter keys** (A S D F G W E); strikes, Hold, Dice and the rest still work. Map mode survives Pause; nothing navigates while paused. | "Matter can't be made until you leave Map mode" |
+| **Rings** reach and fade by the farthest corner of the home-sized tile they're in, so a ring lasts the same in every tile | Keeps rule 6 and ring cost as at Home |
+| **Nebula's fluid** covers the view plus 0.1 of the view each side on the same grid, resampled each frame by pan and zoom; dye fades across the margin | Flat GPU cost at every zoom |
+| **Cathode's** 23 screen-lengths are the view's long side; its afterglow moves with the world. **Copper** keeps 240 lines on the screen at every zoom. **Horizon's** horizon stays put while its floor grid scrolls and scales. **Prism's** sprite limit stays per picture line, so zoomed out a crowd takes turns sooner. **Silt** scrolls its crystal like a hardware scroll register, and new dots arrive through its 23-row refresh. | Each chip's character ([17](17-video-chips.md)) |
+| **Distance fall-off is measured in home-screen widths** (the short side on a portrait screen) | As built; see the note below |
+
+**Note on the fall-off (found in the docs pass):** "nothing in a 3 × 3 field is ever beyond earshot" holds on landscape and square screens (the farthest point is about −10 dB at 1×, −14 dB at 3×, landscape 16:9), but not on a portrait phone: there the field is three tall screens high and the fall-off is two **short** sides, so at 1× the far corners of the field go silent, and at 3× about a quarter of it does. Their units are still claimed and they're still simulated. The Operator's Guide states this. If the owner wants "never silent", measure the fall-off in the home screen's long side, or diagonal.
+

@@ -22,6 +22,9 @@ All the words we made up, plus the few audio terms the rest of the docs assume. 
 | **Energy** | What a Stream is charged with: Plasma (default), Fire, Lightning or Acid. Decides how it moves, what it does to what it touches, and how it sounds. Chosen with the ENERGY key (labelled PLS, FIR, BLT, ACD) or V, or per Stream in the Inspector. See [27](27-stream-energies.md). |
 | **Arc** | Lightning's jump from a Stream's head to the nearest target within 0.15 su, chaining up to 3 hops, on the grid (free at Feral). Not matter. |
 | **Pool** *(Acid)* | A fixed circle (0.03 su) an Acid Stream drips; at most 8, each for two bars. Slows and corrodes what crosses it. Not matter. Not the voice pool (see Pressure). |
+| **Field** | The world once the player has navigated: 3 × 3 home screens, the home screen in the middle. **Closed** (one tile, today's world) until the first navigation; then open for the session, and saved in Cartridges. See [26](26-navigable-space.md). |
+| **Home** | The home screen (the centre tile), and the camera at its centre at 1×. The HOME key, the Home key and a Map-mode double-tap return there over half a second. |
+| **Seam** | Where the field's edges meet when Edges is Wrap: matter, Strings, Streams, Voids and rings cross it, and distances are taken the short way round |
 
 ## The sound
 
@@ -67,6 +70,9 @@ All the words we made up, plus the few audio terms the rest of the docs assume. 
 | **Safe Light** | Flash-limiting system, on by default |
 | **Intent** | A device-neutral instruction, such as "create a Mass here", produced by any input method |
 | **Workbench** | Desktop layout with panels docked around the void |
+| **Camera** | The screen's view onto the field: centre, zoom (1/3× to 3×), rotation (N2). Main thread only; not in Working Memory, can't be corrupted. The audio listener. |
+| **Map mode** | The MAP key (M on desktop): while lit, one finger pans, a pinch zooms, a double-tap goes Home, and no matter is made |
+| **Glint** | A small white arrowhead on the screen edge pointing at an audible object off screen, sized by loudness. Drawn by the render host before Safe Light. |
 
 ## Specs and engineering
 
