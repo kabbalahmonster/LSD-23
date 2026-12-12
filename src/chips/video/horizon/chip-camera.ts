@@ -38,7 +38,7 @@ export class CameraTrack {
   /** Zoom this frame and last frame. */
   zoom = 1;
   prevZoom = 1;
-  /** The anchor: the camera centre summed from its wrapped steps (world su). 0 until the camera first moves. */
+  /** The anchor: the camera centre where first seen, plus its wrapped steps since (world su). 0 at Home. */
   ax = 0;
   ay = 0;
   /** The step since the last frame, world su, the short way round the field. */
@@ -63,8 +63,12 @@ export class CameraTrack {
     this.prevZoom = this.seen ? this.zoom : z;
     this.zoom = z;
     if (!this.seen) {
+      // The first frame anchors at the camera itself, so anchored su are world su (until the field's seam is crossed,
+      // after which they run on past it instead of jumping back).
       this.seen = true;
       this.dx = this.dy = 0;
+      this.ax = x;
+      this.ay = y;
     } else {
       this.dx = fw > 0 ? wrap(x - this.camX, fw) : x - this.camX;
       this.dy = fh > 0 ? wrap(y - this.camY, fh) : y - this.camY;
