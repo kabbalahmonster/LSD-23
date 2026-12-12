@@ -265,3 +265,21 @@ describe('SimCore and the field', () => {
     for (let i = 0; i < SNAP_SIZE; i++) if (!Number.isFinite(f[i]) && i !== SH.bangTime) throw new Error(`slot ${i} = ${f[i]}`);
   });
 });
+
+describe('a Cartridge saved with an open field (lead, Session 8)', () => {
+  it('comes back with matter in the outer tiles where it was, through the validator', async () => {
+    const { validateCartridge } = await import('../storage/cartridge');
+    const a = coreHarness({ w: 2, h: 1 }).core;
+    a.setField(3);
+    a.world.createMass(2.4, -1.2, 0.05, 0, 0, false);
+    a.world.createPulsar(-2.6, 1.3, -1, 0);
+    const saved = a.toCartridgeMatter();
+    const cart = validateCartridge({ format: 3, matter: saved.matter, shape: saved.shape, field: { tiles: 3, camera: { nx: 0, ny: 0, zoom: 1 } } });
+    const b = coreHarness({ w: 2, h: 1, tiles: cart.field!.tiles, restore: { matter: cart.matter, shape: cart.shape } }).core;
+    expect(b.world.tiles).toBe(3);
+    const got: Array<[number, number, number]> = [];
+    b.world.forEach((o) => void got.push([o.kind, +o.x.toFixed(3), +o.y.toFixed(3)]));
+    got.sort();
+    expect(got).toEqual([[Kind.Mass, 2.4, -1.2], [Kind.Pulsar, -2.6, 1.3]].sort());
+  });
+});

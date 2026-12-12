@@ -108,7 +108,7 @@ async function boot(): Promise<void> {
     type: 'init',
     channels: inits,
     sampleRate: context?.sampleRate ?? 48000,
-    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, reducedMotion: effectiveReducedMotion(settings), restore, firstSaucerDone: vstate.firstSaucerDone, playedS: vstate.playedS, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo, ghosts: cart.ghosts, flightPlan: cart.flightPlan, chips: cart.chips, patchEdits: cart.patchEdits, benchEdits: cart.benchEdits, videoEdits: cart.videoEdits, threshold: cart.threshold } : undefined },
+    settings: { firstVisit, seed: cart?.seed ?? 23, cssW: size.w, cssH: size.h, tiles: cart?.field?.tiles, reducedMotion: effectiveReducedMotion(settings), restore, firstSaucerDone: vstate.firstSaucerDone, playedS: vstate.playedS, state: cart ? { dimension: cart.dimension, macros: cart.macros, laws: cart.laws, levels: cart.levels, mutes: cart.mutes, key: cart.key, tempo: cart.tempo, ghosts: cart.ghosts, flightPlan: cart.flightPlan, chips: cart.chips, patchEdits: cart.patchEdits, benchEdits: cart.benchEdits, videoEdits: cart.videoEdits, threshold: cart.threshold } : undefined },
   });
 
   type Saved = { matter: CartridgeObject[]; shape: number; state: Record<string, unknown> };
@@ -302,6 +302,13 @@ async function boot(): Promise<void> {
    * first, like the first navigation does. For the lead's Cartridge path; safe to call more than once.
    */
   const openField = (): boolean => input.nav?.openField() ?? false;
+  // A Cartridge saved with an open field comes back open, with the camera where it was (the Sim opened its field
+  // before restoring the matter; this keeps the main thread's camera and Map-mode state in step).
+  if (cart?.field && openField()) {
+    camera.x = cart.field.camera.nx * camera.fieldW;
+    camera.y = cart.field.camera.ny * camera.fieldH;
+    camera.zoom = cart.field.camera.zoom;
+  }
 
 
   // ── 6. Fallback transport pumps (no cross-origin isolation) ──
@@ -368,6 +375,7 @@ async function boot(): Promise<void> {
       kit: snap[SH.kit],
       kindPatch: ui?.state.kindPatch,
       energy: ui?.state.energy ?? 0,
+      ...(camera.open ? { field: { tiles: camera.tiles, camera: { nx: camera.x / camera.fieldW, ny: camera.y / camera.fieldH, zoom: camera.zoom } } } : {}),
       matter,
       seed: cart?.seed ?? 23,
       shape,

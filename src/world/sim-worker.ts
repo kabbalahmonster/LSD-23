@@ -65,6 +65,8 @@ export interface SimSettings {
   reducedMotion?: boolean;
   videoChip?: number;
   restore?: { matter: CartridgeObject[]; shape: number } | null;
+  /** Field tiles from a Cartridge saved with an open field (26, N1); applied before the restore. */
+  tiles?: number;
   /** First-visit Saucer persistence (12): already passed, and total seconds played so far. */
   firstSaucerDone?: boolean;
   playedS?: number;
@@ -197,6 +199,7 @@ export function startSimWorker(ctx: WorkerScope): void {
             heartbeatIfEmpty: true,
             bpm: s.bpm,
             restore: s.restore ?? null,
+            tiles: s.tiles,
             videoChip: s.videoChip,
             firstSaucerDone: s.firstSaucerDone,
             playedS: s.playedS,

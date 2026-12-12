@@ -21,7 +21,7 @@ import { FIELD_TILES, ZOOM_MAX, ZOOM_MIN } from '../core/camera';
 export const CARTRIDGE_FORMAT = 3;
 /**
  * Format 3 (Session 8, 26-navigable-space.md N1): adds an optional `field` (an open field's tiles and where the
- * camera was). Matter's nx/ny are then fractions of the FIELD. A Cartridge with a closed field is still written
+ * camera was). Matter's nx/ny stay fractions of the HOME screen, so in an open field they reach ±tiles/2. A Cartridge with a closed field is still written
  * as format 2, so machines without navigation keep opening it; only an open field needs format 3.
  */
 export const FORMAT_CLOSED_FIELD = 2;
@@ -135,7 +135,8 @@ export interface Cartridge {
   energy: number;
   /**
    * An open field (26, N1; format 3): tiles per side, and the camera as fractions of the field (−0.5..0.5) plus
-   * zoom. Absent = closed (one screen, as before Session 8). Matter's nx/ny are fractions of the field.
+   * zoom. Absent = closed (one screen, as before Session 8). Matter's nx/ny are fractions of the home screen,
+   * up to ±tiles/2 when the field is open (src/world/world.ts).
    */
   field?: { tiles: number; camera: { nx: number; ny: number; zoom: number } };
   seed: number;
@@ -198,6 +199,9 @@ export function validateCartridge(raw: unknown): Cartridge {
   const m = obj(r.macros);
   const l = obj(r.laws);
 
+  // Matter positions are fractions of the home screen: up to ±tiles/2 in an open field.
+  const fieldPart = readField(r.field);
+  const lim = (fieldPart.field?.tiles ?? 1) / 2;
   const matter: CartridgeObject[] = [];
   for (const it of arr(r.matter).slice(0, MAX_MATTER)) {
     const o = obj(it);
@@ -205,16 +209,16 @@ export function validateCartridge(raw: unknown): Cartridge {
     if (!PERSISTENT.has(kind)) continue;
     matter.push({
       kind,
-      nx: num(o.nx, -0.5, 0.5, 0),
-      ny: num(o.ny, -0.5, 0.5, 0),
+      nx: num(o.nx, -lim, lim, 0),
+      ny: num(o.ny, -lim, lim, 0),
       anchor: int(o.anchor, -1, MAX_MATTER - 1, -1),
       dist: num(o.dist, 0, 4, 0),
       angle: num(o.angle, -Math.PI * 4, Math.PI * 4, 0),
       radius: num(o.radius, 0, 0.5, 0.05),
       rate: int(o.rate, 0, 7, 0),
       trim: num(o.trim, -0.01, 0.01, 0),
-      nx2: num(o.nx2, -0.5, 0.5, 0),
-      ny2: num(o.ny2, -0.5, 0.5, 0),
+      nx2: num(o.nx2, -lim, lim, 0),
+      ny2: num(o.ny2, -lim, lim, 0),
       tension: num(o.tension, 0, 1, 0.5),
       flags: int(o.flags, 0, 0xffff, 0),
       patch: int(o.patch, -1, 7, -1),
@@ -319,7 +323,7 @@ export function validateCartridge(raw: unknown): Cartridge {
     threshold: { a: int(threshold.a, 0, 23, 0), b: int(threshold.b, 0, 23, 0) },
     kindPatch: Array.from({ length: 8 }, (_, i) => int(kindPatch[i], -1, 7, -1)),
     energy: int(r.energy, 0, ENERGY_COUNT - 1, 0),
-    ...readField(r.field),
+    ...fieldPart,
     seed: int(r.seed, 0, 0x7fffffff, 23),
     shape: num(r.shape, 0.1, 10, 1),
     label: { title: text(label.title, 48), catalogue: text(label.catalogue, 24) },

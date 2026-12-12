@@ -68,6 +68,11 @@ export interface SimCoreOptions {
   startTime?: number;
   /** Returning with an autosave (or a shared link): persistent matter to restore. */
   restore?: { matter: CartridgeObject[]; shape: number } | null;
+  /**
+   * A Cartridge saved with an open field (26, N1): the field's tiles, applied before `restore` so matter in the outer
+   * tiles comes back where it was. The Edges law is NOT changed here: the Cartridge's own laws follow (restoreState).
+   */
+  tiles?: number;
   /** Working Memory bytes healed per step (≈ per chip tick). */
   healPerStep?: number;
   /** Video chip id for the snapshot header (−1 unknown). */
@@ -258,6 +263,7 @@ export class SimCore {
       event: (type, time, x, y, strength, id, a, b) => this.flash.event(type, time, x, y, strength, id, a, b),
     });
     this.capture = this.ghosts.capture;
+    if (o.tiles && o.tiles > 1) this.world.setField(o.tiles, this.simTime);
     if (o.restore && o.restore.matter.length) {
       this.world.fromCartridgeMatter(o.restore.matter, o.restore.shape, this.simTime);
       this.world.events.clear();
