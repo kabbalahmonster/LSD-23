@@ -132,3 +132,23 @@ export function seamCell(s: ScreenInfo, out: [number, number]): [number, number]
   out[1] = s.fieldH! / 2;
   return out;
 }
+
+/** A camera this close to the world's centre (su) is on it: opening the field wraps 0 into ~4e−16. */
+const CENTRE_EPS = 1e-9;
+
+/**
+ * Where the world's centre (Home, world 0, 0) is in this frame's view, su, the short way round the field: the
+ * centre of the Bang's blast and the Crunch's pull, which the World puts there (rule 1: draw them where they happen).
+ * Exactly (0, 0) while the field is closed or the camera is at Home; off screen when Home is.
+ */
+export function homeInView(s: ScreenInfo, out: { x: number; y: number }): { x: number; y: number } {
+  if (!fieldOpen(s)) {
+    out.x = out.y = 0;
+    return out;
+  }
+  const x = wrapTo(-(s.camX ?? 0), s.fieldW!);
+  const y = wrapTo(-(s.camY ?? 0), s.fieldH!);
+  out.x = Math.abs(x) < CENTRE_EPS ? 0 : x;
+  out.y = Math.abs(y) < CENTRE_EPS ? 0 : y;
+  return out;
+}
